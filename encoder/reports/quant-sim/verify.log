@@ -1,0 +1,3 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 4515.18it/s]
+{"n": 664, "cos_min": 0.9999997615814209, "cos_mean": 0.9999999893178423, "layer_maxabs_max": 6.8247318267822266e-06, "layer_maxabs_median": 2.840039087459445e-06}
