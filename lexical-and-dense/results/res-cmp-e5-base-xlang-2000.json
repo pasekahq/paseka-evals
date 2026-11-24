@@ -1,0 +1,101 @@
+{
+  "build": {
+    "dense_head": null,
+    "embed_ms": 443562.35860700003,
+    "embedded": 2180,
+    "facts": 2180,
+    "files": 2000,
+    "ingest_ms": 2634.047491,
+    "model_load_ms": 1173.0061059999998,
+    "passage_chars": 1200,
+    "passage_ms": {
+      "max": 641.077461,
+      "p50": 183.086298,
+      "p95": 387.237877
+    },
+    "rejected": 0
+  },
+  "embedder": "bge-m3-int8-onnx-cls-512",
+  "hybrid": {
+    "latency_ms": {
+      "p50": 47.998071,
+      "p95": 63.121233
+    },
+    "mrr": 0.7286097327340533,
+    "n": 160,
+    "per_category": {
+      "same-en": {
+        "mrr": 0.975,
+        "n": 40,
+        "recall@3": 0.9086309523809524
+      },
+      "same-ru": {
+        "mrr": 1.0,
+        "n": 40,
+        "recall@3": 0.8739583333333332
+      },
+      "xlang-en-query-ru-doc": {
+        "mrr": 0.5203979700854701,
+        "n": 40,
+        "recall@3": 0.43569444444444444
+      },
+      "xlang-ru-query-en-doc": {
+        "mrr": 0.41904096085074344,
+        "n": 40,
+        "recall@3": 0.3225595238095238
+      }
+    },
+    "pointers": {
+      "right": 129,
+      "silent": 0,
+      "unrelated": 0,
+      "unrelated_pointed": 0,
+      "wrong": 31
+    },
+    "recall@3": 0.6352108134920635
+  },
+  "k": 3,
+  "lexical": {
+    "latency_ms": {
+      "p50": 2.031196,
+      "p95": 4.568296
+    },
+    "mrr": 0.5383897298741083,
+    "n": 160,
+    "per_category": {
+      "same-en": {
+        "mrr": 0.975,
+        "n": 40,
+        "recall@3": 0.9136309523809525
+      },
+      "same-ru": {
+        "mrr": 0.9211050724637679,
+        "n": 40,
+        "recall@3": 0.8229166666666667
+      },
+      "xlang-en-query-ru-doc": {
+        "mrr": 0.1519416204889224,
+        "n": 40,
+        "recall@3": 0.11944444444444444
+      },
+      "xlang-ru-query-en-doc": {
+        "mrr": 0.10551222654374248,
+        "n": 40,
+        "recall@3": 0.1
+      }
+    },
+    "pointers": {
+      "right": 88,
+      "silent": 0,
+      "unrelated": 0,
+      "unrelated_pointed": 0,
+      "wrong": 72
+    },
+    "recall@3": 0.48899801587301583
+  },
+  "pointer_gate": {
+    "min_cosine": 0.30000001192092896,
+    "min_lexical": 8.0
+  },
+  "rows": 160
+}

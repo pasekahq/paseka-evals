@@ -1,0 +1,66 @@
+{"qid": "e045-q1", "category": "exact", "q_ru": "когда Настя Белова стала тимлидом мобильной команды?", "q_en": "when did Nastya Belova become team lead of the mobile team?", "gold": ["e045-1", "e045-2"]}
+{"qid": "e045-q2", "category": "paraphrase", "q_ru": "на сколько подняли ставку Насте при повышении?", "q_en": "how much of a raise did Nastya get with her promotion?", "gold": ["e045-1"]}
+{"qid": "e046-q1", "category": "temporal", "q_ru": "когда Елена предупредила, что поднимает аренду?", "q_en": "when did Jelena tell us she was raising the rent?", "gold": ["e046-1", "e046-2"]}
+{"qid": "e046-q2", "category": "paraphrase", "q_ru": "почему хозяйка квартиры решила брать с нас больше денег?", "q_en": "why did our landlady decide to charge us more money?", "gold": ["e046-1", "e046-2"]}
+{"qid": "e047-q1", "category": "exact", "q_ru": "кто замещает Настю, пока она в декрете?", "q_en": "who is covering for Nastya while she's on maternity leave?", "gold": ["e047-1", "e047-2", "e047-3", "e052-1"]}
+{"qid": "e047-q2", "category": "temporal", "q_ru": "с какого числа Настя ушла в декрет?", "q_en": "from what date did Nastya go on maternity leave?", "gold": ["e047-1", "e047-2", "e047-3"]}
+{"qid": "e048-q1", "category": "exact", "q_ru": "сколько больниц NHS в пилоте CareNote?", "q_en": "how many NHS hospitals are in the CareNote pilot?", "gold": ["e048-1", "e048-2"]}
+{"qid": "e048-q2", "category": "paraphrase", "q_ru": "когда приложение Прии стало можно скачать на телефон?", "q_en": "when could people first download Priya's app onto their phones?", "gold": ["e048-1", "e048-2"]}
+{"qid": "e048-q3", "category": "morph", "q_ru": "сколько медсестёр ожидали в первый месяц пилотирования CareNote?", "q_en": "how many nurses were expected in the first month of piloting CareNote?", "gold": ["e048-1"]}
+{"qid": "e049-q1", "category": "morph", "q_ru": "сколько мы платим стажёрке Алисе?", "q_en": "how much are we paying our intern Alisa?", "gold": ["e049-1"]}
+{"qid": "e049-q2", "category": "temporal", "q_ru": "до какого числа длится стажировка Алисы Гариповой?", "q_en": "until what date does Alisa Garipova's internship last?", "gold": ["e049-1", "e052-1"]}
+{"qid": "e049-q3", "category": "paraphrase", "q_ru": "кто присматривает за новенькой из Казани в команде?", "q_en": "who is looking after the newcomer from Kazan on the team?", "gold": ["e049-1", "e049-2"]}
+{"qid": "e050-q1", "category": "exact", "q_ru": "сколько ночей мы жили у Драганы в Будве?", "q_en": "how many nights did we stay at Dragana's in Budva?", "gold": ["e050-1", "e050-2"]}
+{"qid": "e050-q2", "category": "paraphrase", "q_ru": "во что обошёлся отдых у моря в Черногории прошлым летом?", "q_en": "what did our seaside holiday in Montenegro last summer come to?", "gold": ["e050-1", "e050-2"]}
+{"qid": "e051-q1", "category": "exact", "q_ru": "сколько я заплатила за ремень ГРМ?", "q_en": "how much did I pay for the timing belt?", "gold": ["e051-1", "e051-2"]}
+{"qid": "e051-q2", "category": "temporal", "q_ru": "на каком пробеге следующая замена ремня ГРМ на Октавии?", "q_en": "at what mileage is the next timing belt change on the Octavia due?", "gold": ["e051-1"]}
+{"qid": "e051-q3", "category": "paraphrase", "q_ru": "что Никола чинил в нашей Шкоде в конце лета?", "q_en": "what did Nikola fix on our Škoda at the end of summer?", "gold": ["e051-1", "e051-2"]}
+{"qid": "e052-q1", "category": "exact", "q_ru": "какую выручку за 12 месяцев я указала в квартальном отчёте Марку?", "q_en": "what 12-month revenue did I put in the quarterly report to Mark?", "gold": ["e052-1", "e052-2"]}
+{"qid": "e052-q2", "category": "paraphrase", "q_ru": "сколько студия заработала за год по данным, что я посылала инвестору в сентябре?", "q_en": "how much did the studio earn over the year, per the numbers I sent our investor in September?", "gold": ["e052-1", "e052-2"]}
+{"qid": "e053-q1", "category": "morph", "q_ru": "когда Елена обещала замену бойлера?", "q_en": "when did Jelena promise the boiler replacement?", "gold": ["e053-1", "e053-2"]}
+{"qid": "e053-q2", "category": "temporal", "q_ru": "с какого месяца мы платим за квартиру 1250 €?", "q_en": "since which month have we been paying 1250 € for the flat?", "gold": ["e053-1", "e053-2", "e046-1", "e046-2"]}
+{"qid": "e054-q1", "category": "paraphrase", "q_ru": "во что мне обошёлся поход к Сариповой осенью?", "q_en": "what did my appointment with Sharipova in the autumn come to?", "gold": ["e054-1", "e054-2"]}
+{"qid": "e054-q2", "category": "temporal", "q_ru": "когда мне надо ставить коронку?", "q_en": "when do I need to get the crown?", "gold": ["e054-1", "e054-2"]}
+{"qid": "e055-q1", "category": "exact", "q_ru": "из-за чего упала база Ветрогона?", "q_en": "why did the Vetrogon database go down?", "gold": ["e055-1", "e055-2"]}
+{"qid": "e055-q2", "category": "morph", "q_ru": "на сколько процентов заполненности Павел настроил алертинг?", "q_en": "at what fill percentage did Pavel set up the alerting?", "gold": ["e055-1", "e055-2"]}
+{"qid": "e055-q3", "category": "paraphrase", "q_ru": "сколько времени кафе не могли пользоваться Ветрогоном в ноябре?", "q_en": "how long were the cafes unable to see their rotas in November?", "gold": ["e055-1", "e055-2"]}
+{"qid": "e056-q1", "category": "paraphrase", "q_ru": "сколько заведений подписалось на Ветрогон к декабрю 2025?", "q_en": "how many coffee shops had subscribed to Vetrogon by December 2025?", "gold": ["e056-1", "e056-2"]}
+{"qid": "e056-q2", "category": "temporal", "q_ru": "когда мы решили нанять продажника на Балканы?", "q_en": "when did we decide to hire a salesperson for the Balkans?", "gold": ["e056-1", "e056-2"]}
+{"qid": "e056-q3", "category": "morph", "q_ru": "какие страны должен был покрывать продавец, которого нанимаем для Ветрогона?", "q_en": "which countries was the seller we're hiring for Vetrogon supposed to cover?", "gold": ["e056-2"]}
+{"qid": "e057-q1", "category": "exact", "q_ru": "какой основной цвет в новом бренде Ветрогона?", "q_en": "what is the main colour in the new Vetrogon brand?", "gold": ["e057-1", "e057-2"]}
+{"qid": "e057-q2", "category": "paraphrase", "q_ru": "какую гарнитуру Катя выбрала для обновлённого облика Ветрогона?", "q_en": "what typeface did Kate pick for Vetrogon's refreshed look?", "gold": ["e057-1", "e057-2"]}
+{"qid": "e057-q3", "category": "morph", "q_ru": "почему Катя отказалась от оранжевого цвета?", "q_en": "why did Kate drop the orange colour?", "gold": ["e057-1"]}
+{"qid": "e058-q1", "category": "paraphrase", "q_ru": "нужно ли было маме оформлять разрешение на въезд в Сербию?", "q_en": "did mom need to get any entry permit for Serbia?", "gold": ["e058-1", "e058-2"]}
+{"qid": "e058-q2", "category": "temporal", "q_ru": "сколько времени мама гостила у нас в Белграде зимой?", "q_en": "how long did mom stay with us in Belgrade this winter?", "gold": ["e058-1", "e058-2"]}
+{"qid": "e058-q3", "category": "exact", "q_ru": "как зарегистрировать маму в полиции?", "q_en": "how do I register mom with the police?", "gold": ["e058-2"]}
+{"qid": "e059-q1", "category": "exact", "q_ru": "какое место заняла Соня на конкурсе юных скрипачей?", "q_en": "what place did Sonya take at the young violinists' competition?", "gold": ["e059-1", "e059-2"]}
+{"qid": "e059-q2", "category": "morph", "q_ru": "где проходил Сонин скрипичный конкурс?", "q_en": "where was Sonya's violin contest held?", "gold": ["e059-1", "e059-2"]}
+{"qid": "e060-q1", "category": "temporal", "q_ru": "когда ждать ответа по ПМЖ?", "q_en": "when should we expect an answer on permanent residence?", "gold": ["e060-1", "e060-2"]}
+{"qid": "e060-q2", "category": "morph", "q_ru": "когда мы подавали заявление на постоянное проживание?", "q_en": "when did we file the application for permanent residence?", "gold": ["e060-1", "e060-2"]}
+{"qid": "e060-q3", "category": "paraphrase", "q_ru": "какие бумаги ушли в пакет на бессрочный вид на жительство?", "q_en": "which papers went into the bundle for indefinite residency?", "gold": ["e060-2"]}
+{"qid": "e061-q1", "category": "exact", "q_ru": "какой размер seed-раунда Ветрогона?", "q_en": "what is the size of the Vetrogon seed round?", "gold": ["e061-1", "e061-2"]}
+{"qid": "e061-q2", "category": "morph", "q_ru": "кто лидирует в раунде Ветрогона?", "q_en": "who is leading the Vetrogon round?", "gold": ["e061-1", "e061-2"]}
+{"qid": "e061-q3", "category": "paraphrase", "q_ru": "сколько денег Фельдман готов добавить от себя в новую сделку?", "q_en": "how much money is Feldman willing to add himself to the new deal?", "gold": ["e061-1"]}
+{"qid": "e062-q1", "category": "exact", "q_ru": "у кого в семье аллергия на арахис?", "q_en": "who in the family has a peanut allergy?", "gold": ["e062-1", "e062-2"]}
+{"qid": "e062-q2", "category": "paraphrase", "q_ru": "что муж теперь обязан всегда держать при себе?", "q_en": "what does my husband now have to keep on him at all times?", "gold": ["e062-1", "e062-2"]}
+{"qid": "e062-q3", "category": "temporal", "q_ru": "когда выяснилось, что Артём не переносит арахис?", "q_en": "when did we find out Artem can't tolerate peanuts?", "gold": ["e062-1", "e062-2"]}
+{"qid": "e063-q1", "category": "morph", "q_ru": "когда Лёву записали в первый класс?", "q_en": "when did Leva get enrolled in first grade?", "gold": ["e063-1", "e063-2"]}
+{"qid": "e063-q2", "category": "paraphrase", "q_ru": "где будет храниться лекарство от астмы младшего, когда он начнёт учиться?", "q_en": "where will the youngest's asthma medicine be kept once he starts lessons?", "gold": ["e063-1", "e063-2"]}
+{"qid": "e064-q1", "category": "exact", "q_ru": "где ключ от подвала Ромы?", "q_en": "where is Roma's basement key?", "gold": ["e064-1", "e064-2"]}
+{"qid": "e064-q2", "category": "paraphrase", "q_ru": "в какой город перебрался Ткаченко с семьёй?", "q_en": "which city did Tkachenko and his family relocate to?", "gold": ["e064-1", "e064-2"]}
+{"qid": "e064-q3", "category": "morph", "q_ru": "какие Ромины вещи остались лежать в подвале?", "q_en": "which of Roma's things are still lying in the basement?", "gold": ["e064-1", "e064-2"]}
+{"qid": "e065-q1", "category": "exact", "q_ru": "куда перенесли прод Ветрогона?", "q_en": "where did we move Vetrogon prod to?", "gold": ["e065-1", "e065-2"]}
+{"qid": "e065-q2", "category": "morph", "q_ru": "зачем мы переезжали из Hetzner?", "q_en": "why were we moving off Hetzner?", "gold": ["e065-1", "e065-2"]}
+{"qid": "e065-q3", "category": "temporal", "q_ru": "до какого числа Hetzner держали резервом после миграции?", "q_en": "until what date was Hetzner kept as a fallback after the migration?", "gold": ["e065-2"]}
+{"qid": "e066-q1", "category": "exact", "q_ru": "до какого числа нужно сдать годовой отчёт?", "q_en": "by what date do we need to file the annual report?", "gold": ["e066-1"]}
+{"qid": "e066-q2", "category": "paraphrase", "q_ru": "какую бумагу бухгалтер просила получить от компании Прии?", "q_en": "what paperwork did the accountant ask me to get from Priya's company?", "gold": ["e066-1", "e066-2"]}
+{"qid": "e066-q3", "category": "morph", "q_ru": "почему нужно сверять расчёты с Lumen Health?", "q_en": "why do we need to reconcile the accounts with Lumen Health?", "gold": ["e066-1", "e066-2"]}
+{"qid": "e067-q1", "category": "exact", "q_ru": "сколько терминалов в Dockside v2?", "q_en": "how many terminals are in Dockside v2?", "gold": ["e067-1", "e067-2"]}
+{"qid": "e067-q2", "category": "paraphrase", "q_ru": "в каком городе Джеймс хочет новую версию нашей портовой системы?", "q_en": "in which city does James want the new version of our port system?", "gold": ["e067-1", "e067-2"]}
+{"qid": "e067-q3", "category": "temporal", "q_ru": "когда Джеймс написал про второй Dockside и когда планируют начать?", "q_en": "when did James write about the second Dockside and when do they plan to start?", "gold": ["e067-1", "e067-2"]}
+{"qid": "none-c-1", "category": "none", "q_ru": "какой номер страховки у нашей Октавии?", "q_en": "what is the insurance policy number for our Octavia?", "gold": []}
+{"qid": "none-c-2", "category": "none", "q_ru": "сколько стоил Артёму микрофон для подкаста?", "q_en": "how much did Artem's podcast microphone cost?", "gold": []}
+{"qid": "none-c-3", "category": "none", "q_ru": "когда у Павла день рождения?", "q_en": "when is Pavel's birthday?", "gold": []}
+{"qid": "none-c-4", "category": "none", "q_ru": "какую зарплату мы предложили продажнику на Балканах?", "q_en": "what salary did we offer the Balkans salesperson?", "gold": []}
+{"qid": "none-c-5", "category": "none", "q_ru": "что подарила Дина Соне на день рождения в 2025?", "q_en": "what did Dina give Sonya for her birthday in 2025?", "gold": []}
+{"qid": "none-c-6", "category": "none", "q_ru": "как звали классную руководительницу Лёвы в первом классе?", "q_en": "what was the name of Leva's first-grade class teacher?", "gold": []}

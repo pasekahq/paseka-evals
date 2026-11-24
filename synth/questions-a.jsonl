@@ -1,0 +1,54 @@
+{"qid": "e001-q1", "category": "exact", "q_ru": "В каком ресторане была наша свадьба?", "q_en": "Which restaurant was our wedding at?", "gold": ["e001-2"]}
+{"qid": "e001-q2", "category": "paraphrase", "q_ru": "Сколько народу было на нашем с Артёмом торжестве?", "q_en": "How many people came to Artem's and my celebration?", "gold": ["e001-1", "e001-2"]}
+{"qid": "e002-q1", "category": "morph", "q_ru": "Когда я получила повышение до ведущего разработчика?", "q_en": "When did I get promoted to lead developer?", "gold": ["e002-1", "e002-2"]}
+{"qid": "e002-q2", "category": "temporal", "q_ru": "Какой оклад у меня стал в ИнфоТехе с марта 2017?", "q_en": "What did my InfoTech salary become from March 2017?", "gold": ["e002-1"]}
+{"qid": "e003-q1", "category": "morph", "q_ru": "Сколько отдали за стиральную машину Bosch для мамы?", "q_en": "How much did we pay for mum's Bosch washer?", "gold": ["e003-1"]}
+{"qid": "e003-q2", "category": "temporal", "q_ru": "До какой даты действовала гарантия на мамину стиралку?", "q_en": "Until what date was mum's washer under warranty?", "gold": ["e003-1"]}
+{"qid": "e004-q1", "category": "exact", "q_ru": "Кто был архитектором проекта мобильного банка?", "q_en": "Who was the architect on the mobile bank project?", "gold": ["e004-1", "e004-2"]}
+{"qid": "e004-q2", "category": "paraphrase", "q_ru": "Когда начали делать приложение для Казанского банка?", "q_en": "When did work kick off on the Kazan Bank app?", "gold": ["e004-1"]}
+{"qid": "e005-q1", "category": "morph", "q_ru": "На сколько ночей мы бронировали отель в Сочи?", "q_en": "How many nights did we book at the hotel in Sochi?", "gold": ["e005-1"]}
+{"qid": "e005-q2", "category": "paraphrase", "q_ru": "Когда дочка научилась держаться на воде?", "q_en": "When did my daughter learn to stay afloat?", "gold": ["e005-2"]}
+{"qid": "e006-q1", "category": "exact", "q_ru": "В каком роддоме родился Лёва?", "q_en": "Which maternity hospital was Leva born in?", "gold": ["e006-1", "e006-2"]}
+{"qid": "e006-q2", "category": "paraphrase", "q_ru": "Сколько граммов было в сыне, когда он появился на свет?", "q_en": "How heavy was my son when he came into the world?", "gold": ["e006-1", "e006-2"]}
+{"qid": "e007-q1", "category": "exact", "q_ru": "Кто одолжил мне молокоотсос?", "q_en": "Who lent me a breast pump?", "gold": ["e007-1", "e007-2"]}
+{"qid": "e007-q2", "category": "paraphrase", "q_ru": "Какого детского врача мне подсказала Дина для младшего?", "q_en": "Which children's doctor did Dina suggest for my youngest?", "gold": ["e007-1", "e007-2"]}
+{"qid": "e008-q1", "category": "exact", "q_ru": "Сколько стоили кресло Herman Miller Aeron и стол?", "q_en": "How much were the Herman Miller Aeron chair and desk?", "gold": ["e008-1", "e008-2"]}
+{"qid": "e008-q2", "category": "temporal", "q_ru": "С какого числа я начала работать из дома?", "q_en": "From what date did I start working from home?", "gold": ["e008-1", "e008-2"]}
+{"qid": "e009-q1", "category": "morph", "q_ru": "Когда Лёве поставили диагноз астма?", "q_en": "When was Leva diagnosed with asthma?", "gold": ["e009-1", "e009-2"]}
+{"qid": "e009-q2", "category": "paraphrase", "q_ru": "Что выписали сыну, чтобы легче дышалось, в 2020-м?", "q_en": "What did they put my boy on to help him breathe in 2020?", "gold": ["e009-1", "e009-2"]}
+{"qid": "e010-q1", "category": "exact", "q_ru": "Когда основали студию «Северный ветер»?", "q_en": "When was Severny Veter studio founded?", "gold": ["e010-1", "e010-2"]}
+{"qid": "e010-q2", "category": "paraphrase", "q_ru": "Как мы с Глебом поделили компанию?", "q_en": "How did Gleb and I split ownership of the company?", "gold": ["e010-1", "e010-2"]}
+{"qid": "e011-q1", "category": "morph", "q_ru": "Сколько денег было по первой фазе Dockside?", "q_en": "How much money was in Dockside's first phase?", "gold": ["e011-1", "e011-2"]}
+{"qid": "e011-q2", "category": "temporal", "q_ru": "Когда Harbor Freight Labs подписали с нами договор?", "q_en": "When did Harbor Freight Labs sign the agreement with us?", "gold": ["e011-1"]}
+{"qid": "e012-q1", "category": "morph", "q_ru": "Когда мы наняли Тимура Сафина?", "q_en": "When did we hire Timur Safin?", "gold": ["e012-1", "e012-2"]}
+{"qid": "e012-q2", "category": "temporal", "q_ru": "Какой был первый рабочий день у Тимура?", "q_en": "What was Timur's first working day?", "gold": ["e012-2"]}
+{"qid": "e013-q1", "category": "exact", "q_ru": "Сколько стоит бухгалтерия у Ольги Сергеевны в месяц?", "q_en": "How much is Olga Sergeevna's bookkeeping per month?", "gold": ["e013-1", "e013-2"]}
+{"qid": "e013-q2", "category": "paraphrase", "q_ru": "С какого числа Миронова работает на нас?", "q_en": "Since what date has Mironova been working for us?", "gold": ["e013-2"]}
+{"qid": "e014-q1", "category": "exact", "q_ru": "Когда Катя Мельник приняла оффер?", "q_en": "When did Kate Melnyk accept the offer?", "gold": ["e014-1"]}
+{"qid": "e014-q2", "category": "paraphrase", "q_ru": "В каком городе сидит наш визуальщик, взятый в начале 2022?", "q_en": "Which city does the visual person we took on in early 2022 live in?", "gold": ["e014-1", "e014-2"]}
+{"qid": "e015-q1", "category": "morph", "q_ru": "О чём я консультировалась с юристом Антоном Шевченко?", "q_en": "What did I consult the lawyer Anton Shevchenko about?", "gold": ["e015-1", "e015-2"]}
+{"qid": "e015-q2", "category": "exact", "q_ru": "Сколько стоила консультация у Антона Шевченко?", "q_en": "How much was the consultation with Anton Shevchenko?", "gold": ["e015-1"]}
+{"qid": "e016-q1", "category": "paraphrase", "q_ru": "В каком районе мы сначала остановились после приезда в Белград?", "q_en": "Which neighbourhood did we stay in right after arriving in Belgrade?", "gold": ["e016-1", "e016-2"]}
+{"qid": "e016-q2", "category": "temporal", "q_ru": "Когда мы перебрались в Белград?", "q_en": "When did we relocate to Belgrade?", "gold": ["e016-1", "e016-2"]}
+{"qid": "e017-q1", "category": "exact", "q_ru": "Какой залог по договору аренды на Његошева?", "q_en": "What's the deposit in the Njegoševa lease agreement?", "gold": ["e017-1", "e017-2"]}
+{"qid": "e017-q2", "category": "morph", "q_ru": "Когда мы подписали аренду квартиры на Његошева 41?", "q_en": "When did we sign the rent agreement for the Njegoševa 41 flat?", "gold": ["e017-1", "e017-2"]}
+{"qid": "e017-q3", "category": "temporal", "q_ru": "Сколько стоило жильё на Врачаре в месяц, когда мы только въехали?", "q_en": "What was the monthly cost of the Vračar place when we first moved in?", "gold": ["e017-1"]}
+{"qid": "e018-q1", "category": "exact", "q_ru": "В какой класс пошла Соня в «Сунце»?", "q_en": "Which grade did Sonya start at «Sunce»?", "gold": ["e018-1", "e018-2"]}
+{"qid": "e018-q2", "category": "paraphrase", "q_ru": "Когда дочка начала ходить на уроки в Белграде?", "q_en": "When did my daughter begin attending lessons in Belgrade?", "gold": ["e018-1", "e018-2"]}
+{"qid": "e019-q1", "category": "morph", "q_ru": "Через какое агентство сдавали квартиру в Казани?", "q_en": "Which agency did we use for letting the Kazan apartment?", "gold": ["e019-1", "e019-2"]}
+{"qid": "e019-q2", "category": "paraphrase", "q_ru": "Сколько жильцы на Чистопольской отдают нам ежемесячно?", "q_en": "How much do the tenants on Chistopolskaya pay us monthly?", "gold": ["e019-1", "e019-2"]}
+{"qid": "e019-q3", "category": "temporal", "q_ru": "С какого числа у нас живут квартиранты в Казани?", "q_en": "Since what date have we had tenants in our Kazan place?", "gold": ["e019-1"]}
+{"qid": "e020-q1", "category": "morph", "q_ru": "В каком отделении полиции я забирала карточку ВНЖ?", "q_en": "At which police station did I collect my residence card?", "gold": ["e020-1", "e020-2"]}
+{"qid": "e020-q2", "category": "temporal", "q_ru": "На какой срок дали первый ВНЖ и когда пора продлевать?", "q_en": "How long was our first residence permit for, and when is renewal due?", "gold": ["e020-1"]}
+{"qid": "e021-q1", "category": "exact", "q_ru": "Когда наняли девопса Павла Грекова?", "q_en": "When did we hire DevOps Pavel Grekov?", "gold": ["e021-1"]}
+{"qid": "e021-q2", "category": "morph", "q_ru": "Куда переносили инфраструктуру Dockside и сколько был простой?", "q_en": "Where did we migrate Dockside's infrastructure to, and how long was the downtime?", "gold": ["e021-2"]}
+{"qid": "e021-q3", "category": "paraphrase", "q_ru": "На какие сервера съехал портовый проект для Джеймса в начале 2023?", "q_en": "Which servers did James's port project move onto in early 2023?", "gold": ["e021-1", "e021-2"]}
+{"qid": "e022-q1", "category": "morph", "q_ru": "Сколько проинвестировал Марк Фельдман?", "q_en": "How much did Mark Feldman invest?", "gold": ["e022-1", "e022-2"]}
+{"qid": "e022-q2", "category": "paraphrase", "q_ru": "Какой процент компании получил берлинский ангел?", "q_en": "What percentage of the company did the Berlin angel get?", "gold": ["e022-1", "e022-2"]}
+{"qid": "e022-q3", "category": "temporal", "q_ru": "Как поменялись доли в студии после денег Марка?", "q_en": "How did the studio's ownership split change after Mark's money?", "gold": ["e022-2"]}
+{"qid": "none-a-1", "category": "none", "q_ru": "Какой номер телефона у Николы-механика?", "q_en": "What's Nikola the mechanic's phone number?", "gold": []}
+{"qid": "none-a-2", "category": "none", "q_ru": "Сколько стоили билеты на самолёт, когда мы переезжали в Белград?", "q_en": "How much were the plane tickets when we moved to Belgrade?", "gold": []}
+{"qid": "none-a-3", "category": "none", "q_ru": "Куда мы ездили в свадебное путешествие с Артёмом?", "q_en": "Where did Artem and I go on our honeymoon?", "gold": []}
+{"qid": "none-a-4", "category": "none", "q_ru": "Какая зарплата у Тимура сейчас?", "q_en": "What is Timur's current salary?", "gold": []}
+{"qid": "none-a-5", "category": "none", "q_ru": "Какой группы крови Лёва?", "q_en": "What is Leva's blood type?", "gold": []}
+{"qid": "none-a-6", "category": "none", "q_ru": "Как звали воспитательницу Лёвы в Казани?", "q_en": "What was the name of Leva's nursery teacher in Kazan?", "gold": []}

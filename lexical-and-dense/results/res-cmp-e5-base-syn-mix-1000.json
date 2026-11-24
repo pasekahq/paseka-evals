@@ -1,0 +1,211 @@
+{
+  "build": {
+    "dense_head": null,
+    "embed_ms": 92295.270612,
+    "embedded": 1000,
+    "facts": 1000,
+    "files": 1000,
+    "ingest_ms": 1136.177303,
+    "model_load_ms": 2108.111891,
+    "passage_chars": 1200,
+    "passage_ms": {
+      "max": 261.18931499999997,
+      "p50": 85.38,
+      "p95": 170.448733
+    },
+    "rejected": 0
+  },
+  "embedder": "bge-m3-int8-onnx-cls-512",
+  "hybrid": {
+    "latency_ms": {
+      "p50": 39.881786000000005,
+      "p95": 52.797464000000005
+    },
+    "mrr": 0.5762453294763393,
+    "n": 340,
+    "per_category": {
+      "en-exact-xlang": {
+        "mrr": 0.6564937431216502,
+        "n": 43,
+        "recall@3": 0.5213178294573643
+      },
+      "en-morph-same": {
+        "mrr": 0.375,
+        "n": 2,
+        "recall@3": 0.5
+      },
+      "en-morph-xlang": {
+        "mrr": 0.4926090198641495,
+        "n": 36,
+        "recall@3": 0.4166666666666667
+      },
+      "en-paraphrase-same": {
+        "mrr": 0.1747311827956989,
+        "n": 2,
+        "recall@3": 0.5
+      },
+      "en-paraphrase-xlang": {
+        "mrr": 0.22479860591687192,
+        "n": 50,
+        "recall@3": 0.19333333333333333
+      },
+      "en-temporal-same": {
+        "mrr": 0.6751700680272109,
+        "n": 7,
+        "recall@3": 0.7142857142857143
+      },
+      "en-temporal-xlang": {
+        "mrr": 0.414527574424157,
+        "n": 30,
+        "recall@3": 0.3277777777777778
+      },
+      "ru-exact-same": {
+        "mrr": 0.9482758620689655,
+        "n": 29,
+        "recall@3": 0.925287356321839
+      },
+      "ru-exact-xlang": {
+        "mrr": 0.8317460317460318,
+        "n": 14,
+        "recall@3": 0.6071428571428571
+      },
+      "ru-morph-same": {
+        "mrr": 0.8327586206896552,
+        "n": 29,
+        "recall@3": 0.7241379310344828
+      },
+      "ru-morph-xlang": {
+        "mrr": 0.5943562610229276,
+        "n": 9,
+        "recall@3": 0.5555555555555556
+      },
+      "ru-paraphrase-same": {
+        "mrr": 0.4849753713287549,
+        "n": 35,
+        "recall@3": 0.5238095238095238
+      },
+      "ru-paraphrase-xlang": {
+        "mrr": 0.4530489118724413,
+        "n": 17,
+        "recall@3": 0.22549019607843135
+      },
+      "ru-temporal-same": {
+        "mrr": 0.8237940630797773,
+        "n": 22,
+        "recall@3": 0.7727272727272727
+      },
+      "ru-temporal-xlang": {
+        "mrr": 0.6010504201680672,
+        "n": 15,
+        "recall@3": 0.46111111111111114
+      }
+    },
+    "pointers": {
+      "right": 226,
+      "silent": 0,
+      "unrelated": 36,
+      "unrelated_pointed": 36,
+      "wrong": 114
+    },
+    "recall@3": 0.503921568627451
+  },
+  "k": 3,
+  "lexical": {
+    "latency_ms": {
+      "p50": 2.26539,
+      "p95": 4.6432340000000005
+    },
+    "mrr": 0.4509602664621408,
+    "n": 340,
+    "per_category": {
+      "en-exact-xlang": {
+        "mrr": 0.4297328998310917,
+        "n": 43,
+        "recall@3": 0.33527131782945735
+      },
+      "en-morph-same": {
+        "mrr": 0.014605543710021322,
+        "n": 2,
+        "recall@3": 0.0
+      },
+      "en-morph-xlang": {
+        "mrr": 0.3106103893931355,
+        "n": 36,
+        "recall@3": 0.2916666666666667
+      },
+      "en-paraphrase-same": {
+        "mrr": 0.0,
+        "n": 2,
+        "recall@3": 0.0
+      },
+      "en-paraphrase-xlang": {
+        "mrr": 0.11203353908840218,
+        "n": 50,
+        "recall@3": 0.07666666666666666
+      },
+      "en-temporal-same": {
+        "mrr": 0.6844155844155845,
+        "n": 7,
+        "recall@3": 0.7142857142857143
+      },
+      "en-temporal-xlang": {
+        "mrr": 0.20629400378221058,
+        "n": 30,
+        "recall@3": 0.11944444444444445
+      },
+      "ru-exact-same": {
+        "mrr": 0.9482758620689655,
+        "n": 29,
+        "recall@3": 0.925287356321839
+      },
+      "ru-exact-xlang": {
+        "mrr": 0.7896559301491164,
+        "n": 14,
+        "recall@3": 0.6369047619047619
+      },
+      "ru-morph-same": {
+        "mrr": 0.7915432318205158,
+        "n": 29,
+        "recall@3": 0.7758620689655172
+      },
+      "ru-morph-xlang": {
+        "mrr": 0.5687631027253669,
+        "n": 9,
+        "recall@3": 0.5
+      },
+      "ru-paraphrase-same": {
+        "mrr": 0.3348302001804306,
+        "n": 35,
+        "recall@3": 0.33809523809523806
+      },
+      "ru-paraphrase-xlang": {
+        "mrr": 0.25820105820105826,
+        "n": 17,
+        "recall@3": 0.14705882352941177
+      },
+      "ru-temporal-same": {
+        "mrr": 0.7403342636895268,
+        "n": 22,
+        "recall@3": 0.6818181818181818
+      },
+      "ru-temporal-xlang": {
+        "mrr": 0.5353834115805947,
+        "n": 15,
+        "recall@3": 0.4055555555555556
+      }
+    },
+    "pointers": {
+      "right": 145,
+      "silent": 70,
+      "unrelated": 36,
+      "unrelated_pointed": 25,
+      "wrong": 125
+    },
+    "recall@3": 0.39852941176470597
+  },
+  "pointer_gate": {
+    "min_cosine": 0.30000001192092896,
+    "min_lexical": 8.0
+  },
+  "rows": 376
+}

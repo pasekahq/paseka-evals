@@ -1,0 +1,68 @@
+{"qid": "e023-q1", "category": "exact", "q_ru": "Когда запустили Dockside в порту Роттердама?", "q_en": "When did Dockside launch in the Port of Rotterdam?", "gold": ["e023-1", "e023-2"]}
+{"qid": "e023-q2", "category": "paraphrase", "q_ru": "На скольких площадках у Джеймса заработала система с первого дня?", "q_en": "At how many sites did James's system go live on day one?", "gold": ["e023-1", "e023-2", "e023-3"]}
+{"qid": "e023-q3", "category": "temporal", "q_ru": "Когда был созвон с Джеймсом после запуска Dockside?", "q_en": "When was the post-launch call with James about Dockside?", "gold": ["e023-3"]}
+{"qid": "e024-q1", "category": "paraphrase", "q_ru": "Сколько мы отдали за машину?", "q_en": "How much did we pay for the car?", "gold": ["e024-1", "e024-2"]}
+{"qid": "e024-q2", "category": "morph", "q_ru": "Кто осматривал Октавию перед покупкой?", "q_en": "Who inspected the Octavia before we bought it?", "gold": ["e024-1", "e024-2"]}
+{"qid": "e024-q3", "category": "exact", "q_ru": "Какой пробег был у Škoda Octavia по договору купли-продажи?", "q_en": "What was the mileage of the Škoda Octavia in the sale contract?", "gold": ["e024-2"]}
+{"qid": "e025-q1", "category": "exact", "q_ru": "Сколько стоит урок скрипки у Весны?", "q_en": "How much does a violin lesson with Vesna cost?", "gold": ["e025-1", "e025-2"]}
+{"qid": "e025-q2", "category": "temporal", "q_ru": "Когда Соня начала заниматься скрипкой?", "q_en": "When did Sonya start violin?", "gold": ["e025-1", "e025-2"]}
+{"qid": "e025-q3", "category": "paraphrase", "q_ru": "В какие дни дочка ходит к учительнице по музыке?", "q_en": "Which days does my daughter go to her music teacher?", "gold": ["e025-1", "e025-2"]}
+{"qid": "e026-q1", "category": "morph", "q_ru": "Когда мы решили запускать Ветрогон?", "q_en": "When did we make the decision to launch Vetrogon?", "gold": ["e026-1"]}
+{"qid": "e026-q2", "category": "paraphrase", "q_ru": "Сколько денег Марка разрешили потратить на первую версию нашего продукта для кофеен?", "q_en": "How much of Mark's money were we allowed to spend on the first version of our coffee-shop product?", "gold": ["e026-1"]}
+{"qid": "e026-q3", "category": "exact", "q_ru": "Почему продукт назвали «Ветрогон»?", "q_en": "Why was the product named Vetrogon?", "gold": ["e026-2"]}
+{"qid": "e027-q1", "category": "exact", "q_ru": "Какую кофемашину отправили Лене на свадьбу?", "q_en": "What coffee machine did we send Lena for the wedding?", "gold": ["e027-1", "e027-2"]}
+{"qid": "e027-q2", "category": "paraphrase", "q_ru": "Во сколько обошёлся подарок сестре к торжеству?", "q_en": "How much did the present for my sister's celebration cost?", "gold": ["e027-2"]}
+{"qid": "e027-q3", "category": "temporal", "q_ru": "Когда была свадьба сестры Лены?", "q_en": "When was my sister Lena's wedding?", "gold": ["e027-1"]}
+{"qid": "e028-q1", "category": "morph", "q_ru": "Когда нанимали Ивана Лосева?", "q_en": "When were we hiring Ivan Losev?", "gold": ["e028-1", "e028-2"]}
+{"qid": "e028-q2", "category": "exact", "q_ru": "Какая зарплата была в оффере Ивану Лосеву?", "q_en": "What salary was in the offer to Ivan Losev?", "gold": ["e028-2"]}
+{"qid": "e029-q1", "category": "exact", "q_ru": "Как назывался мой доклад на DevBalkan?", "q_en": "What was the title of my DevBalkan talk?", "gold": ["e029-1", "e029-2"]}
+{"qid": "e029-q2", "category": "paraphrase", "q_ru": "О чём я рассказывала со сцены в Нови-Саде?", "q_en": "What did I speak about on stage in Novi Sad?", "gold": ["e029-1", "e029-2"]}
+{"qid": "e029-q3", "category": "temporal", "q_ru": "Когда я выступала на DevBalkan?", "q_en": "When did I speak at DevBalkan?", "gold": ["e029-2", "e029-1"]}
+{"qid": "e030-q1", "category": "morph", "q_ru": "Сколько пошлины платили на каждого, когда продлевали ВНЖ?", "q_en": "How much in fees did we pay per person when we were extending our residence permits?", "gold": ["e030-1", "e030-2"]}
+{"qid": "e030-q2", "category": "temporal", "q_ru": "На сколько лет продлили ВНЖ в декабре 2023?", "q_en": "For how many years was our residence permit extended in December 2023?", "gold": ["e030-1"]}
+{"qid": "e030-q3", "category": "paraphrase", "q_ru": "Сколько динаров государство взяло со всей семьи, чтобы мы могли дальше жить в Сербии?", "q_en": "How many dinars did the state charge our whole family so we could keep living in Serbia?", "gold": ["e030-1", "e030-2"]}
+{"qid": "e031-q1", "category": "temporal", "q_ru": "Когда был первый звонок с Прией из Lumen Health?", "q_en": "When was the first call with Priya from Lumen Health?", "gold": ["e031-2", "e031-1"]}
+{"qid": "e031-q2", "category": "paraphrase", "q_ru": "Что Lumen Health хотели от нас изначально, какие требования?", "q_en": "What did Lumen Health originally want from us, what were the requirements?", "gold": ["e031-1", "e031-3"]}
+{"qid": "e032-q1", "category": "morph", "q_ru": "Где оперировали маму?", "q_en": "Where was mum operated on?", "gold": ["e032-1", "e032-2"]}
+{"qid": "e032-q2", "category": "temporal", "q_ru": "На сколько дней я летала в Казань к маме в 2024?", "q_en": "How many days did I fly to Kazan for mum in 2024?", "gold": ["e032-1"]}
+{"qid": "e032-q3", "category": "paraphrase", "q_ru": "Сколько стоила дорога туда-обратно, когда маме меняли сустав?", "q_en": "How much did the round trip cost when mum had her joint replaced?", "gold": ["e032-2"]}
+{"qid": "e033-q1", "category": "exact", "q_ru": "На какую сумму контракт CareNote?", "q_en": "What is the amount of the CareNote contract?", "gold": ["e033-1", "e033-2", "e033-3"]}
+{"qid": "e033-q2", "category": "paraphrase", "q_ru": "На какой срок рассчитана сделка с Lumen Health?", "q_en": "How long is the Lumen Health deal supposed to run?", "gold": ["e033-1", "e033-2", "e033-3"]}
+{"qid": "e033-q3", "category": "morph", "q_ru": "Когда подписывали договор с Lumen Health?", "q_en": "When were we signing the agreement with Lumen Health?", "gold": ["e033-1", "e033-2", "e033-3"]}
+{"qid": "e034-q1", "category": "paraphrase", "q_ru": "Куда перебрался наш бывший тестировщик?", "q_en": "Where did our former tester move to?", "gold": ["e034-1", "e034-2"]}
+{"qid": "e034-q2", "category": "morph", "q_ru": "Кому Иван передавал свои тест-планы перед уходом?", "q_en": "Who was Ivan handing his test plans over to before leaving?", "gold": ["e034-1", "e034-2"]}
+{"qid": "e034-q3", "category": "temporal", "q_ru": "Когда у Ивана Лосева был последний день в студии?", "q_en": "When was Ivan Losev's last day at the studio?", "gold": ["e034-1"]}
+{"qid": "e035-q1", "category": "exact", "q_ru": "Сколько длится гарантийная поддержка Dockside?", "q_en": "How long does the Dockside warranty support last?", "gold": ["e035-1", "e035-2", "e035-3"]}
+{"qid": "e035-q2", "category": "temporal", "q_ru": "До какого числа у нас была гарантия по Dockside?", "q_en": "Until what date did we have the Dockside warranty?", "gold": ["e035-2"]}
+{"qid": "e035-q3", "category": "morph", "q_ru": "Когда закрывали проект Dockside?", "q_en": "When were we closing the Dockside project?", "gold": ["e035-1", "e035-2", "e035-3"]}
+{"qid": "e036-q1", "category": "exact", "q_ru": "Кто был первым гостем подкаста «Тихий час»?", "q_en": "Who was the first guest of the Quiet Hour podcast?", "gold": ["e036-1", "e036-2"]}
+{"qid": "e036-q2", "category": "temporal", "q_ru": "Когда Артём запустил подкаст?", "q_en": "When did Artem launch the podcast?", "gold": ["e036-2", "e036-1"]}
+{"qid": "e036-q3", "category": "paraphrase", "q_ru": "Как часто выходят эпизоды у мужа на шоу?", "q_en": "How often do episodes of my husband's show come out?", "gold": ["e036-2"]}
+{"qid": "e037-q1", "category": "morph", "q_ru": "Сколько дети гостили на даче в Займище?", "q_en": "How long did the kids stay at the Zaimishche dacha?", "gold": ["e037-1", "e037-2"]}
+{"qid": "e037-q2", "category": "paraphrase", "q_ru": "Что я отправила маме из лекарств для младшего, когда он уезжал к ней на лето?", "q_en": "What medicines did I send to mum for my youngest when he went to her for the summer?", "gold": ["e037-2"]}
+{"qid": "e038-q1", "category": "exact", "q_ru": "Сколько критичных уязвимостей нашёл аудит CareNote?", "q_en": "How many critical vulnerabilities did the CareNote audit find?", "gold": ["e038-1", "e038-2", "e038-3"]}
+{"qid": "e038-q2", "category": "temporal", "q_ru": "До какого числа нужно было исправить уязвимости в CareNote?", "q_en": "By what date did the CareNote vulnerabilities have to be fixed?", "gold": ["e038-1"]}
+{"qid": "e038-q3", "category": "paraphrase", "q_ru": "Какие серьёзные дыры нашли проверяющие в приложении для медсестёр?", "q_en": "What serious holes did the reviewers find in the nurses' app?", "gold": ["e038-2"]}
+{"qid": "e039-q1", "category": "exact", "q_ru": "Сколько стоит садик Bubamara в месяц?", "q_en": "How much is Bubamara kindergarten per month?", "gold": ["e039-1", "e039-2"]}
+{"qid": "e039-q2", "category": "morph", "q_ru": "Когда Лёва начал посещать садик?", "q_en": "When did Leva begin attending kindergarten?", "gold": ["e039-1", "e039-2"]}
+{"qid": "e039-q3", "category": "paraphrase", "q_ru": "До какого дня надо вносить плату за дошкольное учреждение сына?", "q_en": "By which day do we have to pay for my son's preschool?", "gold": ["e039-1", "e039-2"]}
+{"qid": "e040-q1", "category": "exact", "q_ru": "Какую роль Sara Lindqvist предлагала мне в Tunewell?", "q_en": "What role did Sara Lindqvist offer me at Tunewell?", "gold": ["e040-1", "e040-3"]}
+{"qid": "e040-q2", "category": "paraphrase", "q_ru": "Почему я не согласилась уйти к шведам?", "q_en": "Why didn't I agree to go to the Swedes?", "gold": ["e040-2", "e040-3"]}
+{"qid": "e040-q3", "category": "temporal", "q_ru": "Когда мне предлагали работу в Tunewell?", "q_en": "When was I offered a job at Tunewell?", "gold": ["e040-1", "e040-2", "e040-3"]}
+{"qid": "e041-q1", "category": "temporal", "q_ru": "В каком банке сейчас счёт студии?", "q_en": "Which bank is the studio account with now?", "gold": ["e041-1", "e041-2"]}
+{"qid": "e041-q2", "category": "morph", "q_ru": "Когда закрывали счёт студии в Тинькофф?", "q_en": "When were we closing the studio's Tinkoff account?", "gold": ["e041-1", "e041-2"]}
+{"qid": "e041-q3", "category": "paraphrase", "q_ru": "Сколько денег перекинули со старого российского счёта фирмы на сербский?", "q_en": "How much money was moved from the company's old Russian account to the Serbian one?", "gold": ["e041-1"]}
+{"qid": "e042-q1", "category": "paraphrase", "q_ru": "Чей электроинструмент Makita лежит у нас?", "q_en": "Whose Makita power tool is sitting at our place?", "gold": ["e042-1", "e042-2"]}
+{"qid": "e042-q2", "category": "morph", "q_ru": "Когда я одалживала у Ромы дрель?", "q_en": "When was I borrowing the drill from Roma?", "gold": ["e042-1"]}
+{"qid": "e043-q1", "category": "temporal", "q_ru": "Сколько платящих кафе было у Ветрогона в январе 2025?", "q_en": "How many paying cafes did Vetrogon have in January 2025?", "gold": ["e043-1", "e043-2"]}
+{"qid": "e043-q2", "category": "exact", "q_ru": "Какой тариф у Ветрогона в месяц за кафе?", "q_en": "What is Vetrogon's monthly plan per cafe?", "gold": ["e043-1", "e043-2"]}
+{"qid": "e043-q3", "category": "morph", "q_ru": "В каких странах были наши платящие заведения, когда их стало сто?", "q_en": "In which countries were our paying venues when there came to be a hundred?", "gold": ["e043-2"]}
+{"qid": "e044-q1", "category": "exact", "q_ru": "На какой ингалятор доктор Илич поменял Лёве?", "q_en": "Which inhaler did Dr Ilic switch Leva to?", "gold": ["e044-1", "e044-2", "e044-3"]}
+{"qid": "e044-q2", "category": "paraphrase", "q_ru": "Как часто сыну дышать новым лекарством от астмы?", "q_en": "How often does my son take his new asthma medicine?", "gold": ["e044-1", "e044-2", "e044-3"]}
+{"qid": "e044-q3", "category": "temporal", "q_ru": "Что поменялось в лечении Лёвы после визита к Иличу в феврале 2025?", "q_en": "What changed in Leva's treatment after the visit to Ilic in February 2025?", "gold": ["e044-1", "e044-2"]}
+{"qid": "none-b-1", "category": "none", "q_ru": "Какой номерной знак у нашей Октавии?", "q_en": "What is the licence plate of our Octavia?", "gold": []}
+{"qid": "none-b-2", "category": "none", "q_ru": "Сколько Иван Лосев получает в Wargaming?", "q_en": "How much does Ivan Losev earn at Wargaming?", "gold": []}
+{"qid": "none-b-3", "category": "none", "q_ru": "В каком отеле я ночевала в Нови-Саде на DevBalkan?", "q_en": "Which hotel did I stay at in Novi Sad for DevBalkan?", "gold": []}
+{"qid": "none-b-4", "category": "none", "q_ru": "Что Лена подарила нам в ответ после свадьбы?", "q_en": "What did Lena give us in return after the wedding?", "gold": []}
+{"qid": "none-b-5", "category": "none", "q_ru": "Какая была фамилия хирурга, оперировавшего маму?", "q_en": "What was the surname of the surgeon who operated on mum?", "gold": []}
+{"qid": "none-b-6", "category": "none", "q_ru": "Сколько слушателей у первого выпуска «Тихого часа»?", "q_en": "How many listeners did the first episode of Quiet Hour get?", "gold": []}

@@ -1,0 +1,55 @@
+{
+  "build": {
+    "dense_head": null,
+    "embed_ms": 0.00036899999999999997,
+    "embedded": 0,
+    "facts": 102714,
+    "files": 100000,
+    "ingest_ms": 219920.564707,
+    "model_load_ms": 0.000977,
+    "passage_chars": 1200,
+    "passage_ms": null,
+    "rejected": 0
+  },
+  "embedder": null,
+  "hybrid": null,
+  "k": 3,
+  "lexical": {
+    "latency_ms": {
+      "p50": 283.106469,
+      "p95": 760.104467
+    },
+    "mrr": 0.8770211483553608,
+    "n": 300,
+    "per_category": {
+      "overlap-high": {
+        "mrr": 0.9108810719300007,
+        "n": 177,
+        "recall@3": 0.7204851175190157
+      },
+      "overlap-low": {
+        "mrr": 0.6434543717152412,
+        "n": 13,
+        "recall@3": 0.5512820512820513
+      },
+      "overlap-mid": {
+        "mrr": 0.8501407994790906,
+        "n": 110,
+        "recall@3": 0.7795454545454547
+      }
+    },
+    "pointers": {
+      "right": 272,
+      "silent": 0,
+      "unrelated": 0,
+      "unrelated_pointed": 0,
+      "wrong": 28
+    },
+    "recall@3": 0.7348084415584413
+  },
+  "pointer_gate": {
+    "min_cosine": 0.30000001192092896,
+    "min_lexical": 8.0
+  },
+  "rows": 300
+}

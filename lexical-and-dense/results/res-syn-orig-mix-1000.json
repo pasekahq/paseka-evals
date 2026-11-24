@@ -1,0 +1,115 @@
+{
+  "build": {
+    "dense_head": null,
+    "embed_ms": 0.000255,
+    "embedded": 0,
+    "facts": 1000,
+    "files": 1000,
+    "ingest_ms": 703.341691,
+    "model_load_ms": 0.000081,
+    "passage_chars": 1200,
+    "passage_ms": null,
+    "rejected": 0
+  },
+  "embedder": null,
+  "hybrid": null,
+  "k": 3,
+  "lexical": {
+    "latency_ms": {
+      "p50": 2.993482,
+      "p95": 7.573606
+    },
+    "mrr": 0.39181967382691674,
+    "n": 340,
+    "per_category": {
+      "en-exact-xlang": {
+        "mrr": 0.22156651004606964,
+        "n": 43,
+        "recall@3": 0.11821705426356588
+      },
+      "en-morph-same": {
+        "mrr": 0.0,
+        "n": 2,
+        "recall@3": 0.0
+      },
+      "en-morph-xlang": {
+        "mrr": 0.08380000158518602,
+        "n": 36,
+        "recall@3": 0.032407407407407406
+      },
+      "en-paraphrase-same": {
+        "mrr": 0.00909090909090909,
+        "n": 2,
+        "recall@3": 0.0
+      },
+      "en-paraphrase-xlang": {
+        "mrr": 0.06177640520399141,
+        "n": 50,
+        "recall@3": 0.03333333333333333
+      },
+      "en-temporal-same": {
+        "mrr": 0.7380952380952381,
+        "n": 7,
+        "recall@3": 0.7142857142857143
+      },
+      "en-temporal-xlang": {
+        "mrr": 0.1551010101010101,
+        "n": 30,
+        "recall@3": 0.09166666666666666
+      },
+      "ru-exact-same": {
+        "mrr": 0.9482758620689655,
+        "n": 29,
+        "recall@3": 0.9080459770114943
+      },
+      "ru-exact-xlang": {
+        "mrr": 0.7896559301491164,
+        "n": 14,
+        "recall@3": 0.6369047619047619
+      },
+      "ru-morph-same": {
+        "mrr": 0.7972903582572974,
+        "n": 29,
+        "recall@3": 0.7758620689655172
+      },
+      "ru-morph-xlang": {
+        "mrr": 0.5687631027253669,
+        "n": 9,
+        "recall@3": 0.5
+      },
+      "ru-paraphrase-same": {
+        "mrr": 0.3614069951212808,
+        "n": 35,
+        "recall@3": 0.3095238095238095
+      },
+      "ru-paraphrase-xlang": {
+        "mrr": 0.2495798319327731,
+        "n": 17,
+        "recall@3": 0.14705882352941177
+      },
+      "ru-temporal-same": {
+        "mrr": 0.7589169204001739,
+        "n": 22,
+        "recall@3": 0.7272727272727273
+      },
+      "ru-temporal-xlang": {
+        "mrr": 0.4909389671361502,
+        "n": 15,
+        "recall@3": 0.4055555555555556
+      }
+    },
+    "pointers": {
+      "right": 139,
+      "silent": 9,
+      "unrelated": 36,
+      "unrelated_pointed": 35,
+      "wrong": 192
+    },
+    "recall@3": 0.3333333333333333
+  },
+  "pointer_gate": {
+    "min_cosine": 0.30000001192092896,
+    "min_lexical": 8.0
+  },
+  "rows": 376
+}

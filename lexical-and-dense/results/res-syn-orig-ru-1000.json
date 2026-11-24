@@ -1,0 +1,60 @@
+{
+  "build": {
+    "dense_head": null,
+    "embed_ms": 0.000214,
+    "embedded": 0,
+    "facts": 1000,
+    "files": 1000,
+    "ingest_ms": 1118.192332,
+    "model_load_ms": 0.00028000000000000003,
+    "passage_chars": 1200,
+    "passage_ms": null,
+    "rejected": 0
+  },
+  "embedder": null,
+  "hybrid": null,
+  "k": 3,
+  "lexical": {
+    "latency_ms": {
+      "p50": 2.410144,
+      "p95": 6.270991
+    },
+    "mrr": 0.6459626880732817,
+    "n": 170,
+    "per_category": {
+      "exact": {
+        "mrr": 0.9476744186046512,
+        "n": 43,
+        "recall@3": 0.8565891472868216
+      },
+      "morph": {
+        "mrr": 0.7145922690105432,
+        "n": 38,
+        "recall@3": 0.6491228070175439
+      },
+      "paraphrase": {
+        "mrr": 0.31272640773461824,
+        "n": 52,
+        "recall@3": 0.24679487179487178
+      },
+      "temporal": {
+        "mrr": 0.6931723661582996,
+        "n": 37,
+        "recall@3": 0.6644144144144144
+      }
+    },
+    "pointers": {
+      "right": 118,
+      "silent": 4,
+      "unrelated": 18,
+      "unrelated_pointed": 17,
+      "wrong": 48
+    },
+    "recall@3": 0.5818627450980394
+  },
+  "pointer_gate": {
+    "min_cosine": 0.30000001192092896,
+    "min_lexical": 8.0
+  },
+  "rows": 188
+}
