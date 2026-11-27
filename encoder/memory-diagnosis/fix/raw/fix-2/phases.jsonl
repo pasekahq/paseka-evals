@@ -1,0 +1,13 @@
+{"t": 1795790611.661776, "end_of": "start", "next": "fill", "facts_vectors": [0, 0]}
+{"t": 1795790820.582362, "end_of": "fill", "next": "settle", "facts_vectors": [2991, 2991]}
+{"t": 1795790880.6633906, "end_of": "settle", "next": "restart1", "facts_vectors": [2991, 2991]}
+{"t": 1795790945.8488488, "end_of": "restart1", "next": "restart2", "facts_vectors": [2991, 2991]}
+{"t": 1795791011.0773258, "end_of": "restart2", "next": "restart3", "facts_vectors": [2991, 2991]}
+{"t": 1795791076.26375, "end_of": "restart3", "next": "qA", "facts_vectors": [2991, 2991]}
+{"t": 1795791151.744541, "end_of": "qA", "next": "gap", "queries": 300, "errors": 0, "p50": 41.406825999729335, "p95": 74.12670999929105, "facts_vectors": [2991, 2991]}
+{"t": 1795791181.8391411, "end_of": "gap", "next": "p50r1", "facts_vectors": [2991, 2991]}
+{"t": 1795791422.0093722, "end_of": "p50r1", "next": "gap", "proposes": 200, "nights": 4, "facts_vectors": [3191, 3191]}
+{"t": 1795791452.0920985, "end_of": "gap", "next": "p50r2", "facts_vectors": [3191, 3191]}
+{"t": 1795791692.2758193, "end_of": "p50r2", "next": "gap", "proposes": 200, "nights": 4, "facts_vectors": [3385, 3385]}
+{"t": 1795791722.3585956, "end_of": "gap", "next": "qB", "facts_vectors": [3385, 3385]}
+{"t": 1795791797.632053, "end_of": "qB", "next": "end", "queries": 300, "errors": 0, "p50": 41.33925599944632, "p95": 67.80351900033565, "facts_vectors": [3385, 3385]}

@@ -1,0 +1,7 @@
+haiku rc=0 wall=382
+sonnet rc=0 wall=257
+sonnet failed_calls=4, stopping chain
+DONE
+sonnet rc=0 wall=227
+opus rc=0 wall=277
+DONE2

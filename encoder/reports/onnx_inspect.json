@@ -1,0 +1,161 @@
+{
+ "ops": {
+  "Constant": 285,
+  "Unsqueeze": 99,
+  "Shape": 97,
+  "Gather": 100,
+  "DequantizeLinear": 3,
+  "Cast": 73,
+  "Add": 172,
+  "Sub": 26,
+  "Slice": 1,
+  "Mul": 194,
+  "ReduceMean": 50,
+  "Pow": 25,
+  "Sqrt": 25,
+  "Div": 49,
+  "DynamicQuantizeLinear": 48,
+  "MatMulInteger": 72,
+  "Concat": 48,
+  "Reshape": 48,
+  "Transpose": 48,
+  "MatMul": 24,
+  "Softmax": 12,
+  "Erf": 12
+ },
+ "n_nodes": 1511,
+ "bytes_by_dtype": {
+  "FLOAT": 408588,
+  "UINT8": 96211587,
+  "INT8": 21275136
+ },
+ "count_by_dtype": {
+  "FLOAT": 197,
+  "UINT8": 6,
+  "INT8": 144
+ },
+ "biggest": [
+  [
+   96014208,
+   "embeddings.word_embeddings.weight_quantized",
+   "UINT8",
+   [
+    250037,
+    384
+   ]
+  ],
+  [
+   589824,
+   "onnx::MatMul_1680_quantized",
+   "INT8",
+   [
+    1536,
+    384
+   ]
+  ],
+  [
+   589824,
+   "onnx::MatMul_1679_quantized",
+   "INT8",
+   [
+    384,
+    1536
+   ]
+  ],
+  [
+   589824,
+   "onnx::MatMul_1667_quantized",
+   "INT8",
+   [
+    1536,
+    384
+   ]
+  ],
+  [
+   589824,
+   "onnx::MatMul_1666_quantized",
+   "INT8",
+   [
+    384,
+    1536
+   ]
+  ],
+  [
+   589824,
+   "onnx::MatMul_1654_quantized",
+   "INT8",
+   [
+    1536,
+    384
+   ]
+  ]
+ ],
+ "gathers": [
+  [
+   "/embeddings/word_embeddings/Gather",
+   [
+    [
+     "embeddings.word_embeddings.weight_quantized",
+     "UINT8",
+     [
+      250037,
+      384
+     ]
+    ]
+   ]
+  ],
+  [
+   "/embeddings/token_type_embeddings/Gather",
+   [
+    [
+     "embeddings.token_type_embeddings.weight_quantized",
+     "UINT8",
+     [
+      2,
+      384
+     ]
+    ]
+   ]
+  ],
+  [
+   "/embeddings/Gather",
+   []
+  ],
+  [
+   "/embeddings/position_embeddings/Gather",
+   [
+    [
+     "embeddings.position_embeddings.weight_quantized",
+     "UINT8",
+     [
+      512,
+      384
+     ]
+    ]
+   ]
+  ],
+  [
+   "/encoder/layer.0/attention/self/Gather_4",
+   []
+  ]
+ ],
+ "n_matmulinteger": 72,
+ "weight_dtypes": {
+  "INT8": 72
+ },
+ "weight_zp": {
+  "('INT8', (384,))": 60,
+  "('INT8', (1536,))": 12
+ },
+ "scale_shapes": {
+  "(384,)": 60,
+  "(1536,)": 12
+ },
+ "opset": [
+  [
+   "",
+   11
+  ]
+ ],
+ "n_dql": 48
+}

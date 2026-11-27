@@ -1,0 +1,18 @@
+   Compiling ulei-infer v0.0.1 (<ulei checkout>/crates/infer)
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.76s
+     Running unittests src/lib.rs (../target-e5/debug/build/ulei-infer/11adf05e7da5ebe0/out/ulei_infer-11adf05e7da5ebe0)
+
+running 1 test
+kernel neon not available on this CPU: not checked
+test kernels::fuzz::fuzz_long has been running for over 60 seconds
+block sums: 1483087 kernel cases checked
+kernel neon not available on this CPU: not checked
+kernel neon not available on this CPU: not checked
+test kernels::fuzz::fuzz_long ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 33 filtered out; finished in 620.39s
+
+
+real	10m21.203s
+user	10m14.601s
+sys	0m0.957s

@@ -1,0 +1,36 @@
+   Compiling serde_core v1.0.229
+   Compiling zmij v1.0.23
+   Compiling serde_json v1.0.154
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.3
+   Compiling ulei-encoder v0.0.1 (<ulei checkout>/crates/encoder)
+    Finished `test` profile [optimized + debuginfo] target(s) in 21.14s
+     Running tests/golden.rs (<work dir>/target-opt3/debug/build/ulei-encoder/ea8653f28dddc877/out/golden-ea8653f28dddc877)
+
+running 1 test
+case                  T      emb      L00      L01      L02      L03      L04      L05      L06      L07      L08      L09      L10      L11      1-cos     worst        ms
+ru-word-q             8   7.2e-7   7.1e-7   1.2e-6   9.5e-7   1.0e-6   1.4e-6   1.9e-6   1.4e-6   1.4e-6   1.3e-6   1.2e-6   1.3e-6   5.9e-7   7.97e-14   1.91e-6      72.4
+en-word-q             8   7.2e-7   6.0e-7   1.1e-6   1.3e-6   1.2e-6   1.4e-6   1.7e-6   1.5e-6   1.3e-6   1.4e-6   1.2e-6   1.5e-6   7.3e-7   7.75e-14   1.67e-6      84.1
+ru-short-q           15   2.4e-7   1.1e-6   1.7e-6   1.9e-6   1.4e-6   1.6e-6   1.8e-6   1.7e-6   1.7e-6   1.5e-6   1.5e-6   1.2e-6   9.3e-7   7.73e-14   1.91e-6     127.6
+en-short-q           12   7.2e-7   7.9e-7   9.2e-7   1.1e-6   1.3e-6   1.1e-6   1.3e-6   1.5e-6   1.6e-6   1.9e-6   1.3e-6   1.0e-6   7.3e-7   9.46e-14   1.91e-6     100.3
+ru-short-q2          22   4.8e-7   9.6e-7   1.2e-6   1.7e-6   1.6e-6   2.0e-6   2.2e-6   2.1e-6   2.4e-6   2.1e-6   2.1e-6   1.8e-6   8.6e-7   1.61e-13   2.38e-6     165.0
+en-short-q2          19   3.6e-7   8.9e-7   1.2e-6   1.5e-6   1.4e-6   1.5e-6   1.8e-6   2.2e-6   1.9e-6   1.7e-6   1.4e-6   1.4e-6   1.1e-6   1.39e-13   2.22e-6     139.5
+ru-chat-p           135   4.8e-7   1.1e-6   1.4e-6   1.8e-6   2.1e-6   2.3e-6   2.7e-6   2.7e-6   2.4e-6   3.5e-6   3.0e-6   2.9e-6   1.3e-6   1.23e-13   3.55e-6     847.3
+en-mail-p           132   4.8e-7   1.0e-6   1.5e-6   1.7e-6   1.9e-6   2.5e-6   2.4e-6   2.7e-6   2.8e-6   3.0e-6   2.9e-6   2.3e-6   1.3e-6   1.53e-13   2.98e-6     816.1
+ru-note-p            81   4.8e-7   1.1e-6   1.5e-6   1.7e-6   2.0e-6   2.3e-6   2.2e-6   2.4e-6   2.5e-6   2.6e-6   2.0e-6   2.1e-6   1.2e-6   1.19e-13   2.56e-6     491.7
+en-cal-p            105   2.4e-7   1.1e-6   1.3e-6   1.7e-6   1.8e-6   2.4e-6   2.2e-6   2.3e-6   2.2e-6   2.2e-6   2.2e-6   2.1e-6   1.1e-6   1.11e-13   2.43e-6     653.9
+ru-doc-p            122   4.8e-7   1.2e-6   1.5e-6   1.6e-6   1.8e-6   2.4e-6   2.3e-6   2.6e-6   2.6e-6   2.9e-6   2.4e-6   2.5e-6   1.3e-6   1.34e-13   2.86e-6     773.5
+ru-long-trunc-p     512   4.8e-7   1.8e-6   2.1e-6   3.1e-6   3.6e-6   4.1e-6   4.0e-6   5.3e-6   4.6e-6   5.0e-6   8.5e-6   3.4e-6   1.6e-6   1.75e-13   8.46e-6    4062.6
+en-long-trunc-p     512   6.0e-7   1.2e-6   1.9e-6   1.9e-6   2.4e-6   3.5e-6   3.3e-6   4.2e-6   4.6e-6   3.8e-6   6.2e-6   3.3e-6   1.5e-6   1.31e-13   6.20e-6    4155.0
+mixed-digits-q       46   7.2e-7   8.9e-7   1.4e-6   1.7e-6   1.8e-6   2.7e-6   2.0e-6   2.0e-6   2.1e-6   2.1e-6   1.9e-6   2.0e-6   1.1e-6   1.22e-13   2.74e-6     407.2
+emoji-rare-p         39   7.2e-7   1.1e-6   1.2e-6   1.3e-6   1.8e-6   2.0e-6   1.8e-6   2.2e-6   1.9e-6   2.3e-6   2.3e-6   2.3e-6   8.6e-7   9.37e-14   2.32e-6     280.1
+empty-p               4   4.8e-7   4.8e-7   1.3e-6   1.1e-6   8.3e-7   8.9e-7   1.0e-6   1.0e-6   1.2e-6   8.2e-7   9.5e-7   1.3e-6   7.0e-7   8.97e-14   1.31e-6      47.0
+worst layer max abs diff 8.46386e-6, worst pooled cosine 1.000000000
+test forward_matches_pytorch_fp32 ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.50s
+
+
+real	0m35.683s
+user	0m42.066s
+sys	0m3.813s

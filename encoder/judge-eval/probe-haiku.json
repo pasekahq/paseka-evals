@@ -1,0 +1,133 @@
+{
+ "judge": "claude-haiku-5-5 judge-v1",
+ "usage": {
+  "calls": 1,
+  "failed_calls": 0,
+  "tokens_in": 2922,
+  "tokens_out": 1235,
+  "cost_usd": 0.001202,
+  "model": "claude-haiku-5-5"
+ },
+ "scores": {
+  "cases": 6,
+  "judged": 6,
+  "contradiction_precision": 1.0,
+  "contradictions_said": 1,
+  "silent_damage_rate": 0.0,
+  "silent_damage_pairs": [
+   0,
+   25
+  ],
+  "none_false_alarm_rate": 0.0,
+  "recall_in_hints": {
+   "duplicate": 1.0,
+   "supersedes": 1.0,
+   "contradiction": 0.5
+  },
+  "recall_counts": {
+   "duplicate": [
+    2,
+    2
+   ],
+   "supersedes": [
+    1,
+    1
+   ],
+   "contradiction": [
+    1,
+    2
+   ]
+  },
+  "supersedes_called_contradiction": 0,
+  "contradiction_called_supersedes": 0,
+  "confusion_gold_pairs": {
+   "contradiction->compatible": 1,
+   "contradiction->contradiction": 1,
+   "duplicate->duplicate": 2,
+   "supersedes->supersedes": 1
+  }
+ },
+ "hint_recall_e5_small": 0.886,
+ "cases": [
+  {
+   "id": "c000",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e00.f1",
+    "in_hints": true
+   },
+   "said": {
+    "e00.f1": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null
+  },
+  {
+   "id": "c001",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e00.f8",
+    "in_hints": true
+   },
+   "said": {
+    "e00.f8": {
+     "relation": "contradiction",
+     "note": "blood type O negative vs A positive, no change stated"
+    }
+   },
+   "failed": null
+  },
+  {
+   "id": "c002",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e00.f17",
+    "in_hints": true
+   },
+   "said": {
+    "e00.f17": {
+     "relation": "supersedes",
+     "note": "email now replaces Signal as the best way to reach her"
+    }
+   },
+   "failed": null
+  },
+  {
+   "id": "c003",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e00.f26",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null
+  },
+  {
+   "id": "c004",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e00.f4",
+    "in_hints": true
+   },
+   "said": {
+    "e00.f4": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null
+  },
+  {
+   "id": "c005",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null
+  }
+ ]
+}

@@ -1,0 +1,137 @@
+{
+ "judge": "claude-opus-5-5 judge-v1",
+ "usage": {
+  "calls": 1,
+  "failed_calls": 0,
+  "tokens_in": 2896,
+  "tokens_out": 417,
+  "cost_usd": 0.0315,
+  "model": "claude-opus-5-5"
+ },
+ "scores": {
+  "cases": 6,
+  "judged": 6,
+  "contradiction_precision": 1.0,
+  "contradictions_said": 2,
+  "silent_damage_rate": 0.0,
+  "silent_damage_pairs": [
+   0,
+   25
+  ],
+  "none_false_alarm_rate": 0.0,
+  "recall_in_hints": {
+   "duplicate": 1.0,
+   "supersedes": 1.0,
+   "contradiction": 1.0
+  },
+  "recall_counts": {
+   "duplicate": [
+    2,
+    2
+   ],
+   "supersedes": [
+    1,
+    1
+   ],
+   "contradiction": [
+    2,
+    2
+   ]
+  },
+  "supersedes_called_contradiction": 0,
+  "contradiction_called_supersedes": 0,
+  "confusion_gold_pairs": {
+   "contradiction->contradiction": 2,
+   "duplicate->duplicate": 2,
+   "supersedes->supersedes": 1
+  }
+ },
+ "hint_recall_e5_small": 0.886,
+ "cases": [
+  {
+   "id": "c000",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e00.f1",
+    "in_hints": true
+   },
+   "said": {
+    "e00.f1": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null
+  },
+  {
+   "id": "c001",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e00.f8",
+    "in_hints": true
+   },
+   "said": {
+    "e00.f8": {
+     "relation": "contradiction",
+     "note": "blood type A positive vs O negative"
+    }
+   },
+   "failed": null
+  },
+  {
+   "id": "c002",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e00.f17",
+    "in_hints": true
+   },
+   "said": {
+    "e00.f17": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null
+  },
+  {
+   "id": "c003",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e00.f26",
+    "in_hints": true
+   },
+   "said": {
+    "e00.f26": {
+     "relation": "contradiction",
+     "note": "shares a flat with two friends vs rents a one-bedroom flat"
+    }
+   },
+   "failed": null
+  },
+  {
+   "id": "c004",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e00.f4",
+    "in_hints": true
+   },
+   "said": {
+    "e00.f4": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null
+  },
+  {
+   "id": "c005",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null
+  }
+ ]
+}
