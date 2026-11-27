@@ -1,0 +1,15 @@
+14:43:31 phase fill {}
+[fix-fix] PASS 3000 proposes seeded and accepted (but the edge's secret refusals): {'not_seeded': 0, 'refused_as_secret': 9, 'accepted': 2991} (limit all accepted)
+14:47:00 phase settle {}
+14:48:00 phase restart1 {}
+14:49:05 phase restart2 {}
+14:50:11 phase restart3 {}
+14:51:16 phase qA {}
+14:52:31 phase gap {'queries': 300, 'errors': 0, 'p50': 41.406825999729335, 'p95': 74.12670999929105}
+14:53:01 phase p50r1 {}
+14:57:02 phase gap {'proposes': 200, 'nights': 4}
+14:57:32 phase p50r2 {}
+15:01:32 phase gap {'proposes': 200, 'nights': 4}
+15:02:02 phase qB {}
+15:03:17 phase end {'queries': 300, 'errors': 0, 'p50': 41.33925599944632, 'p95': 67.80351900033565}
+done

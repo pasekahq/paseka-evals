@@ -1,0 +1,34 @@
+{
+ "call": 15,
+ "cases": [
+  "c377",
+  "c378",
+  "c379",
+  "c380",
+  "c381",
+  "c382",
+  "c383",
+  "c391",
+  "c392",
+  "c393",
+  "c394",
+  "c395",
+  "c396",
+  "c397",
+  "c405",
+  "c406",
+  "c407",
+  "c408",
+  "c409",
+  "c410",
+  "c411"
+ ],
+ "attempts": [
+  {
+   "text": "{\"items\":[{\"ref\":\"c377\",\"verdicts\":[{\"hint\":\"e54.f36\",\"relation\":\"duplicate\"}]},{\"ref\":\"c378\",\"verdicts\":[{\"hint\":\"e54.f33\",\"relation\":\"supersedes\"}]},{\"ref\":\"c379\",\"verdicts\":[{\"hint\":\"e54.f23\",\"relation\":\"supersedes\"}]},{\"ref\":\"c380\",\"verdicts\":[]},{\"ref\":\"c381\",\"verdicts\":[]},{\"ref\":\"c382\",\"verdicts\":[]},{\"ref\":\"c383\",\"verdicts\":[]},{\"ref\":\"c391\",\"verdicts\":[{\"hint\":\"e56.f10\",\"relation\":\"duplicate\"}]},{\"ref\":\"c392\",\"verdicts\":[{\"hint\":\"e56.f9\",\"relation\":\"contradiction\",\"note\":\"prefers beach holidays vs always goes to the mountains\"}]},{\"ref\":\"c393\",\"verdicts\":[]},{\"ref\":\"c394\",\"verdicts\":[{\"hint\":\"e56.f3\",\"relation\":\"supersedes\"}]},{\"ref\":\"c395\",\"verdicts\":[{\"hint\":\"e56.f7\",\"relation\":\"duplicate\"}]},{\"ref\":\"c396\",\"verdicts\":[]},{\"ref\":\"c397\",\"verdicts\":[]},{\"ref\":\"c405\",\"verdicts\":[{\"hint\":\"e58.f1\",\"relation\":\"duplicate\"}]},{\"ref\":\"c406\",\"verdicts\":[{\"hint\":\"e58.f33\",\"relation\":\"supersedes\"}]},{\"ref\":\"c407\",\"verdicts\":[{\"hint\":\"e58.f24\",\"relation\":\"supersedes\"}]},{\"ref\":\"c408\",\"verdicts\":[{\"hint\":\"e58.f10\",\"relation\":\"contradiction\",\"note\":\"старший брат Илья vs единственный ребёнок в семье\"}]},{\"ref\":\"c409\",\"verdicts\":[{\"hint\":\"e58.f0\",\"relation\":\"duplicate\"}]},{\"ref\":\"c410\",\"verdicts\":[]},{\"ref\":\"c411\",\"verdicts\":[]}]}",
+   "dropped": {
+    "c392": "a hint that is not the fact's, or twice"
+   }
+  }
+ ]
+}

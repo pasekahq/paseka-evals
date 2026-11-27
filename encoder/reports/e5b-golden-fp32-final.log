@@ -1,0 +1,27 @@
+   Compiling ulei-infer v0.0.1 (<ulei checkout>/crates/infer)
+    Finished `test` profile [optimized + debuginfo] target(s) in 2.06s
+     Running tests/golden.rs (../target-e5/debug/build/ulei-infer/979a2f6157cbf796/out/golden-979a2f6157cbf796)
+
+running 1 test
+test forward_matches_pytorch_fp32 ... case                  T      emb      L00      L01      L02      L03      L04      L05      L06      L07      L08      L09      L10      L11      1-cos     worst        ms
+ru-word-q             8   7.2e-7   7.1e-7   1.2e-6   9.5e-7   1.0e-6   1.4e-6   1.9e-6   1.4e-6   1.4e-6   1.3e-6   1.2e-6   1.3e-6   5.9e-7   7.97e-14   1.91e-6      67.2
+en-word-q             8   7.2e-7   6.0e-7   1.1e-6   1.3e-6   1.2e-6   1.4e-6   1.7e-6   1.5e-6   1.3e-6   1.4e-6   1.2e-6   1.5e-6   7.3e-7   7.75e-14   1.67e-6      71.8
+ru-short-q           15   2.4e-7   1.1e-6   1.7e-6   1.9e-6   1.4e-6   1.6e-6   1.8e-6   1.7e-6   1.7e-6   1.5e-6   1.5e-6   1.2e-6   9.3e-7   7.73e-14   1.91e-6     108.7
+en-short-q           12   7.2e-7   7.9e-7   9.2e-7   1.1e-6   1.3e-6   1.1e-6   1.3e-6   1.5e-6   1.6e-6   1.9e-6   1.3e-6   1.0e-6   7.3e-7   9.46e-14   1.91e-6      93.6
+ru-short-q2          22   4.8e-7   9.6e-7   1.2e-6   1.7e-6   1.6e-6   2.0e-6   2.2e-6   2.1e-6   2.4e-6   2.1e-6   2.1e-6   1.8e-6   8.6e-7   1.61e-13   2.38e-6     149.2
+en-short-q2          19   3.6e-7   8.9e-7   1.2e-6   1.5e-6   1.4e-6   1.5e-6   1.8e-6   2.2e-6   1.9e-6   1.7e-6   1.4e-6   1.4e-6   1.1e-6   1.39e-13   2.22e-6     164.3
+ru-chat-p           135   4.8e-7   1.1e-6   1.4e-6   1.8e-6   2.1e-6   2.3e-6   2.7e-6   2.7e-6   2.4e-6   3.5e-6   3.0e-6   2.9e-6   1.3e-6   1.23e-13   3.55e-6     995.2
+en-mail-p           132   4.8e-7   1.0e-6   1.5e-6   1.7e-6   1.9e-6   2.5e-6   2.4e-6   2.7e-6   2.8e-6   3.0e-6   2.9e-6   2.3e-6   1.3e-6   1.53e-13   2.98e-6     973.6
+ru-note-p            81   4.8e-7   1.1e-6   1.5e-6   1.7e-6   2.0e-6   2.3e-6   2.2e-6   2.4e-6   2.5e-6   2.6e-6   2.0e-6   2.1e-6   1.2e-6   1.19e-13   2.56e-6     541.7
+en-cal-p            105   2.4e-7   1.1e-6   1.3e-6   1.7e-6   1.8e-6   2.4e-6   2.2e-6   2.3e-6   2.2e-6   2.2e-6   2.2e-6   2.1e-6   1.1e-6   1.11e-13   2.43e-6     704.6
+ru-doc-p            122   4.8e-7   1.2e-6   1.5e-6   1.6e-6   1.8e-6   2.4e-6   2.3e-6   2.6e-6   2.6e-6   2.9e-6   2.4e-6   2.5e-6   1.3e-6   1.34e-13   2.86e-6     813.3
+ru-long-trunc-p     512   4.8e-7   1.8e-6   2.1e-6   3.1e-6   3.6e-6   4.1e-6   4.0e-6   5.3e-6   4.6e-6   5.0e-6   8.5e-6   3.4e-6   1.6e-6   1.75e-13   8.46e-6    4646.1
+en-long-trunc-p     512   6.0e-7   1.2e-6   1.9e-6   1.9e-6   2.4e-6   3.5e-6   3.3e-6   4.2e-6   4.6e-6   3.8e-6   6.2e-6   3.3e-6   1.5e-6   1.31e-13   6.20e-6    4475.0
+mixed-digits-q       46   7.2e-7   8.9e-7   1.4e-6   1.7e-6   1.8e-6   2.7e-6   2.0e-6   2.0e-6   2.1e-6   2.1e-6   1.9e-6   2.0e-6   1.1e-6   1.22e-13   2.74e-6     300.0
+emoji-rare-p         39   7.2e-7   1.1e-6   1.2e-6   1.3e-6   1.8e-6   2.0e-6   1.8e-6   2.2e-6   1.9e-6   2.3e-6   2.3e-6   2.3e-6   8.6e-7   9.37e-14   2.32e-6     249.5
+empty-p               4   4.8e-7   4.8e-7   1.3e-6   1.1e-6   8.3e-7   8.9e-7   1.0e-6   1.0e-6   1.2e-6   8.2e-7   9.5e-7   1.3e-6   7.0e-7   8.97e-14   1.31e-6      36.2
+worst layer max abs diff 8.46386e-6, worst pooled cosine 1.000000000
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.21s
+

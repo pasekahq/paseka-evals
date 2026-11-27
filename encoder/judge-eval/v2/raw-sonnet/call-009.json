@@ -1,0 +1,36 @@
+{
+ "call": 9,
+ "cases": [
+  "c223",
+  "c224",
+  "c225",
+  "c226",
+  "c227",
+  "c228",
+  "c229",
+  "c244",
+  "c245",
+  "c246",
+  "c247",
+  "c248",
+  "c249",
+  "c250",
+  "c251",
+  "c252",
+  "c253",
+  "c254",
+  "c255",
+  "c256",
+  "c257"
+ ],
+ "attempts": [
+  {
+   "text": "{\"items\":[{\"ref\":\"c223\",\"verdicts\":[]},{\"ref\":\"c224\",\"verdicts\":[{\"hint\":\"e32.f30\",\"relation\":\"contradiction\",\"note\":\"встаёт в 5:30, жаворонок vs засыпает после двух часов ночи\"}]},{\"ref\":\"c225\",\"verdicts\":[]},{\"ref\":\"c226\",\"verdicts\":[{\"hint\":\"e32.f14\",\"relation\":\"supersedes\"}]},{\"ref\":\"c227\",\"verdicts\":[]},{\"ref\":\"c228\",\"verdicts\":[]},{\"ref\":\"c229\",\"verdicts\":[]},{\"ref\":\"c244\",\"verdicts\":[{\"hint\":\"e35.f13\",\"relation\":\"duplicate\"}]},{\"ref\":\"c245\",\"verdicts\":[{\"hint\":\"e35.f21\",\"relation\":\"contradiction\",\"note\":\"день рождения 11 декабря vs 17 июля\"}]},{\"ref\":\"c246\",\"verdicts\":[{\"hint\":\"e35.f0\",\"relation\":\"supersedes\"}]},{\"ref\":\"c247\",\"verdicts\":[{\"hint\":\"e35.f11\",\"relation\":\"duplicate\"}]},{\"ref\":\"c248\",\"verdicts\":[{\"hint\":\"e35.f20\",\"relation\":\"duplicate\"}]},{\"ref\":\"c249\",\"verdicts\":[]},{\"ref\":\"c250\",\"verdicts\":[]},{\"ref\":\"c251\",\"verdicts\":[{\"hint\":\"e36.f42\",\"relation\":\"contradiction\",\"note\":\"жаворонок, встаёт в 5:30 vs работает в ночные смены\"}]},{\"ref\":\"c252\",\"verdicts\":[{\"hint\":\"e36.f29\",\"relation\":\"contradiction\",\"note\":\"родной язык русский vs выросла, говоря по-сербски\"}]},{\"ref\":\"c253\",\"verdicts\":[{\"hint\":\"e36.f37\",\"relation\":\"supersedes\"}]},{\"ref\":\"c254\",\"verdicts\":[]},{\"ref\":\"c255\",\"verdicts\":[{\"hint\":\"e36.f15\",\"relation\":\"duplicate\"}]},{\"ref\":\"c256\",\"verdicts\":[]},{\"ref\":\"c257\",\"verdicts\":[]}]}\n\nNote: c252's hint e36.f29 wasn't among its hints, so that verdict is invalid; corrected output follows.\n\n{\"items\":[{\"ref\":\"c223\",\"verdicts\":[]},{\"ref\":\"c224\",\"verdicts\":[]},{\"ref\":\"c225\",\"verdicts\":[]},{\"ref\":\"c226\",\"verdicts\":[{\"hint\":\"e32.f14\",\"relation\":\"supersedes\"}]},{\"ref\":\"c227\",\"verdicts\":[]},{\"ref\":\"c228\",\"verdicts\":[]},{\"ref\":\"c229\",\"verdicts\":[]},{\"ref\":\"c244\",\"verdicts\":[{\"hint\":\"e35.f13\",\"relation\":\"duplicate\"}]},{\"ref\":\"c245\",\"verdicts\":[{\"hint\":\"e35.f21\",\"relation\":\"contradiction\",\"note\":\"день рождения 11 декабря vs 17 июля\"}]},{\"ref\":\"c246\",\"verdicts\":[{\"hint\":\"e35.f0\",\"relation\":\"supersedes\"}]},{\"ref\":\"c247\",\"verdicts\":[{\"hint\":\"e35.f11\",\"relation\":\"duplicate\"}]},{\"ref\":\"c248\",\"verdicts\":[{\"hint\":\"e35.f20\",\"relation\":\"duplicate\"}]},{\"ref\":\"c249\",\"verdicts\":[]},{\"ref\":\"c250\",\"verdicts\":[]},{\"ref\":\"c251\",\"verdicts\":[{\"hint\":\"e36.f42\",\"relation\":\"contradiction\",\"note\":\"жаворонок, встаёт в 5:30 vs работает в ночные смены\"}]},{\"ref\":\"c252\",\"verdicts\":[]},{\"ref\":\"c253\",\"verdicts\":[{\"hint\":\"e36.f37\",\"relation\":\"supersedes\"}]},{\"ref\":\"c254\",\"verdicts\":[]},{\"ref\":\"c255\",\"verdicts\":[{\"hint\":\"e36.f15\",\"relation\":\"duplicate\"}]},{\"ref\":\"c256\",\"verdicts\":[]},{\"ref\":\"c257\",\"verdicts\":[]}]}",
+   "malformed": "answer is not JSON"
+  },
+  {
+   "text": "{\"items\":[{\"ref\":\"c223\",\"verdicts\":[]},{\"ref\":\"c224\",\"verdicts\":[{\"hint\":\"e32.f30\",\"relation\":\"contradiction\",\"note\":\"встаёт в 5:30 как жаворонок vs обычно засыпает после двух часов ночи\"}]},{\"ref\":\"c225\",\"verdicts\":[]},{\"ref\":\"c226\",\"verdicts\":[{\"hint\":\"e32.f14\",\"relation\":\"supersedes\"}]},{\"ref\":\"c227\",\"verdicts\":[{\"hint\":\"e32.f8\",\"relation\":\"duplicate\"}]},{\"ref\":\"c228\",\"verdicts\":[]},{\"ref\":\"c229\",\"verdicts\":[]},{\"ref\":\"c244\",\"verdicts\":[{\"hint\":\"e35.f13\",\"relation\":\"duplicate\"}]},{\"ref\":\"c245\",\"verdicts\":[{\"hint\":\"e35.f21\",\"relation\":\"contradiction\",\"note\":\"день рождения 11 декабря vs 17 июля\"}]},{\"ref\":\"c246\",\"verdicts\":[]},{\"ref\":\"c247\",\"verdicts\":[{\"hint\":\"e35.f11\",\"relation\":\"duplicate\"}]},{\"ref\":\"c248\",\"verdicts\":[{\"hint\":\"e35.f20\",\"relation\":\"duplicate\"}]},{\"ref\":\"c249\",\"verdicts\":[]},{\"ref\":\"c250\",\"verdicts\":[]},{\"ref\":\"c251\",\"verdicts\":[{\"hint\":\"e36.f42\",\"relation\":\"contradiction\",\"note\":\"жаворонок, встаёт в 5:30 vs работает в ночные смены\"}]},{\"ref\":\"c252\",\"verdicts\":[]},{\"ref\":\"c253\",\"verdicts\":[{\"hint\":\"e36.f37\",\"relation\":\"supersedes\"}]},{\"ref\":\"c254\",\"verdicts\":[]},{\"ref\":\"c255\",\"verdicts\":[{\"hint\":\"e36.f15\",\"relation\":\"duplicate\"}]},{\"ref\":\"c256\",\"verdicts\":[]},{\"ref\":\"c257\",\"verdicts\":[]}]}",
+   "dropped": {}
+  }
+ ]
+}
