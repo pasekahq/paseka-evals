@@ -1,0 +1,35 @@
+{
+ "call": 17,
+ "cases": [
+  "c433",
+  "c434",
+  "c435",
+  "c436",
+  "c437",
+  "c438",
+  "c439",
+  "c440",
+  "c441",
+  "c442",
+  "c443",
+  "c444",
+  "c445",
+  "c446",
+  "c447",
+  "c448",
+  "c449",
+  "c450",
+  "c451",
+  "c452",
+  "c453"
+ ],
+ "attempts": [
+  {
+   "text": "{\"items\":[{\"ref\":\"c433\",\"verdicts\":[{\"hint\":\"e62.f17\",\"relation\":\"duplicate\"}]},{\"ref\":\"c434\",\"verdicts\":[{\"hint\":\"e62.f23\",\"relation\":\"contradiction\",\"note\":\"Telegram — лучший способ связи vs Signal\"}]},{\"ref\":\"c435\",\"verdicts\":[{\"hint\":\"e62.f25\",\"relation\":\"supersedes\"}]},{\"ref\":\"c436\",\"verdicts\":[{\"hint\":\"e62.f15\",\"relation\":\"duplicate\"}]},{\"ref\":\"c437\",\"verdicts\":[]},{\"ref\":\"c438\",\"verdicts\":[]},{\"ref\":\"c439\",\"verdicts\":[]},{\"ref\":\"c440\",\"verdicts\":[]},{\"ref\":\"c441\",\"verdicts\":[{\"hint\":\"e63.f7\",\"relation\":\"contradiction\",\"note\":\"любимое блюдо лазанья vs хачапури\"}]},{\"ref\":\"c442\",\"verdicts\":[{\"hint\":\"e63.f17\",\"relation\":\"supersedes\"}]},{\"ref\":\"c443\",\"verdicts\":[{\"hint\":\"e63.f3\",\"relation\":\"supersedes\"}]},{\"ref\":\"c444\",\"verdicts\":[]},{\"ref\":\"c445\",\"verdicts\":[]},{\"ref\":\"c446\",\"verdicts\":[]},{\"ref\":\"c447\",\"verdicts\":[]},{\"ref\":\"c448\",\"verdicts\":[{\"hint\":\"e64.f4\",\"relation\":\"contradiction\",\"note\":\"в другом месте: любимое блюдо борщ vs пад тай каждый день\"}]},{\"ref\":\"c449\",\"verdicts\":[{\"hint\":\"e64.f28\",\"relation\":\"supersedes\"}]},{\"ref\":\"c450\",\"verdicts\":[]},{\"ref\":\"c451\",\"verdicts\":[{\"hint\":\"e64.f1\",\"relation\":\"duplicate\"}]},{\"ref\":\"c452\",\"verdicts\":[]},{\"ref\":\"c453\",\"verdicts\":[]}]}",
+   "dropped": {
+    "c442": "a hint that is not the fact's, or twice",
+    "c448": "a hint that is not the fact's, or twice"
+   }
+  }
+ ]
+}

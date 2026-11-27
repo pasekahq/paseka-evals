@@ -1,0 +1,34 @@
+{
+ "call": 13,
+ "cases": [
+  "c328",
+  "c329",
+  "c330",
+  "c331",
+  "c332",
+  "c333",
+  "c334",
+  "c335",
+  "c336",
+  "c337",
+  "c338",
+  "c339",
+  "c340",
+  "c341",
+  "c342",
+  "c343",
+  "c344",
+  "c345",
+  "c346",
+  "c347",
+  "c348"
+ ],
+ "attempts": [
+  {
+   "text": "{\"items\":[{\"ref\":\"c328\",\"verdicts\":[{\"hint\":\"e47.f11\",\"relation\":\"duplicate\"}]},{\"ref\":\"c329\",\"verdicts\":[{\"hint\":\"e47.f34\",\"relation\":\"contradiction\",\"note\":\"пьёт пиво vs не употребляет спиртное\"}]},{\"ref\":\"c330\",\"verdicts\":[{\"hint\":\"e47.f25\",\"relation\":\"supersedes\"}]},{\"ref\":\"c331\",\"verdicts\":[{\"hint\":\"e47.f30\",\"relation\":\"compatible\"}]},{\"ref\":\"c332\",\"verdicts\":[{\"hint\":\"e47.f4\",\"relation\":\"duplicate\"}]},{\"ref\":\"c333\",\"verdicts\":[]},{\"ref\":\"c334\",\"verdicts\":[]},{\"ref\":\"c335\",\"verdicts\":[{\"hint\":\"e48.f0\",\"relation\":\"duplicate\"}]},{\"ref\":\"c336\",\"verdicts\":[{\"hint\":\"e48.f27\",\"relation\":\"contradiction\",\"note\":\"parents in Porto vs parents in Yerevan\"}]},{\"ref\":\"c337\",\"verdicts\":[{\"hint\":\"e48.f21\",\"relation\":\"supersedes\"}]},{\"ref\":\"c338\",\"verdicts\":[{\"hint\":\"e48.f18\",\"relation\":\"duplicate\"}]},{\"ref\":\"c339\",\"verdicts\":[{\"hint\":\"e48.f23\",\"relation\":\"duplicate\"}]},{\"ref\":\"c340\",\"verdicts\":[]},{\"ref\":\"c341\",\"verdicts\":[]},{\"ref\":\"c342\",\"verdicts\":[{\"hint\":\"e49.f18\",\"relation\":\"duplicate\"}]},{\"ref\":\"c343\",\"verdicts\":[{\"hint\":\"e49.f17\",\"relation\":\"contradiction\",\"note\":\"совсем не ест мясо vs обожает стейки и часто ест мясо\"}]},{\"ref\":\"c344\",\"verdicts\":[{\"hint\":\"e49.f40\",\"relation\":\"supersedes\"}]},{\"ref\":\"c345\",\"verdicts\":[{\"hint\":\"e49.f25\",\"relation\":\"supersedes\"}]},{\"ref\":\"c346\",\"verdicts\":[{\"hint\":\"e49.f27\",\"relation\":\"duplicate\"}]},{\"ref\":\"c347\",\"verdicts\":[]},{\"ref\":\"c348\",\"verdicts\":[]}]}",
+   "dropped": {
+    "c344": "a hint that is not the fact's, or twice"
+   }
+  }
+ ]
+}

@@ -1,0 +1,125 @@
+{
+ "judge": "claude-opus-5-5 judge-v1",
+ "rescored": "../e19/opus.json",
+ "scores": {
+  "cases": 419,
+  "scored": 419,
+  "judged": 419,
+  "cases_failed": 0,
+  "cases_dropped": 0,
+  "unscored_rate": 0.0,
+  "accuracy": {
+   "all": 0.8759,
+   "scored": 419,
+   "duplicate": 0.9306,
+   "supersedes": 0.725,
+   "contradiction": 0.7867,
+   "none": 0.9667,
+   "counts": {
+    "duplicate": [
+     134,
+     144
+    ],
+    "supersedes": [
+     58,
+     80
+    ],
+    "contradiction": [
+     59,
+     75
+    ],
+    "none": [
+     116,
+     120
+    ]
+   }
+  },
+  "accuracy_in_reach": {
+   "all": 0.9532,
+   "scored": 385,
+   "duplicate": 0.9781,
+   "supersedes": 0.9355,
+   "contradiction": 0.8939,
+   "none": 0.9667,
+   "counts": {
+    "duplicate": [
+     134,
+     137
+    ],
+    "supersedes": [
+     58,
+     62
+    ],
+    "contradiction": [
+     59,
+     66
+    ],
+    "none": [
+     116,
+     120
+    ]
+   }
+  },
+  "precision": {
+   "duplicate": 1.0,
+   "supersedes": 1.0,
+   "contradiction": 0.9077
+  },
+  "precision_counts": {
+   "duplicate": [
+    134,
+    134
+   ],
+   "supersedes": [
+    59,
+    59
+   ],
+   "contradiction": [
+    59,
+    65
+   ]
+  },
+  "contradiction_precision": 0.9219,
+  "contradictions_said": 65,
+  "silent_damage_rate": 0.0,
+  "silent_damage_pairs": [
+   0,
+   1829
+  ],
+  "none_false_alarm_rate": 0.0333,
+  "recall_in_hints": {
+   "duplicate": 0.9781,
+   "supersedes": 0.9355,
+   "contradiction": 0.8939
+  },
+  "recall_counts": {
+   "duplicate": [
+    134,
+    137
+   ],
+   "supersedes": [
+    58,
+    62
+   ],
+   "contradiction": [
+    59,
+    66
+   ]
+  },
+  "supersedes_called_contradiction": 1,
+  "contradiction_called_supersedes": 0,
+  "confusion_gold_pairs": {
+   "contradiction->compatible": 7,
+   "contradiction->contradiction": 59,
+   "duplicate->compatible": 3,
+   "duplicate->duplicate": 134,
+   "supersedes->compatible": 3,
+   "supersedes->contradiction": 1,
+   "supersedes->supersedes": 58
+  }
+ },
+ "gate": {
+  "passed": true,
+  "missed": []
+ }
+}

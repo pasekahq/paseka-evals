@@ -19,7 +19,7 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `lexical-and-dense/garden-experiment.patch` | Local, unmerged garden changes used for the variants and the e5 models (env switches, not production code) |
 | `synth/` | Synthetic personal corpus: `world.json` (fictional life), `BRIEF.md` (generation brief), `docs-*.jsonl` and `questions-*.jsonl` (144 documents, 188 questions, ru+en), `filler.py` (template filler), `build.py` (corpora + gold for `garden-eval`) |
 | `stt/` | Speech to text: the Mac experiment brief and report, the VPS earworm runner |
-| `encoder/` | Int8 quantisation study of the embedder encoders (e5-small, bge-m3) for the Rust engine of ADR-0071: scripts, reports, aggregate results; see `encoder/README.md` |
+| `encoder/` | The encoder engine port (ulei ADR-0087) and the reconcile judge (ADR-0096): reports E0–E19, the 24 h soak harness of the garden daemon, the memory diagnosis scripts, the judge eval outputs, the Mac NEON report; see `encoder/README.md`, open items in `encoder/OPEN.md` |
 
 Result file names: `res-<lang>-<n>` lexical as is; `fix-` English stop words and short tokens
 exact; `enstem-` + English Snowball stems; `np-` no prefix where a stem exists; `hyb-` bge-m3

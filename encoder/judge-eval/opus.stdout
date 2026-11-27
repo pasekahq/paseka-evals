@@ -1,0 +1,54 @@
+{
+  "judge": "claude-opus-5-5 judge-v1",
+  "usage": {
+    "calls": 21,
+    "failed_calls": 0,
+    "tokens_in": 147360,
+    "tokens_out": 28723,
+    "cost_usd": 1.612702,
+    "model": "claude-opus-5-5"
+  },
+  "scores": {
+    "cases": 419,
+    "judged": 419,
+    "contradiction_precision": 0.9219,
+    "contradictions_said": 65,
+    "silent_damage_rate": 0.0005,
+    "silent_damage_pairs": [
+      1,
+      1830
+    ],
+    "none_false_alarm_rate": 0.0333,
+    "recall_in_hints": {
+      "duplicate": 0.9781,
+      "supersedes": 0.9355,
+      "contradiction": 0.8939
+    },
+    "recall_counts": {
+      "duplicate": [
+        134,
+        137
+      ],
+      "supersedes": [
+        58,
+        62
+      ],
+      "contradiction": [
+        59,
+        66
+      ]
+    },
+    "supersedes_called_contradiction": 1,
+    "contradiction_called_supersedes": 0,
+    "confusion_gold_pairs": {
+      "contradiction->compatible": 7,
+      "contradiction->contradiction": 59,
+      "duplicate->compatible": 3,
+      "duplicate->duplicate": 134,
+      "supersedes->compatible": 3,
+      "supersedes->contradiction": 1,
+      "supersedes->supersedes": 58
+    }
+  },
+  "hint_recall_e5_small": 0.886
+}

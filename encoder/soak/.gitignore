@@ -1,0 +1,4 @@
+bitlaunch/state/
+results/
+__pycache__/
+*.pyc

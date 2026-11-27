@@ -1,0 +1,138 @@
+{
+  "judge": "claude-haiku-5-5 judge-v2",
+  "usage": {
+    "calls": 20,
+    "failed_calls": 0,
+    "cases_failed": 0,
+    "cases_dropped": 0,
+    "calls_with_drops": 0,
+    "tokens_in": 141891,
+    "tokens_out": 87613,
+    "cost_usd": 0.046602,
+    "model": "claude-haiku-5-5"
+  },
+  "scores": {
+    "cases": 419,
+    "scored": 419,
+    "judged": 419,
+    "cases_failed": 0,
+    "cases_dropped": 0,
+    "unscored_rate": 0.0,
+    "accuracy": {
+      "all": 0.8234,
+      "scored": 419,
+      "duplicate": 0.9028,
+      "supersedes": 0.625,
+      "contradiction": 0.6267,
+      "none": 0.9833,
+      "counts": {
+        "duplicate": [
+          130,
+          144
+        ],
+        "supersedes": [
+          50,
+          80
+        ],
+        "contradiction": [
+          47,
+          75
+        ],
+        "none": [
+          118,
+          120
+        ]
+      }
+    },
+    "accuracy_in_reach": {
+      "all": 0.8961,
+      "scored": 385,
+      "duplicate": 0.9489,
+      "supersedes": 0.8065,
+      "contradiction": 0.7121,
+      "none": 0.9833,
+      "counts": {
+        "duplicate": [
+          130,
+          137
+        ],
+        "supersedes": [
+          50,
+          62
+        ],
+        "contradiction": [
+          47,
+          66
+        ],
+        "none": [
+          118,
+          120
+        ]
+      }
+    },
+    "precision": {
+      "duplicate": 1.0,
+      "supersedes": 0.9808,
+      "contradiction": 0.8868
+    },
+    "precision_counts": {
+      "duplicate": [
+        131,
+        131
+      ],
+      "supersedes": [
+        51,
+        52
+      ],
+      "contradiction": [
+        47,
+        53
+      ]
+    },
+    "contradiction_precision": 0.9038,
+    "contradictions_said": 53,
+    "silent_damage_rate": 0.0,
+    "silent_damage_pairs": [
+      0,
+      1829
+    ],
+    "none_false_alarm_rate": 0.0167,
+    "recall_in_hints": {
+      "duplicate": 0.9562,
+      "supersedes": 0.8065,
+      "contradiction": 0.7121
+    },
+    "recall_counts": {
+      "duplicate": [
+        131,
+        137
+      ],
+      "supersedes": [
+        50,
+        62
+      ],
+      "contradiction": [
+        47,
+        66
+      ]
+    },
+    "supersedes_called_contradiction": 1,
+    "contradiction_called_supersedes": 1,
+    "confusion_gold_pairs": {
+      "contradiction->compatible": 18,
+      "contradiction->contradiction": 47,
+      "contradiction->supersedes": 1,
+      "duplicate->compatible": 5,
+      "duplicate->contradiction": 1,
+      "duplicate->duplicate": 131,
+      "supersedes->compatible": 11,
+      "supersedes->contradiction": 1,
+      "supersedes->supersedes": 50
+    }
+  },
+  "hint_recall_e5_small": 0.886,
+  "gate": {
+    "passed": true,
+    "missed": []
+  }
+}

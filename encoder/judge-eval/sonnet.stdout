@@ -1,0 +1,55 @@
+{
+  "judge": "claude-sonnet-5-5 judge-v1",
+  "usage": {
+    "calls": 27,
+    "failed_calls": 3,
+    "tokens_in": 190324,
+    "tokens_out": 28956,
+    "cost_usd": 0.344601,
+    "model": "claude-sonnet-5-5"
+  },
+  "scores": {
+    "cases": 419,
+    "judged": 357,
+    "contradiction_precision": 0.8846,
+    "contradictions_said": 53,
+    "silent_damage_rate": 0.0006,
+    "silent_damage_pairs": [
+      1,
+      1556
+    ],
+    "none_false_alarm_rate": 0.0294,
+    "recall_in_hints": {
+      "duplicate": 0.9658,
+      "supersedes": 0.8519,
+      "contradiction": 0.7931
+    },
+    "recall_counts": {
+      "duplicate": [
+        113,
+        117
+      ],
+      "supersedes": [
+        46,
+        54
+      ],
+      "contradiction": [
+        46,
+        58
+      ]
+    },
+    "supersedes_called_contradiction": 1,
+    "contradiction_called_supersedes": 3,
+    "confusion_gold_pairs": {
+      "contradiction->compatible": 9,
+      "contradiction->contradiction": 46,
+      "contradiction->supersedes": 3,
+      "duplicate->compatible": 4,
+      "duplicate->duplicate": 113,
+      "supersedes->compatible": 7,
+      "supersedes->contradiction": 1,
+      "supersedes->supersedes": 46
+    }
+  },
+  "hint_recall_e5_small": 0.886
+}

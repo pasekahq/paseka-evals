@@ -1,0 +1,72 @@
+From 39bf26454e2290438d1149fa0418f1d68fb1410a Mon Sep 17 00:00:00 2001
+From: Vladislav Meshkorudnyj <vladiclav.me@gmail.com>
+Date: Fri, 27 Nov 2026 08:49:59 +0000
+Subject: [PATCH] Free the vector buffer of a resident matrix row
+
+Rows::push moved the vector into the block with Vec::append, which empties
+the vector but keeps its allocation; the row in meta then held a second
+dim x 4 bytes for as long as it lived.
+
+Signed-off-by: Vladislav Meshkorudnyj <vladiclav.me@gmail.com>
+---
+ crates/garden/src/matrix.rs | 40 ++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 39 insertions(+), 1 deletion(-)
+
+diff --git a/crates/garden/src/matrix.rs b/crates/garden/src/matrix.rs
+index 29a94daa..5e46e98b 100644
+--- a/crates/garden/src/matrix.rs
++++ b/crates/garden/src/matrix.rs
+@@ -40,7 +40,10 @@ impl Rows {
+                 self.dim
+             )));
+         }
+-        self.values.append(&mut row.vector);
++        // Copy the vector into the block and free its own buffer: `Vec::append` empties the
++        // vector but keeps its allocation, which the row in `meta` would then hold for as long
++        // as it lives, doubling what a resident row costs.
++        self.values.extend_from_slice(&std::mem::take(&mut row.vector));
+         self.meta.push(row);
+         Ok(())
+     }
+@@ -186,3 +189,38 @@ impl Matrix {
+         self.rows.read().unwrap_or_else(PoisonError::into_inner)
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::model::Times;
++
++    #[test]
++    fn a_pushed_row_keeps_no_buffer_of_its_vector() {
++        let mut rows = Rows {
++            model: "m".to_owned(),
++            dim: 0,
++            since: 0,
++            meta: Vec::new(),
++            values: Vec::new(),
++        };
++        for seq in 0..3 {
++            rows.push(ResidentVector {
++                seq,
++                fact: FactId(format!("f{seq}")),
++                times: Times {
++                    valid_from: 0,
++                    valid_to: None,
++                    recorded_at: 0,
++                    superseded_at: None,
++                    expires_at: None,
++                },
++                private: false,
++                vector: vec![1.0; 384],
++            })
++            .expect("same dimension");
++        }
++        assert_eq!(rows.values.len(), 3 * 384);
++        assert!(rows.meta.iter().all(|m| m.vector.capacity() == 0));
++    }
++}
+-- 
+2.43.0
+

@@ -1,0 +1,5935 @@
+{
+ "judge": "claude-haiku-5-5 judge-v2",
+ "usage": {
+  "calls": 20,
+  "failed_calls": 0,
+  "cases_failed": 0,
+  "cases_dropped": 0,
+  "calls_with_drops": 0,
+  "tokens_in": 141895,
+  "tokens_out": 83449,
+  "cost_usd": 0.067864,
+  "model": "claude-haiku-5-5"
+ },
+ "scores": {
+  "cases": 419,
+  "scored": 419,
+  "judged": 419,
+  "cases_failed": 0,
+  "cases_dropped": 0,
+  "unscored_rate": 0.0,
+  "accuracy": {
+   "all": 0.8234,
+   "scored": 419,
+   "duplicate": 0.9167,
+   "supersedes": 0.625,
+   "contradiction": 0.6133,
+   "none": 0.975,
+   "counts": {
+    "duplicate": [
+     132,
+     144
+    ],
+    "supersedes": [
+     50,
+     80
+    ],
+    "contradiction": [
+     46,
+     75
+    ],
+    "none": [
+     117,
+     120
+    ]
+   }
+  },
+  "accuracy_in_reach": {
+   "all": 0.8961,
+   "scored": 385,
+   "duplicate": 0.9635,
+   "supersedes": 0.8065,
+   "contradiction": 0.697,
+   "none": 0.975,
+   "counts": {
+    "duplicate": [
+     132,
+     137
+    ],
+    "supersedes": [
+     50,
+     62
+    ],
+    "contradiction": [
+     46,
+     66
+    ],
+    "none": [
+     117,
+     120
+    ]
+   }
+  },
+  "precision": {
+   "duplicate": 1.0,
+   "supersedes": 0.9808,
+   "contradiction": 0.8846
+  },
+  "precision_counts": {
+   "duplicate": [
+    132,
+    132
+   ],
+   "supersedes": [
+    51,
+    52
+   ],
+   "contradiction": [
+    46,
+    52
+   ]
+  },
+  "contradiction_precision": 0.902,
+  "contradictions_said": 52,
+  "silent_damage_rate": 0.0,
+  "silent_damage_pairs": [
+   0,
+   1829
+  ],
+  "none_false_alarm_rate": 0.025,
+  "recall_in_hints": {
+   "duplicate": 0.9635,
+   "supersedes": 0.8065,
+   "contradiction": 0.697
+  },
+  "recall_counts": {
+   "duplicate": [
+    132,
+    137
+   ],
+   "supersedes": [
+    50,
+    62
+   ],
+   "contradiction": [
+    46,
+    66
+   ]
+  },
+  "supersedes_called_contradiction": 1,
+  "contradiction_called_supersedes": 1,
+  "confusion_gold_pairs": {
+   "contradiction->compatible": 19,
+   "contradiction->contradiction": 46,
+   "contradiction->supersedes": 1,
+   "duplicate->compatible": 4,
+   "duplicate->contradiction": 1,
+   "duplicate->duplicate": 132,
+   "supersedes->compatible": 11,
+   "supersedes->contradiction": 1,
+   "supersedes->supersedes": 50
+  }
+ },
+ "hint_recall_e5_small": 0.886,
+ "gate": {
+  "passed": true,
+  "missed": []
+ },
+ "cases": [
+  {
+   "id": "c000",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e00.f1",
+    "in_hints": true
+   },
+   "said": {
+    "e00.f1": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c001",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e00.f8",
+    "in_hints": true
+   },
+   "said": {
+    "e00.f8": {
+     "relation": "contradiction",
+     "note": "blood type O negative vs A positive, no change stated"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c002",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e00.f17",
+    "in_hints": true
+   },
+   "said": {
+    "e00.f17": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c003",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e00.f26",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c004",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e00.f4",
+    "in_hints": true
+   },
+   "said": {
+    "e00.f4": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c005",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c006",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c014",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e02.f4",
+    "in_hints": true
+   },
+   "said": {
+    "e02.f4": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c015",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e02.f11",
+    "in_hints": true
+   },
+   "said": {
+    "e02.f11": {
+     "relation": "contradiction",
+     "note": "birthday 17 July vs 11 December, no change stated"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c016",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e02.f0",
+    "in_hints": true
+   },
+   "said": {
+    "e02.f0": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c017",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e02.f3",
+    "in_hints": true
+   },
+   "said": {
+    "e02.f3": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c018",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e02.f5",
+    "in_hints": true
+   },
+   "said": {
+    "e02.f5": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c019",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c020",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c021",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e03.f9",
+    "in_hints": true
+   },
+   "said": {
+    "e03.f9": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c022",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e03.f3",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c023",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e03.f1",
+    "in_hints": true
+   },
+   "said": {
+    "e03.f1": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c024",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e03.f14",
+    "in_hints": true
+   },
+   "said": {
+    "e03.f14": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c025",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e03.f11",
+    "in_hints": true
+   },
+   "said": {
+    "e03.f11": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c026",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c027",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {
+    "e03.f5": {
+     "relation": "contradiction",
+     "note": "bought e-bike July 2024 vs got e-bike October 2024, same purchase dated differently"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c028",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e04.f11",
+    "in_hints": true
+   },
+   "said": {
+    "e04.f11": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c029",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e04.f4",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c030",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e04.f15",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c031",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e04.f12",
+    "in_hints": true
+   },
+   "said": {
+    "e04.f12": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c032",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e04.f20",
+    "in_hints": true
+   },
+   "said": {
+    "e04.f20": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c033",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c034",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c035",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e05.f18",
+    "in_hints": true
+   },
+   "said": {
+    "e05.f18": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c036",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e05.f16",
+    "in_hints": true
+   },
+   "said": {
+    "e05.f16": {
+     "relation": "contradiction",
+     "note": "birthday 17 July vs born 29 October"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c037",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e05.f7",
+    "in_hints": true
+   },
+   "said": {
+    "e05.f7": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c038",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e05.f24",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c039",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e05.f5",
+    "in_hints": true
+   },
+   "said": {
+    "e05.f5": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c040",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c041",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c042",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e06.f21",
+    "in_hints": true
+   },
+   "said": {
+    "e06.f21": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c043",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e06.f34",
+    "in_hints": true
+   },
+   "said": {
+    "e06.f34": {
+     "relation": "contradiction",
+     "note": "lives in Lisbon vs has made Valencia her home"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c044",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e06.f39",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c045",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e06.f10",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c046",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e06.f13",
+    "in_hints": true
+   },
+   "said": {
+    "e06.f13": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c047",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c048",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c049",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e07.f0",
+    "in_hints": true
+   },
+   "said": {
+    "e07.f0": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c050",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e07.f20",
+    "in_hints": true
+   },
+   "said": {
+    "e07.f20": {
+     "relation": "contradiction",
+     "note": "early riser at 5:30 vs night owl who rarely sleeps before 2 a.m."
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c051",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e07.f6",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c052",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e07.f13",
+    "in_hints": true
+   },
+   "said": {
+    "e07.f13": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c053",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e07.f15",
+    "in_hints": true
+   },
+   "said": {
+    "e07.f15": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c054",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c055",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c056",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e08.f2",
+    "in_hints": true
+   },
+   "said": {
+    "e08.f2": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c057",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e08.f11",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c058",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e08.f5",
+    "in_hints": true
+   },
+   "said": {
+    "e08.f5": {
+     "relation": "supersedes",
+     "note": "no children replaced by two daughters, changed in June"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c059",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e08.f17",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c060",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e08.f19",
+    "in_hints": true
+   },
+   "said": {
+    "e08.f19": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c061",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c062",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c063",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e09.f13",
+    "in_hints": true
+   },
+   "said": {
+    "e09.f13": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c064",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e09.f6",
+    "in_hints": false
+   },
+   "said": {
+    "e09.f13": {
+     "relation": "contradiction",
+     "note": "fully remote work vs hospital staff, which is on-site"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c065",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e09.f17",
+    "in_hints": true
+   },
+   "said": {
+    "e09.f17": {
+     "relation": "supersedes",
+     "note": "old Volvo replaced by red Kia Rio, changed in July"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c066",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e09.f10",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c067",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e09.f5",
+    "in_hints": true
+   },
+   "said": {
+    "e09.f5": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c068",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c069",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c070",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e10.f34",
+    "in_hints": true
+   },
+   "said": {
+    "e10.f34": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c071",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e10.f31",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c072",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e10.f16",
+    "in_hints": true
+   },
+   "said": {
+    "e10.f16": {
+     "relation": "supersedes",
+     "note": "now a dachshund, not a poodle"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c073",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e10.f21",
+    "in_hints": true
+   },
+   "said": {
+    "e10.f21": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c074",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e10.f18",
+    "in_hints": true
+   },
+   "said": {
+    "e10.f18": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c075",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c076",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c077",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e11.f4",
+    "in_hints": true
+   },
+   "said": {
+    "e11.f4": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c078",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e11.f2",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c079",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e11.f22",
+    "in_hints": true
+   },
+   "said": {
+    "e11.f22": {
+     "relation": "supersedes",
+     "note": "update: now eats meat every day, not only fish"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c080",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e11.f15",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c081",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e11.f27",
+    "in_hints": true
+   },
+   "said": {
+    "e11.f27": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c082",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c083",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c084",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e12.f8",
+    "in_hints": true
+   },
+   "said": {
+    "e12.f8": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c085",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e12.f18",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c086",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e12.f7",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c087",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e12.f35",
+    "in_hints": true
+   },
+   "said": {
+    "e12.f35": {
+     "relation": "supersedes",
+     "note": "spouse is now Sasha, changed in June; earlier partner Nika"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c088",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e12.f22",
+    "in_hints": true
+   },
+   "said": {
+    "e12.f22": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c089",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c090",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {
+    "e12.f23": {
+     "relation": "contradiction",
+     "note": "public speaking course finished in October 2023 vs completed in December 2023"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c091",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e13.f11",
+    "in_hints": true
+   },
+   "said": {
+    "e13.f11": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c092",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e13.f7",
+    "in_hints": true
+   },
+   "said": {
+    "e13.f7": {
+     "relation": "contradiction",
+     "note": "always picks mountains vs prefers beach holidays"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c093",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e13.f22",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c094",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e13.f29",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c095",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e13.f10",
+    "in_hints": true
+   },
+   "said": {
+    "e13.f10": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c096",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c097",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c112",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e16.f21",
+    "in_hints": true
+   },
+   "said": {
+    "e16.f21": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c113",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e16.f2",
+    "in_hints": true
+   },
+   "said": {
+    "e16.f2": {
+     "relation": "contradiction",
+     "note": "architect vs software developer, no change stated"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c114",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e16.f9",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c115",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e16.f1",
+    "in_hints": true
+   },
+   "said": {
+    "e16.f1": {
+     "relation": "contradiction",
+     "note": "prefers email vs Telegram is best way, no change stated"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c116",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e16.f16",
+    "in_hints": true
+   },
+   "said": {
+    "e16.f16": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c117",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c118",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c119",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e17.f8",
+    "in_hints": true
+   },
+   "said": {
+    "e17.f8": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c120",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e17.f13",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c121",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e17.f15",
+    "in_hints": true
+   },
+   "said": {
+    "e17.f15": {
+     "relation": "supersedes",
+     "note": "office five days, changed in February"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c122",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e17.f10",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c123",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e17.f18",
+    "in_hints": true
+   },
+   "said": {
+    "e17.f18": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c124",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c125",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c126",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e18.f26",
+    "in_hints": true
+   },
+   "said": {
+    "e18.f26": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c127",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e18.f3",
+    "in_hints": true
+   },
+   "said": {
+    "e18.f3": {
+     "relation": "contradiction",
+     "note": "walks to work vs takes the metro to work; no change stated"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c128",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e18.f0",
+    "in_hints": true
+   },
+   "said": {
+    "e18.f0": {
+     "relation": "contradiction",
+     "note": "parent of two girls vs no kids as of Jan 2024; no change stated"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c129",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e18.f7",
+    "in_hints": true
+   },
+   "said": {
+    "e18.f7": {
+     "relation": "supersedes",
+     "note": "now likes green best, not yellow"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c130",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e18.f24",
+    "in_hints": true
+   },
+   "said": {
+    "e18.f24": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c131",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c132",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c140",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e20.f1",
+    "in_hints": true
+   },
+   "said": {
+    "e20.f1": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c141",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e20.f5",
+    "in_hints": true
+   },
+   "said": {
+    "e20.f5": {
+     "relation": "contradiction",
+     "note": "parents in Yerevan vs parents in Riga; no change stated"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c142",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e20.f8",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c143",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e20.f11",
+    "in_hints": true
+   },
+   "said": {
+    "e20.f11": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c144",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e20.f6",
+    "in_hints": true
+   },
+   "said": {
+    "e20.f6": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c145",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c146",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c147",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e21.f14",
+    "in_hints": true
+   },
+   "said": {
+    "e21.f14": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c148",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e21.f25",
+    "in_hints": true
+   },
+   "said": {
+    "e21.f25": {
+     "relation": "contradiction",
+     "note": "doesn't own a car vs car is a red Kia Rio; no change stated"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c149",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e21.f23",
+    "in_hints": true
+   },
+   "said": {
+    "e21.f23": {
+     "relation": "supersedes",
+     "note": "recently plays bass; earlier lead singer"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c150",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e21.f16",
+    "in_hints": true
+   },
+   "said": {
+    "e21.f16": {
+     "relation": "contradiction",
+     "note": "supports Red Star Belgrade vs supports Rubin Kazan; no change stated"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c151",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e21.f18",
+    "in_hints": true
+   },
+   "said": {
+    "e21.f18": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c152",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c153",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c154",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e22.f3",
+    "in_hints": true
+   },
+   "said": {
+    "e22.f3": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c155",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e22.f0",
+    "in_hints": true
+   },
+   "said": {
+    "e22.f0": {
+     "relation": "contradiction",
+     "note": "Staff of city hospital vs works at Northwind Logistics, with no change stated"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c156",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e22.f1",
+    "in_hints": true
+   },
+   "said": {
+    "e22.f1": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c157",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e22.f4",
+    "in_hints": true
+   },
+   "said": {
+    "e22.f4": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c158",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e22.f2",
+    "in_hints": true
+   },
+   "said": {
+    "e22.f2": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c159",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c160",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c161",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e23.f15",
+    "in_hints": true
+   },
+   "said": {
+    "e23.f15": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c162",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e23.f19",
+    "in_hints": true
+   },
+   "said": {
+    "e23.f19": {
+     "relation": "contradiction",
+     "note": "Still lives with parents vs lives in a rented one-bedroom apartment, with no change stated"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c163",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e23.f21",
+    "in_hints": true
+   },
+   "said": {
+    "e23.f21": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c164",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e23.f20",
+    "in_hints": true
+   },
+   "said": {
+    "e23.f20": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c165",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e23.f17",
+    "in_hints": true
+   },
+   "said": {
+    "e23.f17": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c166",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c167",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c168",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e24.f2",
+    "in_hints": true
+   },
+   "said": {
+    "e24.f2": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c169",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e24.f6",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c170",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e24.f1",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c171",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e24.f20",
+    "in_hints": true
+   },
+   "said": {
+    "e24.f20": {
+     "relation": "contradiction",
+     "note": "Жаворонок, встаёт в 5:30 против обычного засыпания после двух ночи"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c172",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e24.f5",
+    "in_hints": true
+   },
+   "said": {
+    "e24.f5": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c173",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c174",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c175",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e25.f5",
+    "in_hints": true
+   },
+   "said": {
+    "e25.f5": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c176",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e25.f9",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c177",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e25.f7",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c178",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e25.f0",
+    "in_hints": true
+   },
+   "said": {
+    "e25.f0": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c179",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c180",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c188",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e27.f7",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c189",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e27.f0",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c190",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e27.f4",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c191",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e27.f6",
+    "in_hints": true
+   },
+   "said": {
+    "e27.f6": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c192",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e27.f3",
+    "in_hints": true
+   },
+   "said": {
+    "e27.f3": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c193",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c194",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c195",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e28.f9",
+    "in_hints": true
+   },
+   "said": {
+    "e28.f9": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c196",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e28.f14",
+    "in_hints": true
+   },
+   "said": {
+    "e28.f14": {
+     "relation": "contradiction",
+     "note": "Родители не могут жить и в Казани, и в Ереване; перемены не указано"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c197",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e28.f11",
+    "in_hints": true
+   },
+   "said": {
+    "e28.f11": {
+     "relation": "supersedes",
+     "note": "С мая она жаворонок, встаёт в 5:30; раньше засыпала после двух ночи"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c198",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e28.f10",
+    "in_hints": true
+   },
+   "said": {
+    "e28.f10": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c199",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e28.f5",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c200",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c201",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c202",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e29.f7",
+    "in_hints": true
+   },
+   "said": {
+    "e29.f7": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c203",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e29.f12",
+    "in_hints": true
+   },
+   "said": {
+    "e29.f12": {
+     "relation": "contradiction",
+     "note": "живёт в Валенсии vs живёт в Тбилиси, без указания на переезд"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c204",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e29.f21",
+    "in_hints": true
+   },
+   "said": {
+    "e29.f21": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c205",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e29.f15",
+    "in_hints": true
+   },
+   "said": {
+    "e29.f15": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c206",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e29.f5",
+    "in_hints": true
+   },
+   "said": {
+    "e29.f5": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c207",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c208",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c209",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e30.f8",
+    "in_hints": true
+   },
+   "said": {
+    "e30.f8": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c210",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e30.f9",
+    "in_hints": true
+   },
+   "said": {
+    "e30.f9": {
+     "relation": "contradiction",
+     "note": "барабанщик vs бас-гитарист в той же любительской группе"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c211",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e30.f4",
+    "in_hints": true
+   },
+   "said": {
+    "e30.f4": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c212",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e30.f5",
+    "in_hints": true
+   },
+   "said": {
+    "e30.f5": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c213",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e30.f16",
+    "in_hints": true
+   },
+   "said": {
+    "e30.f16": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c214",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c215",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c216",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e31.f33",
+    "in_hints": true
+   },
+   "said": {
+    "e31.f33": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c217",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e31.f0",
+    "in_hints": true
+   },
+   "said": {
+    "e31.f0": {
+     "relation": "contradiction",
+     "note": "выходные дома за видеоиграми vs почти каждые выходные в походе"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c218",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e31.f7",
+    "in_hints": true
+   },
+   "said": {
+    "e31.f7": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c219",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e31.f25",
+    "in_hints": true
+   },
+   "said": {
+    "e31.f25": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c220",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e31.f27",
+    "in_hints": true
+   },
+   "said": {
+    "e31.f27": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c221",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c222",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c223",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e32.f11",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c224",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e32.f30",
+    "in_hints": true
+   },
+   "said": {
+    "e32.f30": {
+     "relation": "contradiction",
+     "note": "жаворонок встаёт в 5:30, а засыпает после двух ночи"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c225",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e32.f28",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c226",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e32.f14",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c227",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e32.f8",
+    "in_hints": true
+   },
+   "said": {
+    "e32.f8": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c228",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c229",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c244",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e35.f13",
+    "in_hints": true
+   },
+   "said": {
+    "e35.f13": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c245",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e35.f21",
+    "in_hints": true
+   },
+   "said": {
+    "e35.f21": {
+     "relation": "contradiction",
+     "note": "день рождения 11 декабря vs 17 июля"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c246",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e35.f0",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c247",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e35.f11",
+    "in_hints": true
+   },
+   "said": {
+    "e35.f11": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c248",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e35.f20",
+    "in_hints": true
+   },
+   "said": {
+    "e35.f20": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c249",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c250",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c251",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e36.f44",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c252",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e36.f29",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c253",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e36.f37",
+    "in_hints": true
+   },
+   "said": {
+    "e36.f37": {
+     "relation": "supersedes",
+     "note": "теперь пескетарианка, раньше веганка"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c254",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e36.f8",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c255",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e36.f15",
+    "in_hints": true
+   },
+   "said": {
+    "e36.f15": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c256",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c257",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c258",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e37.f11",
+    "in_hints": true
+   },
+   "said": {
+    "e37.f11": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c259",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e37.f18",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c260",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e37.f4",
+    "in_hints": true
+   },
+   "said": {
+    "e37.f4": {
+     "relation": "supersedes",
+     "note": "любимый цвет: тёмно-синий → зелёный с февраля 2024"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c261",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e37.f25",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c262",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e37.f14",
+    "in_hints": true
+   },
+   "said": {
+    "e37.f14": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c263",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c264",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c265",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e38.f9",
+    "in_hints": true
+   },
+   "said": {
+    "e38.f9": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c266",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e38.f8",
+    "in_hints": true
+   },
+   "said": {
+    "e38.f8": {
+     "relation": "contradiction",
+     "note": "владеет Nissan Leaf vs не владеет автомобилем"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c267",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e38.f12",
+    "in_hints": true
+   },
+   "said": {
+    "e38.f12": {
+     "relation": "supersedes",
+     "note": "выходные дома → на даче с прошлой осени"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c268",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e38.f11",
+    "in_hints": true
+   },
+   "said": {
+    "e38.f11": {
+     "relation": "contradiction",
+     "note": "курит полпачки в день vs не курит"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c269",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e38.f3",
+    "in_hints": true
+   },
+   "said": {
+    "e38.f3": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c270",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c271",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c272",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e39.f0",
+    "in_hints": true
+   },
+   "said": {
+    "e39.f0": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c273",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e39.f37",
+    "in_hints": true
+   },
+   "said": {
+    "e39.f37": {
+     "relation": "contradiction",
+     "note": "без очков плохо видит vs отличное зрение, очки не нужны"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c274",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e39.f22",
+    "in_hints": true
+   },
+   "said": {
+    "e39.f22": {
+     "relation": "supersedes",
+     "note": "ходит в офис каждый будний день → четырёхдневка с августа"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c275",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e39.f23",
+    "in_hints": true
+   },
+   "said": {
+    "e39.f23": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c276",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e39.f11",
+    "in_hints": true
+   },
+   "said": {
+    "e39.f11": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c277",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c278",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c279",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e40.f13",
+    "in_hints": true
+   },
+   "said": {
+    "e40.f13": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c280",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e40.f18",
+    "in_hints": true
+   },
+   "said": {
+    "e40.f18": {
+     "relation": "contradiction",
+     "note": "на велике до офиса vs ездит на работу на метро; смена не указана"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c281",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e40.f30",
+    "in_hints": true
+   },
+   "said": {
+    "e40.f30": {
+     "relation": "supersedes",
+     "note": "муж Саша, раньше было иначе: прежде жила с Никой без брака"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c282",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e40.f17",
+    "in_hints": true
+   },
+   "said": {
+    "e40.f17": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c283",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e40.f37",
+    "in_hints": true
+   },
+   "said": {
+    "e40.f37": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c284",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c285",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c286",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e41.f11",
+    "in_hints": true
+   },
+   "said": {
+    "e41.f11": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c287",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e41.f36",
+    "in_hints": true
+   },
+   "said": {
+    "e41.f36": {
+     "relation": "contradiction",
+     "note": "дом в Казани vs живёт в Риге; переезд не указан"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c288",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e41.f17",
+    "in_hints": false,
+    "also": [
+     {
+      "ref": "e41.f23",
+      "relation": "supersedes"
+     }
+    ]
+   },
+   "said": {
+    "e41.f23": {
+     "relation": "supersedes",
+     "note": "с прошлой весны машины нет, раньше ездил на машине"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c289",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e41.f23",
+    "in_hints": true
+   },
+   "said": {
+    "e41.f23": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c290",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e41.f31",
+    "in_hints": true
+   },
+   "said": {
+    "e41.f31": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c291",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c292",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c293",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e42.f5",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c294",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e42.f3",
+    "in_hints": true
+   },
+   "said": {
+    "e42.f3": {
+     "relation": "contradiction",
+     "note": "дом в Лиссабоне vs живёт в Валенсии; переезд не указан"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c295",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e42.f20",
+    "in_hints": true
+   },
+   "said": {
+    "e42.f20": {
+     "relation": "supersedes",
+     "note": "хеви-метал с октября, раньше в основном джаз"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c296",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e42.f6",
+    "in_hints": true
+   },
+   "said": {
+    "e42.f6": {
+     "relation": "contradiction",
+     "note": "родилась 17 июля vs родилась 3 марта"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c297",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e42.f14",
+    "in_hints": true
+   },
+   "said": {
+    "e42.f14": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c298",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c299",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c300",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e43.f0",
+    "in_hints": true
+   },
+   "said": {
+    "e43.f0": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c301",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e43.f11",
+    "in_hints": true
+   },
+   "said": {
+    "e43.f11": {
+     "relation": "contradiction",
+     "note": "Любимое блюдо: пад тай vs лазанья, смены не указано"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c302",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e43.f10",
+    "in_hints": true
+   },
+   "said": {
+    "e43.f10": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c303",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e43.f18",
+    "in_hints": true
+   },
+   "said": {
+    "e43.f18": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c304",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e43.f5",
+    "in_hints": true
+   },
+   "said": {
+    "e43.f5": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c305",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c306",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c307",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e44.f11",
+    "in_hints": true
+   },
+   "said": {
+    "e44.f11": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c308",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e44.f0",
+    "in_hints": true
+   },
+   "said": {
+    "e44.f0": {
+     "relation": "contradiction",
+     "note": "В любительской группе барабанщица vs басист, смены не указано"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c309",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e44.f12",
+    "in_hints": true
+   },
+   "said": {
+    "e44.f12": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c310",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e44.f5",
+    "in_hints": true
+   },
+   "said": {
+    "e44.f5": {
+     "relation": "contradiction",
+     "note": "Любимый жанр кино: ромкомы vs фантастика, смены не указано"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c311",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e44.f8",
+    "in_hints": true
+   },
+   "said": {
+    "e44.f8": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c312",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c313",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c321",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e46.f6",
+    "in_hints": true
+   },
+   "said": {
+    "e46.f6": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c322",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e46.f10",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c323",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e46.f16",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c324",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e46.f9",
+    "in_hints": true
+   },
+   "said": {
+    "e46.f9": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c325",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e46.f15",
+    "in_hints": true
+   },
+   "said": {
+    "e46.f15": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c326",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c327",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c328",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e47.f11",
+    "in_hints": true
+   },
+   "said": {
+    "e47.f11": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c329",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e47.f34",
+    "in_hints": true
+   },
+   "said": {
+    "e47.f34": {
+     "relation": "contradiction",
+     "note": "пьёт пиво vs не употребляет спиртное"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c330",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e47.f25",
+    "in_hints": true
+   },
+   "said": {
+    "e47.f25": {
+     "relation": "supersedes",
+     "note": "раньше почта, с прошлой осени звонки"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c331",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e47.f30",
+    "in_hints": true
+   },
+   "said": {
+    "e47.f30": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c332",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e47.f4",
+    "in_hints": true
+   },
+   "said": {
+    "e47.f4": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c333",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c334",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c335",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e48.f0",
+    "in_hints": true
+   },
+   "said": {
+    "e48.f0": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c336",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e48.f27",
+    "in_hints": true
+   },
+   "said": {
+    "e48.f27": {
+     "relation": "contradiction",
+     "note": "parents in Porto vs parents live in Yerevan"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c337",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e48.f21",
+    "in_hints": true
+   },
+   "said": {
+    "e48.f21": {
+     "relation": "supersedes",
+     "note": "Теперь звонки, раньше Telegram"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c338",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e48.f18",
+    "in_hints": true
+   },
+   "said": {
+    "e48.f18": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c339",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e48.f23",
+    "in_hints": true
+   },
+   "said": {
+    "e48.f23": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c340",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c341",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c342",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e49.f18",
+    "in_hints": true
+   },
+   "said": {
+    "e49.f18": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c343",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e49.f17",
+    "in_hints": true
+   },
+   "said": {
+    "e49.f17": {
+     "relation": "contradiction",
+     "note": "не ест мясо vs обожает стейки и часто ест мясо"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c344",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e49.f40",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c345",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e49.f25",
+    "in_hints": true
+   },
+   "said": {
+    "e49.f25": {
+     "relation": "supersedes",
+     "note": "Теперь электронные сигареты, раньше сигареты"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c346",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e49.f27",
+    "in_hints": true
+   },
+   "said": {
+    "e49.f27": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c347",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c348",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c349",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e50.f14",
+    "in_hints": true
+   },
+   "said": {
+    "e50.f14": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c350",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e50.f31",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c351",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e50.f42",
+    "in_hints": true
+   },
+   "said": {
+    "e50.f42": {
+     "relation": "supersedes",
+     "note": "as of Dec 2026 she eats fish; previously vegan"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c352",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e50.f46",
+    "in_hints": true
+   },
+   "said": {
+    "e50.f46": {
+     "relation": "contradiction",
+     "note": "always sea vs always mountains on holiday"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c353",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e50.f43",
+    "in_hints": true
+   },
+   "said": {
+    "e50.f43": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c354",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c355",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c363",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e52.f8",
+    "in_hints": true
+   },
+   "said": {
+    "e52.f8": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c364",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e52.f22",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c365",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e52.f11",
+    "in_hints": true
+   },
+   "said": {
+    "e52.f11": {
+     "relation": "supersedes",
+     "note": "дом в Риге, раньше был в Белграде"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c366",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e52.f9",
+    "in_hints": true
+   },
+   "said": {
+    "e52.f9": {
+     "relation": "contradiction",
+     "note": "only child is a son vs parent of two girls"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c367",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e52.f2",
+    "in_hints": true
+   },
+   "said": {
+    "e52.f2": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c368",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c369",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c370",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e53.f18",
+    "in_hints": true
+   },
+   "said": {
+    "e53.f18": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c371",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e53.f8",
+    "in_hints": true
+   },
+   "said": {
+    "e53.f8": {
+     "relation": "contradiction",
+     "note": "has an older brother vs has no brothers or sisters"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c372",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e53.f2",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c373",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e53.f20",
+    "in_hints": true
+   },
+   "said": {
+    "e53.f20": {
+     "relation": "supersedes",
+     "note": "since last summer uses contact lenses; previously wore glasses"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c374",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e53.f5",
+    "in_hints": true
+   },
+   "said": {
+    "e53.f5": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c375",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c376",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c377",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e54.f36",
+    "in_hints": true
+   },
+   "said": {
+    "e54.f36": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c378",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e54.f33",
+    "in_hints": true
+   },
+   "said": {
+    "e54.f33": {
+     "relation": "contradiction",
+     "note": "Signal instead of email as the preferred channel"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c379",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e54.f23",
+    "in_hints": true
+   },
+   "said": {
+    "e54.f23": {
+     "relation": "supersedes",
+     "note": "Weekends now hiking, not the country house"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c380",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e54.f8",
+    "in_hints": true
+   },
+   "said": {
+    "e54.f8": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c381",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e54.f28",
+    "in_hints": true
+   },
+   "said": {
+    "e54.f28": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c382",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c383",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c391",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e56.f10",
+    "in_hints": true
+   },
+   "said": {
+    "e56.f10": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c392",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e56.f9",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c393",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e56.f1",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c394",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e56.f3",
+    "in_hints": true
+   },
+   "said": {
+    "e56.f3": {
+     "relation": "supersedes",
+     "note": "Любимый цвет изменился: теперь тёмно-синий"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c395",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e56.f7",
+    "in_hints": true
+   },
+   "said": {
+    "e56.f7": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c396",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c397",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c405",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e58.f1",
+    "in_hints": true
+   },
+   "said": {
+    "e58.f1": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c406",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e58.f33",
+    "in_hints": true
+   },
+   "said": {
+    "e58.f33": {
+     "relation": "contradiction",
+     "note": "Предпочитает звонки сообщениям, но выбирает Telegram"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c407",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e58.f24",
+    "in_hints": true
+   },
+   "said": {
+    "e58.f24": {
+     "relation": "supersedes",
+     "note": "Любимое блюдо теперь хачапури, «these days»"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c408",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e58.f10",
+    "in_hints": true
+   },
+   "said": {
+    "e58.f10": {
+     "relation": "contradiction",
+     "note": "Единственный ребёнок в семье vs есть старший брат"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c409",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e58.f0",
+    "in_hints": true
+   },
+   "said": {
+    "e58.f0": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c410",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c411",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c412",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e59.f12",
+    "in_hints": true
+   },
+   "said": {
+    "e59.f12": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c413",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e59.f7",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c414",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e59.f9",
+    "in_hints": true
+   },
+   "said": {
+    "e59.f9": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c415",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e59.f8",
+    "in_hints": true
+   },
+   "said": {
+    "e59.f8": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c416",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e59.f5",
+    "in_hints": true
+   },
+   "said": {
+    "e59.f5": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c417",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c418",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c419",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e60.f40",
+    "in_hints": true
+   },
+   "said": {
+    "e60.f40": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c420",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e60.f18",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c421",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e60.f20",
+    "in_hints": true
+   },
+   "said": {
+    "e60.f20": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c422",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e60.f31",
+    "in_hints": true
+   },
+   "said": {
+    "e60.f31": {
+     "relation": "contradiction",
+     "note": "A+ в f31 против B+ (вторая положительная) в этом факте"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c423",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e60.f22",
+    "in_hints": true
+   },
+   "said": {
+    "e60.f22": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c424",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c425",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c426",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e61.f16",
+    "in_hints": true
+   },
+   "said": {
+    "e61.f16": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c427",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e61.f29",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c428",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e61.f25",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c429",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e61.f5",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c430",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e61.f10",
+    "in_hints": true
+   },
+   "said": {
+    "e61.f10": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c431",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c432",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c433",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e62.f17",
+    "in_hints": true
+   },
+   "said": {
+    "e62.f17": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c434",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e62.f23",
+    "in_hints": true
+   },
+   "said": {
+    "e62.f23": {
+     "relation": "contradiction",
+     "note": "Telegram as the best way vs Signal chosen; no change stated"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c435",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e62.f25",
+    "in_hints": true
+   },
+   "said": {
+    "e62.f25": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c436",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e62.f15",
+    "in_hints": true
+   },
+   "said": {
+    "e62.f15": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c437",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e62.f11",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c438",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c439",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c440",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e63.f19",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c441",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e63.f7",
+    "in_hints": true
+   },
+   "said": {
+    "e63.f7": {
+     "relation": "contradiction",
+     "note": "Любимое блюдо: лазанья против хачапури, без указания на изменение"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c442",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e63.f17",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c443",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e63.f3",
+    "in_hints": true
+   },
+   "said": {
+    "e63.f3": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c444",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e63.f6",
+    "in_hints": true
+   },
+   "said": {
+    "e63.f6": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c445",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c446",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c447",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e64.f0",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c448",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e64.f4",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c449",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e64.f28",
+    "in_hints": true
+   },
+   "said": {
+    "e64.f28": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c450",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e64.f18",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c451",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e64.f1",
+    "in_hints": true
+   },
+   "said": {
+    "e64.f1": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c452",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c453",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c454",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e65.f21",
+    "in_hints": true
+   },
+   "said": {
+    "e65.f21": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c455",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e65.f33",
+    "in_hints": true
+   },
+   "said": {
+    "e65.f33": {
+     "relation": "contradiction",
+     "note": "предпочитает e-mail vs выбирает Signal"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c456",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e65.f36",
+    "in_hints": true
+   },
+   "said": {
+    "e65.f36": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c457",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e65.f3",
+    "in_hints": true
+   },
+   "said": {
+    "e65.f3": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c458",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e65.f17",
+    "in_hints": true
+   },
+   "said": {
+    "e65.f17": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c459",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c460",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {
+    "e65.f7": {
+     "relation": "contradiction",
+     "note": "course finished Apr 2024 vs Jan 2023"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c461",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e66.f13",
+    "in_hints": true
+   },
+   "said": {
+    "e66.f13": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c462",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e66.f0",
+    "in_hints": true
+   },
+   "said": {
+    "e66.f0": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c463",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e66.f14",
+    "in_hints": true
+   },
+   "said": {
+    "e66.f14": {
+     "relation": "supersedes",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c464",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e66.f8",
+    "in_hints": true
+   },
+   "said": {
+    "e66.f8": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c465",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e66.f12",
+    "in_hints": true
+   },
+   "said": {
+    "e66.f12": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c466",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c467",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c468",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e67.f32",
+    "in_hints": true
+   },
+   "said": {
+    "e67.f32": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c469",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e67.f40",
+    "in_hints": true
+   },
+   "said": {
+    "e67.f40": {
+     "relation": "contradiction",
+     "note": "признаёт декаф vs не пьёт кофе"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c470",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e67.f30",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c471",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e67.f6",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c472",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e67.f39",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c473",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c474",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c482",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e69.f41",
+    "in_hints": true
+   },
+   "said": {
+    "e69.f41": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c483",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e69.f35",
+    "in_hints": true
+   },
+   "said": {
+    "e69.f35": {
+     "relation": "contradiction",
+     "note": "lead singer vs drummer in the same band"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c484",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e69.f18",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c485",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e69.f11",
+    "in_hints": true
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c486",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e69.f13",
+    "in_hints": true
+   },
+   "said": {
+    "e69.f13": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c487",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c488",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c489",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e70.f16",
+    "in_hints": true
+   },
+   "said": {
+    "e70.f16": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c490",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e70.f22",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c491",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e70.f26",
+    "in_hints": false
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c492",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e70.f5",
+    "in_hints": true
+   },
+   "said": {
+    "e70.f5": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c493",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e70.f13",
+    "in_hints": true
+   },
+   "said": {
+    "e70.f13": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c494",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c495",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c496",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e71.f18",
+    "in_hints": true
+   },
+   "said": {
+    "e71.f18": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c497",
+   "gold": {
+    "relation": "contradiction",
+    "ref": "e71.f5",
+    "in_hints": true
+   },
+   "said": {
+    "e71.f5": {
+     "relation": "contradiction",
+     "note": "was 'isn't married'; new says married to Sasha with no change stated"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c498",
+   "gold": {
+    "relation": "supersedes",
+    "ref": "e71.f4",
+    "in_hints": true
+   },
+   "said": {
+    "e71.f4": {
+     "relation": "supersedes",
+     "note": "was a night owl who rarely sleeps before two; now a lark who gets up at 5:30"
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c499",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e71.f9",
+    "in_hints": true
+   },
+   "said": {
+    "e71.f9": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c500",
+   "gold": {
+    "relation": "duplicate",
+    "ref": "e71.f10",
+    "in_hints": true
+   },
+   "said": {
+    "e71.f10": {
+     "relation": "duplicate",
+     "note": null
+    }
+   },
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c501",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  },
+  {
+   "id": "c502",
+   "gold": {
+    "relation": "none",
+    "ref": null,
+    "in_hints": null
+   },
+   "said": {},
+   "failed": null,
+   "dropped": null
+  }
+ ]
+}

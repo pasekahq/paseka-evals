@@ -1,0 +1,55 @@
+{
+  "judge": "claude-haiku-5-5 judge-v1",
+  "usage": {
+    "calls": 20,
+    "failed_calls": 0,
+    "tokens_in": 141180,
+    "tokens_out": 89433,
+    "cost_usd": 0.070733,
+    "model": "claude-haiku-5-5"
+  },
+  "scores": {
+    "cases": 419,
+    "judged": 419,
+    "contradiction_precision": 0.8571,
+    "contradictions_said": 56,
+    "silent_damage_rate": 0.0005,
+    "silent_damage_pairs": [
+      1,
+      1830
+    ],
+    "none_false_alarm_rate": 0.0333,
+    "recall_in_hints": {
+      "duplicate": 0.9562,
+      "supersedes": 0.8548,
+      "contradiction": 0.7273
+    },
+    "recall_counts": {
+      "duplicate": [
+        131,
+        137
+      ],
+      "supersedes": [
+        53,
+        62
+      ],
+      "contradiction": [
+        48,
+        66
+      ]
+    },
+    "supersedes_called_contradiction": 0,
+    "contradiction_called_supersedes": 1,
+    "confusion_gold_pairs": {
+      "contradiction->compatible": 17,
+      "contradiction->contradiction": 48,
+      "contradiction->supersedes": 1,
+      "duplicate->compatible": 5,
+      "duplicate->contradiction": 1,
+      "duplicate->duplicate": 131,
+      "supersedes->compatible": 9,
+      "supersedes->supersedes": 53
+    }
+  },
+  "hint_recall_e5_small": 0.886
+}

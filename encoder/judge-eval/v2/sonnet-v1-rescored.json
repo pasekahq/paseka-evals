@@ -1,0 +1,128 @@
+{
+ "judge": "claude-sonnet-5-5 judge-v1",
+ "rescored": "../e19/sonnet.json",
+ "scores": {
+  "cases": 419,
+  "scored": 357,
+  "judged": 357,
+  "cases_failed": 62,
+  "cases_dropped": 0,
+  "unscored_rate": 0.148,
+  "accuracy": {
+   "all": 0.8487,
+   "scored": 357,
+   "duplicate": 0.9256,
+   "supersedes": 0.6667,
+   "contradiction": 0.7077,
+   "none": 0.9706,
+   "counts": {
+    "duplicate": [
+     112,
+     121
+    ],
+    "supersedes": [
+     46,
+     69
+    ],
+    "contradiction": [
+     46,
+     65
+    ],
+    "none": [
+     99,
+     102
+    ]
+   }
+  },
+  "accuracy_in_reach": {
+   "all": 0.9154,
+   "scored": 331,
+   "duplicate": 0.9573,
+   "supersedes": 0.8519,
+   "contradiction": 0.7931,
+   "none": 0.9706,
+   "counts": {
+    "duplicate": [
+     112,
+     117
+    ],
+    "supersedes": [
+     46,
+     54
+    ],
+    "contradiction": [
+     46,
+     58
+    ],
+    "none": [
+     99,
+     102
+    ]
+   }
+  },
+  "precision": {
+   "duplicate": 1.0,
+   "supersedes": 0.94,
+   "contradiction": 0.8679
+  },
+  "precision_counts": {
+   "duplicate": [
+    113,
+    113
+   ],
+   "supersedes": [
+    47,
+    50
+   ],
+   "contradiction": [
+    46,
+    53
+   ]
+  },
+  "contradiction_precision": 0.8846,
+  "contradictions_said": 53,
+  "silent_damage_rate": 0.0,
+  "silent_damage_pairs": [
+   0,
+   1555
+  ],
+  "none_false_alarm_rate": 0.0294,
+  "recall_in_hints": {
+   "duplicate": 0.9658,
+   "supersedes": 0.8519,
+   "contradiction": 0.7931
+  },
+  "recall_counts": {
+   "duplicate": [
+    113,
+    117
+   ],
+   "supersedes": [
+    46,
+    54
+   ],
+   "contradiction": [
+    46,
+    58
+   ]
+  },
+  "supersedes_called_contradiction": 1,
+  "contradiction_called_supersedes": 3,
+  "confusion_gold_pairs": {
+   "contradiction->compatible": 9,
+   "contradiction->contradiction": 46,
+   "contradiction->supersedes": 3,
+   "duplicate->compatible": 4,
+   "duplicate->duplicate": 113,
+   "supersedes->compatible": 7,
+   "supersedes->contradiction": 1,
+   "supersedes->supersedes": 46
+  }
+ },
+ "gate": {
+  "passed": false,
+  "missed": [
+   "unscored_rate 0.148 (at most 0.05)"
+  ]
+ }
+}

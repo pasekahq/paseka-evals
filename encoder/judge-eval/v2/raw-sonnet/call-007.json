@@ -1,0 +1,37 @@
+{
+ "call": 7,
+ "cases": [
+  "c175",
+  "c176",
+  "c177",
+  "c178",
+  "c179",
+  "c180",
+  "c188",
+  "c189",
+  "c190",
+  "c191",
+  "c192",
+  "c193",
+  "c194",
+  "c195",
+  "c196",
+  "c197",
+  "c198",
+  "c199",
+  "c200",
+  "c201"
+ ],
+ "attempts": [
+  {
+   "text": "{\"items\":[{\"ref\":\"c175\",\"verdicts\":[{\"hint\":\"e25.f5\",\"relation\":\"duplicate\"}]},{\"ref\":\"c176\",\"verdicts\":[{\"hint\":\"e25.f9\",\"relation\":\"contradiction\",\"note\":\"любит отдыхать в городах с музеями vs предпочитает отдыхать в горах\"}]},{\"ref\":\"c177\",\"verdicts\":[{\"hint\":\"e25.f7\",\"relation\":\"supersedes\"}]},{\"ref\":\"c178\",\"verdicts\":[{\"hint\":\"e25.f0\",\"relation\":\"duplicate\"}]},{\"ref\":\"c179\",\"verdicts\":[]},{\"ref\":\"c180\",\"verdicts\":[{\"hint\":\"e25.f13\",\"relation\":\"contradiction\",\"note\":\"«Дюна» прочитана в июне 2025 vs в октябре 2024\"}]},{\"items_placeholder\":null}]}\n\nCorrection — the object above was malformed; here is the complete answer:\n\n{\"items\":[{\"ref\":\"c175\",\"verdicts\":[{\"hint\":\"e25.f5\",\"relation\":\"duplicate\"}]},{\"ref\":\"c176\",\"verdicts\":[{\"hint\":\"e25.f9\",\"relation\":\"contradiction\",\"note\":\"любит отдыхать в городах с музеями vs предпочитает отдыхать в горах\"}]},{\"ref\":\"c177\",\"verdicts\":[{\"hint\":\"e25.f7\",\"relation\":\"supersedes\"}]},{\"ref\":\"c178\",\"verdicts\":[{\"hint\":\"e25.f0\",\"relation\":\"duplicate\"}]},{\"ref\":\"c179\",\"verdicts\":[]},{\"ref\":\"c180\",\"verdicts\":[{\"hint\":\"e25.f13\",\"relation\":\"contradiction\",\"note\":\"«Дюна» прочитана в июне 2025 vs в октябре 2024\"}]},{\"ref\":\"c188\",\"verdicts\":[{\"hint\":\"e27.f7\",\"relation\":\"duplicate\"}]},{\"ref\":\"c189\",\"verdicts\":[{\"hint\":\"e27.f0\",\"relation\":\"contradiction\",\"note\":\"басист в любительской группе vs играет на барабанах\"}]},{\"ref\":\"c190\",\"verdicts\":[{\"hint\":\"e27.f4\",\"relation\":\"supersedes\"}]},{\"ref\":\"c191\",\"verdicts\":[{\"hint\":\"e27.f6\",\"relation\":\"duplicate\"}]},{\"ref\":\"c192\",\"verdicts\":[{\"hint\":\"e27.f3\",\"relation\":\"duplicate\"}]},{\"ref\":\"c193\",\"verdicts\":[{\"hint\":\"e27.f1\",\"relation\":\"contradiction\",\"note\":\"добирается до офиса пешком vs всю неделю работает из дома\"}]},{\"ref\":\"c194\",\"verdicts\":[]},{\"ref\":\"c195\",\"verdicts\":[{\"hint\":\"e28.f9\",\"relation\":\"duplicate\"}]},{\"ref\":\"c196\",\"verdicts\":[{\"hint\":\"e28.f14\",\"relation\":\"contradiction\",\"note\":\"родители в Ереване vs родители в Казани\"}]},{\"ref\":\"c197\",\"verdicts\":[{\"hint\":\"e28.f11\",\"relation\":\"supersedes\"}]},{\"ref\":\"c198\",\"verdicts\":[{\"hint\":\"e28.f10\",\"relation\":\"duplicate\"}]},{\"ref\":\"c199\",\"verdicts\":[{\"hint\":\"e28.f5\",\"relation\":\"duplicate\"}]},{\"ref\":\"c200\",\"verdicts\":[]},{\"ref\":\"c201\",\"verdicts\":[]}]}",
+   "malformed": "answer is not JSON"
+  },
+  {
+   "text": "{\"items\":[{\"ref\":\"c175\",\"verdicts\":[{\"hint\":\"e25.f5\",\"relation\":\"duplicate\"}]},{\"ref\":\"c176\",\"verdicts\":[{\"hint\":\"e25.f9\",\"relation\":\"contradiction\",\"note\":\"предпочитает отдыхать в горах vs в городах с музеями\"}]},{\"ref\":\"c177\",\"verdicts\":[{\"hint\":\"e25.f7\",\"relation\":\"supersedes\"}]},{\"ref\":\"c178\",\"verdicts\":[{\"hint\":\"e25.f0\",\"relation\":\"duplicate\"}]},{\"ref\":\"c179\",\"verdicts\":[]},{\"ref\":\"c180\",\"verdicts\":[{\"hint\":\"e25.f13\",\"relation\":\"contradiction\",\"note\":\"«Дюна» прочитана в октябре 2024 vs в июне 2025\"}]},{\"ref\":\"c188\",\"verdicts\":[{\"hint\":\"e27.f7\",\"relation\":\"duplicate\"}]},{\"ref\":\"c189\",\"verdicts\":[{\"hint\":\"e27.f0\",\"relation\":\"contradiction\",\"note\":\"барабанщик vs басист в любительской группе\"}]},{\"ref\":\"c190\",\"verdicts\":[{\"hint\":\"e27.f4\",\"relation\":\"supersedes\"}]},{\"ref\":\"c191\",\"verdicts\":[{\"hint\":\"e27.f6\",\"relation\":\"duplicate\"}]},{\"ref\":\"c192\",\"verdicts\":[{\"hint\":\"e27.f3\",\"relation\":\"duplicate\"}]},{\"ref\":\"c193\",\"verdicts\":[{\"hint\":\"e27.f1\",\"relation\":\"contradiction\",\"note\":\"работает из дома всю неделю vs ходит в офис пешком\"}]},{\"ref\":\"c194\",\"verdicts\":[]},{\"ref\":\"c195\",\"verdicts\":[{\"hint\":\"e28.f9\",\"relation\":\"duplicate\"}]},{\"ref\":\"c196\",\"verdicts\":[{\"hint\":\"e28.f14\",\"relation\":\"contradiction\",\"note\":\"родители в Казани vs в Ереване\"}]},{\"ref\":\"c197\",\"verdicts\":[{\"hint\":\"e28.f11\",\"relation\":\"supersedes\"}]},{\"ref\":\"c198\",\"verdicts\":[{\"hint\":\"e28.f10\",\"relation\":\"duplicate\"}]},{\"ref\":\"c199\",\"verdicts\":[{\"hint\":\"e28.f5\",\"relation\":\"compatible\"}]},{\"ref\":\"c200\",\"verdicts\":[]},{\"ref\":\"c201\",\"verdicts\":[]}]}",
+   "dropped": {
+    "c177": "a hint that is not the fact's, or twice"
+   }
+  }
+ ]
+}

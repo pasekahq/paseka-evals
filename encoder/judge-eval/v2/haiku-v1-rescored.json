@@ -1,0 +1,126 @@
+{
+ "judge": "claude-haiku-5-5 judge-v1",
+ "rescored": "../e19/haiku.json",
+ "scores": {
+  "cases": 419,
+  "scored": 419,
+  "judged": 419,
+  "cases_failed": 0,
+  "cases_dropped": 0,
+  "unscored_rate": 0.0,
+  "accuracy": {
+   "all": 0.8282,
+   "scored": 419,
+   "duplicate": 0.9028,
+   "supersedes": 0.6625,
+   "contradiction": 0.64,
+   "none": 0.9667,
+   "counts": {
+    "duplicate": [
+     130,
+     144
+    ],
+    "supersedes": [
+     53,
+     80
+    ],
+    "contradiction": [
+     48,
+     75
+    ],
+    "none": [
+     116,
+     120
+    ]
+   }
+  },
+  "accuracy_in_reach": {
+   "all": 0.9013,
+   "scored": 385,
+   "duplicate": 0.9489,
+   "supersedes": 0.8548,
+   "contradiction": 0.7273,
+   "none": 0.9667,
+   "counts": {
+    "duplicate": [
+     130,
+     137
+    ],
+    "supersedes": [
+     53,
+     62
+    ],
+    "contradiction": [
+     48,
+     66
+    ],
+    "none": [
+     116,
+     120
+    ]
+   }
+  },
+  "precision": {
+   "duplicate": 1.0,
+   "supersedes": 0.9818,
+   "contradiction": 0.8571
+  },
+  "precision_counts": {
+   "duplicate": [
+    131,
+    131
+   ],
+   "supersedes": [
+    54,
+    55
+   ],
+   "contradiction": [
+    48,
+    56
+   ]
+  },
+  "contradiction_precision": 0.8571,
+  "contradictions_said": 56,
+  "silent_damage_rate": 0.0,
+  "silent_damage_pairs": [
+   0,
+   1829
+  ],
+  "none_false_alarm_rate": 0.0333,
+  "recall_in_hints": {
+   "duplicate": 0.9562,
+   "supersedes": 0.8548,
+   "contradiction": 0.7273
+  },
+  "recall_counts": {
+   "duplicate": [
+    131,
+    137
+   ],
+   "supersedes": [
+    53,
+    62
+   ],
+   "contradiction": [
+    48,
+    66
+   ]
+  },
+  "supersedes_called_contradiction": 0,
+  "contradiction_called_supersedes": 1,
+  "confusion_gold_pairs": {
+   "contradiction->compatible": 17,
+   "contradiction->contradiction": 48,
+   "contradiction->supersedes": 1,
+   "duplicate->compatible": 5,
+   "duplicate->contradiction": 1,
+   "duplicate->duplicate": 131,
+   "supersedes->compatible": 9,
+   "supersedes->supersedes": 53
+  }
+ },
+ "gate": {
+  "passed": true,
+  "missed": []
+ }
+}

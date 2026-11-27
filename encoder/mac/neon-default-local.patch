@@ -1,0 +1,14 @@
+diff --git a/crates/infer/src/kernels/mod.rs b/crates/infer/src/kernels/mod.rs
+index f17de83..93d0013 100644
+--- a/crates/infer/src/kernels/mod.rs
++++ b/crates/infer/src/kernels/mod.rs
+@@ -217,6 +217,9 @@ impl Kernel {
+     pub fn best() -> Self {
+         if Self::Avx2.available() {
+             Self::Avx2
++        } else if cfg!(target_arch = "aarch64") && Self::Neon.available() {
++            // Local Mac experiment only: NEON as the default to run every test on it.
++            Self::Neon
+         } else {
+             Self::Portable
+         }
