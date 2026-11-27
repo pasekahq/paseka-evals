@@ -1,0 +1,21 @@
+[transformers] Token indices sequence length is longer than the specified maximum sequence length for this model (525 > 512). Running this sequence through the model will result in indexing errors
+0/144 T=256 3s
+10/144 T=256 35s
+20/144 T=256 66s
+30/144 T=256 100s
+40/144 T=256 134s
+50/144 T=384 177s
+60/144 T=384 232s
+70/144 T=384 285s
+80/144 T=384 341s
+90/144 T=384 389s
+100/144 T=512 455s
+110/144 T=512 526s
+120/144 T=512 600s
+130/144 T=512 676s
+140/144 T=512 749s
+fp32: min 1.00000 median 1.00000
+full: min 0.99910 median 0.99938
+full-Ag64: min 0.99968 median 0.99976
+full-Ag32: min 0.99973 median 0.99980
+done 768s

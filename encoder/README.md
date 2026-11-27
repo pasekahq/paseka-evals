@@ -19,9 +19,8 @@ diagnosis, the judge eval outputs and the report from the owner's Mac.
   - #292: tolerant judge parser (`judge-v2`) and the undo fix;
   - #295: the judge eval CI job;
   - #301: the matrix row buffer fix (`reports/e18-*.md`).
-- The int8 quantisation pre-study (E0, E1, E3, its scripts and the `quant-sim/` aggregates) is
-  also in PR #1 of this repository (`encoder/quant-study`). The overlapping files here are
-  byte-identical copies of that PR's.
+- The int8 quantisation pre-study (E0, E1, E3) keeps its scripts in `scripts/` and its aggregate
+  results in `reports/quant-sim/`; see "Quantisation pre-study" below.
 
 **No owner data is stored here.** Everything ran on the synthetic corpus (`../synth/`, the kit's
 `synthetic-664`), public sets or generated inputs. The one exception is part B of `mac/results.md`.
@@ -92,6 +91,31 @@ different machines are not compared as ratios. The machines:
 | `GOLDEN-FORMAT.md` | format of the fp32 golden dumps |
 | `OPEN.md` | open items after the port and the judge |
 
+## Quantisation pre-study (E0–E3)
+
+### Models and checkpoints
+
+- multilingual-e5-small, fp32 `model.safetensors` SHA-256
+  `1a55775f53449dac10a2bcbc312469fac40b96d53198c407081a831f81c98477`;
+  ONNX `model_quantized.onnx` SHA-256 `f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193`
+  (E0 report). SHA-256 of the converted int8 files, of the token-order file and of the engine
+  outputs are in `reports/e3-rust-int8.md`.
+- bge-m3: fp32 checkpoint and `model_quantized.onnx` of `Xenova/bge-m3`; the reports give no
+  SHA-256 for them.
+- onnxruntime 1.32.0 (E0) and 1.28.0 (compared in `reports/ort_versions.json`).
+
+### Running the scripts
+
+Set `ENCODER_WORK_DIR` (default `.`) to a directory holding `models/<name>-fp32/`,
+`models-onnx/<name>/`, `golden/` and `reports/`, and `SYNTH_DIR` (default `synth`) to the
+synthetic corpus of this repository. The scripts are listed in the order of the work:
+`onnx_inspect.py`, `ort_versions.py`, `ort_vs_fp32.py`, `retrieval_effect.py`, `table_paging.py`
+(E0), `dump_golden.py` (golden dumps), `quant_sim.py`, `quant_analyze.py`, `quant_addendum.py`,
+`act_outliers.py`, `ort_embed.py`, `freq_order.py` (E3), `e4_inputs.py`, `quant_sim_dump.py`
+(comparison with the Rust engine). Reports quote the original invocations. They were produced
+with absolute paths on the measuring host; those were replaced here and no number was changed.
+The scripts were not re-run after the path edit.
+
 ## Rerunning the soak
 
 Follow `soak/README.md`. In short:
@@ -111,9 +135,9 @@ The following are large or regenerable and stay off the repo:
 - raw run data: `e12a/results` (145 MB), `e13c` (122 MB), `e15` (59 MB), `e10r`, `e6*`, `e7k`, `e9q`;
 - E18 sample dumps (`samples.jsonl`, `queries-*.json`, smaps snapshots), build logs and source
   tarballs;
-- `reports/vectors/` (56 MB) and `reports/quant-sim/` (208 MB; its aggregates are in PR #1);
+- `reports/vectors/` (56 MB) and the raw dumps of `reports/quant-sim/` (208 MB; only its aggregates are in the repo);
 - the test kit `kit/`, model and weight files, golden dumps;
-- the scripts under the work directory's `scripts/` (the E0–E4 ones are in PR #1).
+- the later one-off scripts under the work directory's `scripts/` (the E0–E4 ones are in `scripts/`).
 
 `e12a/SOAK.md`, `e12a/PLAN.md` and the E12a BitLaunch scripts are superseded by `soak/` and are
 not included. A report that names a scratch directory (`e6/`, `e13f/`, `e12a/results/`, …) or
