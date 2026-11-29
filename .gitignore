@@ -1,0 +1,3 @@
+# Python bytecode is produced by running the tests; never commit it (Scorecard Binary-Artifacts).
+__pycache__/
+*.py[cod]
