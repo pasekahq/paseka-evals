@@ -6,7 +6,12 @@ exec > /root/results/build.log 2>&1
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get install -y -q --no-install-recommends build-essential musl-tools curl ca-certificates sysstat python3
-curl -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain 1.100.0 --target x86_64-unknown-linux-musl
+# rustup-init pinned by version and sha256 (Scorecard Pinned-Dependencies) instead of piping sh.rustup.rs into sh.
+RUSTUP_INIT_SHA256=b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
+curl -sSfo /root/rustup-init https://static.rust-lang.org/rustup/archive/1.29.3/x86_64-unknown-linux-gnu/rustup-init
+echo "$RUSTUP_INIT_SHA256  /root/rustup-init" | sha256sum -c -
+chmod +x /root/rustup-init
+/root/rustup-init -y -q --profile minimal --default-toolchain 1.100.0 --target x86_64-unknown-linux-musl
 . /root/.cargo/env
 export CARGO_BUILD_JOBS=1
 mkdir -p /root/e18/b /root/e18/bin-base /root/e18/bin-fix && cd /root/e18/b && tar xf /root/e18/src/base.tar
