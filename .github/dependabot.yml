@@ -1,0 +1,12 @@
+version: 2
+updates:
+  # No dependency manifest in this repo yet (scripts and results only); add a pip/uv entry when one appears.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
