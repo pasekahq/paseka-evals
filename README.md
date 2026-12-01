@@ -52,3 +52,4 @@ e5-base `tokenizer.json` pre-tokenizer is rewritten to plain Metaspace (equivale
 
 MIRACL: Apache-2.0. FLEURS: CC-BY-4.0. Other speech sets as listed in `stt/mac-results.md`.
 The synthetic corpus is generated here and fictional.
+
