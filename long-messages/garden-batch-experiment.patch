@@ -1,0 +1,450 @@
+diff --git a/crates/garden/src/api.rs b/crates/garden/src/api.rs
+index 23245cfb..9f88da80 100644
+--- a/crates/garden/src/api.rs
++++ b/crates/garden/src/api.rs
+@@ -1473,3 +1473,197 @@ fn wire_source(k: SourceKind) -> c7::SourceKind {
+ pub(crate) fn as_f64(t: UnixTime) -> f64 {
+     t as f64
+ }
++
++/// Most queries of one `search_batch` (eval experiment).
++pub const MAX_SEARCH_BATCH: usize = 16;
++
++impl Hybrid {
++    /// The hits of each query of `qs` with timings and the best dense cosine (eval experiment):
++    /// the same retrieval as [`Retriever::search`], but every query vector comes from one
++    /// [`Embedder::embed_queries`] call, whose microseconds are returned alongside. A query of
++    /// `None` is skipped (its slot stays `None`).
++    ///
++    /// # Errors
++    ///
++    /// [`SearchError`] when the store or the reranker fails.
++    pub fn search_timed(
++        &self,
++        store: &Store,
++        qs: &[Option<&str>],
++        k: usize,
++        at: UnixTime,
++        private: bool,
++    ) -> Result<Found<(u64, Vec<Option<search::TimedHits>>)>, SearchError> {
++        let p = params(k, at, at, private);
++        self.retrieve(store, |searcher| {
++            let asked: Vec<(usize, &str)> = qs
++                .iter()
++                .enumerate()
++                .filter_map(|(i, q)| q.map(|q| (i, q)))
++                .collect();
++            let started = std::time::Instant::now();
++            let mut vectors: Vec<Option<Vec<f32>>> = vec![None; qs.len()];
++            if let Some(e) = searcher.embedder()
++                && p.dense_weight > 0.0
++                && !asked.is_empty()
++            {
++                let bounded: Vec<std::borrow::Cow<'_, str>> = asked
++                    .iter()
++                    .map(|(_, q)| search::bounded_query(q))
++                    .collect();
++                let texts: Vec<&str> = bounded.iter().map(AsRef::as_ref).collect();
++                let got = e.embed_queries(&texts)?;
++                if got.len() != texts.len() {
++                    return Err(SearchError::Embed(crate::embed::EmbedError::Run(format!(
++                        "{} vectors for {} queries",
++                        got.len(),
++                        texts.len()
++                    ))));
++                }
++                for ((i, _), v) in asked.iter().zip(got) {
++                    vectors[*i] = Some(v);
++                }
++            }
++            let embed_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
++            let mut out = Vec::with_capacity(qs.len());
++            for (q, v) in qs.iter().zip(&vectors) {
++                out.push(match q {
++                    Some(q) => Some(searcher.search_timed(q, &p, v.as_deref())?),
++                    None => None,
++                });
++            }
++            Ok((embed_us, out))
++        })
++    }
++}
++
++impl Garden<Hybrid> {
++    /// `search_x` (one query, `batch` false) or `search_batch` (eval experiment): the hits of
++    /// `garden_search` for each query of `qs` with `k` and `private` as there, each fact as
++    /// `fact_id`, `fact`, `source_ref` and the fused `score`, with the query's `top_cosine` and
++    /// `timing_us`. Never queues a miss. A batch embeds all its queries in one call.
++    ///
++    /// # Errors
++    ///
++    /// [`ApiError::Invalid`] for an empty or too long batch; failures of the store.
++    pub fn garden_search_x(
++        &self,
++        qs: &[String],
++        k: Option<i64>,
++        private: Option<bool>,
++        batch: bool,
++        now: UnixTime,
++    ) -> Result<serde_json::Value, ApiError> {
++        use serde_json::json;
++        let started = std::time::Instant::now();
++        if qs.is_empty() || qs.len() > MAX_SEARCH_BATCH {
++            return Err(ApiError::Invalid(format!(
++                "qs must hold 1 to {MAX_SEARCH_BATCH} queries"
++            )));
++        }
++        let k = k
++            .map_or(self.config.search_k, |k| {
++                usize::try_from(k).unwrap_or(MAX_SEARCH_K)
++            })
++            .clamp(1, MAX_SEARCH_K);
++        let private = private.unwrap_or(false);
++        let asked: Vec<Option<&str>> = qs
++            .iter()
++            .map(|q| (!is_trivial_prompt(q)).then_some(q.as_str()))
++            .collect();
++        let found = self
++            .retriever
++            .search_timed(&self.store, &asked, k, now, private)?;
++        let (embed_batch_us, timed) = found.hits;
++        let mut results = Vec::with_capacity(qs.len());
++        let mut sums = [0_u64; 4];
++        for (q, t) in qs.iter().zip(timed) {
++            let query_started = std::time::Instant::now();
++            let Some(t) = t else {
++                results.push(json!({
++                    "q": q,
++                    "facts": [],
++                    "top_cosine": null,
++                    "lexical_only": found.lexical_only,
++                    "timing_us": {"embed": 0, "dense": 0, "lexical": 0, "fuse_total": 0},
++                }));
++                continue;
++            };
++            let mut facts = Vec::with_capacity(t.hits.len());
++            for h in &t.hits {
++                if facts.len() == k {
++                    break;
++                }
++                let score = f64::from(h.score.max(0.0));
++                match &h.id {
++                    Indexed::Seed(seq) => {
++                        let r = self.record(*seq)?;
++                        facts.push(json!({
++                            "fact_id": seed_ref(r.seq),
++                            "fact": r.candidate.fact,
++                            "source_ref": r.candidate.source_ref,
++                            "score": score,
++                        }));
++                    }
++                    Indexed::Fact(id) => {
++                        let Some(fact) = self.store.fact(id)? else {
++                            continue;
++                        };
++                        let visible = match fact.sensitivity {
++                            Sensitivity::Public => true,
++                            Sensitivity::Private | Sensitivity::Secret { .. } => private,
++                        };
++                        if visible && fact.holds(now, now) {
++                            facts.push(json!({
++                                "fact_id": fact.id.0,
++                                "fact": fact.text,
++                                "source_ref": fact.provenance.source_ref,
++                                "score": score,
++                            }));
++                        }
++                    }
++                }
++            }
++            // In a single search_x the embed time is the query's own; in a batch it is the
++            // batch's, reported once at the top.
++            let embed = if batch { 0 } else { embed_batch_us };
++            let load_us = u64::try_from(query_started.elapsed().as_micros()).unwrap_or(u64::MAX);
++            sums[0] += t.dense_us;
++            sums[1] += t.lexical_us;
++            sums[2] += t.fuse_us;
++            sums[3] += load_us;
++            results.push(json!({
++                "q": q,
++                "facts": facts,
++                "top_cosine": t.top_cosine.map(f64::from),
++                "lexical_only": found.lexical_only,
++                "timing_us": {
++                    "embed": embed,
++                    "dense": t.dense_us,
++                    "lexical": t.lexical_us,
++                    "fuse_total": t.fuse_us,
++                    "load": load_us,
++                },
++            }));
++        }
++        let total = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
++        if batch {
++            Ok(json!({
++                "results": results,
++                "lexical_only": found.lexical_only,
++                "timing_us": {
++                    "embed_batch": embed_batch_us,
++                    "dense": sums[0],
++                    "lexical": sums[1],
++                    "fuse_total": sums[2],
++                    "load": sums[3],
++                    "total": total,
++                },
++            }))
++        } else {
++            let mut one = results.pop().unwrap_or_default();
++            one["timing_us"]["total"] = total.into();
++            Ok(one)
++        }
++    }
++}
+diff --git a/crates/garden/src/embed/mod.rs b/crates/garden/src/embed/mod.rs
+index fd0e6567..371589b4 100644
+--- a/crates/garden/src/embed/mod.rs
++++ b/crates/garden/src/embed/mod.rs
+@@ -39,6 +39,15 @@ pub trait Embedder {
+     ///
+     /// [`EmbedError`] when the model fails.
+     fn embed_query(&self, text: &str) -> Result<Vec<f32>, EmbedError>;
++    /// Unit-length vectors of several search queries, in input order (eval experiment: one
++    /// call for a batch of queries). The default embeds them one by one.
++    ///
++    /// # Errors
++    ///
++    /// [`EmbedError`] when the model fails.
++    fn embed_queries(&self, texts: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError> {
++        texts.iter().map(|t| self.embed_query(t)).collect()
++    }
+     /// Unit-length vectors of passages, in input order.
+     ///
+     /// # Errors
+@@ -60,6 +69,10 @@ impl<E: Embedder + ?Sized> Embedder for Arc<E> {
+         (**self).embed_query(text)
+     }
+ 
++    fn embed_queries(&self, texts: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError> {
++        (**self).embed_queries(texts)
++    }
++
+     fn embed_passages(&self, texts: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError> {
+         (**self).embed_passages(texts)
+     }
+diff --git a/crates/garden/src/embed/native.rs b/crates/garden/src/embed/native.rs
+index 80515c85..cd1c66b5 100644
+--- a/crates/garden/src/embed/native.rs
++++ b/crates/garden/src/embed/native.rs
+@@ -153,6 +153,10 @@ impl Embedder for NativeEmbedder {
+             .ok_or_else(|| EmbedError::Run("no vector for the query".into()))
+     }
+ 
++    fn embed_queries(&self, texts: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError> {
++        self.embed(&self.queries, QUERY_KEEP_BYTES, &self.prefixes.query, texts)
++    }
++
+     fn embed_passages(&self, texts: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError> {
+         self.embed(&self.passages, KEEP_BYTES, &self.prefixes.passage, texts)
+     }
+diff --git a/crates/garden/src/embed/pipe.rs b/crates/garden/src/embed/pipe.rs
+index a0a4612a..8737ab14 100644
+--- a/crates/garden/src/embed/pipe.rs
++++ b/crates/garden/src/embed/pipe.rs
+@@ -392,7 +392,7 @@ fn answer(
+         .and_then(|texts| texts.iter().map(Value::as_str).collect())
+         .ok_or("request: texts must be a list of strings")?;
+     let vectors = match request.get("kind").and_then(Value::as_str) {
+-        Some("query") => texts.iter().map(|t| embedder.embed_query(t)).collect(),
++        Some("query") => embedder.embed_queries(&texts),
+         Some("passage") => embedder.embed_passages(&texts),
+         _ => return Err("request: kind must be \"query\" or \"passage\"".into()),
+     }
+@@ -1153,6 +1153,14 @@ impl Embedder for Helper {
+             .ok_or_else(|| EmbedError::Run("no vector".into()))
+     }
+ 
++    /// All `texts` in one query request on the query lane (eval experiment).
++    fn embed_queries(&self, texts: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError> {
++        if texts.is_empty() {
++            return Ok(Vec::new());
++        }
++        self.call("query", texts, true)
++    }
++
+     fn embed_passages(&self, texts: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError> {
+         self.call("passage", texts, false)
+     }
+diff --git a/crates/garden/src/search.rs b/crates/garden/src/search.rs
+index 6a6eb6bc..2dea1e23 100644
+--- a/crates/garden/src/search.rs
++++ b/crates/garden/src/search.rs
+@@ -463,6 +463,23 @@ pub struct Candidates {
+     pub dense: Vec<(FactId, f32)>,
+ }
+ 
++/// The hits of [`Searcher::search_timed`] with what it measured (eval experiment).
++#[derive(Clone, Debug, PartialEq)]
++pub struct TimedHits {
++    /// The same hits as [`Searcher::search`].
++    pub hits: Vec<Hit>,
++    /// The highest cosine among the dense candidates; `None` without any.
++    pub top_cosine: Option<f32>,
++    /// Microseconds embedding the query (0 when its vector was given).
++    pub embed_us: u64,
++    /// Microseconds ranking the dense candidates.
++    pub dense_us: u64,
++    /// Microseconds ranking the lexical candidates.
++    pub lexical_us: u64,
++    /// Microseconds of the fusion, the history weight and the reranker.
++    pub fuse_us: u64,
++}
++
+ /// Hybrid search over one store. Dense ranking is brute force over every vector that holds at
+ /// the requested times, read from the resident matrix when it answers for them, else decoded
+ /// from the store; fine up to some ten thousand facts.
+@@ -554,6 +571,91 @@ impl<'a> Searcher<'a> {
+         Ok(hits)
+     }
+ 
++    /// The embedder of the dense side, `None` when lexical only (eval experiment).
++    pub fn embedder(&self) -> Option<&'a dyn Embedder> {
++        self.embedder
++    }
++
++    /// [`Searcher::search`] with timings and the best dense cosine (eval experiment). With
++    /// `vector` the dense side uses it as the query's vector instead of embedding
++    /// [`bounded_query`] of `query`; it must be that vector (see [`Embedder::embed_queries`]).
++    ///
++    /// # Errors
++    ///
++    /// [`SearchError`] when `p` is invalid or the store, the embedder or the reranker fails.
++    pub fn search_timed(
++        &self,
++        query: &str,
++        p: &SearchParams,
++        vector: Option<&[f32]>,
++    ) -> Result<TimedHits, SearchError> {
++        use std::time::Instant;
++        let micros = |t: Instant| u64::try_from(t.elapsed().as_micros()).unwrap_or(u64::MAX);
++        p.validate()?;
++        let bounded = bounded_query(query);
++        let bounded = bounded.as_ref();
++        let lexical_query = if p.rewrite {
++            clean_query(bounded)
++        } else {
++            bounded.to_owned()
++        };
++        let t = Instant::now();
++        let lexical = self.store.lexical(
++            &lexical_query,
++            p.candidates,
++            p.valid_at,
++            p.known_at,
++            p.include_private,
++        )?;
++        let lexical_us = micros(t);
++        let (mut embed_us, mut dense_us) = (0, 0);
++        let dense = match self.embedder {
++            Some(e) if p.dense_weight > 0.0 => {
++                let t = Instant::now();
++                let owned;
++                let q: &[f32] = if let Some(v) = vector {
++                    v
++                } else {
++                    owned = e.embed_query(bounded)?;
++                    &owned
++                };
++                embed_us = micros(t);
++                let t = Instant::now();
++                let resident = self.matrix.and_then(|m| {
++                    m.nearest(
++                        e.model_id(),
++                        q,
++                        p.valid_at,
++                        p.known_at,
++                        p.include_private,
++                        p.candidates,
++                    )
++                });
++                let scored = match resident {
++                    Some(scored) => scored,
++                    None => stored_nearest(self.store, e.model_id(), q, p)?,
++                };
++                dense_us = micros(t);
++                scored
++            }
++            _ => Vec::new(),
++        };
++        let top_cosine = dense.iter().map(|(_, s)| *s).reduce(f32::max);
++        let c = Candidates { lexical, dense };
++        let t = Instant::now();
++        let mut hits = self.ranked(query, &c, p)?;
++        hits.truncate(p.k);
++        let fuse_us = micros(t);
++        Ok(TimedHits {
++            hits,
++            top_cosine,
++            embed_us,
++            dense_us,
++            lexical_us,
++            fuse_us,
++        })
++    }
++
+     /// [`fuse`] of `c`, weighted by provenance ([`weigh_history`]), reordered by the reranker.
+     fn ranked(
+         &self,
+diff --git a/crates/garden/src/serve.rs b/crates/garden/src/serve.rs
+index 4f66c0f4..ff4b7c2b 100644
+--- a/crates/garden/src/serve.rs
++++ b/crates/garden/src/serve.rs
+@@ -654,6 +654,10 @@ pub fn bind(path: &Path, uid: u32) -> Result<UnixListener, BindError> {
+ #[derive(Clone, Copy, Debug)]
+ enum Method {
+     Search,
++    /// Eval experiment: `search` with timings, one query.
++    SearchX,
++    /// Eval experiment: `search_x` for up to 16 queries, embedded in one helper call.
++    SearchBatch,
+     Pointers,
+     Propose,
+     Digest,
+@@ -690,6 +694,8 @@ impl Method {
+     fn from_name(name: &str) -> Option<Self> {
+         Some(match name {
+             "search" => Self::Search,
++            "search_x" => Self::SearchX,
++            "search_batch" => Self::SearchBatch,
+             "pointers" => Self::Pointers,
+             "propose" => Self::Propose,
+             "digest" => Self::Digest,
+@@ -821,6 +827,29 @@ impl<C: Clock> Server<C> {
+                 self.missed(answer.miss);
+                 serde_json::to_vec(&answer.response)
+             }
++            Method::SearchX | Method::SearchBatch => {
++                let req: Value = serde_json::from_slice(body).map_err(invalid)?;
++                let batch = matches!(method, Method::SearchBatch);
++                let qs: Option<Vec<String>> = if batch {
++                    req.get("qs")
++                        .and_then(Value::as_array)
++                        .and_then(|qs| qs.iter().map(|q| q.as_str().map(str::to_owned)).collect())
++                } else {
++                    req.get("q")
++                        .and_then(Value::as_str)
++                        .map(|q| vec![q.to_owned()])
++                };
++                let qs = qs.ok_or_else(|| {
++                    error(ErrorCode::InvalidRequest, "body is not the method input")
++                })?;
++                let k = req.get("k").and_then(Value::as_i64);
++                let private = req.get("private").and_then(Value::as_bool);
++                g.retriever().queried(now);
++                let answer = g
++                    .garden_search_x(&qs, k, private, batch, now)
++                    .map_err(|e| failure(&e))?;
++                serde_json::to_vec(&answer)
++            }
+             Method::Pointers => {
+                 let req: c7::PointersRequest = serde_json::from_slice(body).map_err(invalid)?;
+                 g.retriever().queried(now);
