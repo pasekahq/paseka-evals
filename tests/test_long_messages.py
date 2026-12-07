@@ -11,13 +11,14 @@ sys.path.insert(0, ROOT)
 from lmeval import fusion, metrics, textrules, variants  # noqa: E402
 from lmeval.garden import Fact, LexicalFake  # noqa: E402
 
-RU = ("Давай подумаем как вообще красивый онбординг выглядит. Ну короче человек приходит и что он видит?\n\n"
-      "- Ставит Пасеку одной командой на свой сервер, tailscale поднимается сам\n"
+RU = ("Давай вообще прикинем, как устроить полив теплицы на даче. Ну короче рассада приезжает в апреле, "
+      "а на даче я бываю только по выходным.\n\n"
+      "- Капельная лента от бочки на сорок литров\n"
       "- Ок\n\n"
-      "Что ещё есть из продуктовых внешних блоков? Дашборд? Ему нужно имя?")
-EN = ("So basically I've been thinking about the release process.\n\n"
-      "Can you check which repositories still publish without signed tags? "
-      "We should fix that before the next release. Thanks!")
+      "Какой таймер для крана выбрать? Нужен ли датчик влажности почвы?")
+EN = ("So basically the bike trip in spring is still on.\n\n"
+      "Can you check which campsites near the lake take bookings for April? "
+      "We should book before the prices go up. Thanks!")
 
 
 def load(name):
@@ -37,7 +38,8 @@ class ChunkRules(unittest.TestCase):
         q = textrules.rule_chunks(RU)[0].query.lower().split()
         for filler in ("давай", "вообще", "ну", "короче"):
             self.assertNotIn(filler, q)
-        self.assertIn("онбординг", " ".join(q))
+        self.assertIn("полив", q)
+        self.assertIn("теплицы", q)
 
     def test_question_outranks_plain_sentence(self):
         chunks = textrules.candidates(EN)
@@ -55,8 +57,8 @@ class ChunkRules(unittest.TestCase):
 
 class Fusion(unittest.TestCase):
     def test_rrf_and_mmr(self):
-        a = [Fact("1", "Влад живёт в Лимассоле", 1), Fact("2", "Влад живёт в Лимассоле, Кипр", 1)]
-        b = [Fact("3", "Сервер оплачен до марта", 1), Fact("1", "Влад живёт в Лимассоле", 1)]
+        a = [Fact("1", "Марта живёт в Порту", 1), Fact("2", "Марта живёт в Порту, Португалия", 1)]
+        b = [Fact("3", "Сервер hx-7 оплачен до марта", 1), Fact("1", "Марта живёт в Порту", 1)]
         ranked = fusion.rrf([a, b])
         self.assertEqual(ranked[0][0].fact_id, "1")
         top2 = [f.fact_id for f in fusion.mmr(ranked, 2)]
