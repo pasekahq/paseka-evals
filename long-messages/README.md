@@ -26,7 +26,7 @@ on his machine and on the eval server, never in git. Here: the code, the set sch
 | `garden-batch-experiment.patch` | Eval-only garden routes `search_x` (hits + best dense cosine + timings) and `search_batch` (one embedder call for all sub-queries); not for main |
 | `SCHEMA.md` | Set schema and how the owner's set was labelled |
 | `example/` | Synthetic set (8 messages, ru+en) and its facts for the fake |
-| `results/` | Aggregated numbers of the runs |
+| `results/` | Aggregated numbers of the runs (`results/README.md`: findings of 2026-12-07) |
 
 ## Variants (no LLM)
 
@@ -37,6 +37,7 @@ on his machine and on the eval server, never in git. Here: the code, the set sch
 | `v3_rules` | Rule chunks (`textrules`), up to 3, merged by RRF + MMR |
 | `v4_nearest` | All candidate chunks (up to 12) searched in one batch; the 3 with the best dense cosine to the garden kept, RRF + MMR |
 | `v5_combo` | First chunk, then the best others by half rule score, half closeness; RRF + MMR |
+| `v6_full_rules` | The whole text (without quote) plus the rule chunks in one batch; RRF with the whole-text list counted twice, then MMR |
 
 The "garden is empty on this topic" threshold τ drops a message's results when the best dense
 cosine of its used queries is below τ (`top_cosine` of the patched daemon).

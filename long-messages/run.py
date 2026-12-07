@@ -142,7 +142,7 @@ def cmd_metrics(args) -> None:
     fast = [r for p in args.fast for r in load(p)]
     slows = [r for p in (args.slow or []) for r in load(p)]
     judges = [r for p in (args.judge or []) for r in load(p)]
-    out = metrics.compute(msgs, fast, slows, judges, taus, args.deadline_ms)
+    out = metrics.compute(msgs, fast, slows, judges, taus, args.deadline_ms, args.ref)
     print(metrics.markdown(out))
     if args.out:
         with open(args.out, "w", encoding="utf-8") as fh:
@@ -174,7 +174,7 @@ def main() -> None:
     j.add_argument("--set", required=True)
     j.add_argument("--fast", required=True)
     j.add_argument("--slow", required=True)
-    j.add_argument("--variant", default="v5_combo")
+    j.add_argument("--variant", default="v2_noquote")
     j.add_argument("--tau", type=float)
     j.add_argument("--model", required=True)
     j.add_argument("--workers", type=int, default=3)
@@ -197,6 +197,7 @@ def main() -> None:
     mt.add_argument("--judge", nargs="*")
     mt.add_argument("--tau", default="")
     mt.add_argument("--deadline-ms", type=float, default=750.0)
+    mt.add_argument("--ref", default="v2_noquote", help="fast variant the catch-up gain is measured against")
     mt.add_argument("--out")
     args = ap.parse_args()
     {"fast": cmd_fast, "slow": cmd_slow, "judge": cmd_judge, "pool": cmd_pool, "label": cmd_label,

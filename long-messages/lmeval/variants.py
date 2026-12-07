@@ -7,6 +7,8 @@ v3 rules     rule chunks (``textrules.rule_chunks``), RRF + MMR
 v4 nearest   every candidate chunk embedded in one batch; the ``TOP`` chunks closest to the garden
              (best dense cosine) are kept, RRF + MMR
 v5 combo     the first chunk, then the best others by half rule score, half closeness, RRF + MMR
+v6 full+rules the whole message (without quote) and the rule chunks in one batch; RRF with the
+             whole-text list counted ``FULL_WEIGHT`` times, then MMR
 
 Each run returns the final ranked facts and ``gate``: the best dense cosine among the queries
 whose hits were used, which the "garden is empty on this topic" threshold compares.
@@ -21,7 +23,8 @@ from dataclasses import dataclass, field
 from . import fusion, textrules
 from .garden import Fact, Result
 
-VARIANTS = ("v1_full", "v2_noquote", "v3_rules", "v4_nearest", "v5_combo")
+VARIANTS = ("v1_full", "v2_noquote", "v3_rules", "v4_nearest", "v5_combo", "v6_full_rules")
+FULL_WEIGHT = 2
 MODES = ("seq", "par", "batch")
 PER_QUERY_K = 10
 FINAL_K = 10
@@ -83,6 +86,12 @@ def run(msg: dict, variant: str, mode: str, pool: list) -> Run:
         used = send(pool, qs, mode)
         n = len(qs)
         facts = fusion.merge([r.facts for r in used], FINAL_K)
+    elif variant == "v6_full_rules":
+        chunks = textrules.rule_chunks(msg["text"])
+        qs = [msg["text"]] + [c.query for c in chunks]
+        used = send(pool, qs, mode)
+        n = len(qs)
+        facts = fusion.mmr(fusion.rrf([used[0].facts] * FULL_WEIGHT + [r.facts for r in used[1:]]), FINAL_K)
     elif variant in ("v4_nearest", "v5_combo"):
         cands = textrules.candidates(msg["text"]) or [textrules.Chunk(msg["text"], msg["text"], 0, 0.0)]
         allq = [c.query for c in cands]

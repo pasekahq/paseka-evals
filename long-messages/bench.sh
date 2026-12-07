@@ -33,11 +33,14 @@ start_pool() {
   local cpus=$1 socks=()
   for i in $(seq 1 "$POOL"); do
     local cfg="$EVAL_DIR/pool-$i.toml" sock="$RUN/garden-$i.sock"
+    # Each daemon renders its own core profile: a shared core_file races between the daemons.
     sed -e "s#^socket = \"/run/paseka/garden.sock\"#socket = \"$sock\"#" \
         -e "s#^socket = \"/run/paseka/inbox.sock\"#socket = \"$RUN/inbox-$i.sock\"#" \
+        -e "s#^core_file = \"\(.*\)\.md\"#core_file = \"\1-pool-$i.md\"#" \
         "$EVAL_DIR/paseka.toml" > "$cfg"
-    (cd "$EVAL_DIR" && PASEKA_CONFIG="$cfg" nohup taskset -c "$cpus" ./paseka-garden serve \
-        > "$OUT/garden-$i.log" 2>&1 < /dev/null &)
+    # Every stream redirected: a daemon must not hold the pipe of the $(start_pool) substitution.
+    (cd "$EVAL_DIR" && PASEKA_CONFIG="$cfg" exec taskset -c "$cpus" ./paseka-garden serve) \
+        > "$OUT/garden-$i.log" 2>&1 < /dev/null &
     socks+=("$sock")
   done
   for s in "${socks[@]}"; do

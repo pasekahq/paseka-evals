@@ -66,7 +66,7 @@ def latency(rows: list[dict], deadline: float) -> dict:
             "searches": mean(r["searches"] for r in rows)}
 
 
-def compute(msg_list, fast, slows, judges, taus, deadline=750.0, ref_variant="v5_combo") -> dict:
+def compute(msg_list, fast, slows, judges, taus, deadline=750.0, ref_variant="v2_noquote") -> dict:
     msgs = {m["id"]: m for m in msg_list}
     fast = [r for r in fast if r["id"] in msgs]
     groups = defaultdict(list)
