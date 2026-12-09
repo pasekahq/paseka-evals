@@ -1,0 +1,83 @@
+{
+ "rows": [
+  {
+   "q": "q1",
+   "expect": "zlata",
+   "main@3": false,
+   "dense_seeds@3": false,
+   "card@3": true,
+   "main_wrong_top1": false,
+   "card_wrong_top1": false,
+   "ambiguous": true,
+   "search_ms": 44.6,
+   "alias_ms": 0.5,
+   "main_lexical_hits_on_records": 0
+  },
+  {
+   "q": "q2",
+   "expect": "zlata",
+   "main@3": false,
+   "dense_seeds@3": true,
+   "card@3": true,
+   "main_wrong_top1": false,
+   "card_wrong_top1": false,
+   "ambiguous": false,
+   "search_ms": 41.3,
+   "alias_ms": 0.32,
+   "main_lexical_hits_on_records": 1
+  },
+  {
+   "q": "q3",
+   "expect": "zlata",
+   "main@3": false,
+   "dense_seeds@3": true,
+   "card@3": true,
+   "main_wrong_top1": false,
+   "card_wrong_top1": false,
+   "ambiguous": false,
+   "search_ms": 35.4,
+   "alias_ms": 0.58,
+   "main_lexical_hits_on_records": 3
+  },
+  {
+   "q": "q4",
+   "expect": "zlata",
+   "main@3": false,
+   "dense_seeds@3": false,
+   "card@3": true,
+   "main_wrong_top1": false,
+   "card_wrong_top1": false,
+   "ambiguous": true,
+   "search_ms": 104.8,
+   "alias_ms": 1.14,
+   "main_lexical_hits_on_records": 1
+  },
+  {
+   "q": "q5",
+   "expect": "zlata2",
+   "main@3": false,
+   "dense_seeds@3": true,
+   "card@3": true,
+   "main_wrong_top1": false,
+   "card_wrong_top1": false,
+   "ambiguous": false,
+   "search_ms": 36.8,
+   "alias_ms": 0.41,
+   "main_lexical_hits_on_records": 1
+  },
+  {
+   "q": "q6",
+   "expect": "zlata",
+   "main@3": false,
+   "dense_seeds@3": true,
+   "card@3": true,
+   "main_wrong_top1": false,
+   "card_wrong_top1": false,
+   "ambiguous": true,
+   "search_ms": 35.7,
+   "alias_ms": 0.36,
+   "main_lexical_hits_on_records": 1
+  }
+ ],
+ "note": "clean store copy; alias matcher with the diminutive fallback (a listed diminutive parsed as a common noun)"
+}
