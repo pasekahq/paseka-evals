@@ -1,0 +1,44 @@
+{
+ "long": {
+  "critical_facts": 359,
+  "garden": {
+   "n": 340,
+   "share": 0.947075208913649,
+   "in_hybrid_top5": 43,
+   "in_lexical_top5": 60
+  },
+  "seedbed": {
+   "n": 0,
+   "share": 0.0,
+   "in_hybrid_top5": 0,
+   "in_lexical_top5": 0
+  },
+  "not yet written": {
+   "n": 19,
+   "share": 0.052924791086350974,
+   "in_hybrid_top5": 0,
+   "in_lexical_top5": 0
+  }
+ },
+ "people": {
+  "critical_facts": 81,
+  "garden": {
+   "n": 71,
+   "share": 0.8765432098765432,
+   "in_hybrid_top5": 11,
+   "in_lexical_top5": 9
+  },
+  "seedbed": {
+   "n": 0,
+   "share": 0.0,
+   "in_hybrid_top5": 0,
+   "in_lexical_top5": 0
+  },
+  "not yet written": {
+   "n": 10,
+   "share": 0.12345679012345678,
+   "in_hybrid_top5": 1,
+   "in_lexical_top5": 1
+  }
+ }
+}
