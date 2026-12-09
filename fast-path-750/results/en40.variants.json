@@ -1,0 +1,84 @@
+{
+ "ceiling": {
+  "crit_any_in_main@3": 0.075,
+  "crit_share_in_main@3": 0.05,
+  "crit_any_in_main@5": 0.075,
+  "crit_share_in_main@5": 0.05,
+  "crit_any_in_main@10": 0.1,
+  "crit_share_in_main@10": 0.0625,
+  "crit_any_in_main@20": 0.125,
+  "crit_share_in_main@20": 0.075,
+  "crit_any_in_main@30": 0.2,
+  "crit_share_in_main@30": 0.125,
+  "crit_any_in_main@50": 0.275,
+  "crit_share_in_main@50": 0.2,
+  "crit_any_in_dense@50": 0.35,
+  "n": 40
+ },
+ "variants": {
+  "main": {
+   "n_garden": 40,
+   "n_empty": 0,
+   "hit@3": 0.1,
+   "crit@5": 0.05,
+   "need@5": 0.03777777777777778,
+   "silenced": 0.0,
+   "p50_ms": 514.92,
+   "p95_ms": 860.35,
+   "within_deadline": 0.9,
+   "vs_main_hit@3_W/L/p": [
+    0,
+    0,
+    1.0
+   ]
+  },
+  "cards": {
+   "n_garden": 40,
+   "n_empty": 0,
+   "hit@3": 0.2,
+   "crit@5": 0.0875,
+   "need@5": 0.06256944444444444,
+   "silenced": 0.0,
+   "p50_ms": 514.92,
+   "p95_ms": 860.35,
+   "within_deadline": 0.9,
+   "vs_main_hit@3_W/L/p": [
+    5,
+    1,
+    0.2188
+   ]
+  },
+  "cards_first": {
+   "n_garden": 40,
+   "n_empty": 0,
+   "hit@3": 0.2,
+   "crit@5": 0.0875,
+   "need@5": 0.06256944444444444,
+   "silenced": 0.0,
+   "p50_ms": 514.92,
+   "p95_ms": 860.35,
+   "within_deadline": 0.9,
+   "vs_main_hit@3_W/L/p": [
+    5,
+    1,
+    0.2188
+   ]
+  },
+  "dense": {
+   "n_garden": 40,
+   "n_empty": 0,
+   "hit@3": 0.2,
+   "crit@5": 0.1,
+   "need@5": 0.07646915584415584,
+   "silenced": 0.0,
+   "p50_ms": 514.92,
+   "p95_ms": 860.35,
+   "within_deadline": 0.9,
+   "vs_main_hit@3_W/L/p": [
+    5,
+    1,
+    0.2188
+   ]
+  }
+ }
+}
