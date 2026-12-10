@@ -49,13 +49,27 @@ engine's own `crates/engine/tests/compress.rs`.
 
 - The answering model does not see thinking blocks. Replayed synthetic thinking makes the model
   refuse. So C's accuracy effect is measured only through the summaries.
-- The status question scores about 50 % in every variant. The templated tool output does not
+- The status question scores 40-51 % in every variant. The templated tool output does not
   always match the assistant's narration, so the answerer doubts its own earlier reports. This
   question does not separate the variants. Read the needle and hidden-needle columns.
 - Token counts use the engine's rough estimate (ADR-0168). The 49k fixed prompt of the live engine
   (system prompt plus 84 tool descriptions) is not sent; the report adds it as a constant.
 
-## Results
+## Results of 2026-12-10 (`results/r1-report.md`)
 
-`results/r1-report.md` holds the full table of the 2026-12-10 run: 20 dialogs, variants A-E,
-3,170 graded answers.
+20 dialogs, 4 compactions each, 8 questions per compaction, 634 graded answers per variant
+(3,170 total). Model: Sonnet 5.5 for the summary, the answers and the judge.
+
+| Variant | Conversation after compaction | Accuracy, needles + status | Δ vs A, 95% CI | Hidden needles | Fabrication |
+|---|---|---|---|---|---|
+| A main | 50.3k | 75.0% | | 30% | 1% |
+| B tail stubs | 32.9k | 81.9% | +6.9 pp [+4.1, +10.0] | 61% | 2% |
+| C B − past thinking | 29.4k | 79.2% | +4.2 pp [+1.9, +6.7] | 55% | 2% |
+| D C + summary without retelling | 28.4k | 84.3% | +9.3 pp [+5.8, +13.0] | 74% | 1% |
+| E D + target_ratio 0.10 | 21.7k | 79.4% | +4.5 pp [+0.1, +9.1] | 61% | 0% |
+
+On main, a needle whose tool output was stubbed while its message stayed live is never returned by
+`session_search` (0 of 45). The engine's search skips live messages of the current session.
+
+The run cost about 16 % of the weekly Max quota: 1 % for compaction, 12 % for the A-D answers,
+3 % for E. These are `qb state` readings of a shared login, so they are an upper bound.
