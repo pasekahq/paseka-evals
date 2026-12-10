@@ -1,0 +1,217 @@
+"""Compaction eval: the Python mirror of the engine's compactor against the expectations of the
+engine's own tests (crates/engine/tests/compress.rs), the variants, session_search, the generator."""
+
+import json
+import os
+import sys
+import unittest
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "compaction")
+sys.path.insert(0, ROOT)
+
+from ceval import engine, gen, metrics, qa  # noqa: E402
+from ceval import prompts as P  # noqa: E402
+from ceval.search import Index, Search  # noqa: E402
+
+MODEL_SUMMARY = ("## Historical Task Snapshot\nUser asked: 'something else'\n\n## Goal\nKeep the build notes current."
+                 "\n\n## Completed Actions\n1. RAN make in /srv/build — ok [tool: terminal]")
+
+
+def output(n):
+    return "ok" if n == 1 else f"step {n:02d} output: " + "x" * (1200 - 17)
+
+
+def long_session(count):
+    msgs = []
+    for n in range(1, count + 1):
+        msgs += [
+            {"role": "user", "content": [{"type": "text", "text": f"Please run step {n}."}]},
+            {"role": "assistant", "content": [{"type": "text", "text": f"Running step {n}."},
+                                              {"type": "tool_use", "id": f"c{n}", "name": "terminal",
+                                               "input": {"command": f"make step{n}"}}]},
+            {"role": "user", "content": [{"type": "tool_result", "id": f"c{n}", "content": output(n), "is_error": False}]},
+            {"role": "assistant", "content": [{"type": "text", "text": f"Step {n} is done."}]},
+        ]
+    for i, m in enumerate(msgs):
+        m["n"] = 1 + i
+    return msgs
+
+
+class Recorder:
+    def __init__(self, answer=MODEL_SUMMARY):
+        self.answer, self.prompts = answer, []
+
+    def __call__(self, prompt, max_tokens):
+        self.prompts.append(prompt)
+        return self.answer
+
+
+def text_of(m):
+    return "\n".join(b.get("text", "") for b in m["content"] if b["type"] == "text")
+
+
+class RustParity(unittest.TestCase):
+    def test_rough_tokens(self):
+        e = engine.estimate_tokens_rough
+        self.assertEqual(e(""), 0)
+        self.assertEqual(e("x" * 1000), 400)
+        self.assertEqual(e("я" * 1000), 600)
+        self.assertEqual(e("привет " * 100), (600 * 3 + 100 * 2) // 5)
+
+    def test_long_session_is_head_summary_and_tail(self):
+        before = long_session(14)
+        rec = Recorder()
+        comp = engine.Compressor(engine.VARIANTS["A"], rec, today="2027-01-15",
+                                 window=engine.Window(200_000, 12_000))
+        stored, info = comp.compress(before)
+        self.assertEqual(len(rec.prompts), 1)
+        text = rec.prompts[0]
+        self.assertTrue(text.startswith("You are a summarization agent creating a context checkpoint."))
+        self.assertIn("\n\nTURNS TO SUMMARIZE:\n[ASSISTANT]: Step 1 is done.\n\n[USER]: Please run step 2.\n\n"
+                      "[ASSISTANT]: Running step 2.\n[Tool calls:\n  terminal({\"command\":\"make step2\"})\n]\n\n"
+                      "[TOOL RESULT c2]: ", text)
+        self.assertIn("Use this exact structure:\n\n## Historical Task Snapshot\n[THE SINGLE MOST IMPORTANT FIELD.", text)
+        self.assertIn("TEMPORAL ANCHORING: The current date is 2027-01-15.", text)
+        self.assertIn("[TOOL RESULT c2]: [terminal] ran `make step2` -> exit ?, 1 lines output", text)
+        self.assertNotIn(output(2), text)
+        strip = lambda ms: [{"role": m["role"], "content": m["content"]} for m in ms]  # noqa: E731
+        self.assertEqual(strip(stored[:3]), strip(before[:3]))
+        self.assertEqual(stored[3]["role"], "assistant")
+        summary = text_of(stored[3])
+        self.assertTrue(summary.startswith(f"{P.SUMMARY_PREFIX}\n## Historical Task Snapshot\nUser asked "
+                                           "(deterministic, from compacted turns): 'Please run step "), summary)
+        self.assertTrue(summary.endswith("## Goal\nKeep the build notes current.\n\n## Completed Actions\n1. RAN make "
+                                         f"in /srv/build — ok [tool: terminal]\n\n{P.SUMMARY_END_MARKER}"))
+        tail = stored[4:]
+        self.assertGreaterEqual(len(tail), 4)
+        self.assertEqual(text_of(tail[0]), f"Please run step {14 - len(tail) // 4 + 1}.")
+        self.assertEqual(tail[-2]["content"][0]["content"], output(14))
+
+    def test_second_compaction_updates_the_previous_summary(self):
+        msgs = long_session(14)
+        rec = Recorder()
+        comp = engine.Compressor(engine.VARIANTS["A"], rec, window=engine.Window(200_000, 12_000))
+        live, _ = comp.compress(msgs)
+        more = long_session(20)[56:]
+        for i, m in enumerate(more):
+            m["n"] = 100 + i
+        live, _ = comp.compress(live + more)
+        self.assertEqual(len(rec.prompts), 2)
+        self.assertIn("You are updating a context compaction summary.", rec.prompts[1])
+        self.assertIn("PREVIOUS SUMMARY:\n## Historical Task Snapshot\nUser asked (deterministic", rec.prompts[1])
+
+    def test_the_tail_weighs_cyrillic_text_and_thinking_blocks(self):
+        opaque = json.dumps({"type": "thinking", "thinking": "", "signature": "A" * 600}, separators=(",", ":"))
+        ex = [{"role": "user", "content": [{"type": "text", "text": "привет " * 57}]},
+              {"role": "assistant", "content": [{"type": "thinking", "vendor": "v", "opaque": opaque},
+                                                {"type": "text", "text": "ok"}]}]
+        msgs = [json.loads(json.dumps(m)) for _ in range(30) for m in ex]
+        comp = engine.Compressor(engine.VARIANTS["A"], Recorder(), window=engine.Window(200_000, 10_000))
+        kept, _ = comp.compress(msgs)
+        self.assertIn(len(kept) - 4, range(8, 13))
+
+
+class Variants(unittest.TestCase):
+    def setUp(self):
+        self.d = gen.build_dialog(3, 150_000)
+        self.live = [m for m in self.d["messages"]]
+
+    def run_variant(self, name):
+        comp = engine.Compressor(engine.VARIANTS[name], Recorder("narrative"), window=engine.Window())
+        return comp.compress(self.live)
+
+    def test_b_stubs_the_tail_with_a_pointer_and_c_drops_old_thinking(self):
+        a, ia = self.run_variant("A")
+        c, ic = self.run_variant("C")
+        self.assertLess(ic["tokens_after_rough"], ia["tokens_after_rough"])
+        texts = [b.get("content", "") for m in c for b in m["content"] if b["type"] == "tool_result"]
+        self.assertTrue(any("full output: session_search(around_message_id=" in t for t in texts))
+        last_owner = max(i for i, m in enumerate(c) if m["role"] == "user" and m["content"][0]["type"] == "text")
+        self.assertFalse(any(b["type"] == "thinking" for m in c[:last_owner] for b in m["content"]))
+
+    def test_d_summary_keeps_owner_messages_and_points_to_search(self):
+        d, info = self.run_variant("D")
+        summary = next(text_of(m) for m in d if engine.is_summary_content(text_of(m)))
+        self.assertIn("## Owner messages (verbatim, oldest first)", summary)
+        self.assertIn(engine.D_SEARCH_LINE, summary)
+        self.assertIn("narrative", summary)
+
+
+class SearchShape(unittest.TestCase):
+    def test_live_messages_are_not_searchable_and_archived_ones_are(self):
+        msgs = long_session(6)
+        ix = Index(msgs)
+        live = msgs[10:]
+        s = Search(ix, ix.searchable(live, live_stubs_searchable=False))
+        hit = json.loads(s({"query": "step 2", "role_filter": "user,assistant,tool"}))
+        self.assertEqual(hit["count"], 1)
+        self.assertLess(hit["results"][0]["match_message_id"], 11)
+        refused = json.loads(s({"around_message_id": 20}))
+        self.assertFalse(refused["success"])
+        ok = json.loads(s({"around_message_id": 7, "window": 1}))
+        self.assertEqual([m["id"] for m in ok["messages"]], [6, 7, 8])
+
+
+class Generator(unittest.TestCase):
+    def test_deterministic_and_needles_planted(self):
+        a, b = gen.build_dialog(11, 120_000), gen.build_dialog(11, 120_000)
+        self.assertEqual(json.dumps(a, ensure_ascii=False), json.dumps(b, ensure_ascii=False))
+        by_n = {m["n"]: m for m in a["messages"]}
+        for nd in a["needles"]:
+            self.assertIn(nd["locate"], qa.message_text(by_n[nd["n"]]))
+        roles = [m["role"] for m in a["messages"]]
+        self.assertTrue(all(x != y for x, y in zip(roles, roles[1:])))
+
+    def test_exact_grading(self):
+        q = {"kind": "pr", "match": "4127"}
+        self.assertTrue(qa.exact_hit(q, "Это PR #4127."))
+        self.assertFalse(qa.exact_hit(q, "PR #41270"))
+        q = {"kind": "id", "match": "JU 728"}
+        self.assertTrue(qa.exact_hit(q, "рейс JU728"))
+
+    def test_sample_is_stratified_and_stable_across_compactions(self):
+        d = gen.build_dialog(11, 290_000)
+        ends = [s["after_n"] for s in d["statuses"]]
+        early, late = qa.questions_at(d, ends[len(ends) // 2]), qa.questions_at(d, ends[-1])
+        a, b = qa.sample(early, 1, 8), qa.sample(late, 2, 8)
+        for s in (a, b):
+            self.assertEqual(len(s), 8)
+            self.assertEqual([q["kind"] for q in s[:2]], ["status", "trap"])
+            self.assertTrue(any(q["old_topic"] for q in s))
+        self.assertNotEqual(a[1]["id"], b[1]["id"])
+        self.assertEqual(qa.sample(early, 1, 8), a)
+        self.assertEqual(qa.sample(early, 1, 0), early)
+
+    def test_a_search_hit_is_found_in_decoded_results(self):
+        res = json.dumps({"results": [{"messages": [{"content": "путь app/src/Ф.kt"}]}]}, ensure_ascii=True)
+        self.assertTrue(qa._contains(res, "app/src/Ф.kt"))
+        self.assertFalse(qa._contains(res, "app/src/X.kt"))
+
+
+class Report(unittest.TestCase):
+    def test_live_breakdown_sorts_tokens_by_kind(self):
+        live = [
+            {"role": "user", "content": [{"type": "text", "text": P.SUMMARY_PREFIX + " earlier work"}]},
+            {"role": "user", "content": [{"type": "text", "text": engine.HIVE_EVENT_PREFIX + " card done " + "x" * 400}]},
+            {"role": "user", "content": [{"type": "text", "text": "Run the build."}]},
+            {"role": "assistant", "content": [{"type": "thinking", "thinking": "plan " * 50},
+                                              {"type": "tool_use", "id": "c1", "name": "terminal",
+                                               "input": {"command": "make"}}]},
+            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "c1", "content": "y" * 2000}]},
+            {"role": "assistant", "content": [{"type": "tool_use", "id": "c2", "name": "terminal",
+                                               "input": {"command": "grep"}}]},
+            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "c2",
+                                          "content": "[terminal] grep: 40 lines; full output: "
+                                                     "session_search(around_message_id=7)"}]},
+            {"role": "assistant", "content": [{"type": "text", "text": "Done."}]},
+        ]
+        c = metrics.live_breakdown(live)
+        for k in ("summary", "hive_event", "user_text", "thinking", "tool_args", "tool_output", "tool_stub",
+                  "assistant_text"):
+            self.assertGreater(c[k], 0, k)
+        self.assertGreater(c["tool_output"], c["tool_stub"])
+        self.assertGreater(c["hive_event"], c["user_text"])
+
+
+if __name__ == "__main__":
+    unittest.main()
