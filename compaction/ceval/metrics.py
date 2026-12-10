@@ -77,6 +77,14 @@ def live_breakdown(live: list[dict]) -> dict:
 def report(out: str, fixed_prompt: int) -> str:
     g = _load_jsonl(os.path.join(out, "graded", "graded.jsonl"))
     variants = sorted({r["variant"] for r in g})
+    needle_n = {}
+    ddir = os.path.join(out, "dialogs")
+    for fn in sorted(os.listdir(ddir)) if os.path.isdir(ddir) else []:
+        with open(os.path.join(ddir, fn), encoding="utf-8") as f:
+            d = json.load(f)
+        for nd in d["needles"]:
+            needle_n[(d["seed"], nd["id"])] = nd["n"]
+    live_ns = {}
     comp, parts = {}, {}
     cvariants = sorted(os.listdir(os.path.join(out, "compact"))) if os.path.isdir(os.path.join(out, "compact")) else []
     for v in sorted(set(variants) | set(cvariants)):
@@ -87,6 +95,8 @@ def report(out: str, fixed_prompt: int) -> str:
                 for cp in json.load(f)["checkpoints"]:
                     comp[v].append(cp["info"])
                     parts[v].append(live_breakdown(cp["live"]))
+                    seed = int(fn[1:4]) if fn[1:4].isdigit() else fn
+                    live_ns[(v, seed, cp["k"])] = {m.get("n") for m in cp["live"]}
     lines = [f"# Compaction eval: {out}", ""]
     seeds = sorted({r["seed"] for r in g})
     lines.append(f"Dialogs: {len(seeds)}; graded answers: {len(g)}; fixed prompt of the live engine not sent, "
@@ -153,6 +163,25 @@ def report(out: str, fixed_prompt: int) -> str:
                 hid[v][r["seed"]].append(SCORE[r["label"]])
             if r["kind"] in NEEDLE_KINDS + ("trap",):
                 fab[v][r["seed"]].append(1.0 if r["label"] == "wrong" else 0.0)
+    lines.append("## Hidden needles by where the message is (archived, or live with its content stubbed)")
+    lines.append("")
+    lines.append("| Variant | Where | n | Searched | Found | Accuracy |")
+    lines.append("|---|---|---|---|---|---|")
+    for v in variants:
+        split = defaultdict(list)
+        for r in g:
+            if r["variant"] != v or r["kind"] not in NEEDLE_KINDS or r["visible"]:
+                continue
+            n = needle_n.get((r["seed"], r["qid"]))
+            where = "live, stubbed" if n in live_ns.get((v, r["seed"], r["k"]), set()) else "archived"
+            split[where].append(r)
+        for where in ("archived", "live, stubbed"):
+            xs = split[where]
+            if xs:
+                lines.append(f"| {v} | {where} | {len(xs)} | {_pct(_mean(1.0 if r['searched'] else 0.0 for r in xs))} | "
+                             f"{_pct(_mean(1.0 if r.get('found') else 0.0 for r in xs))} | "
+                             f"{_pct(_mean(SCORE[r['label']] for r in xs))} |")
+    lines.append("")
     pairs = [(a, b) for a, b in PAIRS if a in per_seed and b in per_seed]
     if pairs:
         lines.append("## Pairwise differences (paired bootstrap over dialogs, 95% CI)")
