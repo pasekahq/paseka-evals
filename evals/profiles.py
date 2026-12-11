@@ -46,7 +46,7 @@ PROFILES = {
     p.name: p
     for p in (
         Profile("fast", ("garden-eval", "turn-context-tokens"), "not produced by profile fast"),
-        Profile("long", ("garden-eval", "turn-context-tokens"), "not produced by profile long"),
+        Profile("long", ("garden-eval",), "not produced by profile long"),
         Profile("cheap", (), "profile cheap needs an LLM and has no producer yet"),
         Profile("full", (), "profile full needs an LLM and has no producer yet"),
     )

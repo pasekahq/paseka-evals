@@ -76,7 +76,7 @@ The table lives in `evals/profiles.py`.
 | Profile | When | Input kinds (count) | Fills |
 |---|---|---|---|
 | `fast` | no LLM, every paseka PR | `garden-eval` (1 or more), `turn-context-tokens` (exactly 1) | `retrieval`, `speed`, `tokens` |
-| `long` | no LLM, weekly and on PRs into `release/*` | as `fast` | as `fast` |
+| `long` | no LLM, weekly and on PRs into `release/*` | `garden-eval` (1 or more) | `retrieval`, `speed` |
 | `cheap` | some LLM | none | nothing: every group `null`, "needs an LLM and has no producer yet" |
 | `full` | full benchmarks | none | as `cheap` |
 

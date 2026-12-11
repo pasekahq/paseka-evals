@@ -19,11 +19,12 @@ from evals_fixtures import (
     write_thresholds,
 )
 
-FAST_INPUTS = [
+GARDEN_INPUTS = [
     "synthetic=" + fixture("garden-synthetic-k3.json"),
     "synthetic=" + fixture("garden-synthetic-k10.json"),
-    "turns=" + fixture("turn-tokens.json"),
 ]
+TOKENS_INPUT = "turns=" + fixture("turn-tokens.json")
+FAST_INPUTS = GARDEN_INPUTS + [TOKENS_INPUT]
 
 
 class Runner(unittest.TestCase):
@@ -82,10 +83,11 @@ class Runner(unittest.TestCase):
              "mode": "report", "observed": None, "outcome": "no data"},
         ])
 
-    def test_long_with_two_retrieval_datasets(self):
-        inputs = FAST_INPUTS + ["miracl-ru=" + fixture("garden-miracl-ru-k3.json")]
+    def test_long_with_two_retrieval_datasets_and_no_token_file(self):
+        inputs = GARDEN_INPUTS + ["miracl-ru=" + fixture("garden-miracl-ru-k3.json")]
         code, report, stderr = run_profile(self.dir, "long", inputs)
         self.assertEqual(code, 0, stderr)
+        self.assertEqual({i["kind"] for i in report["inputs"]}, {"garden-eval"})
         datasets = report["metrics"]["retrieval"]["value"]["datasets"]
         self.assertEqual(sorted(datasets), ["miracl-ru", "synthetic"])
         ru = datasets["miracl-ru"]
@@ -94,7 +96,13 @@ class Runner(unittest.TestCase):
         self.assertNotIn("recall@10", ru)
         self.assertEqual(report["metrics"]["speed"]["value"]["datasets"]["miracl-ru"],
                          {"search_p50_ms": 88.0, "search_p95_ms": 110.0})
-        self.assertEqual(report["metrics"]["e2e_errors"]["reason"], "not produced by profile long")
+        self.assertEqual(sorted(report["metrics"]["speed"]["value"]["datasets"]), ["miracl-ru", "synthetic"])
+        for group in ("e2e_errors", "tokens"):
+            self.assertEqual(report["metrics"][group], {"value": None, "reason": "not produced by profile long"})
+
+    def test_long_refuses_a_token_file(self):
+        self.assert_refused("long", GARDEN_INPUTS + [TOKENS_INPUT],
+                            "profile long does not take input kind turn-context-tokens")
 
     def test_cheap_and_full_report_every_group_null(self):
         for profile in ("cheap", "full"):
@@ -107,7 +115,7 @@ class Runner(unittest.TestCase):
                 self.assertEqual({r["outcome"] for r in report["thresholds"]}, {"no data"})
 
     def test_cheap_refuses_any_input(self):
-        self.assert_refused("cheap", ["turns=" + fixture("turn-tokens.json")],
+        self.assert_refused("cheap", [TOKENS_INPUT],
                             "profile cheap does not take input kind turn-context-tokens")
 
     def test_failing_gate_exits_1_with_the_report(self):
