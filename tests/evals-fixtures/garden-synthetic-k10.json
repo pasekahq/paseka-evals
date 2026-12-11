@@ -1,0 +1,21 @@
+{
+  "k": 10,
+  "embedder": null,
+  "rows": 4,
+  "build": {"files": 40, "facts": 40, "rejected": 0, "passage_chars": 1200, "dense_head": null,
+            "ingest_ms": 12.75, "model_load_ms": 0.0, "embedded": 0, "embed_ms": 0.0,
+            "passage_ms": {"p50": 0.0, "p95": 0.0, "max": 0.0}},
+  "pointer_gate": {"min_cosine": 0.5, "min_lexical": 2},
+  "lexical": {
+    "n": 4,
+    "recall@10": 1.0,
+    "mrr": 0.65,
+    "latency_ms": {"p50": 1.75, "p95": 5.0},
+    "per_category": {
+      "en-paraphrase-xlang": {"n": 2, "recall@10": 1.0, "mrr": 0.55},
+      "ru-exact-same": {"n": 2, "recall@10": 1.0, "mrr": 0.75}
+    },
+    "pointers": {"right": 2, "wrong": 1, "silent": 1, "unrelated": 0, "unrelated_pointed": 0}
+  },
+  "hybrid": null
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "turn-context-tokens",
+  "version": 1,
+  "estimator": "chars-div-4",
+  "inputs": [
+    {"id": "turn-greeting", "tokens": 1200, "parts": {"system": 800, "garden": 300, "message": 100}},
+    {"id": "turn-plan-trip", "tokens": 900, "parts": {"system": 800, "garden": 0, "message": 100}},
+    {"id": "turn-long-note", "tokens": 2000, "parts": {"system": 800, "garden": 700, "message": 500}}
+  ]
+}
