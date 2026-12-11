@@ -1,5 +1,5 @@
 # Thresholds checked by `paseka-evals profile`; format in README.md, section Runner.
-# No baseline exists yet, so every entry is `report` (ADR-0125 section 8.2).
+# Entries stay `report` until their metric has a baseline (ADR-0125 section 8.2).
 
 [[threshold]]
 metric = "retrieval.recall@3"

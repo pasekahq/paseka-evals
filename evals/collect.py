@@ -46,19 +46,24 @@ def _reject_constant(name):
     raise ValueError(f"non-finite number {name}")
 
 
+def read_json(path: str, where: str) -> tuple[bytes, object]:
+    """The bytes of the file at `path` and their JSON value; NaN and Infinity are refused."""
+    try:
+        raw = Path(path).read_bytes()
+    except OSError as e:
+        raise InputError(f"{where}: cannot read {path}: {e.strerror}") from e
+    try:
+        return raw, json.loads(raw.decode("utf-8"), parse_constant=_reject_constant)
+    except (UnicodeDecodeError, ValueError) as e:
+        raise InputError(f"{where}: {path} is not JSON: {e}") from e
+
+
 def read_input(spec: str) -> Input:
     """Parses `<label>=<path>`, reads the file and detects its kind."""
     label, sep, path = spec.partition("=")
     if not sep or not path or not LABEL.fullmatch(label):
         raise InputError(f"--input {spec!r}: expected <label>=<path>, label of [A-Za-z0-9._-]")
-    try:
-        raw = Path(path).read_bytes()
-    except OSError as e:
-        raise InputError(f"input {label}: cannot read {path}: {e.strerror}") from e
-    try:
-        data = json.loads(raw.decode("utf-8"), parse_constant=_reject_constant)
-    except (UnicodeDecodeError, ValueError) as e:
-        raise InputError(f"input {label}: {path} is not JSON: {e}") from e
+    raw, data = read_json(path, f"input {label}")
     return Input(label, path, _kind_of(label, data), hashlib.sha256(raw).hexdigest(), data)
 
 
@@ -74,7 +79,8 @@ def _kind_of(label: str, data) -> str:
     raise InputError(f"input {label}: unknown kind (neither a garden-eval report nor a \"kind\" field)")
 
 
-def _get(obj, key: str, types: tuple, where: str):
+def get_field(obj, key: str, types: tuple, where: str):
+    """`obj[key]` of one of `types`, never a bool or a negative number; errors name `where`."""
     if not isinstance(obj, dict) or key not in obj:
         raise InputError(f"{where}: missing {key!r}")
     value = obj[key]
@@ -86,11 +92,10 @@ def _get(obj, key: str, types: tuple, where: str):
     return value
 
 
-
 def _garden_run(inp: Input) -> GardenRun:
     where = f"input {inp.label}"
     data = inp.data
-    k = _get(data, "k", (int,), where)
+    k = get_field(data, "k", (int,), where)
     if k < 1:
         raise InputError(f"{where}.k: expected at least 1, got {k}")
     if "hybrid" not in data:
@@ -98,30 +103,30 @@ def _garden_run(inp: Input) -> GardenRun:
     mode = "lexical" if data["hybrid"] is None else "hybrid"
     if "embedder" not in data or not isinstance(data["embedder"], (str, type(None))):
         raise InputError(f"{where}.embedder: expected a string or null")
-    backend = _get(data, mode, (dict,), where)
+    backend = get_field(data, mode, (dict,), where)
     where = f"{where}.{mode}"
     recall_key = f"recall@{k}"
-    n = _get(backend, "n", (int,), where)
+    n = get_field(backend, "n", (int,), where)
     if n == 0:
         raise InputError(f"{where}.n: no scored rows")
-    latency = _get(backend, "latency_ms", (dict,), where)
+    latency = get_field(backend, "latency_ms", (dict,), where)
     categories = {}
-    for cat, row in _get(backend, "per_category", (dict,), where).items():
+    for cat, row in get_field(backend, "per_category", (dict,), where).items():
         cw = f"{where}.per_category.{cat}"
         categories[cat] = (
-            _get(row, "n", (int,), cw),
-            _get(row, recall_key, NUMBER, cw),
-            _get(row, "mrr", NUMBER, cw),
+            get_field(row, "n", (int,), cw),
+            get_field(row, recall_key, NUMBER, cw),
+            get_field(row, "mrr", NUMBER, cw),
         )
     return GardenRun(
         k=k,
         mode=mode,
         embedder=data["embedder"],
         n=n,
-        recall=_get(backend, recall_key, NUMBER, where),
-        mrr=_get(backend, "mrr", NUMBER, where),
-        p50=_get(latency, "p50", NUMBER, f"{where}.latency_ms"),
-        p95=_get(latency, "p95", NUMBER, f"{where}.latency_ms"),
+        recall=get_field(backend, recall_key, NUMBER, where),
+        mrr=get_field(backend, "mrr", NUMBER, where),
+        p50=get_field(latency, "p50", NUMBER, f"{where}.latency_ms"),
+        p95=get_field(latency, "p95", NUMBER, f"{where}.latency_ms"),
         categories=categories,
     )
 
@@ -175,25 +180,25 @@ def _garden_groups(inputs: list[Input]) -> dict:
 def _token_groups(inputs: list[Input]) -> dict:
     (inp,) = inputs
     where = f"input {inp.label}"
-    version = _get(inp.data, "version", (int,), where)
+    version = get_field(inp.data, "version", (int,), where)
     if version != 1:
         raise InputError(f"{where}.version: unsupported {version}")
-    estimator = _get(inp.data, "estimator", (str,), where)
+    estimator = get_field(inp.data, "estimator", (str,), where)
     if not estimator:
         raise InputError(f"{where}.estimator: empty")
-    rows = _get(inp.data, "inputs", (list,), where)
+    rows = get_field(inp.data, "inputs", (list,), where)
     if not rows:
         raise InputError(f"{where}.inputs: empty")
     by_input = {}
     for i, row in enumerate(rows):
         rw = f"{where}.inputs[{i}]"
-        input_id = _get(row, "id", (str,), rw)
+        input_id = get_field(row, "id", (str,), rw)
         if not input_id or input_id in by_input:
             raise InputError(f"{rw}.id: empty or repeated {input_id!r}")
-        parts = _get(row, "parts", (dict,), rw)
+        parts = get_field(row, "parts", (dict,), rw)
         by_input[input_id] = {
-            "tokens": _get(row, "tokens", (int,), rw),
-            "parts": {p: _get(parts, p, (int,), f"{rw}.parts") for p in parts},
+            "tokens": get_field(row, "tokens", (int,), rw),
+            "parts": {p: get_field(parts, p, (int,), f"{rw}.parts") for p in parts},
         }
     turns = [r["tokens"] for r in by_input.values()]
     return {

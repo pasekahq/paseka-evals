@@ -1,4 +1,4 @@
-"""Shared fixtures of the eval runner tests: synthetic input files and a call of the command."""
+"""Shared fixtures of the eval runner tests: synthetic inputs, reports and release files, calls of the commands."""
 
 import contextlib
 import io
@@ -56,3 +56,68 @@ def run_profile(directory: Path, profile: str, inputs: list[str], thresholds: st
         code = main(argv)
     report = json.loads(out.read_text("utf-8")) if out.exists() else None
     return code, report, stderr.getvalue()
+
+
+GROUP_IDS = [
+    "e2e_errors", "retrieval", "preload", "gardener",
+    "false_premise", "zero_violations", "speed", "tokens",
+]
+
+
+def profile_report(profile: str, run_at: str, values: dict) -> dict:
+    """A synthetic profile report: `values` maps groups to their `value`, the other groups are null."""
+    return {
+        "kind": "paseka-evals-profile-report",
+        "version": 1,
+        "profile": profile,
+        "run_at": run_at,
+        "inputs": [],
+        "thresholds_file": {"path": "thresholds.toml", "sha256": "0" * 64},
+        "metrics": {
+            g: {"value": values[g], "reason": None} if g in values else {"value": None, "reason": "synthetic"}
+            for g in GROUP_IDS
+        },
+        "thresholds": [],
+    }
+
+
+def release_metrics(release: str, entries: dict) -> dict:
+    """A synthetic release metrics file; `entries` maps a profile to (the release it ran for, its report)."""
+    return {
+        "kind": "paseka-evals-release-metrics",
+        "version": 1,
+        "release": release,
+        "profiles": {
+            name: {"release": ran_for, "run_at": report["run_at"], "report": report}
+            for name, (ran_for, report) in entries.items()
+        },
+    }
+
+
+def run_table(directory: Path, release: str, reports: list[dict], previous=None):
+    """Runs `table` through `main`; `previous` is a dict or a path.
+
+    Returns (exit code, release metrics or None, Markdown or None, stderr).
+    """
+    out_metrics = directory / "release-metrics.json"
+    out_md = directory / "release-table.md"
+    argv = ["table", "--release", release, "--out-metrics", str(out_metrics), "--out-md", str(out_md)]
+    for i, report in enumerate(reports):
+        argv += ["--report", write_json(directory, f"report-{i}.json", report)]
+    if previous is not None:
+        path = previous if isinstance(previous, str) else write_json(directory, "previous.json", previous)
+        argv += ["--previous", path]
+    stderr = io.StringIO()
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(stderr):
+        code = main(argv)
+    metrics = json.loads(out_metrics.read_text("utf-8")) if out_metrics.exists() else None
+    md = out_md.read_text("utf-8") if out_md.exists() else None
+    return code, metrics, md, stderr.getvalue()
+
+
+def table_rows(md: str) -> tuple[str, list[str], dict]:
+    """The heading line, the column names and `(group, figure, dataset, profile) -> (before, after, change)`."""
+    lines = md.splitlines()
+    cells = [[c.strip() for c in line.strip("|").split("|")] for line in lines if line.startswith("|")]
+    header, rows = cells[0], cells[2:]
+    return lines[0], header, {tuple(r[:4]): tuple(r[4:]) for r in rows}
