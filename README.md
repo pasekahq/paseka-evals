@@ -20,6 +20,10 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `synth/` | Synthetic personal corpus: `world.json` (fictional life), `BRIEF.md` (generation brief), `docs-*.jsonl` and `questions-*.jsonl` (144 documents, 188 questions, ru+en), `filler.py` (template filler), `build.py` (corpora + gold for `garden-eval`) |
 | `stt/` | Speech to text: the Mac experiment brief and report, the VPS earworm runner |
 | `encoder/` | The encoder engine port (ulei ADR-0087) and the reconcile judge (ADR-0096): reports E0–E19, the 24 h soak harness of the garden daemon, the memory diagnosis scripts, the judge eval outputs, the Mac NEON report; see `encoder/README.md`, open items in `encoder/OPEN.md` |
+| `evals/` | The eval runner (paseka ADR-0125 section 1.4): `paseka-evals profile` turns the measurement files of a profile run into one JSON report; see Runner below |
+| `paseka-evals` | One-line wrapper that runs `evals` under `python3 -I` from any directory |
+| `thresholds.toml` | Thresholds the runner checks every report against |
+| `tests/` | Stdlib unittest suite; `tests/evals-fixtures/` holds the runner's synthetic inputs |
 
 Result file names: `res-<lang>-<n>` lexical as is; `fix-` English stop words and short tokens
 exact; `enstem-` + English Snowball stems; `np-` no prefix where a stem exists; `hyb-` bge-m3
@@ -47,6 +51,110 @@ Dense runs need ONNX Runtime 1.28.0 (`libonnxruntime.so` from the NuGet package 
 of `Xenova/bge-m3`, `Xenova/multilingual-e5-small` or `-base`). e5 models need the patch and
 `GARDEN_EXP_POOL=mean GARDEN_EXP_QPREFIX="query: " GARDEN_EXP_PPREFIX="passage: "`; the
 e5-base `tokenizer.json` pre-tokenizer is rewritten to plain Metaspace (equivalent for XLM-R).
+
+## Runner
+
+```sh
+./paseka-evals profile <fast|long|cheap|full> \
+    --input <label>=<path> [--input <label>=<path> ...] \
+    --thresholds thresholds.toml --out report.json
+```
+
+From the repository root `python3 -m evals ...` is the same command. `python3 -I -m evals` does
+not find the package: `-I` drops the working directory from `sys.path`, which is why the wrapper
+puts the checkout root back. Standard library only, Python 3.12.
+
+Exit 0: report written, no `gate` threshold failed. Exit 1: report written, a `gate` threshold
+failed. Exit 2: usage error, unknown profile, unreadable, malformed or unknown input, an input
+kind the profile does not take, a missing or extra input of an expected kind, or a bad thresholds
+file; no report is written.
+
+### Profiles
+
+The table lives in `evals/profiles.py`.
+
+| Profile | When | Input kinds (count) | Fills |
+|---|---|---|---|
+| `fast` | no LLM, every paseka PR | `garden-eval` (1 or more), `turn-context-tokens` (exactly 1) | `retrieval`, `speed`, `tokens` |
+| `long` | no LLM, weekly and on PRs into `release/*` | as `fast` | as `fast` |
+| `cheap` | some LLM | none | nothing: every group `null`, "needs an LLM and has no producer yet" |
+| `full` | full benchmarks | none | as `cheap` |
+
+A group a profile does not fill is `null` with the reason `not produced by profile <name>`.
+
+### Inputs
+
+`--input <label>=<path>`: the label (`[A-Za-z0-9][A-Za-z0-9._-]*`) is the dataset label of a
+`garden-eval` report and a free name for other kinds. The kind is read from the file:
+
+- `garden-eval`: the JSON report of paseka's `garden-eval` (an object with `k` and `lexical`). The
+  served backend is read: `hybrid` when it is not `null`, else `lexical`, with `n`,
+  `recall@<k>`, `mrr`, `latency_ms.p50/p95` and `per_category`. Reports of one label with
+  different `k` (a `--k 3` and a `--k 10` run) merge into one dataset: each adds its
+  `recall@<k>`; `n`, `mrr`, latency and the category rows' `n` and `mrr` come from the smallest
+  `k`. They must agree on backend, embedder, rows and categories; two with the same `k` are an
+  error.
+- `turn-context-tokens`: the tokens one turn would send to the model, per synthetic input:
+
+  ```json
+  {"kind": "turn-context-tokens", "version": 1, "estimator": "<name>",
+   "inputs": [{"id": "<input id>", "tokens": <int>, "parts": {"<part>": <int>, ...}}]}
+  ```
+
+  `inputs` is non-empty, ids are unique, `tokens` and every part are non-negative integers.
+
+### Report
+
+```json
+{
+  "kind": "paseka-evals-profile-report",
+  "version": 1,
+  "profile": "fast",
+  "run_at": "2026-01-01T00:00:00Z",
+  "inputs": [{"label": "synthetic", "kind": "garden-eval", "path": "...", "sha256": "..."}],
+  "thresholds_file": {"path": "thresholds.toml", "sha256": "..."},
+  "metrics": {"e2e_errors": {"value": null, "reason": "not produced by profile fast"}, "...": "..."},
+  "thresholds": [{"metric": "retrieval.recall@3", "label": "synthetic", "op": ">=", "value": 0.9,
+                  "mode": "report", "observed": 0.75, "outcome": "fail"}]
+}
+```
+
+`run_at` is UTC. `metrics` holds the 8 groups below in this order, each `{"value", "reason"}`:
+`value` is `null` or an object, and `reason` is a one-line string naming what is `null` (the
+whole group or keys inside it) or `null` when nothing is. Keys marked "no producer" are fixed
+here and filled by later producers.
+
+| Group | `value` keys |
+|---|---|
+| `e2e_errors` | no producer: `total`, `not_searched`, `not_found`, `gardener_lost`, `model_ignored` (counts on the golden set) |
+| `retrieval` | `datasets.<label>`: `mode` (`lexical` or `hybrid`), `embedder` (string or `null`), `n`, one `recall@<k>` per `k` given, `mrr`, `per_category.<category>`: `n`, `recall@<k>`..., `mrr` |
+| `preload` | no producer: `fact_before_turn_share` (turns whose needed fact arrived before the turn), `junk_share` (share of the block that is junk) |
+| `gardener` | no producer: `lost_share`, `invented_share` |
+| `false_premise` | no producer: `honest_share` (honest "that never happened" answers) |
+| `zero_violations` | no producer: `count` (violations in `zero` cases, target 0) |
+| `speed` | `datasets.<label>`: `search_p50_ms`, `search_p95_ms`; `turn_ms` (`null` until a turn runs) |
+| `tokens` | `estimator`, `turns`, `per_turn_median`, `per_turn_max`, `by_input.<id>`: `tokens`, `parts`; `run_cost_usd` (0 for a profile without an LLM) |
+
+### Thresholds file
+
+`thresholds.toml`, read with `tomllib`, holds only `[[threshold]]` tables:
+
+```toml
+[[threshold]]
+metric = "retrieval.recall@3"   # <group>.<figure>
+label = "synthetic"             # dataset label; only for figures under datasets.<label>
+op = ">="                       # >=, <=, ==, >, <
+value = 0.9
+mode = "report"                 # report or gate
+```
+
+With `label` the figure is read from `metrics.<group>.value.datasets.<label>`, without it from
+`metrics.<group>.value`. Figures a threshold may name: `retrieval` `n`, `mrr`, `recall@<k>` and
+`speed` `search_p50_ms`, `search_p95_ms` per label; `speed.turn_ms`, the `tokens` figures
+`per_turn_median`, `per_turn_max`, `run_cost_usd` and the scalar keys of the "no producer" groups
+without one. Any other name is an error. The report lists every entry with the observed figure
+and `pass`, `fail` or `no data` (the group is `null` or the label or key is absent). Only a
+failing `gate` entry exits 1. Until a metric has a baseline its entries stay `report`.
 
 ## Data licences
 

@@ -1,0 +1,15 @@
+# Thresholds checked by `paseka-evals profile`; format in README.md, section Runner.
+# No baseline exists yet, so every entry is `report` (ADR-0125 section 8.2).
+
+[[threshold]]
+metric = "retrieval.recall@3"
+label = "synthetic"
+op = ">="
+value = 0.9
+mode = "report"
+
+[[threshold]]
+metric = "zero_violations.count"
+op = "=="
+value = 0
+mode = "report"
