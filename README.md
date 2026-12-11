@@ -20,10 +20,10 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `synth/` | Synthetic personal corpus: `world.json` (fictional life), `BRIEF.md` (generation brief), `docs-*.jsonl` and `questions-*.jsonl` (144 documents, 188 questions, ru+en), `filler.py` (template filler), `build.py` (corpora + gold for `garden-eval`) |
 | `stt/` | Speech to text: the Mac experiment brief and report, the VPS earworm runner |
 | `encoder/` | The encoder engine port (ulei ADR-0087) and the reconcile judge (ADR-0096): reports E0–E19, the 24 h soak harness of the garden daemon, the memory diagnosis scripts, the judge eval outputs, the Mac NEON report; see `encoder/README.md`, open items in `encoder/OPEN.md` |
-| `evals/` | The eval runner (paseka ADR-0125 section 1.4): `paseka-evals profile` turns the measurement files of a profile run into one JSON report; see Runner below |
+| `evals/` | The eval runner (paseka ADR-0125 section 1.4): `paseka-evals profile` turns the measurement files of a profile run into one JSON report, `paseka-evals table` turns a release's reports into its metrics file and release-notes table; see Runner below |
 | `paseka-evals` | One-line wrapper that runs `evals` under `python3 -I` from any directory |
 | `thresholds.toml` | Thresholds the runner checks every report against |
-| `tests/` | Stdlib unittest suite; `tests/evals-fixtures/` holds the runner's synthetic inputs |
+| `tests/` | Stdlib unittest suite; `tests/evals-fixtures/` holds the runner's synthetic inputs, `tests/evals_fixtures.py` the builders |
 
 Result file names: `res-<lang>-<n>` lexical as is; `fix-` English stop words and short tokens
 exact; `enstem-` + English Snowball stems; `np-` no prefix where a stem exists; `hyb-` bge-m3
@@ -155,6 +155,48 @@ With `label` the figure is read from `metrics.<group>.value.datasets.<label>`, w
 without one. Any other name is an error. The report lists every entry with the observed figure
 and `pass`, `fail` or `no data` (the group is `null` or the label or key is absent). Only a
 failing `gate` entry exits 1. Until a metric has a baseline its entries stay `report`.
+
+### Release table
+
+```sh
+./paseka-evals table --release <tag> \
+    [--report <profile report> ...] [--previous <release-metrics.json>] \
+    --out-metrics release-metrics.json --out-md release-table.md
+```
+
+`--release` is this release's tag (`[A-Za-z0-9][A-Za-z0-9._+-]*`). `--report` is a profile report
+of this release, at most one per profile. `--previous` is the release metrics file the previous
+release published; without it (the first release) nothing is carried. Exit 0: both files
+written. Exit 2: a second report of one profile, an unreadable or malformed report or previous
+file, a file of another kind or version, or a previous file of the same tag; nothing is written.
+
+The release metrics file, published as a release asset and read back as the next `--previous`:
+
+```json
+{
+  "kind": "paseka-evals-release-metrics",
+  "version": 1,
+  "release": "v0.5.0",
+  "profiles": {
+    "fast": {"release": "v0.5.0", "run_at": "2026-01-02T00:00:00Z", "report": {"kind": "paseka-evals-profile-report", "...": "..."}},
+    "long": {"release": "v0.4.0", "run_at": "2025-12-20T00:00:00Z", "report": {"...": "..."}}
+  }
+}
+```
+
+`profiles` holds every profile that ever ran: `report` is the whole profile report used,
+`run_at` its `run_at` and `release` the tag it ran for. Carry-forward: a profile with a
+`--report` gets a new entry for this release; a profile without one takes the `--previous`
+entry unchanged, keeping its old `release` and `run_at`; a profile in neither is absent.
+
+The Markdown starts with a line naming this release and the previous one (or saying there is no
+earlier release to compare with), then one row per figure that has a value in either file:
+group, figure, dataset label, profile, the previous release's value, this release's value and
+the change. Figures are the threshold figures of the Thresholds file section. Shares, `mrr` and
+`recall@<k>` show 3 decimals, `run_cost_usd` 4, milliseconds and counts are rounded to integers;
+the change is the difference of the shown values with its sign. A figure missing on one side
+shows `-` there and as the change. A carried profile's change reads
+`last run <YYYY-MM-DD> (<tag>)`, the date and release of its report.
 
 ## Data licences
 

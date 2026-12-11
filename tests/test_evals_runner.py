@@ -9,6 +9,7 @@ from pathlib import Path
 
 from evals_fixtures import (
     FIXTURES,
+    GROUP_IDS,
     WRAPPER,
     fixture,
     fixture_json,
@@ -18,10 +19,6 @@ from evals_fixtures import (
     write_thresholds,
 )
 
-GROUP_IDS = [
-    "e2e_errors", "retrieval", "preload", "gardener",
-    "false_premise", "zero_violations", "speed", "tokens",
-]
 FAST_INPUTS = [
     "synthetic=" + fixture("garden-synthetic-k3.json"),
     "synthetic=" + fixture("garden-synthetic-k10.json"),
