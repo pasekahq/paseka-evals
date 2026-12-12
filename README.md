@@ -23,6 +23,7 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `evals/` | The eval runner (paseka ADR-0125 section 1.4): `paseka-evals profile` turns the measurement files of a profile run into one JSON report, `paseka-evals table` turns a release's reports into its metrics file and release-notes table; see Runner below |
 | `paseka-evals` | One-line wrapper that runs `evals` under `python3 -I` from any directory |
 | `thresholds.toml` | Thresholds the runner checks every report against |
+| `memorybench/` | Provider for [MemoryBench](https://github.com/supermemoryai/memorybench) (MIT): end-to-end memory metrics (LoCoMo, LongMemEval) of the garden through the stock night gardener; isolated stacks, no owner data; see `memorybench/README.md` |
 | `tests/` | Stdlib unittest suite; `tests/evals-fixtures/` holds the runner's synthetic inputs, `tests/evals_fixtures.py` the builders |
 
 Result file names: `res-<lang>-<n>` lexical as is; `fix-` English stop words and short tokens
