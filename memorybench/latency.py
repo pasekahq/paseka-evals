@@ -3,7 +3,7 @@
 
   latency.py RUN_ID [REPEATS]  -> logs/latency-<RUN_ID>.json
 
-For each question of the run: C7 search with k=5 (the engine's default) and k=30 (the benchmark's
+For each question of the run (an evenly spaced sample of LATENCY_SAMPLE, default 60): C7 search with k=5 (the engine's default) and k=30 (the benchmark's
 limit), REPEATS times each, after one warm-up; records the host load and CPU/IO pressure around it.
 """
 import json, os, subprocess, sys, time
@@ -31,6 +31,10 @@ def pct(xs, p):
 def main(run_id, repeats=3):
     ck = json.load(open(os.path.join(E, "src/memorybench/data/runs", run_id, "checkpoint.json")))
     qs = [(q["containerTag"], q["question"]) for q in ck["questions"].values()]
+    # an evenly spaced sample keeps the measurement short on a shared host
+    sample = int(os.environ.get("LATENCY_SAMPLE", "60"))
+    if len(qs) > sample:
+        qs = [qs[i * len(qs) // sample] for i in range(sample)]
     tags = sorted({t for t, _ in qs})
     for t in tags:
         pstack.up(t, None)
