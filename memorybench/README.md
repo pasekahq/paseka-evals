@@ -33,6 +33,7 @@ night state and sockets (`pstack.py`). Models: the night calls the qb gateway so
 | `run.sh` | One MemoryBench run on the provider with the gateway's credentials |
 | `pipeline.py` | The card's sequence: quota watchdog, projection after the first dialogue, the remaining runs, prompts, metrics, latency, snapshots |
 | `analyze.py` | No-LLM metrics: accuracy by type, hit@N / recall@N against LoCoMo `evidence` and LongMemEval `has_answer` turns, search latency, context tokens, night tokens |
+| `results-2026-12-12.md` | The first run: LoCoMo conv-26 + conv-41, LongMemEval oracle 30, paseka v0.1.0; findings |
 | `latency.py` | Search latency apart from the run (k=5 and k=30, repeated, with host load) |
 
 ## Reproduce
