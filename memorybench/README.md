@@ -35,6 +35,10 @@ night state and sockets (`pstack.py`). Models: the night calls the qb gateway so
 | `analyze.py` | No-LLM metrics: accuracy by type, hit@N / recall@N against LoCoMo `evidence` and LongMemEval `has_answer` turns, search latency, context tokens, night tokens |
 | `results-2026-12-12.md` | The first run: LoCoMo conv-26 + conv-41, LongMemEval oracle 30, paseka v0.1.0; findings |
 | `latency.py` | Search latency apart from the run (k=5 and k=30, repeated, with host load) |
+| `scripts/context-at-k.ts` | Context tokens per question at any k from a run's search results, counted as the answer phase counts them (MemoryBench's tokenizer; no model) |
+| `snapshots.py` | Stage snapshots S0-S5 of a run (paseka ADR-0180 section 3) from its kept artifacts, and their extraction with sha256 checks |
+| `figures.py` | Free figures of a snapshot set as metric records: hit@N, recall@N, MRR, search latency, context tokens at k 5 and 30, evidence coverage, wrong fact dates, night tokens, and the attribution of the wrong answers |
+| `runs/<run>.json` | A run's metadata for the records and snapshots: run id and class, the paseka release, models, embedder, datasets with sha256 and licence, the runs' subsets |
 
 ## Reproduce
 
@@ -50,6 +54,41 @@ bun install --frozen-lockfile
 run.sh <run-id> locomo selection.txt          # selection: one question id per line
 python3 -I analyze.py <run-id> > metrics.json
 ```
+
+## Snapshots and free figures
+
+The run of 2026-12-12 is published as six stage snapshots, assets of the paseka-evals
+pre-release `snapshots-memorybench-2026-12-12`, indexed by `snapshots/memorybench-2026-12-12.json`:
+
+| Stage | Kind | Holds |
+|---|---|---|
+| S0 | `bench-sources` | the datasets' sha256, URL and licence; the selection files; the selected records; per question its type, answer and evidence turns as archive external ids |
+| S1 | `bench-archive` | `memory.archive` and `items.jsonl` (archive id -> turn) per container |
+| S2 | `bench-garden` | `garden.sqlite3` (WAL checkpointed) and the night's per-session reports per container; no cassette (the run did not record the gardener's answers) |
+| S3 | `bench-search` | per question the top 30 facts with `source_ref`, `_item`, score and latency; the isolated latency pass; context tokens at k 5 and 30 |
+| S4 | `bench-answers` | per question the exact answer prompt, the answer and its prompt tokens |
+| S5 | `bench-verdicts` | per question the verdict, label, explanation and the exact judge prompt |
+
+A name is `<kind>-<paseka identity>-<sha256 prefix of the inputs>-s<schema>` (ADR-0125 section
+5.1; S0 depends on no binary, its identity is `data`); `snapshot.json` in each archive lists its
+parent, inputs, model and cost and every path with its sha256. No `paseka.toml` (host paths), no
+log and no host name goes in. `NOTICE.md` beside the assets carries the licences and the
+attribution: LoCoMo and everything derived from it is CC BY-NC 4.0.
+
+```sh
+gh release download snapshots-memorybench-2026-12-12 -R pasekahq/paseka-evals -D assets
+python3 -I memorybench/snapshots.py extract --index snapshots/memorybench-2026-12-12.json \
+    --assets assets --dest set
+python3 -I memorybench/figures.py --set set --meta memorybench/runs/memorybench-2026-12-12.json \
+    --out figures.jsonl --per-question attribution.jsonl
+# the run's own figures (accuracy, false premise, answer tokens) from its raw run directory
+python3 -I memorybench/analyze.py --records answers.jsonl --meta memorybench/runs/memorybench-2026-12-12.json \
+    --index snapshots/memorybench-2026-12-12.json locomo-conv26 locomo-conv41 lme-oracle30
+```
+
+The two outputs together are `results/metrics/memorybench-2026-12-12.jsonl`. Building the set
+again from the run directory gives the same sha256 (`snapshots.py build --root ... --meta ...
+--context-tokens <dir of context-at-k.ts output> --out assets`).
 
 Caveats of any comparison with published numbers: MemoryBench's published runs judge with GPT-4o;
 a Claude judge makes the comparison conditional. LoCoMo's headline excludes `adversarial`.

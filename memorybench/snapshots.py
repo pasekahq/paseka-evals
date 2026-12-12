@@ -1,0 +1,468 @@
+#!/usr/bin/env python3
+"""Stage snapshots S0-S5 of a MemoryBench run (paseka ADR-0180 section 3), built from the
+artifacts the run kept, without any model call.
+
+  snapshots.py build   --root RUN_ROOT --meta RUN_META.json --context-tokens DIR --out ASSETS_DIR
+  snapshots.py extract --index INDEX.json --assets ASSETS_DIR --dest DIR [--set NAME]
+
+`build` writes one deterministic `<name>.tar.gz` per stage, `index.json` (the set: names, sha256,
+sizes, parents) and `NOTICE.md` (licences and attribution of the datasets and the harness) into
+ASSETS_DIR. A snapshot's name is `<kind>-<identity>-<inputs sha256 prefix>-s<schema>` (ADR-0125
+section 5.1); `snapshot.json` inside each archive lists its inputs, model, cost and every path with
+its sha256. `extract` checks each asset's sha256 against the index and unpacks it into
+DIR/<name>/, so `figures.py --set DIR` can read it.
+
+RUN_ROOT is the run's directory as `pipeline.py` left it: `bin/SHA256SUMS`, `adapter/`,
+`selection/`, `snapshots/<container>/` (archive and garden after the night, WAL checkpointed),
+`src/memorybench/data/{benchmarks,runs}/` and `logs/latency-<run>.json`. Nothing of a
+container's `paseka.toml` (host paths) and no log goes into a snapshot. `--context-tokens` holds
+`<run>.jsonl` of `scripts/context-at-k.ts`.
+"""
+import argparse
+import gzip
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import sys
+import tarfile
+import tempfile
+from pathlib import Path
+
+SCHEMA = 1
+SET_KIND = "paseka-evals-snapshot-set"
+STAGES = (
+    ("S0", "bench-sources"),
+    ("S1", "bench-archive"),
+    ("S2", "bench-garden"),
+    ("S3", "bench-search"),
+    ("S4", "bench-answers"),
+    ("S5", "bench-verdicts"),
+)
+
+
+def sha256_bytes(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+
+def sha256_file(p: Path) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def canonical(obj) -> bytes:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+
+
+def snapshot_name(kind: str, identity: str, inputs: dict) -> str:
+    return f"{kind}-{identity}-{sha256_bytes(canonical(inputs))[:12]}-s{SCHEMA}"
+
+
+def write_tar(src: Path, dest: Path) -> None:
+    """A reproducible .tar.gz of every file under `src`: sorted paths, mtime 0, owner 0."""
+    with open(dest, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, filename="") as gz, \
+            tarfile.open(fileobj=gz, mode="w", format=tarfile.USTAR_FORMAT) as tar:
+        for path in sorted(p for p in src.rglob("*") if p.is_file()):
+            rel = path.relative_to(src).as_posix()
+            info = tarfile.TarInfo(rel)
+            info.size = path.stat().st_size
+            info.mtime = 0
+            info.mode = 0o644
+            info.uid = info.gid = 0
+            info.uname = info.gname = ""
+            with open(path, "rb") as f:
+                tar.addfile(info, f)
+
+
+def safe_extract(archive: Path, dest: Path) -> None:
+    with tarfile.open(archive, "r:gz") as tar:
+        for m in tar.getmembers():
+            if not m.isfile() or m.name.startswith("/") or ".." in Path(m.name).parts:
+                raise ValueError(f"{archive}: refusing member {m.name!r}")
+        tar.extractall(dest, filter="data")
+
+
+# --- the run's artifacts ---
+
+class Run:
+    """The kept artifacts of one MemoryBench run directory."""
+
+    def __init__(self, root: Path, meta: dict):
+        self.root = root
+        self.meta = meta
+        self.mb = root / "src" / "memorybench"
+        self.checkpoints = {r: json.loads((self.mb / "data" / "runs" / r / "checkpoint.json").read_text())
+                            for r in meta["runs"]}
+
+    def containers(self, run: str) -> list[str]:
+        return sorted({q["containerTag"] for q in self.checkpoints[run]["questions"].values()})
+
+    def dataset_file(self, ds: str) -> Path:
+        return self.mb / "data" / "benchmarks" / self.meta["datasets"][ds]["path"]
+
+
+def locomo_evidence(qa: dict, sample: str) -> list[str]:
+    ids = []
+    for e in qa.get("evidence", []):
+        for d in re.findall(r"D(\d+):(\d+)", e):
+            ext = f"{sample}-session_{d[0]}/D{d[0]}:{d[1]}"
+            if ext not in ids:
+                ids.append(ext)
+    return ids
+
+
+def lme_evidence(item: dict) -> list[str]:
+    return [f"{item['question_id']}-session-{si}/m{ti + 1}"
+            for si, sess in enumerate(item["haystack_sessions"])
+            for ti, turn in enumerate(sess) if turn.get("has_answer")]
+
+
+def build_sources(run: Run, d: Path) -> dict:
+    meta = run.meta
+    (d / "selection").mkdir(parents=True)
+    (d / "data").mkdir()
+    selection = {}
+    for r, rm in meta["runs"].items():
+        src = run.root / "selection" / rm["selection"]
+        shutil.copyfile(src, d / "selection" / rm["selection"])
+        selection[rm["selection"]] = sha256_file(src)
+    datasets, questions = {}, []
+    for ds, dm in meta["datasets"].items():
+        path = run.dataset_file(ds)
+        full_sha = sha256_file(path)
+        if full_sha != dm["sha256"]:
+            raise SystemExit(f"{path}: sha256 {full_sha} is not the pinned {dm['sha256']}")
+        data = json.loads(path.read_text())
+        runs = [r for r, rm in meta["runs"].items() if rm["dataset"] == ds]
+        wanted = {q for r in runs for q in run.checkpoints[r]["questions"]}
+        evidence = {}
+        if dm["format"] == "locomo":
+            keep_samples = {q.split("-q")[0] for q in wanted}
+            kept = [c for c in data if c["sample_id"] in keep_samples]
+            for c in kept:
+                for i, qa in enumerate(c["qa"]):
+                    evidence[f"{c['sample_id']}-q{i}"] = locomo_evidence(qa, c["sample_id"])
+        else:
+            kept = [it for it in data if it["question_id"] in wanted]
+            for it in kept:
+                evidence[it["question_id"]] = lme_evidence(it)
+        out_name = f"{dm['file'].rsplit('.', 1)[0]}.selected.json"
+        body = json.dumps(kept, ensure_ascii=False, indent=1).encode()
+        (d / "data" / out_name).write_bytes(body)
+        datasets[ds] = {"id": ds, "file": dm["file"], "sha256": dm["sha256"], "url": dm["url"],
+                        "licence": dm["licence"], "selected_file": f"data/{out_name}",
+                        "selected_sha256": sha256_bytes(body)}
+        for r in runs:
+            for qid, q in sorted(run.checkpoints[r]["questions"].items()):
+                questions.append({"run": r, "dataset": ds, "subset": meta["runs"][r]["subset"],
+                                  "questionId": qid, "type": q["questionType"],
+                                  "container": q["containerTag"], "question": q["question"],
+                                  "answer": q["groundTruth"], "questionDate": q.get("questionDate"),
+                                  "evidence": evidence.get(qid, [])})
+    (d / "sources.json").write_text(json.dumps({"datasets": datasets, "runs": meta["runs"]},
+                                               indent=1, ensure_ascii=False) + "\n")
+    with open(d / "questions.jsonl", "w") as f:
+        for q in questions:
+            f.write(json.dumps(q, ensure_ascii=False) + "\n")
+    return {"datasets": {k: v["sha256"] for k, v in datasets.items()}, "selection": selection}
+
+
+def build_archive(run: Run, d: Path) -> None:
+    for r in run.meta["runs"]:
+        for tag in run.containers(r):
+            src = run.root / "snapshots" / tag
+            dst = d / "containers" / tag
+            dst.mkdir(parents=True)
+            shutil.copyfile(src / "memory.archive", dst / "memory.archive")
+            shutil.copyfile(src / "items.jsonl", dst / "items.jsonl")
+
+
+def build_garden(run: Run, d: Path) -> dict:
+    tokens = {"tokens_in": 0, "tokens_out": 0, "usd": 0.0, "calls": 0}
+    for r in run.meta["runs"]:
+        for tag in run.containers(r):
+            src = run.root / "snapshots" / tag
+            dst = d / "containers" / tag
+            (dst / "night" / "runs").mkdir(parents=True)
+            shutil.copyfile(src / "garden.sqlite3", dst / "garden.sqlite3")
+            if (src / "night" / "cursor.json").exists():
+                shutil.copyfile(src / "night" / "cursor.json", dst / "night" / "cursor.json")
+            for rep in sorted((src / "night" / "runs").glob("*.jsonl")):
+                shutil.copyfile(rep, dst / "night" / "runs" / rep.name)
+                for line in rep.read_text().splitlines():
+                    o = json.loads(line)
+                    if o.get("type") == "total":
+                        tokens["tokens_in"] += o.get("tokens_in", 0)
+                        tokens["tokens_out"] += o.get("tokens_out", 0)
+                        tokens["usd"] += o.get("usd", 0.0)
+                        tokens["calls"] += o.get("calls", 0)
+    tokens["usd"] = round(tokens["usd"], 6)
+    return tokens
+
+
+def build_search(run: Run, d: Path, ctx_dir: Path) -> None:
+    for r in run.meta["runs"]:
+        (d / "results" / r).mkdir(parents=True)
+        for qid, q in sorted(run.checkpoints[r]["questions"].items()):
+            rf = q["phases"].get("search", {}).get("resultFile")
+            if rf:
+                p = Path(rf) if os.path.isabs(rf) else run.mb / rf
+                shutil.copyfile(p, d / "results" / r / f"{qid}.json")
+        lat = run.root / "logs" / f"latency-{r}.json"
+        if lat.exists():
+            o = json.loads(lat.read_text())
+            # the run host's name and load lines stay out: only the figures and the CPU count
+            kept = {"run": o["run"], "repeats": o["repeats"], "nproc": o.get("env", {}).get("nproc"),
+                    "k5": o["k5"], "k30": o["k30"]}
+            (d / "latency").mkdir(exist_ok=True)
+            (d / "latency" / f"isolated-{r}.json").write_text(json.dumps(kept, indent=1) + "\n")
+    with open(d / "context-tokens.jsonl", "w") as out:
+        for r in run.meta["runs"]:
+            for line in (ctx_dir / f"{r}.jsonl").read_text().splitlines():
+                if line.startswith("{"):
+                    out.write(line + "\n")
+
+
+def build_answers(run: Run, d: Path) -> tuple[str, dict]:
+    h = hashlib.sha256()
+    total = {"prompt_tokens": 0, "answers": 0}
+    with open(d / "answers.jsonl", "w") as out:
+        for r in run.meta["runs"]:
+            (d / "prompts" / r).mkdir(parents=True)
+            ck = run.checkpoints[r]
+            for qid, q in sorted(ck["questions"].items()):
+                a = q["phases"].get("answer", {})
+                src = run.mb / "data" / "runs" / r / "prompts" / f"{qid}.answer.txt"
+                if src.exists():
+                    shutil.copyfile(src, d / "prompts" / r / src.name)
+                    h.update(src.read_bytes())
+                out.write(json.dumps({"run": r, "questionId": qid, "status": a.get("status"),
+                                      "answer": a.get("hypothesis"), "promptTokens": a.get("promptTokens"),
+                                      "basePromptTokens": a.get("basePromptTokens"),
+                                      "contextTokens": a.get("contextTokens"), "durationMs": a.get("durationMs"),
+                                      "model": run.meta["models"]["answer"]}, ensure_ascii=False) + "\n")
+                if a.get("status") == "completed":
+                    total["answers"] += 1
+                    total["prompt_tokens"] += a.get("promptTokens", 0)
+    return h.hexdigest(), total
+
+
+def build_verdicts(run: Run, d: Path) -> str:
+    h = hashlib.sha256()
+    with open(d / "verdicts.jsonl", "w") as out:
+        for r in run.meta["runs"]:
+            (d / "prompts" / r).mkdir(parents=True)
+            for qid, q in sorted(run.checkpoints[r]["questions"].items()):
+                e = q["phases"].get("evaluate", {})
+                src = run.mb / "data" / "runs" / r / "prompts" / f"{qid}.judge.txt"
+                if src.exists():
+                    shutil.copyfile(src, d / "prompts" / r / src.name)
+                    h.update(src.read_bytes())
+                out.write(json.dumps({"run": r, "questionId": qid, "status": e.get("status"),
+                                      "score": e.get("score"), "label": e.get("label"),
+                                      "explanation": e.get("explanation"), "durationMs": e.get("durationMs"),
+                                      "tokens": None, "model": run.meta["models"]["judge"]},
+                                     ensure_ascii=False) + "\n")
+    return h.hexdigest()
+
+
+def finish(stage_dir: Path, kind: str, name: str, info: dict, out: Path) -> dict:
+    paths = [{"path": p.relative_to(stage_dir).as_posix(), "bytes": p.stat().st_size, "sha256": sha256_file(p)}
+             for p in sorted(x for x in stage_dir.rglob("*") if x.is_file())]
+    snap = {"kind": kind, "name": name, "schema": SCHEMA, **info, "paths": paths}
+    (stage_dir / "snapshot.json").write_text(json.dumps(snap, indent=1, ensure_ascii=False) + "\n")
+    asset = out / f"{name}.tar.gz"
+    write_tar(stage_dir, asset)
+    return {"kind": kind, "name": name, "asset": asset.name, "sha256": sha256_file(asset),
+            "bytes": asset.stat().st_size, "parent": info.get("parent"), "inputs_sha256": sha256_bytes(canonical(info["inputs"]))}
+
+
+def build(root: Path, meta: dict, ctx_dir: Path, out: Path, builder_commit: str | None) -> dict:
+    run = Run(root, meta)
+    identity = meta["subject"]["identity"]
+    models = meta["models"]
+    bins = sha256_file(root / "bin" / "SHA256SUMS")
+    harness = {"memorybench": meta["memorybench"]["commit"],
+               "harness_patch": sha256_file(root / "adapter" / "harness.patch"),
+               "provider": sha256_file(run.mb / "src" / "providers" / "paseka" / "index.ts"),
+               "pstack": sha256_file(root / "adapter" / "pstack.py")}
+    common = {"identity": identity, "subject": {k: meta["subject"][k] for k in ("release", "commit")},
+              "run": meta["run"]["id"], "date": meta["run"]["at"][:10], "cassette": None}
+    out.mkdir(parents=True, exist_ok=True)
+    entries = []
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+
+        def stage(i: int, inputs: dict, model=None, cost=None, note=None, parent=None, ident=identity):
+            label, kind = STAGES[i]
+            name = snapshot_name(kind, ident, inputs)
+            info = {**common, "identity": ident, "stage": label, "parent": parent, "inputs": inputs,
+                    "model": model, "cost": cost, "note": note}
+            return name, info
+
+        d0 = tmp / "S0"; d0.mkdir()
+        inputs0 = build_sources(run, d0)
+        n0, i0 = stage(0, inputs0, ident="data", note="the selected records of each dataset, its evidence turns as archive external ids")
+        entries.append({"stage": "S0", **finish(d0, "bench-sources", n0, i0, out)})
+
+        d1 = tmp / "S1"; d1.mkdir()
+        build_archive(run, d1)
+        n1, i1 = stage(1, {"parent": n0, "binaries": bins, **harness}, parent=n0,
+                       note="memory.archive per container (C10 items, one per turn) and items.jsonl: archive id -> turn")
+        entries.append({"stage": "S1", **finish(d1, "bench-archive", n1, i1, out)})
+
+        d2 = tmp / "S2"; d2.mkdir()
+        night = build_garden(run, d2)
+        n2, i2 = stage(2, {"parent": n1, "binaries": bins, "embedder": meta["embedder"]["sha256"],
+                           "night_model": models["night"], "night_route": meta["night_route"],
+                           "pstack": harness["pstack"]},
+                       model=models["night"], cost={**night, "stage": "night"}, parent=n1,
+                       note="garden.sqlite3 per container after the night, WAL checkpointed; the night's per-session "
+                            "reports. No night cassette: the run did not record the gardener's raw answers")
+        entries.append({"stage": "S2", **finish(d2, "bench-garden", n2, i2, out)})
+
+        d3 = tmp / "S3"; d3.mkdir()
+        build_search(run, d3, ctx_dir)
+        n3, i3 = stage(3, {"parent": n2, "binaries": bins, "embedder": meta["embedder"]["sha256"],
+                           "setting": meta["search_setting"]}, parent=n2,
+                       note="per question the top k facts with source_ref, _item (the cited turn), score and "
+                            "_latency_ms; isolated latency apart from the run; context tokens at k 5 and 30 "
+                            "(scripts/context-at-k.ts, MemoryBench's tokenizer, no model)")
+        entries.append({"stage": "S3", **finish(d3, "bench-search", n3, i3, out)})
+
+        d4 = tmp / "S4"; d4.mkdir()
+        prompts4, answers = build_answers(run, d4)
+        n4, i4 = stage(4, {"parent": n3, "answer_model": models["answer"], "prompts_sha256": prompts4, **harness},
+                       model=models["answer"], cost={"tokens_in": answers["prompt_tokens"], "tokens_out": None,
+                                                     "stage": "answer"}, parent=n3,
+                       note="per question the exact answer prompt, the answer and its prompt tokens; output "
+                            "tokens were not kept")
+        entries.append({"stage": "S4", **finish(d4, "bench-answers", n4, i4, out)})
+
+        d5 = tmp / "S5"; d5.mkdir()
+        prompts5 = build_verdicts(run, d5)
+        n5, i5 = stage(5, {"parent": n4, "judge_model": models["judge"], "prompts_sha256": prompts5, **harness},
+                       model=models["judge"], cost=None, parent=n4,
+                       note="per question the verdict, the label, the explanation and the exact judge prompt; "
+                            "the judge's tokens were not kept")
+        entries.append({"stage": "S5", **finish(d5, "bench-verdicts", n5, i5, out)})
+
+    notice = out / "NOTICE.md"
+    notice.write_text(NOTICE)
+    index = {"kind": SET_KIND, "version": 1, "set": meta["run"]["id"],
+             "release": meta["release"], "builder": {"name": "paseka-evals memorybench/snapshots.py",
+                                                     "commit": builder_commit},
+             "subject": common["subject"], "identity": identity, "licences": "NOTICE.md",
+             "notice_sha256": sha256_file(notice), "snapshots": entries}
+    (out / "index.json").write_text(json.dumps(index, indent=1) + "\n")
+    return index
+
+
+NOTICE = """# Licences and attribution of these snapshots
+
+These snapshots hold data of public benchmarks, run through the Paseka garden with MemoryBench.
+Each piece keeps its source's licence; take it from here when you share them.
+
+## LoCoMo (CC BY-NC 4.0)
+
+The LoCoMo dialogues conv-26 and conv-41, their questions and evidence annotations
+(`bench-sources`), and everything derived from them: the archive items (`bench-archive`), the
+facts the night extracted (`bench-garden`), the search results (`bench-search`), the answer and
+judge prompts with the answers and verdicts (`bench-answers`, `bench-verdicts`).
+
+Source: Adyasha Maharana, Dong-Ho Lee, Sergey Tulyakov, Mohit Bansal, Francesco Barbieri, Yuwei
+Fang. "Evaluating Very Long-Term Conversational Memory of LLM Agents", ACL 2024.
+https://github.com/snap-research/locomo (file `data/locomo10.json`).
+Licence: Creative Commons Attribution-NonCommercial 4.0 International,
+https://creativecommons.org/licenses/by-nc/4.0/ . Non-commercial use only. Changes: the two
+dialogues were selected, split into one archive item per turn and processed as described above.
+
+## LongMemEval (MIT)
+
+30 questions of `longmemeval_oracle.json` and everything derived from them.
+Source: Di Wu, Hongwei Wang, Wenhao Yu, Yuwei Zhang, Kai-Wei Chang, Dong Yu. "LongMemEval:
+Benchmarking Chat Assistants on Long-Term Interactive Memory", ICLR 2025.
+https://github.com/xiaowu0162/LongMemEval , data https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned
+
+    MIT License
+    Copyright (c) 2024 Di Wu
+    Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+    and associated documentation files (the "Software"), to deal in the Software without
+    restriction, including without limitation the rights to use, copy, modify, merge, publish,
+    distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+    Software is furnished to do so, subject to the following conditions:
+    The above copyright notice and this permission notice shall be included in all copies or
+    substantial portions of the Software.
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+    BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+    NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+    DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## MemoryBench (MIT)
+
+The harness that ran the benchmarks and whose answer and judge prompts are in `bench-answers`
+and `bench-verdicts`: https://github.com/supermemoryai/memorybench at 5d50af45.
+
+    MIT License
+    Copyright (c) 2025 supermemory
+    (the same permission notice as above)
+
+## Paseka
+
+The Paseka binaries that built the archive, the garden and the search results are the release
+v0.1.0 of https://github.com/pasekahq/paseka . No data of a Paseka user is in these snapshots.
+"""
+
+
+def extract(index_path: Path, assets: Path, dest: Path) -> None:
+    index = json.loads(index_path.read_text())
+    dest.mkdir(parents=True, exist_ok=True)
+    for s in index["snapshots"]:
+        asset = assets / s["asset"]
+        got = sha256_file(asset)
+        if got != s["sha256"]:
+            raise SystemExit(f"{asset}: sha256 {got} is not the index's {s['sha256']}")
+        target = dest / s["name"]
+        if target.exists():
+            shutil.rmtree(target)
+        target.mkdir()
+        safe_extract(asset, target)
+        snap = json.loads((target / "snapshot.json").read_text())
+        for p in snap["paths"]:
+            if sha256_file(target / p["path"]) != p["sha256"]:
+                raise SystemExit(f"{target / p['path']}: sha256 differs from snapshot.json")
+    shutil.copyfile(index_path, dest / "index.json")
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="snapshots.py", description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    b = sub.add_parser("build")
+    b.add_argument("--root", required=True, type=Path)
+    b.add_argument("--meta", required=True, type=Path)
+    b.add_argument("--context-tokens", required=True, type=Path)
+    b.add_argument("--out", required=True, type=Path)
+    b.add_argument("--builder-commit")
+    x = sub.add_parser("extract")
+    x.add_argument("--index", required=True, type=Path)
+    x.add_argument("--assets", required=True, type=Path)
+    x.add_argument("--dest", required=True, type=Path)
+    a = ap.parse_args(argv)
+    if a.cmd == "build":
+        index = build(a.root, json.loads(a.meta.read_text()), a.context_tokens, a.out, a.builder_commit)
+        for s in index["snapshots"]:
+            print(f"{s['stage']} {s['name']} {s['bytes']} {s['sha256']}")
+    else:
+        extract(a.index, a.assets, a.dest)
+        print(f"extracted into {a.dest}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -2,17 +2,26 @@
 """Metrics of the Paseka MemoryBench runs, without any LLM call.
 
   analyze.py RUN_ID [RUN_ID...]  > metrics.json
+  analyze.py --records OUT.jsonl --meta RUN_META.json [--index SNAPSHOT_INDEX.json]
+             [--producer-commit SHA] RUN_ID [RUN_ID...]
 
 Per run: accuracy by question type (judge verdicts), retrieval hit@N / recall@N against the
 benchmark's own evidence annotations (LoCoMo `evidence` dia_ids; LongMemEval turns with
 `has_answer`), garden search latency (C7 search round trip measured by the provider), context
 tokens per question (MemoryBench's count of the formatted context in the answer prompt), and the
 night gardener's model tokens per container.
+
+With `--records` it writes the run's own figures as `paseka-metric` v1 records (paseka ADR-0180
+section 6) instead: `answer.accuracy` (per run, the union of a dataset's runs, per question type
+and without LoCoMo's adversarial type), `false_premise.honest_share` (LoCoMo's adversarial
+questions judged correct) and `cost.tokens_in` of the answer prompts. The free figures of the
+snapshots (retrieval, latency, context, the garden, error attribution) are `figures.py`'s.
+RUN_META is the run's metadata file (`runs/<run>.json`).
 """
 import glob, json, os, re, statistics, sys
 from collections import defaultdict
 
-E = os.environ.get("PASEKA_EVAL_ROOT", "/home/dev/.local/state/paseka/evals/memory-v0.2-2026-12")
+E = os.environ.get("PASEKA_EVAL_ROOT", os.path.expanduser("~/.local/state/paseka/evals/memory-v0.2-2026-12"))
 MB = os.path.join(E, "src", "memorybench")
 NS = (1, 3, 5, 10, 30)
 
@@ -152,6 +161,93 @@ def analyze(run_id, ev_loc, ev_lme):
     return out
 
 
-if __name__ == "__main__":
+FALSE_PREMISE = {"locomo": "adversarial"}
+
+
+def run_records(rows: list[dict], meta: dict, index: dict | None, producer_commit: str | None) -> list[dict]:
+    """Records of per-question rows {run, type, score, prompt_tokens} of one or more runs."""
+    snaps = {s["kind"]: s["name"] for s in (index or {}).get("snapshots", [])}
+    run = {k: meta["run"].get(k) for k in ("id", "at", "class", "source", "url")}
+    subject = {"release": meta["subject"]["release"], "commit": meta["subject"]["commit"]}
+    models = {k: meta["models"][k] for k in ("night", "answer", "judge")}
+    producer = {"name": "paseka-evals memorybench/analyze.py", "commit": producer_commit}
+    out = []
+
+    def add(metric, value, unit, n, ds, subset, stage, kind, slice_=None, setting=None):
+        out.append({"kind": "paseka-metric", "version": 1, "metric": metric,
+                    "value": round(value, 6) if isinstance(value, float) else value, "unit": unit, "n": n,
+                    "dataset": {"id": ds, "sha256": meta["datasets"][ds]["sha256"], "subset": subset,
+                                "origin": "public"},
+                    "slice": slice_ or {}, "setting": setting or {}, "stage": stage, "subject": subject,
+                    "models": models, "snapshot": snaps.get(kind), "run": run, "producer": producer,
+                    "status": "measured"})
+
+    by_ds = defaultdict(lambda: defaultdict(list))
+    for r in rows:
+        rm = meta["runs"][r["run"]]
+        by_ds[rm["dataset"]][rm["subset"]].append(r)
+    setting = {"k": meta["search_setting"]["k"]}
+    for ds, subsets in by_ds.items():
+        groups = list(subsets.items())
+        if len(subsets) > 1:
+            groups.append(("+".join(sorted(subsets)), [r for rs in subsets.values() for r in rs]))
+        fp = FALSE_PREMISE.get(meta["datasets"][ds]["format"])
+        for subset, rs in groups:
+            judged = [r for r in rs if r["score"] is not None]
+            types = sorted({r["type"] for r in judged})
+            slices = [({}, judged)] + [({"category": t}, [r for r in judged if r["type"] == t]) for t in types]
+            if fp in types and len(types) > 1:
+                slices.append(({"excluding": fp}, [r for r in judged if r["type"] != fp]))
+            for sl, sr in slices:
+                if sr:
+                    add("answer.accuracy", sum(1 for r in sr if r["score"] == 1) / len(sr), "share", len(sr),
+                        ds, subset, "judge", "bench-verdicts", sl, setting)
+            fps = [r for r in judged if r["type"] == fp]
+            if fps:
+                add("false_premise.honest_share", sum(1 for r in fps if r["score"] == 1) / len(fps), "share",
+                    len(fps), ds, subset, "answer", "bench-verdicts", {"category": fp}, setting)
+            answered = [r for r in rs if r["prompt_tokens"] is not None]
+            if answered:
+                add("cost.tokens_in", sum(r["prompt_tokens"] for r in answered), "tokens", len(answered), ds,
+                    subset, "answer", "bench-answers", {"stage": "answer"}, setting)
+    return out
+
+
+def question_rows(run_id: str) -> list[dict]:
+    ck = json.load(open(os.path.join(MB, "data/runs", run_id, "checkpoint.json")))
+    rows = []
+    for q in ck["questions"].values():
+        e, a = q["phases"].get("evaluate", {}), q["phases"].get("answer", {})
+        rows.append({"run": run_id, "type": q["questionType"],
+                     "score": e.get("score") if e.get("status") == "completed" else None,
+                     "prompt_tokens": a.get("promptTokens") if a.get("status") == "completed" else None})
+    return rows
+
+
+def main(argv: list[str]) -> int:
+    import argparse
+    ap = argparse.ArgumentParser(prog="analyze.py")
+    ap.add_argument("runs", nargs="+")
+    ap.add_argument("--records")
+    ap.add_argument("--meta")
+    ap.add_argument("--index")
+    ap.add_argument("--producer-commit")
+    a = ap.parse_args(argv)
+    if a.records:
+        if not a.meta:
+            ap.error("--records needs --meta")
+        meta = json.load(open(a.meta))
+        index = json.load(open(a.index)) if a.index else None
+        recs = run_records([r for run in a.runs for r in question_rows(run)], meta, index, a.producer_commit)
+        with open(a.records, "w") as f:
+            for r in recs:
+                f.write(json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n")
+        print(f"{len(recs)} records to {a.records}")
+        return 0
     loc, lme = locomo_evidence(), lme_evidence()
-    print(json.dumps([analyze(r, loc, lme) for r in sys.argv[1:]], indent=1, ensure_ascii=False))
+    print(json.dumps([analyze(r, loc, lme) for r in a.runs], indent=1, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
