@@ -32,7 +32,7 @@ import { buildDefaultAnswerPrompt } from "../../prompts/defaults"
 
 const run = promisify(execFile)
 
-const ROOT = process.env.PASEKA_EVAL_ROOT || "/home/dev/.local/state/paseka/evals/memory-v0.2-2026-12"
+const ROOT = process.env.PASEKA_EVAL_ROOT || join(process.env.HOME ?? "", ".local/state/paseka/evals/memory-v0.2-2026-12")
 const PSTACK = process.env.PASEKA_PSTACK || join(ROOT, "adapter", "pstack.py")
 const RUN_DIR = process.env.PSTACK_RUN || `/run/user/${process.getuid?.() ?? 1001}/pe`
 

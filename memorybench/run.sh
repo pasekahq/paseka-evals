@@ -1,9 +1,9 @@
 #!/bin/sh
 # Usage: run.sh RUN_ID BENCHMARK SELECTION_FILE [extra memorybench args]
 # All model calls (night gardener, answering model, judge) go through the qb gateway of this
-# account, i.e. the owner's personal Max login anthropic-1; never the work key.
+# account, whichever login the gateway holds.
 set -eu
-E=/home/dev/.local/state/paseka/evals/memory-v0.2-2026-12
+E=${PASEKA_EVAL_ROOT:-$HOME/.local/state/paseka/evals/memory-v0.2-2026-12}
 RUN_ID=$1; BENCH=$2; SEL=$3; shift 3
 cd "$E/src/memorybench"
 export ANTHROPIC_BASE_URL=http://127.0.0.1:18790/v1

@@ -3,7 +3,7 @@
 
 Each container gets its own paseka.toml, archive, garden store, night state and sockets; the
 owner's live garden, archive and inbox are never touched. LLM calls of the night go through the
-qb gateway socket of this account (the owner's personal Max login).
+qb gateway socket of this account.
 
   pstack.py up TAG [--roles a,b]    start paseka-memory and paseka-garden for TAG
   pstack.py down TAG                stop them
@@ -13,12 +13,12 @@ qb gateway socket of this account (the owner's personal Max login).
 """
 import base64, hashlib, re, http.client, json, os, signal, socket, subprocess, sys, time
 
-ROOT = os.environ.get("PSTACK_ROOT", "/home/dev/.local/state/paseka/evals/memory-v0.2-2026-12")
+ROOT = os.environ.get("PSTACK_ROOT", os.path.expanduser("~/.local/state/paseka/evals/memory-v0.2-2026-12"))
 BIN = os.path.join(ROOT, "bin")
 RUN = os.environ.get("PSTACK_RUN", "/run/user/%d/pe" % os.getuid())
 GATEWAY = os.environ.get("PSTACK_GATEWAY", "/run/user/%d/qb-gateway/gateway.sock" % os.getuid())
-EMBED_MODEL = os.environ.get("PSTACK_EMBED_MODEL", "/home/dev/.local/share/paseka/garden/e5-small")
-ORT = "/home/dev/.local/share/paseka/garden/onnxruntime/libonnxruntime.so"
+EMBED_MODEL = os.environ.get("PSTACK_EMBED_MODEL", os.path.expanduser("~/.local/share/paseka/garden/e5-small"))
+ORT = os.environ.get("PSTACK_ORT", os.path.expanduser("~/.local/share/paseka/garden/onnxruntime/libonnxruntime.so"))
 SOURCE = "bench"
 
 

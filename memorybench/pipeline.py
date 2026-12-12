@@ -2,7 +2,7 @@
 """The rest of the card's run after the first LoCoMo dialogue, detached from the head's session.
 
 1. Waits for run locomo-conv26 to end, with the quota watchdog on.
-2. Reads the seven-day utilisation of the personal Max login (anthropic-1, via `qb state`),
+2. Reads the seven-day utilisation of the gateway login named by QB_LOGIN (via `qb state`),
    projects the rest (LongMemEval oracle 30 ~ 0.25 of conv-26, conv-41 ~ 1.05 of it) and cuts
    conv-41's questions if the projection passes +10% of the start.
 3. Runs LongMemEval oracle 30 (knowledge-update 15 + temporal-reasoning 15), then LoCoMo conv-41.
@@ -12,7 +12,7 @@
 """
 import json, math, os, shutil, subprocess, sys, threading, time
 
-E = os.environ.get("PASEKA_EVAL_ROOT", "/home/dev/.local/state/paseka/evals/memory-v0.2-2026-12")
+E = os.environ.get("PASEKA_EVAL_ROOT", os.path.expanduser("~/.local/state/paseka/evals/memory-v0.2-2026-12"))
 MB = os.path.join(E, "src", "memorybench")
 LOG = os.path.join(E, "logs", "pipeline.log")
 START = float(os.environ.get("QUOTA_START", "0.37"))
@@ -33,7 +33,7 @@ def quota():
         f.write(out.strip() + "\n")
     d = json.loads(out)
     for l in d["logins"]:
-        if l["login"] == "anthropic-1":
+        if l["login"] == os.environ["QB_LOGIN"]:
             for w in l["windows"]:
                 if w["name"] == "seven_day":
                     return w["used"]

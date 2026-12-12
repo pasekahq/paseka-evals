@@ -8,7 +8,7 @@ limit), REPEATS times each, after one warm-up; records the host load and CPU/IO 
 """
 import json, os, subprocess, sys, time
 
-E = os.environ.get("PASEKA_EVAL_ROOT", "/home/dev/.local/state/paseka/evals/memory-v0.2-2026-12")
+E = os.environ.get("PASEKA_EVAL_ROOT", os.path.expanduser("~/.local/state/paseka/evals/memory-v0.2-2026-12"))
 sys.path.insert(0, os.path.join(E, "adapter"))
 import pstack  # noqa: E402
 
@@ -51,7 +51,7 @@ def main(run_id, repeats=3):
                         "min": min(lat), "max": max(lat)}
     env.update({"loadavg_after": open("/proc/loadavg").read().strip(), "cpu_after": pressure("cpu"),
                 "io_after": pressure("io")})
-    res = {"run": run_id, "repeats": repeats, "host": os.uname().nodename, "env": env, **out}
+    res = {"run": run_id, "repeats": repeats, "env": env, **out}
     path = os.path.join(E, "logs", f"latency-{run_id}.json")
     json.dump(res, open(path, "w"), indent=1)
     print(json.dumps(res))
