@@ -20,9 +20,14 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `synth/` | Synthetic personal corpus: `world.json` (fictional life), `BRIEF.md` (generation brief), `docs-*.jsonl` and `questions-*.jsonl` (144 documents, 188 questions, ru+en), `filler.py` (template filler), `build.py` (corpora + gold for `garden-eval`) |
 | `stt/` | Speech to text: the Mac experiment brief and report, the VPS earworm runner |
 | `encoder/` | The encoder engine port (ulei ADR-0087) and the reconcile judge (ADR-0096): reports E0–E19, the 24 h soak harness of the garden daemon, the memory diagnosis scripts, the judge eval outputs, the Mac NEON report; see `encoder/README.md`, open items in `encoder/OPEN.md` |
-| `evals/` | The eval runner (paseka ADR-0125 section 1.4): `paseka-evals profile` turns the measurement files of a profile run into one JSON report, `paseka-evals table` turns a release's reports into its metrics file and release-notes table; see Runner below |
+| `evals/` | The eval runner (paseka ADR-0125 section 1.4): `paseka-evals profile` turns the measurement files of a profile run into one JSON report, `paseka-evals table` turns a release's reports into its metrics file and release-notes table, `paseka-evals records` validates and converts metric records; see Runner and Metric records below |
 | `paseka-evals` | One-line wrapper that runs `evals` under `python3 -I` from any directory |
 | `thresholds.toml` | Thresholds the runner checks every report against |
+| `metrics.toml` | Registry of the `paseka-metric` records (paseka ADR-0180 section 6): every metric id, its unit, direction, chain stage and site check; see Metric records below |
+| `results/metrics/` | Metric records, one JSON Lines file per run (`<run id>.jsonl`) |
+| `results/attribution/` | Per-question attribution of a run's wrong answers (`memorybench/figures.py --per-question`) |
+| `snapshots/` | Indexes of published snapshot sets (names, sha256, sizes, parents; the blobs are release assets) |
+| `memorybench/` | Provider for [MemoryBench](https://github.com/supermemoryai/memorybench) (MIT): end-to-end memory metrics (LoCoMo, LongMemEval) of the garden through the stock night gardener; isolated stacks, no owner data; see `memorybench/README.md` |
 | `tests/` | Stdlib unittest suite; `tests/evals-fixtures/` holds the runner's synthetic inputs, `tests/evals_fixtures.py` the builders |
 
 Result file names: `res-<lang>-<n>` lexical as is; `fix-` English stop words and short tokens
@@ -198,7 +203,58 @@ the change is the difference of the shown values with its sign. A figure missing
 shows `-` there and as the change. A carried profile's change reads
 `last run <YYYY-MM-DD> (<tag>)`, the date and release of its report.
 
+## Metric records
+
+Every producer writes its figures as `paseka-metric` version 1 records, one JSON object per line
+and per figure (paseka ADR-0180 section 6):
+
+```json
+{"kind": "paseka-metric", "version": 1,
+ "metric": "retrieval.hit@5", "value": 0.574, "unit": "share", "n": 390,
+ "dataset": {"id": "locomo", "sha256": "79fa87e9...", "subset": "conv-26+conv-41", "origin": "public"},
+ "slice": {"category": "single-hop"}, "setting": {"k": 30, "embedder": "e5-small"},
+ "stage": "search", "subject": {"release": "v0.1.0", "commit": "179ca2bf..."},
+ "models": {"night": "claude-sonnet-5-5"}, "snapshot": "bench-search-v0.1.0-179ca2bf-...-s1",
+ "run": {"id": "memorybench-2026-12-12", "at": "2026-12-12T14:04:53Z", "class": "model-chain",
+         "source": "Hive card h_a7285232", "url": null},
+ "producer": {"name": "paseka-evals memorybench/figures.py", "commit": null},
+ "status": "measured"}
+```
+
+Rules the validator checks (`evals/records.py`):
+
+- exactly these fields; `metric` is in `metrics.toml` (`<k>` there matches any positive integer)
+  and `unit` and `stage` equal the registry's (a registry `stage` of `*` takes the record's, and
+  the record names it in `slice.stage`, as the `cost` group does);
+- `value` a finite number: a share in [0, 1], a count whole, ms, tokens and usd not negative; a
+  figure not measured has no record;
+- `n` null or a non-negative integer; `dataset.origin` `public` or `synthetic`, nothing else (no
+  private dataset); `dataset.sha256` null or 64 hex digits; `slice` and `setting` flat objects of
+  scalars; `run.at` UTC `YYYY-MM-DDTHH:MM:SSZ`; `run.class` `ci`, `replay`, `model-stage`,
+  `model-chain` or `full`; `status` `measured`, `harness-only` or `uncalibrated`;
+- in one file, no two records of one comparison key (`metric`, dataset id, sha256 and subset,
+  `slice`, `setting`), run and stage.
+
+```sh
+./paseka-evals records validate results/metrics/*.jsonl        # exit 0 valid, 2 errors (one per line)
+./paseka-evals profile fast --input ... --thresholds thresholds.toml --out report.json \
+    --records records.jsonl --dataset synthetic=synthetic[:<sha256>] --dataset turns=synthetic \
+    [--subject-release TAG] [--subject-commit SHA] [--run-id ID] [--run-source TEXT] [--run-url URL]
+./paseka-evals records judge-eval judge-eval.json --bank ci/reconcile_eval/judge-eval.jsonl \
+    --out records.jsonl --run-id ID --run-at 2026-12-12T10:00:00Z [--run-class model-stage|replay] ...
+```
+
+`profile --records` writes the report's filled groups as records next to the report (which stays
+the input of the release table): `retrieval.recall@<k>` and `retrieval.mrr` per label and
+category, `speed.search_p50_ms` and `search_p95_ms`, `tokens.per_turn_*` and `run_cost_usd`. It
+needs `--dataset` for every label, so no record goes out without its origin; without `--records`
+nothing changes. `records judge-eval` turns paseka's `ci/judge_eval.py --out` result into
+`gardener.judge_accuracy` (overall and per gold relation), `gardener.silent_corruptions` and the
+run's `cost.*`; with `--run-class replay` they are `harness-only`. The MemoryBench adapter writes
+its records with `memorybench/analyze.py --records` and `memorybench/figures.py`.
+
 ## Data licences
 
 MIRACL: Apache-2.0. FLEURS: CC-BY-4.0. Other speech sets as listed in `stt/mac-results.md`.
-The synthetic corpus is generated here and fictional.
+The synthetic corpus is generated here and fictional. LoCoMo (CC BY-NC 4.0), LongMemEval (MIT)
+and MemoryBench (MIT): see `memorybench/README.md`; their snapshots carry `NOTICE.md`.

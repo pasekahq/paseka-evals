@@ -1,0 +1,134 @@
+diff --git a/src/benchmarks/longmemeval/index.ts b/src/benchmarks/longmemeval/index.ts
+index a9edd69..8fa89a1 100644
+--- a/src/benchmarks/longmemeval/index.ts
++++ b/src/benchmarks/longmemeval/index.ts
+@@ -13,9 +13,13 @@ import type { BenchmarkProtocol } from "../../types/protocol"
+ import { ProtocolView } from "../protocol-view"
+ import { LongMemEvalProtocol } from "./protocol"
+ 
+-const DEFAULT_DATA_PATH = "./data/benchmarks/longmemeval/datasets"
+-const HF_DATASET_URL =
+-  "https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/main/longmemeval_s_cleaned.json"
++// LONGMEMEVAL_FILE picks another file of the cleaned dataset, e.g. longmemeval_oracle.json (evidence sessions only)
++const LME_FILE = process.env.LONGMEMEVAL_FILE || "longmemeval_s_cleaned.json"
++const DEFAULT_DATA_PATH =
++  LME_FILE === "longmemeval_s_cleaned.json"
++    ? "./data/benchmarks/longmemeval/datasets"
++    : `./data/benchmarks/longmemeval/${LME_FILE.replace(/\.json$/, "")}`
++const HF_DATASET_URL = `https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/main/${LME_FILE}`
+ 
+ function parseLongMemEvalDate(dateStr: string): { iso: string; formatted: string } | null {
+   const match = dateStr.match(/(\d{4})\/(\d{2})\/(\d{2})\s*\([^)]*\)\s*(\d{2}):(\d{2})/)
+@@ -99,7 +103,7 @@ export class LongMemEvalBenchmark implements Benchmark {
+     }
+     this.dataPath = config?.dataPath || DEFAULT_DATA_PATH
+     const fullPath = join(process.cwd(), this.dataPath)
+-    const rawDataPath = join(fullPath, "longmemeval_s_cleaned.json")
++    const rawDataPath = join(fullPath, LME_FILE)
+     const questionsDir = join(fullPath, "questions")
+ 
+     if (!existsSync(rawDataPath)) {
+diff --git a/src/cli/commands/run.ts b/src/cli/commands/run.ts
+index bed020a..cd170a2 100644
+--- a/src/cli/commands/run.ts
++++ b/src/cli/commands/run.ts
+@@ -403,6 +403,15 @@ export async function runCommand(args: string[]): Promise<void> {
+       phases,
+       providerConfig: parsed.providerConfig,
+       benchmarkSettings: parsed.benchmarkConfig,
++      // MEMORYBENCH_QUESTION_IDS_FILE: one question id per line, the run's explicit selection
++      ...(process.env.MEMORYBENCH_QUESTION_IDS_FILE
++        ? {
++            questionIds: readFileSync(process.env.MEMORYBENCH_QUESTION_IDS_FILE, "utf8")
++              .split("\n")
++              .map((l) => l.trim())
++              .filter(Boolean),
++          }
++        : {}),
+     })
+   )
+ }
+diff --git a/src/orchestrator/phases/evaluate.ts b/src/orchestrator/phases/evaluate.ts
+index b2b711b..31c503d 100644
+--- a/src/orchestrator/phases/evaluate.ts
++++ b/src/orchestrator/phases/evaluate.ts
+@@ -85,7 +85,9 @@ export async function runEvaluatePhase(
+             providerPrompts: provider?.prompts,
+             promptOverride: benchmark.buildJudgePrompt?.({ question, hypothesis }),
+           }),
+-          calculateRetrievalMetrics(
++          process.env.MEMORYBENCH_SKIP_LLM_RETRIEVAL === "1"
++            ? Promise.resolve(undefined)
++            : calculateRetrievalMetrics(
+             judge.getModel(),
+             question.question,
+             question.groundTruth,
+diff --git a/src/providers/index.ts b/src/providers/index.ts
+index 5f71566..3f0c786 100644
+--- a/src/providers/index.ts
++++ b/src/providers/index.ts
+@@ -5,6 +5,7 @@ import { Mem0Provider } from "./mem0"
+ import { ZepProvider } from "./zep"
+ import { FilesystemProvider } from "./filesystem"
+ import { RAGProvider } from "./rag"
++import { PasekaProvider } from "./paseka"
+ 
+ const providers: Record<ProviderName, new () => Provider> = {
+   supermemory: SupermemoryProvider,
+@@ -12,6 +13,7 @@ const providers: Record<ProviderName, new () => Provider> = {
+   zep: ZepProvider,
+   filesystem: FilesystemProvider,
+   rag: RAGProvider,
++  paseka: PasekaProvider,
+ }
+ 
+ export function createProvider(name: ProviderName): Provider {
+@@ -39,4 +41,4 @@ export function getProviderInfo(name: ProviderName): {
+   }
+ }
+ 
+-export { SupermemoryProvider, Mem0Provider, ZepProvider, FilesystemProvider, RAGProvider }
++export { SupermemoryProvider, Mem0Provider, ZepProvider, FilesystemProvider, RAGProvider, PasekaProvider }
+diff --git a/src/types/provider.ts b/src/types/provider.ts
+index e7f366c..451df5e 100644
+--- a/src/types/provider.ts
++++ b/src/types/provider.ts
+@@ -108,4 +108,4 @@ export interface DocumentStore {
+   profile(namespace: string, tags?: Tags): Promise<CallResult>
+ }
+ 
+-export type ProviderName = "supermemory" | "mem0" | "zep" | "filesystem" | "rag"
++export type ProviderName = "supermemory" | "mem0" | "zep" | "filesystem" | "rag" | "paseka"
+diff --git a/src/utils/config.ts b/src/utils/config.ts
+index 8ac1268..7c68d66 100644
+--- a/src/utils/config.ts
++++ b/src/utils/config.ts
+@@ -28,6 +28,8 @@ export function getProviderConfig(provider: string): { apiKey: string; baseUrl?:
+       return { apiKey: config.zepApiKey }
+     case "filesystem":
+       return { apiKey: config.openaiApiKey } // Filesystem uses OpenAI for memory extraction
++    case "paseka":
++      return { apiKey: "none" } // local stack; its night reaches the model through the qb gateway socket
+     case "rag":
+       return { apiKey: config.openaiApiKey } // RAG provider uses OpenAI for embeddings
+     default:
+diff --git a/src/utils/models.ts b/src/utils/models.ts
+index b29ac80..02d5445 100644
+--- a/src/utils/models.ts
++++ b/src/utils/models.ts
+@@ -140,6 +140,15 @@ export const MODEL_CONFIGS: Record<string, ModelConfig> = {
+     maxTokensParam: "maxTokens",
+     defaultMaxTokens: 1000,
+   },
++  "sonnet-5.5": {
++    id: "claude-sonnet-5-5",
++    provider: "anthropic",
++    displayName: "Claude Sonnet 5.5",
++    supportsTemperature: true,
++    defaultTemperature: 0,
++    maxTokensParam: "maxTokens",
++    defaultMaxTokens: 1000,
++  },
+   "sonnet-4.5": {
+     id: "claude-sonnet-4-5-20250929",
+     provider: "anthropic",

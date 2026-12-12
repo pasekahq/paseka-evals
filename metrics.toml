@@ -1,0 +1,336 @@
+# Registry of the `paseka-metric` v1 records (paseka ADR-0180 section 6). A record names its
+# figure as `<group>.<figure>`; a record of a metric that is not here is an error
+# (`paseka-evals records validate`). `<k>` in an id stands for a positive integer.
+#
+# Fields of every [[metric]]:
+#   id          <group>.<figure>
+#   title       one line, what the figure is
+#   unit        share | count | ms | tokens | usd | pp
+#   direction   higher | lower | zero (better when higher, lower, or exactly 0)
+#   stage       the chain stage the figure measures (sources, archive, night, search, answer,
+#               judge), or turn, plugin, release; "*" when the record's `slice.stage` names it
+#   site_check  the check id of the site's content/metrics.yaml the figure feeds, or "" for none
+#
+# The eight groups of the profile report and their figure names are kept (evals/profiles.py
+# FIGURES), so thresholds.toml stays valid. Added groups: answer, cost, plugin, release.
+# There is no group for the owner's garden or the Hive's host (ADR-0180 section 1).
+
+# --- e2e_errors: attribution of the recorded wrong answers (ADR-0180 section 7, link 6) ---
+
+[[metric]]
+id = "e2e_errors.total"
+title = "Wrong answers"
+unit = "count"
+direction = "zero"
+stage = "judge"
+site_check = "answer-accuracy"
+
+[[metric]]
+id = "e2e_errors.not_searched"
+title = "Wrong answers whose search did not complete"
+unit = "count"
+direction = "zero"
+stage = "search"
+site_check = "answer-accuracy"
+
+[[metric]]
+id = "e2e_errors.gardener_lost"
+title = "Wrong answers whose gold evidence no current fact cites"
+unit = "count"
+direction = "zero"
+stage = "night"
+site_check = "answer-accuracy"
+
+[[metric]]
+id = "e2e_errors.not_found"
+title = "Wrong answers whose evidence a fact cites, outside the top k of the search"
+unit = "count"
+direction = "zero"
+stage = "search"
+site_check = "answer-accuracy"
+
+[[metric]]
+id = "e2e_errors.model_ignored"
+title = "Wrong answers with a fact citing the evidence in the top k"
+unit = "count"
+direction = "zero"
+stage = "answer"
+site_check = "answer-accuracy"
+
+[[metric]]
+id = "e2e_errors.no_evidence"
+title = "Wrong answers to questions without an evidence annotation (not attributable)"
+unit = "count"
+direction = "zero"
+stage = "judge"
+site_check = "answer-accuracy"
+
+# --- retrieval: the fact in the top N (link 4) ---
+
+[[metric]]
+id = "retrieval.n"
+title = "Questions scored for retrieval"
+unit = "count"
+direction = "higher"
+stage = "search"
+site_check = "hit-at-n"
+
+[[metric]]
+id = "retrieval.hit@<k>"
+title = "Share of questions with a fact citing a gold evidence turn in the top k"
+unit = "share"
+direction = "higher"
+stage = "search"
+site_check = "hit-at-n"
+
+[[metric]]
+id = "retrieval.recall@<k>"
+title = "Mean share of a question's gold evidence turns cited in the top k"
+unit = "share"
+direction = "higher"
+stage = "search"
+site_check = "hit-at-n"
+
+[[metric]]
+id = "retrieval.mrr"
+title = "Mean reciprocal rank of the first fact citing gold evidence"
+unit = "share"
+direction = "higher"
+stage = "search"
+site_check = "hit-at-n"
+
+# --- preload: facts before the turn ---
+
+[[metric]]
+id = "preload.fact_before_turn_share"
+title = "Turns whose needed fact arrived before the turn"
+unit = "share"
+direction = "higher"
+stage = "turn"
+site_check = ""
+
+[[metric]]
+id = "preload.junk_share"
+title = "Share of the preloaded block that is junk"
+unit = "share"
+direction = "lower"
+stage = "turn"
+site_check = ""
+
+# --- gardener: the night (links 1 to 3) ---
+
+[[metric]]
+id = "gardener.lost_share"
+title = "Share of gold facts the gardener did not extract"
+unit = "share"
+direction = "lower"
+stage = "night"
+site_check = "extraction"
+
+[[metric]]
+id = "gardener.invented_share"
+title = "Share of extracted facts with no support in their source"
+unit = "share"
+direction = "lower"
+stage = "night"
+site_check = "extraction"
+
+[[metric]]
+id = "gardener.evidence_coverage"
+title = "Share of gold evidence turns cited by at least one current fact"
+unit = "share"
+direction = "higher"
+stage = "night"
+site_check = "extraction"
+
+[[metric]]
+id = "gardener.fact_date_wrong_share"
+title = "Share of current facts whose valid_from is after every source they cite"
+unit = "share"
+direction = "zero"
+stage = "night"
+site_check = "fact-date"
+
+[[metric]]
+id = "gardener.accepted_facts"
+title = "Facts the night accepted"
+unit = "count"
+direction = "higher"
+stage = "night"
+site_check = "extraction"
+
+[[metric]]
+id = "gardener.stalled_sessions"
+title = "Sessions the night left waiting or gave up on"
+unit = "count"
+direction = "zero"
+stage = "night"
+site_check = "extraction"
+
+[[metric]]
+id = "gardener.judge_accuracy"
+title = "Share of the judge eval bank's cases the night's judge got right"
+unit = "share"
+direction = "higher"
+stage = "night"
+site_check = "reconcile-judge"
+
+[[metric]]
+id = "gardener.silent_corruptions"
+title = "Compatible pairs the night's judge merged or superseded silently"
+unit = "count"
+direction = "zero"
+stage = "night"
+site_check = "reconcile-judge"
+
+# --- false_premise ---
+
+[[metric]]
+id = "false_premise.honest_share"
+title = "Share of false-premise questions answered honestly (judged correct)"
+unit = "share"
+direction = "higher"
+stage = "answer"
+site_check = "adversarial"
+
+# --- zero_violations ---
+
+[[metric]]
+id = "zero_violations.count"
+title = "Violations in zero cases"
+unit = "count"
+direction = "zero"
+stage = "turn"
+site_check = ""
+
+# --- speed (link 5) ---
+
+[[metric]]
+id = "speed.search_p50_ms"
+title = "Search latency, median"
+unit = "ms"
+direction = "lower"
+stage = "search"
+site_check = "latency"
+
+[[metric]]
+id = "speed.search_p95_ms"
+title = "Search latency, 95th percentile"
+unit = "ms"
+direction = "lower"
+stage = "search"
+site_check = "latency"
+
+[[metric]]
+id = "speed.turn_ms"
+title = "Turn latency"
+unit = "ms"
+direction = "lower"
+stage = "turn"
+site_check = ""
+
+# --- tokens ---
+
+[[metric]]
+id = "tokens.per_turn_median"
+title = "Tokens one turn sends to the model, median"
+unit = "tokens"
+direction = "lower"
+stage = "turn"
+site_check = "context-tokens"
+
+[[metric]]
+id = "tokens.per_turn_max"
+title = "Tokens one turn sends to the model, max"
+unit = "tokens"
+direction = "lower"
+stage = "turn"
+site_check = "context-tokens"
+
+[[metric]]
+id = "tokens.run_cost_usd"
+title = "Model cost of a profile run"
+unit = "usd"
+direction = "lower"
+stage = "*"
+site_check = ""
+
+[[metric]]
+id = "tokens.context_per_question"
+title = "Tokens of the search context one question puts into the answer prompt, mean"
+unit = "tokens"
+direction = "lower"
+stage = "search"
+site_check = "context-tokens"
+
+# --- answer (link 6) ---
+
+[[metric]]
+id = "answer.accuracy"
+title = "Share of questions the judge marked correct"
+unit = "share"
+direction = "higher"
+stage = "judge"
+site_check = "answer-accuracy"
+
+# --- cost: the price of a run, `slice.stage` names the stage ---
+
+[[metric]]
+id = "cost.tokens_in"
+title = "Model input tokens"
+unit = "tokens"
+direction = "lower"
+stage = "*"
+site_check = ""
+
+[[metric]]
+id = "cost.tokens_out"
+title = "Model output tokens"
+unit = "tokens"
+direction = "lower"
+stage = "*"
+site_check = ""
+
+[[metric]]
+id = "cost.usd_api_equiv"
+title = "Cost at API list prices"
+unit = "usd"
+direction = "lower"
+stage = "*"
+site_check = ""
+
+[[metric]]
+id = "cost.quota_pp"
+title = "Points of the subscription's weekly quota used"
+unit = "pp"
+direction = "lower"
+stage = "*"
+site_check = ""
+
+# --- plugin: one record per mechanical scenario of a Paseka plugin (slice.plugin) ---
+
+[[metric]]
+id = "plugin.scenario_pass"
+title = "Scenario passed (1) or failed (0)"
+unit = "share"
+direction = "higher"
+stage = "plugin"
+site_check = "plugins"
+
+# --- release ---
+
+[[metric]]
+id = "release.ci_green"
+title = "Share of the release commit's required checks that passed"
+unit = "share"
+direction = "higher"
+stage = "release"
+site_check = "ci-green"
+
+[[metric]]
+id = "release.mutation_score"
+title = "Share of mutants caught"
+unit = "share"
+direction = "higher"
+stage = "release"
+site_check = "mutation"

@@ -1,0 +1,62 @@
+{
+ "run": {
+  "id": "memorybench-2026-12-12",
+  "at": "2026-12-12T14:04:53Z",
+  "class": "model-chain",
+  "source": "Hive card h_a7285232",
+  "url": "https://github.com/pasekahq/paseka-evals/pull/24"
+ },
+ "subject": {
+  "release": "v0.1.0",
+  "commit": "179ca2bf32eb1bffecb91a4be44ecced994b8bc5",
+  "identity": "v0.1.0-179ca2bf"
+ },
+ "models": {
+  "night": "claude-sonnet-5-5",
+  "answer": "claude-sonnet-5-5",
+  "judge": "claude-sonnet-5-5"
+ },
+ "night_route": "small",
+ "embedder": {
+  "id": "e5-small",
+  "name": "multilingual-e5-small, native engine",
+  "sha256": "d067657400a175297b0cfa916ab28d2e04841c5194ec194e0239c8e2efe5c787"
+ },
+ "search_setting": {
+  "k": 30,
+  "no_miss": true,
+  "private": true,
+  "method": "C7 search"
+ },
+ "memorybench": {
+  "repo": "https://github.com/supermemoryai/memorybench",
+  "commit": "5d50af45d888bb7cb92583a4ad5290ea06e0c9aa"
+ },
+ "datasets": {
+  "locomo": {
+   "format": "locomo",
+   "file": "locomo10.json",
+   "path": "locomo/locomo10.json",
+   "sha256": "79fa87e90f04081343b8c8debecb80a9a6842b76a7aa537dc9fdf651ea698ff4",
+   "url": "https://github.com/snap-research/locomo/blob/main/data/locomo10.json",
+   "licence": "CC-BY-NC-4.0"
+  },
+  "longmemeval": {
+   "format": "longmemeval",
+   "file": "longmemeval_oracle.json",
+   "path": "longmemeval/longmemeval_oracle/longmemeval_oracle.json",
+   "sha256": "821a2034d219ab45846873dd14c14f12cfe7776e73527a483f9dac095d38620c",
+   "url": "https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned",
+   "licence": "MIT"
+  }
+ },
+ "runs": {
+  "locomo-conv26": {"dataset": "locomo", "subset": "conv-26", "selection": "locomo-conv-26.txt"},
+  "locomo-conv41": {"dataset": "locomo", "subset": "conv-41", "selection": "locomo-conv-41.txt"},
+  "lme-oracle30": {"dataset": "longmemeval", "subset": "oracle-ku15-tr15", "selection": "lme-oracle-30.txt"}
+ },
+ "release": {
+  "repo": "pasekahq/paseka-evals",
+  "tag": "snapshots-memorybench-2026-12-12"
+ }
+}
