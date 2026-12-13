@@ -61,7 +61,8 @@ python3 -I analyze.py <run-id> > metrics.json
 ## Snapshots and free figures
 
 The run of 2026-12-12 is published as six stage snapshots, assets of the paseka-evals
-pre-release `snapshots-memorybench-2026-12-12`, indexed by `snapshots/memorybench-2026-12-12.json`:
+pre-release `snapshots-memorybench-2026-12-12`, indexed by `snapshots/memorybench-2026-12-12.json`
+and pinned by `snapshots/memorybench-2026-12-12.pin`:
 
 | Stage | Kind | Holds |
 |---|---|---|
@@ -79,9 +80,7 @@ log and no host name goes in. `NOTICE.md` beside the assets carries the licences
 attribution: LoCoMo and everything derived from it is CC BY-NC 4.0.
 
 ```sh
-gh release download snapshots-memorybench-2026-12-12 -R pasekahq/paseka-evals -D assets
-python3 -I memorybench/snapshots.py extract --index snapshots/memorybench-2026-12-12.json \
-    --assets assets --dest set
+python3 -I memorybench/publish.py fetch --pin snapshots/memorybench-2026-12-12.pin --dest set
 python3 -I memorybench/figures.py --set set --meta memorybench/runs/memorybench-2026-12-12.json \
     --out figures.jsonl --per-question attribution.jsonl
 # the run's own figures (accuracy, false premise, answer tokens) from its raw run directory
@@ -92,6 +91,40 @@ python3 -I memorybench/analyze.py --records answers.jsonl --meta memorybench/run
 The two outputs together are `results/metrics/memorybench-2026-12-12.jsonl`. Building the set
 again from the run directory gives the same sha256 (`snapshots.py build --root ... --meta ...
 --context-tokens <dir of context-at-k.ts output> --out assets`).
+
+### Pin, fetch and publish
+
+A pin file is one line, `<repo> <tag> <sha256 of the set's index.json>`, separated by single
+spaces, and nothing else:
+
+```text
+pasekahq/paseka-evals snapshots-memorybench-2026-12-12 7253aa2a639eb19c610482cc67c9c7aabf6561025af7c9ae13d5106ec8d1a312
+```
+
+The sha256 is 64 lowercase hex digits. A missing or extra field, a second line, an uppercase or
+short sha256 is an error naming the pin file. There is no "latest": a set is selected by its tag and
+the hash of its index (ADR-0125 section 5.3).
+
+`publish.py fetch --pin FILE --dest DIR [--base-url URL]` downloads `index.json`, `NOTICE.md` and
+every asset from `<base-url>/<repo>/releases/download/<tag>/` (default base `https://github.com`,
+no token: the repository is public) with the standard library. It refuses an `index.json` whose
+sha256 is not the pin's or whose `release` is not the pin's repo and tag, a `NOTICE.md` that is not
+the index's `notice_sha256`, and an asset whose size or sha256 is not the index's; then it extracts
+with `snapshots.py extract`'s checks. DIR must not exist; it appears only once everything checked,
+with `index.json`, `NOTICE.md` and one directory per snapshot, ready for `figures.py --set` and
+`search_rerun.py --set`. Any failure exits non-zero naming the file and leaves no DIR.
+
+`publish.py publish --assets DIR [--dry-run] [--api-url URL]` publishes the set `snapshots.py build` wrote into
+DIR as the pre-release named by its index's `release`. Before any upload it checks that every
+asset has the index's sha256 and size, that `NOTICE.md` exists with the index's `notice_sha256`,
+that every dataset of S0's `sources.json` has a licence on the list of licences that allow sharing
+(`SHAREABLE_LICENCES` in `publish.py`; unknown or missing is a refusal) and that a `## ` heading of
+`NOTICE.md` names the dataset with that licence, and that the tag does not exist (GitHub's
+`repos/<repo>/git/matching-refs/tags/<tag>`, asked without a token at `--api-url`, default
+`https://api.github.com`). Then it runs `gh release create <tag> --prerelease`
+with `index.json`, `NOTICE.md` and the assets, and a release note naming each dataset's licence,
+and prints the set's pin line. `--dry-run` runs the same checks, prints the `gh release create`
+command and uploads nothing. A published set is never replaced: a new set gets a new tag.
 
 ## The minimal useful run and the S3 rerun
 
