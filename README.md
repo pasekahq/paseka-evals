@@ -27,6 +27,7 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `results/metrics/` | Metric records, one JSON Lines file per run (`<run id>.jsonl`) |
 | `results/attribution/` | Per-question attribution of a run's wrong answers (`memorybench/figures.py --per-question`) |
 | `snapshots/` | Indexes of published snapshot sets (names, sha256, sizes, parents; the blobs are release assets) |
+| `gardener-schema/` | The night gardener's stage c against answers out of the schema (ummanu issue `d96e37a0200050bbe270`): 418 synthetic sessions, the runner on the qb gateway, a port of the strict reader and its variants, effort and prompt comparison; see `gardener-schema/README.md` |
 | `memorybench/` | Provider for [MemoryBench](https://github.com/supermemoryai/memorybench) (MIT): end-to-end memory metrics (LoCoMo, LongMemEval) of the garden through the stock night gardener; isolated stacks, no owner data; see `memorybench/README.md` |
 | `tests/` | Stdlib unittest suite; `tests/evals-fixtures/` holds the runner's synthetic inputs, `tests/evals_fixtures.py` the builders |
 
