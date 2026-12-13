@@ -39,6 +39,8 @@ night state and sockets (`pstack.py`). Models: the night calls the qb gateway so
 | `snapshots.py` | Stage snapshots S0-S5 of a run (paseka ADR-0180 section 3) from its kept artifacts, and their extraction with sha256 checks |
 | `figures.py` | Free figures of a snapshot set as metric records: hit@N, recall@N, MRR, search latency, context tokens at k 5 and 30, evidence coverage, wrong fact dates, night tokens, and the attribution of the wrong answers; `--selection` restricts them to a selection file |
 | `search_rerun.py` | Stage S3 rerun from a set's S2 with any paseka build's binaries, on the whole set or a selection file |
+| `night_replay.py` | Stage S2 replayed from a set's S1 and the night cassettes of its S2 with any paseka build's binaries, no model call |
+| `synthetic.py`, `synthetic/` | The synthetic set for the night replay: corpus, run meta and the committed night cassettes |
 | `selection.py` | Writes a selection file from a dataset file |
 | `selection/` | The selection files of the minimal useful run (paseka ADR-0180 section 4) |
 | `runs/<run>.json` | A run's metadata for the records and snapshots: run id and class, the paseka release, models, embedder, datasets with sha256 and licence, the runs' subsets |
@@ -216,6 +218,62 @@ S3 on the same selection. Any failed step fails the job; the caller decides that
 `.github/workflows/evals-snapshot-selftest.yml` calls it on pull requests and pushes to main that
 touch `memorybench/**`, `snapshots/**` or the two workflows, and on `workflow_dispatch`, with the
 binaries of the paseka release tarball `v0.1.1-nightly.20261213` (sha256 checked).
+
+## The night replay
+
+A change of code after the night's model (the parser of its answers, the garden's store, the
+dates) reruns S2 from the set's S1 and the night cassettes of its S2 with the binaries under test
+(a release tarball's `paseka-engine`, `paseka-memory`, `paseka-garden` and `paseka-garden-embed`,
+and its embedder model), without a model call:
+
+```sh
+python3 -I memorybench/night_replay.py --set set --bin paseka/bin \
+    --model paseka-garden-e5-small.paseka-infer --out replayed
+python3 -I memorybench/figures.py --set replayed --meta RUN_META.json --out figures.jsonl \
+    --run-id ID --run-class replay --run-at UTC
+```
+
+Every S1 container gets a fresh stack (`pstack.py`) in a temporary root on a copy of its archive,
+no garden, its roles the archive's authors. A container whose S2 has `night/cassette.jsonl` runs
+`pstack.py night --replay` on it night after night while recorded answers wait, at most 6, each
+night after the garden has a vector and judge hints for every fact (health `vectors_missing` and
+`reconcile.waiting` 0): its worker gives them in the background, and the judge asks only about
+hinted facts. `qb.socket` of every config of the stack is the proxy's own socket, so a turn the
+cassette lacks is a miss, never a live call. `replayed/outcomes/<container>.json` says
+`replayed`, `miss` (the proxy's misses in `<container>.misses.jsonl`; also a release that asks
+fewer turns than recorded, `unasked`) or `no-cassette`. When every container replayed the command
+exits 0 and `replayed` is a set: the `bench-garden` snapshot (per container the garden, WAL
+checkpointed, the night's reports and the cassette; `snapshot.json` with `"replay": true`, the
+parent S1, the binaries' `--version` and sha256, the cassettes' sha256, the recorded S2's name
+and night model, no cost), `index.json` naming it as S2, and links to the input's S0 and S1; the
+input's S3 to S5 are left out, since they descend from the recorded garden. Otherwise it exits 3
+with one line `model-stage needed: <n> container(s) of <m> (<k> miss, <j> no-cassette); outcomes
+in ...` and writes the outcomes only. The published set `snapshots-memorybench-2026-12-12` has no
+cassette: every container is `no-cassette`.
+
+`figures.py` refuses a replayed S2 under a run of another class than `replay`. Its garden
+figures are `harness-only`, except `gardener.fact_date_wrong_share` (`measured`: the dates come
+from the code after the model); it writes no `cost.*` record for it.
+
+The synthetic set exercises the replay with no benchmark data. `synthetic/corpus.json` holds two
+containers of sessions about fictional people (every turn with its `at`), five questions with
+their gold evidence turns, and the stub's answers: the facts of each turn, dated from the text
+except one the night dates from its turn, and the judge's verdict on a duplicate fact.
+`synthetic/meta.json` is its run meta for `figures.py --meta`.
+
+```sh
+python3 -I memorybench/synthetic.py build --bin paseka/bin --model paseka-garden-e5-small.paseka-infer --out assets
+python3 -I memorybench/snapshots.py extract --index assets/index.json --assets assets --dest set
+```
+
+`build` writes S0 (the corpus and its questions), S1 (the turns put through `pstack.py put` with
+the caller's binaries; the archive's `put_at`, the only field of the put's clock, set to each
+item's `at`, so a rebuild with the same binaries gives the same sha256) and an S2 holding only the
+cassettes `synthetic/cassettes/<container>.jsonl`. `synthetic.py record --bin DIR --model FILE`
+rewrites those cassettes: it builds S1 and records the nights of each container through
+`pstack.py night --record` against its stub gateway, night after night until one asks nothing.
+The cassettes are recorded with the binaries of paseka `v0.1.1-nightly.20261213`; another
+release whose prompts differ replays them as `miss`.
 
 Caveats of any comparison with published numbers: MemoryBench's published runs judge with GPT-4o;
 a Claude judge makes the comparison conditional. LoCoMo's headline excludes `adversarial`.
