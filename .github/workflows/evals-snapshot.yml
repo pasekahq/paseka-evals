@@ -1,0 +1,200 @@
+# S3 (search) rerun of a pinned MemoryBench snapshot set with the caller's paseka binaries on the
+# minimal-run selections (paseka ADR-0180 sections 3, 5 and 7): the free figures and the
+# attribution as `paseka-metric` records of a `ci` run, uploaded as artifact
+# `metrics-evals-snapshot`. No model call, no token. Any failed step fails the job; the caller
+# decides that it gates nothing.
+name: evals-snapshot
+
+on:
+  workflow_call:
+    inputs:
+      binaries-artifact:
+        description: Artifact of the calling run that holds paseka-garden and paseka-garden-embed
+        type: string
+        required: true
+      model-artifact:
+        description: Artifact of the calling run that holds one *.paseka-infer embedder model; empty downloads model-url
+        type: string
+        default: ''
+      model-url:
+        description: Embedder model to download when model-artifact is empty
+        type: string
+        default: https://github.com/pasekahq/paseka/releases/download/v0.1.1-nightly.20261213/paseka-garden-e5-small.paseka-infer
+      model-sha256:
+        description: sha256 of the model at model-url
+        type: string
+        default: d067657400a175297b0cfa916ab28d2e04841c5194ec194e0239c8e2efe5c787
+      pin:
+        description: Snapshot set pin, a path in paseka-evals; the set's run meta is memorybench/runs/<pin name>.json
+        type: string
+        default: snapshots/memorybench-2026-12-12.pin
+
+permissions: {}
+
+jobs:
+  evals-snapshot:
+    name: evals-snapshot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read # check out paseka-evals
+    defaults:
+      run:
+        shell: bash
+    env:
+      OUT: metrics-evals-snapshot
+    steps:
+      # The caller's own repository and commit are github.repository and github.sha; the
+      # workflow's are only in job.workflow_*.
+      - name: The commit this workflow was called from
+        id: self
+        env:
+          WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+        run: |
+          if [[ -z "$WORKFLOW_REPOSITORY" ]] || ! [[ "$WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error title=evals-snapshot::job.workflow_sha '$WORKFLOW_SHA' of '$WORKFLOW_REPOSITORY' is not a commit SHA"
+            exit 1
+          fi
+          {
+            echo "repository=$WORKFLOW_REPOSITORY"
+            echo "sha=$WORKFLOW_SHA"
+            echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.self.outputs.repository }}
+          ref: ${{ steps.self.outputs.sha }}
+          path: paseka-evals
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.binaries-artifact }}
+          path: bin
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ inputs.model-artifact != '' }}
+        with:
+          name: ${{ inputs.model-artifact }}
+          path: model
+      - name: Binaries, embedder model, set meta and selection
+        id: inputs
+        env:
+          MODEL_ARTIFACT: ${{ inputs.model-artifact }}
+          MODEL_URL: ${{ inputs.model-url }}
+          MODEL_SHA256: ${{ inputs.model-sha256 }}
+          PIN: ${{ inputs.pin }}
+        run: |
+          for b in paseka-garden paseka-garden-embed; do
+            if [[ ! -f "bin/$b" ]]; then
+              echo "::error title=evals-snapshot::artifact of the binaries has no $b"
+              exit 1
+            fi
+            chmod +x "bin/$b" # an artifact keeps no mode bits
+          done
+          if [[ -n "$MODEL_ARTIFACT" ]]; then
+            mapfile -t found < <(find model -type f -name '*.paseka-infer')
+            if [[ ${#found[@]} -ne 1 ]]; then
+              echo "::error title=evals-snapshot::artifact $MODEL_ARTIFACT holds ${#found[@]} *.paseka-infer files, not one"
+              exit 1
+            fi
+            model=${found[0]}
+          else
+            model="$RUNNER_TEMP/model/embedder.paseka-infer"
+            mkdir -p "$RUNNER_TEMP/model"
+            curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 \
+              --output "$model" "$MODEL_URL"
+            echo "$MODEL_SHA256  $model" | sha256sum --check --strict -
+          fi
+          meta="paseka-evals/memorybench/runs/$(basename "$PIN" .pin).json"
+          if [[ ! -f "paseka-evals/$PIN" || ! -f "$meta" ]]; then
+            echo "::error title=evals-snapshot::pin paseka-evals/$PIN or its run meta $meta is missing"
+            exit 1
+          fi
+          selection="$RUNNER_TEMP/minimal-run.txt"
+          cat paseka-evals/memorybench/selection/locomo-conv-26.txt \
+            paseka-evals/memorybench/selection/lme-oracle-ku15-tr15.txt > "$selection"
+          {
+            echo "model=$model"
+            echo "meta=$meta"
+            echo "selection=$selection"
+          } >> "$GITHUB_OUTPUT"
+      - name: Fetch the pinned set
+        env:
+          PIN: ${{ inputs.pin }}
+        run: python3 -I paseka-evals/memorybench/publish.py fetch --pin "paseka-evals/$PIN" --dest "$RUNNER_TEMP/set"
+      - name: S3 rerun
+        env:
+          MODEL: ${{ steps.inputs.outputs.model }}
+          SELECTION: ${{ steps.inputs.outputs.selection }}
+        run: |
+          python3 -I paseka-evals/memorybench/search_rerun.py --set "$RUNNER_TEMP/set" --bin bin --model "$MODEL" \
+            --selection "$SELECTION" --out "$RUNNER_TEMP/rerun"
+      - name: Figures and attribution of the rerun
+        env:
+          META: ${{ steps.inputs.outputs.meta }}
+          SELECTION: ${{ steps.inputs.outputs.selection }}
+          EVALS_SHA: ${{ steps.self.outputs.sha }}
+          RUN_AT: ${{ steps.self.outputs.at }}
+        run: |
+          mkdir "$OUT"
+          python3 -I paseka-evals/memorybench/figures.py --set "$RUNNER_TEMP/rerun" --meta "$META" \
+            --selection "$SELECTION" --producer-commit "$EVALS_SHA" \
+            --run-id "evals-snapshot-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --run-class ci --run-at "$RUN_AT" \
+            --run-source "$GITHUB_REPOSITORY $GITHUB_WORKFLOW evals-snapshot" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT" \
+            --out "$OUT/records.jsonl" --per-question "$OUT/attribution.jsonl"
+          paseka-evals/paseka-evals records validate "$OUT/records.jsonl"
+          shopt -s nullglob
+          snapshot=("$RUNNER_TEMP"/rerun/bench-search-*/snapshot.json)
+          if [[ ${#snapshot[@]} -ne 1 ]]; then
+            echo "::error title=evals-snapshot::the rerun wrote ${#snapshot[@]} bench-search snapshots, not one"
+            exit 1
+          fi
+          cp "${snapshot[0]}" "$OUT/snapshot.json"
+      # The published figures of the same selection come from the fetched set's own S3.
+      - name: Headline figures beside the published ones
+        env:
+          META: ${{ steps.inputs.outputs.meta }}
+          SELECTION: ${{ steps.inputs.outputs.selection }}
+        run: |
+          python3 -I paseka-evals/memorybench/figures.py --set "$RUNNER_TEMP/set" --meta "$META" \
+            --selection "$SELECTION" --out "$RUNNER_TEMP/published.jsonl"
+          python3 -I - "$OUT/records.jsonl" "$RUNNER_TEMP/published.jsonl" > "$RUNNER_TEMP/headline.txt" <<'PY'
+          import json
+          import sys
+
+          HEAD = ("retrieval.hit@5", "retrieval.recall@30", "retrieval.mrr")
+          LINKS = ("total", "gardener_lost", "not_found", "model_ignored", "not_searched", "no_evidence")
+
+
+          def read(path):
+              out = {}
+              for line in open(path, encoding="utf-8"):
+                  r = json.loads(line)
+                  if r["slice"] == {} and (r["metric"] in HEAD or r["metric"].startswith("e2e_errors.")):
+                      out.setdefault(f"{r['dataset']['id']} {r['dataset']['subset']}", {})[r["metric"]] = r
+              return out
+
+
+          rerun, published = read(sys.argv[1]), read(sys.argv[2])
+          for subset in sorted(rerun):
+              new, old = rerun[subset], published[subset]
+              figs = [f"{m.split('.', 1)[1]} {new[m]['value']:.3f} ({old[m]['value']:.3f})" for m in HEAD]
+              errs = [f"{k} {new['e2e_errors.' + k]['value']} ({old['e2e_errors.' + k]['value']})" for k in LINKS]
+              print(f"{subset}, {new['retrieval.mrr']['n']} q: {', '.join(figs)}; "
+                    f"e2e_errors of {new['e2e_errors.total']['n']} judged: {', '.join(errs)}")
+          PY
+          {
+            echo "### evals-snapshot: rerun S3 (published S3 in brackets)"
+            echo
+            sed 's/^/- /' "$RUNNER_TEMP/headline.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
+          while read -r line; do
+            echo "::notice title=evals-snapshot::$line"
+          done < "$RUNNER_TEMP/headline.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: metrics-evals-snapshot
+          path: metrics-evals-snapshot/
+          retention-days: 90
+          if-no-files-found: error

@@ -3,10 +3,12 @@
 
   figures.py --set DIR --meta RUN_META.json [--producer-commit SHA] --out RECORDS.jsonl
              [--per-question ATTRIBUTION.jsonl] [--selection IDS.txt]
+             [--run-id ID --run-class CLASS --run-at UTC [--run-source S] [--run-url URL]]
 
 DIR is a snapshot set unpacked by `snapshots.py extract` (index.json and one directory per
 snapshot) or written by `search_rerun.py`. `--selection` restricts every figure and the
-attribution to the listed question ids. A record's `subject` is the one in `snapshot.json` of the
+attribution to the listed question ids. A record's `run` is the meta's unless `--run-*` name a run
+of its own, such as a CI rerun of S3. A record's `subject` is the one in `snapshot.json` of the
 stage whose binaries produced its input: S3 for retrieval, speed, context tokens and the
 attribution, S2 for the garden's figures; `setting.k` is S3's. Figures, each written as
 `paseka-metric` v1 records per dataset subset (every run, and the union of a dataset's runs) and
@@ -27,7 +29,8 @@ per question category:
   UTC day than the time of the turn they cite (S1 archive `at`; `observed_at` without S1).
 - `gardener.accepted_facts`, `gardener.stalled_sessions`, `cost.tokens_in` and `cost.tokens_out`
   of the night: from S2's night reports. Their `usd` is left out: it is priced at the stack
-  config's placeholder prices, not at the model's list price.
+  config's placeholder prices, not at the model's list price. The `cost.*` records go only under
+  the meta's run, the one that spent them.
 - `e2e_errors.*`: every wrong verdict of S5 attributed to one link: `not_searched` (no S3
   result), `no_evidence` (the question has no evidence annotation), `gardener_lost` (no current
   fact cites a gold turn), `not_found` (a fact cites one, but none is in the top k), else
@@ -45,6 +48,7 @@ from pathlib import Path
 NS = (1, 3, 5, 10, 30)
 CONTEXT_KS = (5, 30)
 PRODUCER = "paseka-evals memorybench/figures.py"
+RUN_FIELDS = ("id", "at", "class", "source", "url")
 CATEGORY_EXCLUDED = "adversarial"  # LoCoMo's false-premise category, outside its headline
 
 
@@ -162,16 +166,20 @@ class Container:
             for rep in sorted(runs.glob("*.jsonl")):
                 self.night.append([json.loads(x) for x in rep.read_text().splitlines() if x.strip()])
 
+    @staticmethod
+    def archive_id(source_ref: str) -> str | None:
+        return source_ref.split(":", 1)[1] if source_ref.startswith("archive:") else None
+
     def item(self, source_ref: str) -> str | None:
-        if not source_ref.startswith("archive:"):
-            return None
-        return self.item_of.get(source_ref.split(":", 1)[1])
+        """The turn (external id) a fact's `source_ref` cites, or None for a non-archive source."""
+        aid = self.archive_id(source_ref)
+        return None if aid is None else self.item_of.get(aid)
 
     def date_wrong(self) -> tuple[int, int]:
         """(facts dated after the day of their source turn, facts with a known source time)."""
         wrong = known = 0
         for f in self.facts:
-            aid = f["source_ref"].split(":", 1)[1] if f["source_ref"].startswith("archive:") else None
+            aid = self.archive_id(f["source_ref"])
             said = self.at.get(aid) if aid else None
             if said is None:
                 said = f["observed_at"]
@@ -293,11 +301,14 @@ def slices(qs: list[dict]) -> list[tuple[dict, list[dict]]]:
     return out
 
 
-def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | None) -> tuple[list[dict], list[dict]]:
-    """(records, per-question attribution rows)."""
+def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | None,
+            run: dict | None = None) -> tuple[list[dict], list[dict]]:
+    """(records, per-question attribution rows) of `run`, by default the meta's run."""
     recs = []
     sources = data["sources"]["datasets"]
-    run = {k: meta["run"].get(k) for k in ("id", "at", "class", "source", "url")}
+    meta_run = {k: meta["run"].get(k) for k in RUN_FIELDS}
+    run = meta_run if run is None else run
+    night_spent_in_run = run["id"] == meta_run["id"]
 
     def subject(kind):
         return snap.info(kind)["subject"] if snap.dir(kind) else None
@@ -407,9 +418,10 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
             if any(c.night for c in cs):
                 add("gardener.accepted_facts", int(tot["accepted"]), "count", None, ds, subset, "night", "bench-garden")
                 add("gardener.stalled_sessions", int(tot["stalled"]), "count", None, ds, subset, "night", "bench-garden")
-                st = {"stage": "night"}
-                add("cost.tokens_in", int(tot["tokens_in"]), "tokens", None, ds, subset, "night", "bench-garden", st)
-                add("cost.tokens_out", int(tot["tokens_out"]), "tokens", None, ds, subset, "night", "bench-garden", st)
+                if night_spent_in_run:
+                    st = {"stage": "night"}
+                    add("cost.tokens_in", int(tot["tokens_in"]), "tokens", None, ds, subset, "night", "bench-garden", st)
+                    add("cost.tokens_out", int(tot["tokens_out"]), "tokens", None, ds, subset, "night", "bench-garden", st)
         # attribution of the wrong answers
         if data["verdicts"]:
             all_models = {k: meta["models"][k] for k in ("night", "answer", "judge")}
@@ -439,12 +451,22 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--per-question", type=Path)
     ap.add_argument("--selection", type=Path)
+    run = ap.add_argument_group("the records' own run, instead of the meta's (needs id, class and at)")
+    for f in RUN_FIELDS:
+        run.add_argument(f"--run-{f}", dest=f"run_{f}")
     a = ap.parse_args(argv)
+    given = {f: getattr(a, f"run_{f}") for f in RUN_FIELDS}
+    own_run = None
+    if any(v is not None for v in given.values()):
+        missing = [f"--run-{f}" for f in ("id", "class", "at") if given[f] is None]
+        if missing:
+            ap.error(f"a run of its own needs {', '.join(missing)}")
+        own_run = given
     snap = SnapshotSet(a.set)
     data = load(snap)
     if a.selection:
         data["questions"] = read_selection(a.selection, data["questions"])
-    recs, per_q = figures(data, snap, json.loads(a.meta.read_text()), a.producer_commit)
+    recs, per_q = figures(data, snap, json.loads(a.meta.read_text()), a.producer_commit, own_run)
     a.out.write_text("".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n" for r in recs))
     if a.per_question:
         a.per_question.write_text("".join(json.dumps(r) + "\n" for r in per_q))
