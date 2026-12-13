@@ -2,11 +2,15 @@
 """Free figures of a MemoryBench snapshot set (paseka ADR-0180 sections 5 and 7): no model call.
 
   figures.py --set DIR --meta RUN_META.json [--producer-commit SHA] --out RECORDS.jsonl
-             [--per-question ATTRIBUTION.jsonl]
+             [--per-question ATTRIBUTION.jsonl] [--selection IDS.txt]
 
 DIR is a snapshot set unpacked by `snapshots.py extract` (index.json and one directory per
-snapshot). Figures, each written as `paseka-metric` v1 records per dataset subset (every run, and
-the union of a dataset's runs) and per question category:
+snapshot) or written by `search_rerun.py`. `--selection` restricts every figure and the
+attribution to the listed question ids. A record's `subject` is the one in `snapshot.json` of the
+stage whose binaries produced its input: S3 for retrieval, speed, context tokens and the
+attribution, S2 for the garden's figures; `setting.k` is S3's. Figures, each written as
+`paseka-metric` v1 records per dataset subset (every run, and the union of a dataset's runs) and
+per question category:
 
 - `retrieval.hit@N`, `retrieval.recall@N` (N = 1, 3, 5, 10, 30), `retrieval.mrr`: from S3's top k
   facts against S0's evidence turns. A fact cites one archive item, one turn
@@ -111,6 +115,18 @@ class SnapshotSet:
     def name(self, kind: str) -> str | None:
         s = self.by_kind.get(kind)
         return s["name"] if s else None
+
+    def info(self, kind: str) -> dict:
+        return json.loads((self.root / self.by_kind[kind]["name"] / "snapshot.json").read_text())
+
+
+def read_selection(path: Path, questions: list[dict]) -> list[dict]:
+    """The questions whose id is listed in `path`, one per line; an id no question has is an error."""
+    ids = {x.strip() for x in path.read_text().splitlines() if x.strip()}
+    unknown = sorted(ids - {q["questionId"] for q in questions})
+    if unknown:
+        raise SystemExit(f"{path}: {len(unknown)} ids are not questions of the set's S0, e.g. {unknown[:3]}")
+    return [q for q in questions if q["questionId"] in ids]
 
 
 class Container:
@@ -282,9 +298,17 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
     recs = []
     sources = data["sources"]["datasets"]
     run = {k: meta["run"].get(k) for k in ("id", "at", "class", "source", "url")}
-    subject = {"release": meta["subject"]["release"], "commit": meta["subject"]["commit"]}
+
+    def subject(kind):
+        return snap.info(kind)["subject"] if snap.dir(kind) else None
+
+    searched = snap.dir("bench-search") is not None
+    # the attribution of a wrong answer moves with the search it is checked against
+    subject_of = {"bench-search": subject("bench-search"), "bench-garden": subject("bench-garden"),
+                  "bench-verdicts": subject("bench-search" if searched else "bench-verdicts")}
+    search_k = snap.info("bench-search")["inputs"]["setting"]["k"] if searched else meta["search_setting"]["k"]
     producer = {"name": PRODUCER, "commit": producer_commit}
-    search_setting = {"k": meta["search_setting"]["k"], "embedder": meta["embedder"]["id"]}
+    search_setting = {"k": search_k, "embedder": meta["embedder"]["id"]}
     models_night = {"night": meta["models"]["night"]}
 
     def add(metric, value, unit, n, ds, subset, stage, snapshot_kind, slice_=None, setting=None, models=None):
@@ -292,7 +316,8 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
             "kind": "paseka-metric", "version": 1, "metric": metric,
             "value": round(value, 6) if isinstance(value, float) else value, "unit": unit, "n": n,
             "dataset": {"id": ds, "sha256": sources[ds]["sha256"], "subset": subset, "origin": "public"},
-            "slice": slice_ or {}, "setting": setting or {}, "stage": stage, "subject": subject,
+            "slice": slice_ or {}, "setting": setting or {}, "stage": stage,
+            "subject": subject_of[snapshot_kind],
             "models": models if models is not None else models_night, "snapshot": snap.name(snapshot_kind),
             "run": run, "producer": producer, "status": "measured"})
 
@@ -402,7 +427,7 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
                           "gardener_lost": "night", "not_found": "search", "model_ignored": "answer"}
                 for key, stage in stages.items():
                     add(f"e2e_errors.{key}", counts[key], "count", len(judged), ds, subset, stage, "bench-verdicts",
-                        sl, {"k": meta["search_setting"]["k"]}, all_models)
+                        sl, {"k": search_k}, all_models)
     return recs, per_q
 
 
@@ -413,9 +438,13 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--producer-commit")
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--per-question", type=Path)
+    ap.add_argument("--selection", type=Path)
     a = ap.parse_args(argv)
     snap = SnapshotSet(a.set)
-    recs, per_q = figures(load(snap), snap, json.loads(a.meta.read_text()), a.producer_commit)
+    data = load(snap)
+    if a.selection:
+        data["questions"] = read_selection(a.selection, data["questions"])
+    recs, per_q = figures(data, snap, json.loads(a.meta.read_text()), a.producer_commit)
     a.out.write_text("".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n" for r in recs))
     if a.per_question:
         a.per_question.write_text("".join(json.dumps(r) + "\n" for r in per_q))
