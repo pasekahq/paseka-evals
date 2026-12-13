@@ -10,3 +10,7 @@ paths:
       # False positive: GitHub documents job.workflow_repository and job.workflow_sha (the
       # reusable workflow's own repository and commit); actionlint 1.7.12 does not know them.
       - 'property "workflow_(repository|sha)" is not defined in object type'
+  .github/workflows/night-replay.yml:
+    ignore:
+      # The same false positive as in evals-snapshot.yml.
+      - 'property "workflow_(repository|sha)" is not defined in object type'

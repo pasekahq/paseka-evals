@@ -1,13 +1,18 @@
 """`pstack.py night` straight to the gateway, and with --record and --replay through
-evals/c4g_proxy.py, against a fake `paseka-engine` and a stub C4G gateway: no paseka, no model."""
+evals/c4g_proxy.py, against a fake `paseka-engine`, a fake garden health and a stub C4G gateway:
+no paseka, no model."""
 
 import contextlib
 import io
 import json
 import os
 import shutil
+import socketserver
 import sys
+import threading
+import time
 import unittest
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
@@ -50,6 +55,43 @@ sys.exit(0 if ok else 1)
 '''
 
 
+class FakeGarden(socketserver.ThreadingUnixStreamServer):
+    """Garden health on `path` by `health(runs)`, `runs` the engine runs started so far (lines of
+    `used`); `probes` holds (runs, health) of every probe."""
+
+    daemon_threads = True
+
+    def __init__(self, path: str, used: Path, health):
+        self.used, self.health, self.probes = used, health, []
+        super().__init__(path, HealthHandler)
+        threading.Thread(target=self.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.shutdown()
+        self.server_close()
+
+
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.rfile.read(int(self.headers["content-length"]))
+        srv = self.server
+        runs = len(srv.used.read_text().splitlines()) if srv.used.exists() else 0
+        h = srv.health(runs)
+        srv.probes.append((runs, h))
+        data = json.dumps(h).encode()
+        self.send_response(200)
+        self.send_header("content-length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *a):
+        pass
+
+
+def settled(vectors_missing: int = 0, waiting: int = 0) -> dict:
+    return {"dense": "ready", "vectors_missing": vectors_missing, "reconcile": {"waiting": waiting}}
+
+
 class PstackNight(unittest.TestCase):
     def setUp(self):
         self.dir = short_dir()
@@ -71,8 +113,11 @@ class PstackNight(unittest.TestCase):
         self.stub = StubGateway(pstack.GATEWAY, self.answer)
         self.cassette = self.c / "night" / "cassette.jsonl"
         self.cassette.parent.mkdir()
+        self.garden = FakeGarden(os.path.join(pstack.rdir(TAG), "garden.sock"), self.c / "used-socket.txt",
+                                 self.unsettled_once_per_run)
 
     def tearDown(self):
+        self.garden.close()
         self.stub.close()
         for k, v in self.saved.items():
             setattr(pstack, k, v)
@@ -86,6 +131,18 @@ class PstackNight(unittest.TestCase):
             return 200, [ROUTE]
         status, events = answer_by_text(body)
         return status, events_for(f"{text} {self.calls}") if status == 200 else events
+
+    def unsettled_once_per_run(self, runs: int) -> dict:
+        """A fact without its vector and one waiting for its judge hint at the first probe after
+        each engine run, a settled garden from the next probe on."""
+        if any(r == runs for r, _ in self.garden.probes):
+            return settled()
+        return settled(vectors_missing=1, waiting=1)
+
+    def assert_settled_before_runs(self, first: int, last: int):
+        """Engine runs `first` to `last` each started only after an unsettled and then a settled health."""
+        self.assertEqual([(r, h["vectors_missing"]) for r, h in self.garden.probes if r >= first],
+                         [(r, m) for r in range(first, last + 1) for m in (1, 0)])
 
     def used(self) -> list[str]:
         return (self.c / "used-socket.txt").read_text().split()
@@ -157,6 +214,46 @@ class PstackNight(unittest.TestCase):
         self.assertIn("cut or breaks C4G", json.loads(Path(r["proxy"]["unrecorded_file"]).read_text())["reason"])
         self.assertEqual(len(self.cassette.read_text().splitlines()), 1)
         self.assert_config_restored_and_proxy_gone()
+
+    def test_each_run_of_a_night_without_a_flag_waits_for_a_settled_garden(self):
+        (self.c / "prompt.txt").write_text("cut once")
+        r = pstack.night(TAG)
+        self.assertEqual([x["exit"] for x in r["runs"]], [1, 0])
+        self.assert_settled_before_runs(0, 1)
+
+    def test_each_run_of_a_recorded_night_waits_for_a_settled_garden(self):
+        (self.c / "prompt.txt").write_text("cut once")
+        r = pstack.night(TAG, record=str(self.cassette))
+        self.assertEqual([x["exit"] for x in r["runs"]], [1, 0])
+        self.assert_settled_before_runs(0, 1)
+
+    def test_each_run_of_a_replayed_night_waits_for_a_settled_garden(self):
+        pstack.night(TAG, record=str(self.cassette))
+        r = pstack.night(TAG, replay=str(self.cassette))
+        self.assertEqual([x["exit"] for x in r["runs"]], [0])
+        self.assert_settled_before_runs(1, 1)
+
+    def test_a_health_without_a_settle_field_fails_at_once_naming_it(self):
+        cases = {"vectors_missing": {"dense": "ready", "reconcile": {"waiting": 0}},
+                 "reconcile.waiting": {"dense": "ready", "vectors_missing": 0, "reconcile": {}}}
+        for field, health in cases.items():
+            with self.subTest(field=field):
+                self.garden.probes.clear()
+                self.garden.health = lambda runs, h=health: h
+                t0 = time.monotonic()
+                with self.assertRaises(RuntimeError) as failed:
+                    pstack.night(TAG)
+                self.assertLess(time.monotonic() - t0, 1.0)
+                self.assertIn(f"garden health has no {field}", str(failed.exception))
+                self.assertEqual(len(self.garden.probes), 1)
+                self.assertFalse((self.c / "used-socket.txt").exists())
+
+    def test_a_garden_that_never_settles_fails_after_the_timeout(self):
+        self.garden.health = lambda runs: settled(vectors_missing=2)
+        with self.assertRaises(RuntimeError) as failed:
+            pstack.settle(TAG, timeout=0.2)
+        self.assertIn("did not settle in 0.2 s", str(failed.exception))
+        self.assertGreater(len(self.garden.probes), 1)
 
     def test_the_proxy_stops_when_the_night_fails_to_run(self):
         (Path(pstack.BIN) / "paseka-engine").unlink()

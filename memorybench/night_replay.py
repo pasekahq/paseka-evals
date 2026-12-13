@@ -21,7 +21,6 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -39,7 +38,6 @@ EXIT_MODEL_STAGE = 3
 # a night that serves recorded answers is followed by another while answers wait (the judge asks
 # in the night after the one that proposed the facts)
 MAX_NIGHTS = 6
-SETTLE_TIMEOUT_S = 120.0
 
 
 class Stack:
@@ -82,19 +80,6 @@ class Stack:
             raise SystemExit(f"container {tag}: pstack.py {' '.join(args)} exited {p.returncode}\n"
                              f"{p.stderr[-1500:]}".rstrip())
         return p.returncode, json.loads(p.stdout) if p.stdout.strip() else None
-
-    def settle(self, tag: str) -> None:
-        """Waits until `tag`'s garden has a vector and judge hints for every fact: its worker gives
-        them in the background, and a night's judge asks only about facts already hinted."""
-        sock = os.path.join(pstack.rdir(tag, str(self.run)), "garden.sock")
-        deadline = time.monotonic() + SETTLE_TIMEOUT_S
-        while True:
-            h = pstack.post(sock, "health", {})
-            if h.get("vectors_missing") == 0 and h.get("reconcile", {}).get("waiting") == 0:
-                return
-            if time.monotonic() > deadline:
-                raise SystemExit(f"container {tag}: the garden did not settle in {SETTLE_TIMEOUT_S:.0f} s: {h}")
-            time.sleep(0.05)
 
     def down(self, tag: str) -> None:
         self.pstack(["down", tag])
@@ -149,7 +134,6 @@ def replay_container(stack: Stack, tag: str, archive: Path, cassette: Path, outc
     outcome = {"container": tag, "cassette_sha256": sha256_file(cassette), "recorded": recorded}
     try:
         while len(nights) < MAX_NIGHTS:
-            stack.settle(tag)
             code, out = stack.pstack(["night", tag, "--replay", str(cassette)])
             nights.append({"runs": [{k: r[k] for k in ("exit", "waiting")} for r in out["runs"]],
                            "misses": out["proxy"]["misses"]})
