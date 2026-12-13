@@ -64,6 +64,10 @@ class SetFixture(unittest.TestCase):
         return dest
 
 
+def read_pin(path: Path) -> publish.Pin:
+    return publish.parse_pin(path.read_text(), str(path))
+
+
 class PinTest(SetFixture):
     def write_pin(self, text: str) -> Path:
         path = self.work / "set.pin"
@@ -71,7 +75,7 @@ class PinTest(SetFixture):
         return path
 
     def test_parses_one_line(self):
-        pin = publish.parse_pin(self.write_pin(f"o/r t-1.2 {SHA}\n"))
+        pin = read_pin(self.write_pin(f"o/r t-1.2 {SHA}\n"))
         self.assertEqual(pin, publish.Pin("o/r", "t-1.2", SHA))
         self.assertEqual(pin.line(), f"o/r t-1.2 {SHA}")
 
@@ -92,11 +96,11 @@ class PinTest(SetFixture):
             with self.subTest(case):
                 path = self.write_pin(text)
                 with self.assertRaises(SystemExit) as cm:
-                    publish.parse_pin(path)
+                    read_pin(path)
                 self.assertIn(str(path), str(cm.exception))
 
     def test_checked_in_pin_names_the_checked_in_index(self):
-        pin = publish.parse_pin(REPO / "snapshots" / "memorybench-2026-12-12.pin")
+        pin = read_pin(REPO / "snapshots" / "memorybench-2026-12-12.pin")
         index_path = REPO / "snapshots" / "memorybench-2026-12-12.json"
         index = json.loads(index_path.read_text())
         self.assertEqual(pin.index_sha256, snapshots.sha256_file(index_path))
@@ -161,6 +165,48 @@ class FetchTest(SetFixture):
         name = self.index["snapshots"][5]["asset"]
         (served / name).unlink()
         self.assert_refused(publish.Pin("o/r", "t", self.index_sha), name)
+
+
+class PinLineTest(SetFixture):
+    """`fetch --pin-line` and `run-meta`: a caller's own pin line and the run meta of what it fetched."""
+
+    def setUp(self):
+        super().setUp()
+        self.copy_assets(self.work / "served" / "o" / "r" / "releases" / "download" / "t")
+        self.dest = self.work / "out" / "set"
+        self.runs = self.work / "runs"
+        self.runs.mkdir()
+
+    def fetch(self, line: str) -> str:
+        return run(["fetch", "--pin-line", line, "--dest", str(self.dest),
+                    "--base-url", (self.work / "served").as_uri()])
+
+    def test_resolves_the_run_meta_of_the_fetched_set(self):
+        meta = self.runs / f"{self.index['set']}.json"
+        meta.write_text("{}")
+        self.fetch(f"o/r t {self.index_sha}")
+        out = run(["run-meta", "--set", str(self.dest), "--runs", str(self.runs)])
+        self.assertEqual(out, f"{meta}\n")
+
+    def test_refuses_a_set_without_a_run_meta(self):
+        self.fetch(f"o/r t {self.index_sha}")
+        with self.assertRaises(SystemExit) as cm:
+            run(["run-meta", "--set", str(self.dest), "--runs", str(self.runs)])
+        self.assertIn(self.index["set"], str(cm.exception))
+        self.assertIn(str(self.runs / f"{self.index['set']}.json"), str(cm.exception))
+
+    def test_refuses_a_malformed_line_naming_the_input(self):
+        cases = {
+            "missing field": f"o/r {self.index_sha}",
+            "two lines": f"o/r t {self.index_sha}\no/r t {self.index_sha}",
+            "uppercase sha256": f"o/r t {self.index_sha.upper()}",
+        }
+        for case, line in cases.items():
+            with self.subTest(case):
+                with self.assertRaises(SystemExit) as cm:
+                    self.fetch(line)
+                self.assertTrue(str(cm.exception).startswith("pin-line: "), cm.exception)
+                self.assertFalse((self.work / "out").exists(), "a refused line fetches nothing")
 
 
 class PublishTest(SetFixture):

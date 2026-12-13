@@ -28,6 +28,10 @@ on:
         description: Snapshot set pin, a path in paseka-evals; the set's run meta is memorybench/runs/<pin name>.json
         type: string
         default: snapshots/memorybench-2026-12-12.pin
+      pin-line:
+        description: Snapshot set pin line `<repo> <tag> <index sha256>`, kept by the caller; when set, pin is not used and the run meta is memorybench/runs/<set>.json, set from the fetched index.json
+        type: string
+        default: ''
 
 permissions: {}
 
@@ -76,13 +80,14 @@ jobs:
         with:
           name: ${{ inputs.model-artifact }}
           path: model
-      - name: Binaries, embedder model, set meta and selection
+      - name: Binaries, embedder model, pin file and selection
         id: inputs
         env:
           MODEL_ARTIFACT: ${{ inputs.model-artifact }}
           MODEL_URL: ${{ inputs.model-url }}
           MODEL_SHA256: ${{ inputs.model-sha256 }}
           PIN: ${{ inputs.pin }}
+          PIN_LINE: ${{ inputs.pin-line }}
         run: |
           for b in paseka-garden paseka-garden-embed; do
             if [[ ! -f "bin/$b" ]]; then
@@ -105,23 +110,35 @@ jobs:
               --output "$model" "$MODEL_URL"
             echo "$MODEL_SHA256  $model" | sha256sum --check --strict -
           fi
-          meta="paseka-evals/memorybench/runs/$(basename "$PIN" .pin).json"
-          if [[ ! -f "paseka-evals/$PIN" || ! -f "$meta" ]]; then
-            echo "::error title=evals-snapshot::pin paseka-evals/$PIN or its run meta $meta is missing"
-            exit 1
+          if [[ -z "$PIN_LINE" ]]; then
+            meta="paseka-evals/memorybench/runs/$(basename "$PIN" .pin).json"
+            if [[ ! -f "paseka-evals/$PIN" || ! -f "$meta" ]]; then
+              echo "::error title=evals-snapshot::pin paseka-evals/$PIN or its run meta $meta is missing"
+              exit 1
+            fi
+            echo "meta=$meta" >> "$GITHUB_OUTPUT"
           fi
           selection="$RUNNER_TEMP/minimal-run.txt"
           cat paseka-evals/memorybench/selection/locomo-conv-26.txt \
             paseka-evals/memorybench/selection/lme-oracle-ku15-tr15.txt > "$selection"
           {
             echo "model=$model"
-            echo "meta=$meta"
             echo "selection=$selection"
           } >> "$GITHUB_OUTPUT"
-      - name: Fetch the pinned set
+      - name: Fetch the pinned set and its run meta
+        id: set
         env:
           PIN: ${{ inputs.pin }}
-        run: python3 -I paseka-evals/memorybench/publish.py fetch --pin "paseka-evals/$PIN" --dest "$RUNNER_TEMP/set"
+          PIN_LINE: ${{ inputs.pin-line }}
+          META: ${{ steps.inputs.outputs.meta }}
+        run: |
+          if [[ -n "$PIN_LINE" ]]; then
+            python3 -I paseka-evals/memorybench/publish.py fetch --pin-line "$PIN_LINE" --dest "$RUNNER_TEMP/set"
+            META=$(python3 -I paseka-evals/memorybench/publish.py run-meta --set "$RUNNER_TEMP/set")
+          else
+            python3 -I paseka-evals/memorybench/publish.py fetch --pin "paseka-evals/$PIN" --dest "$RUNNER_TEMP/set"
+          fi
+          echo "meta=$META" >> "$GITHUB_OUTPUT"
       - name: S3 rerun
         env:
           MODEL: ${{ steps.inputs.outputs.model }}
@@ -131,7 +148,7 @@ jobs:
             --selection "$SELECTION" --out "$RUNNER_TEMP/rerun"
       - name: Figures and attribution of the rerun
         env:
-          META: ${{ steps.inputs.outputs.meta }}
+          META: ${{ steps.set.outputs.meta }}
           SELECTION: ${{ steps.inputs.outputs.selection }}
           EVALS_SHA: ${{ steps.self.outputs.sha }}
           RUN_AT: ${{ steps.self.outputs.at }}
@@ -154,7 +171,7 @@ jobs:
       # The published figures of the same selection come from the fetched set's own S3.
       - name: Headline figures beside the published ones
         env:
-          META: ${{ steps.inputs.outputs.meta }}
+          META: ${{ steps.set.outputs.meta }}
           SELECTION: ${{ steps.inputs.outputs.selection }}
         run: |
           python3 -I paseka-evals/memorybench/figures.py --set "$RUNNER_TEMP/set" --meta "$META" \

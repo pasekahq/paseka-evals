@@ -1,5 +1,5 @@
 # Calls evals-snapshot.yml as a caller would, with the static musl binaries of a published paseka
-# release, on the public snapshot set of the checked-in pin.
+# release, on the public snapshot set given by its pin line, as a caller keeping its own pin does.
 name: evals-snapshot-selftest
 
 on:
@@ -61,3 +61,4 @@ jobs:
     uses: ./.github/workflows/evals-snapshot.yml
     with:
       binaries-artifact: evals-snapshot-paseka-bin
+      pin-line: pasekahq/paseka-evals snapshots-memorybench-2026-12-12 7253aa2a639eb19c610482cc67c9c7aabf6561025af7c9ae13d5106ec8d1a312

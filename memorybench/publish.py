@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Publish a snapshot set as a paseka-evals pre-release and fetch it back by its pin.
 
-  publish.py fetch   --pin FILE --dest DIR [--base-url URL]
-  publish.py publish --assets DIR [--dry-run] [--api-url URL]
+  publish.py fetch    (--pin FILE | --pin-line LINE) --dest DIR [--base-url URL]
+  publish.py run-meta --set DIR [--runs DIR]
+  publish.py publish  --assets DIR [--dry-run] [--api-url URL]
 
-A pin is one line `<repo> <tag> <sha256 of index.json>`. `fetch` downloads `index.json`,
-`NOTICE.md` and every asset from `<base-url>/<repo>/releases/download/<tag>/`, checks each against
-the pin and the index, and extracts the set into DIR, a new directory, or leaves nothing behind.
+A pin is one line `<repo> <tag> <sha256 of index.json>`, in a file or given as the line. `fetch`
+downloads `index.json`, `NOTICE.md` and every asset from `<base-url>/<repo>/releases/download/<tag>/`,
+checks each against the pin and the index, and extracts the set into DIR, a new directory, or leaves
+nothing behind. `run-meta` prints the path of the fetched set's run meta, `<runs>/<index set>.json`.
 `publish` checks the assets, `NOTICE.md` and the datasets' licences, refuses a tag that exists,
 runs `gh release create --prerelease` and prints the set's pin line.
 """
@@ -31,6 +33,7 @@ from snapshots import SET_KIND, extract, sha256_file  # noqa: E402
 
 GITHUB = "https://github.com"
 GITHUB_API = "https://api.github.com"
+RUNS = Path(__file__).resolve().parent / "runs"
 MAX_INDEX_BYTES = 1 << 20
 REPO_RE = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+")
 TAG_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -60,19 +63,20 @@ class Pin(NamedTuple):
         return f"{self.repo} {self.tag} {self.index_sha256}"
 
 
-def parse_pin(path: Path) -> Pin:
-    """The pin in `path`: exactly one line of repo, tag and the lowercase sha256 of `index.json`."""
-    lines = path.read_text().splitlines()
+def parse_pin(text: str, where: str) -> Pin:
+    """The pin in `text`, read from `where` (named by every error): exactly one line of repo, tag and
+    the lowercase sha256 of `index.json`."""
+    lines = text.splitlines()
     if len(lines) != 1:
-        raise SystemExit(f"{path}: a pin is one line `<repo> <tag> <sha256>`, found {len(lines)} lines")
+        raise SystemExit(f"{where}: a pin is one line `<repo> <tag> <sha256>`, found {len(lines)} lines")
     fields = lines[0].split(" ")
     if len(fields) != 3:
-        raise SystemExit(f"{path}: a pin line has 3 fields `<repo> <tag> <sha256>`, found {len(fields)}: "
+        raise SystemExit(f"{where}: a pin line has 3 fields `<repo> <tag> <sha256>`, found {len(fields)}: "
                          f"{lines[0]!r}")
-    return checked_pin(Pin(*fields), path)
+    return checked_pin(Pin(*fields), where)
 
 
-def checked_pin(pin: Pin, where: Path) -> Pin:
+def checked_pin(pin: Pin, where: Path | str) -> Pin:
     if not REPO_RE.fullmatch(pin.repo):
         raise SystemExit(f"{where}: repository {pin.repo!r} is not `<owner>/<name>`")
     if not TAG_RE.fullmatch(pin.tag):
@@ -111,9 +115,9 @@ def check_download(url: str, dest: Path, sha256: str, size: int, label: str) -> 
         raise SystemExit(f"{label}: sha256 {got_sha} is not the index's {sha256}")
 
 
-def plain_name(name: str) -> str:
+def plain_name(name: str, field: str) -> str:
     if name != Path(name).name or name in ("", ".", ".."):
-        raise SystemExit(f"index.json: asset {name!r} is not a plain file name")
+        raise SystemExit(f"index.json: {field} {name!r} is not a plain file name")
     return name
 
 
@@ -141,7 +145,7 @@ def fetch(pin: Pin, dest: Path, base_url: str) -> dict:
         if got != index["notice_sha256"]:
             raise SystemExit(f"NOTICE.md: sha256 {got} is not the index's {index['notice_sha256']}")
         for s in index["snapshots"]:
-            name = plain_name(s["asset"])
+            name = plain_name(s["asset"], "asset")
             check_download(f"{url}/{name}", assets / name, s["sha256"], s["bytes"], name)
         out = staging / "set"
         extract(index_path, assets, out)
@@ -152,11 +156,20 @@ def fetch(pin: Pin, dest: Path, base_url: str) -> dict:
     return index
 
 
+def run_meta(set_dir: Path, runs: Path) -> Path:
+    """The run meta of the set extracted in `set_dir`: `<runs>/<set>.json`, `set` from its index."""
+    name = plain_name(json.loads((set_dir / "index.json").read_text())["set"], "set")
+    meta = runs / f"{name}.json"
+    if not meta.is_file():
+        raise SystemExit(f"{set_dir / 'index.json'}: set {name} has no run meta, {meta} is missing")
+    return meta
+
+
 # --- publish ---
 
 def check_assets(assets: Path, index: dict) -> None:
     for s in index["snapshots"]:
-        path = assets / plain_name(s["asset"])
+        path = assets / plain_name(s["asset"], "asset")
         if not path.is_file():
             raise SystemExit(f"{path}: missing")
         size = path.stat().st_size
@@ -267,18 +280,26 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="publish.py", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("fetch")
-    f.add_argument("--pin", required=True, type=Path)
+    pin = f.add_mutually_exclusive_group(required=True)
+    pin.add_argument("--pin", type=Path, help="pin file")
+    pin.add_argument("--pin-line", help="the pin line itself")
     f.add_argument("--dest", required=True, type=Path)
     f.add_argument("--base-url", default=GITHUB, help=f"release download host, default {GITHUB}")
+    m = sub.add_parser("run-meta")
+    m.add_argument("--set", required=True, type=Path, help="a set `fetch` extracted")
+    m.add_argument("--runs", default=RUNS, type=Path, help=f"directory of run metas, default {RUNS}")
     p = sub.add_parser("publish")
     p.add_argument("--assets", required=True, type=Path)
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--api-url", default=GITHUB_API, help=f"GitHub REST API for the tag lookup, default {GITHUB_API}")
     a = ap.parse_args(argv)
     if a.cmd == "fetch":
-        index = fetch(parse_pin(a.pin), a.dest, a.base_url)
+        pin = parse_pin(a.pin.read_text(), str(a.pin)) if a.pin else parse_pin(a.pin_line, "pin-line")
+        index = fetch(pin, a.dest, a.base_url)
         print(f"{index['set']}: {len(index['snapshots'])} snapshots, index.json and NOTICE.md checked, "
               f"extracted into {a.dest}")
+    elif a.cmd == "run-meta":
+        print(run_meta(a.set, a.runs))
     else:
         print(publish(a.assets, a.dry_run, a.api_url).line())
     return 0
