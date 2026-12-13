@@ -29,7 +29,7 @@ night state and sockets (`pstack.py`). Models: the night calls the qb gateway so
 | `provider/paseka/index.ts` | The provider: copy to `src/providers/paseka/index.ts` of MemoryBench |
 | `harness.patch` | Changes to MemoryBench 5d50af45 (`git apply`): registers the provider, adds `sonnet-5.5`, `LONGMEMEVAL_FILE` (e.g. `longmemeval_oracle.json`), `MEMORYBENCH_QUESTION_IDS_FILE` (explicit selection), `MEMORYBENCH_SKIP_LLM_RETRIEVAL=1` (skips the LLM relevance pass, which doubles judge calls; retrieval is scored against evidence by `analyze.py` instead) |
 | `scripts/dump-prompts.ts` | Rebuilds the exact answer and judge prompts of a run (MemoryBench does not store them) |
-| `pstack.py` | The isolated stack: `up`, `down`, `put`, `night`, `search` |
+| `pstack.py` | The isolated stack: `up`, `down`, `put`, `night [--record CASSETTE \| --replay CASSETTE]`, `search` |
 | `run.sh` | One MemoryBench run on the provider with the gateway's credentials |
 | `pipeline.py` | The card's sequence: quota watchdog, projection after the first dialogue, the remaining runs, prompts, metrics, latency, snapshots |
 | `analyze.py` | No-LLM metrics: accuracy by type, hit@N / recall@N against LoCoMo `evidence` and LongMemEval `has_answer` turns, search latency, context tokens, night tokens |
@@ -42,6 +42,21 @@ night state and sockets (`pstack.py`). Models: the night calls the qb gateway so
 | `selection.py` | Writes a selection file from a dataset file |
 | `selection/` | The selection files of the minimal useful run (paseka ADR-0180 section 4) |
 | `runs/<run>.json` | A run's metadata for the records and snapshots: run id and class, the paseka release, models, embedder, datasets with sha256 and licence, the runs' subsets |
+
+## The night through the C4G proxy
+
+`pstack.py night TAG` calls the gateway at `PSTACK_GATEWAY` directly. With `--record CASSETTE` it
+runs the night through `evals/c4g_proxy.py record` in front of that gateway; with `--replay
+CASSETTE` through `evals/c4g_proxy.py replay` with no gateway at all (see C4G recording proxy in
+the repository README). The proxy listens on `c4g.sock` in the container's run directory
+(`PSTACK_C4G_PROXY` names another `c4g_proxy.py`). Only that night's config points `qb.socket` at
+it: a copy, `paseka.night.toml`, which is removed afterwards. The proxy is stopped when the
+night ends or fails. Its log is `logs/c4g-proxy.log`, a replay's misses go to
+`logs/c4g-misses.jsonl`. After a miss the night is not rerun, and the command prints the runs
+and the proxy's exit and misses, then exits 3.
+
+Recording into `<container>/night/cassette.jsonl` puts the cassette into the run's
+`snapshots/<container>/night/`, and from there into S2.
 
 ## Reproduce
 
@@ -72,6 +87,10 @@ and pinned by `snapshots/memorybench-2026-12-12.pin`:
 | S3 | `bench-search` | per question the top 30 facts with `source_ref`, `_item`, score and latency; the isolated latency pass; context tokens at k 5 and 30 |
 | S4 | `bench-answers` | per question the exact answer prompt, the answer and its prompt tokens |
 | S5 | `bench-verdicts` | per question the verdict, label, explanation and the exact judge prompt |
+
+A run whose containers recorded their night has `night/cassette.jsonl` per container in S2.
+The cassettes' sha256 per container is in S2's `snapshot.json` (`cassette`) and in its inputs.
+Without a cassette `cassette` is `null`, as in the published set.
 
 A name is `<kind>-<paseka identity>-<sha256 prefix of the inputs>-s<schema>` (ADR-0125 section
 5.1; S0 depends on no binary, its identity is `data`); `snapshot.json` in each archive lists its

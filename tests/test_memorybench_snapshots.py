@@ -195,6 +195,28 @@ class SnapshotSetTest(unittest.TestCase):
         kept = json.loads((s0 / "data" / "locomo10.selected.json").read_text())
         self.assertEqual([c["sample_id"] for c in kept], ["conv-9"])
 
+    def test_garden_without_a_cassette_names_none(self):
+        snap = json.loads((self.set / self.snap.name("bench-garden") / "snapshot.json").read_text())
+        self.assertIsNone(snap["cassette"])
+        self.assertNotIn("cassette", snap["inputs"])
+
+    def test_garden_carries_a_recorded_cassette_and_names_its_sha256(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            meta = make_run(d / "run")
+            cassette = d / "run" / "snapshots" / TAG / "night" / "cassette.jsonl"
+            cassette.write_text('{"key": "k", "request": {}, "answer": {"status": 200, "events": []}}\n')
+            index = snapshots.build(d / "run", meta, d / "run" / "ctx", d / "assets", "abcdef1")
+            snapshots.extract(d / "assets" / "index.json", d / "assets", d / "set")
+            s2 = next(s for s in index["snapshots"] if s["stage"] == "S2")
+            got = d / "set" / s2["name"]
+            sha = snapshots.sha256_file(cassette)
+            snap = json.loads((got / "snapshot.json").read_text())
+            self.assertEqual((got / "containers" / TAG / "night" / "cassette.jsonl").read_bytes(), cassette.read_bytes())
+            self.assertEqual(snap["cassette"], {TAG: sha})
+            self.assertEqual(snap["inputs"]["cassette"], {TAG: sha})
+        self.assertNotEqual(s2["name"], self.index["snapshots"][2]["name"])
+
     def test_extract_refuses_a_changed_asset(self):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)

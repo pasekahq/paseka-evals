@@ -13,7 +13,8 @@ its sha256. `extract` checks each asset's sha256 against the index and unpacks i
 DIR/<name>/, so `figures.py --set DIR` can read it.
 
 RUN_ROOT is the run's directory as `pipeline.py` left it: `bin/SHA256SUMS`, `adapter/`,
-`selection/`, `snapshots/<container>/` (archive and garden after the night, WAL checkpointed),
+`selection/`, `snapshots/<container>/` (archive and garden after the night, WAL checkpointed, and
+the night's `night/cassette.jsonl` when `pstack.py night --record` wrote one),
 `src/memorybench/data/{benchmarks,runs}/` and `logs/latency-<run>.json`. Nothing of a
 container's `paseka.toml` (host paths) and no log goes into a snapshot. `--context-tokens` holds
 `<run>.jsonl` of `scripts/context-at-k.ts`.
@@ -182,8 +183,10 @@ def build_archive(run: Run, d: Path) -> None:
             shutil.copyfile(src / "items.jsonl", dst / "items.jsonl")
 
 
-def build_garden(run: Run, d: Path) -> dict:
+def build_garden(run: Run, d: Path) -> tuple[dict, dict]:
+    """Copies the gardens into `d`; the night's tokens and the sha256 of each container's cassette."""
     tokens = {"tokens_in": 0, "tokens_out": 0, "usd": 0.0, "calls": 0}
+    cassettes = {}
     for r in run.meta["runs"]:
         for tag in run.containers(r):
             src = run.root / "snapshots" / tag
@@ -192,6 +195,9 @@ def build_garden(run: Run, d: Path) -> dict:
             shutil.copyfile(src / "garden.sqlite3", dst / "garden.sqlite3")
             if (src / "night" / "cursor.json").exists():
                 shutil.copyfile(src / "night" / "cursor.json", dst / "night" / "cursor.json")
+            if (src / "night" / "cassette.jsonl").exists():
+                shutil.copyfile(src / "night" / "cassette.jsonl", dst / "night" / "cassette.jsonl")
+                cassettes[tag] = sha256_file(dst / "night" / "cassette.jsonl")
             for rep in sorted((src / "night" / "runs").glob("*.jsonl")):
                 shutil.copyfile(rep, dst / "night" / "runs" / rep.name)
                 for line in rep.read_text().splitlines():
@@ -202,7 +208,7 @@ def build_garden(run: Run, d: Path) -> dict:
                         tokens["usd"] += o.get("usd", 0.0)
                         tokens["calls"] += o.get("calls", 0)
     tokens["usd"] = round(tokens["usd"], 6)
-    return tokens
+    return tokens, cassettes
 
 
 def build_search(run: Run, d: Path, ctx_dir: Path) -> None:
@@ -303,11 +309,13 @@ def build(root: Path, meta: dict, ctx_dir: Path, out: Path, builder_commit: str 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
 
-        def stage(i: int, inputs: dict, model=None, cost=None, note=None, parent=None, ident=identity):
+        def stage(i: int, inputs: dict, model=None, cost=None, note=None, parent=None, ident=identity, cassette=None):
             label, kind = STAGES[i]
             name = snapshot_name(kind, ident, inputs)
             info = {**common, "identity": ident, "stage": label, "parent": parent, "inputs": inputs,
                     "model": model, "cost": cost, "note": note}
+            if cassette:
+                info["cassette"] = cassette
             return name, info
 
         d0 = tmp / "S0"; d0.mkdir()
@@ -322,13 +330,17 @@ def build(root: Path, meta: dict, ctx_dir: Path, out: Path, builder_commit: str 
         entries.append({"stage": "S1", **finish(d1, "bench-archive", n1, i1, out)})
 
         d2 = tmp / "S2"; d2.mkdir()
-        night = build_garden(run, d2)
-        n2, i2 = stage(2, {"parent": n1, "binaries": bins, "embedder": meta["embedder"]["sha256"],
-                           "night_model": models["night"], "night_route": meta["night_route"],
-                           "pstack": harness["pstack"]},
-                       model=models["night"], cost={**night, "stage": "night"}, parent=n1,
+        night, cassettes = build_garden(run, d2)
+        inputs2 = {"parent": n1, "binaries": bins, "embedder": meta["embedder"]["sha256"],
+                   "night_model": models["night"], "night_route": meta["night_route"], "pstack": harness["pstack"]}
+        if cassettes:
+            inputs2["cassette"] = cassettes
+        n2, i2 = stage(2, inputs2, model=models["night"], cost={**night, "stage": "night"}, parent=n1,
+                       cassette=cassettes,
                        note="garden.sqlite3 per container after the night, WAL checkpointed; the night's per-session "
-                            "reports. No night cassette: the run did not record the gardener's raw answers")
+                            + ("reports and the night's C4G cassette (evals/c4g_proxy.py), sha256 per container in "
+                               "`cassette`" if cassettes else
+                               "reports. No night cassette: the run did not record the gardener's raw answers"))
         entries.append({"stage": "S2", **finish(d2, "bench-garden", n2, i2, out)})
 
         d3 = tmp / "S3"; d3.mkdir()

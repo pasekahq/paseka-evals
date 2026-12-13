@@ -20,7 +20,7 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `synth/` | Synthetic personal corpus: `world.json` (fictional life), `BRIEF.md` (generation brief), `docs-*.jsonl` and `questions-*.jsonl` (144 documents, 188 questions, ru+en), `filler.py` (template filler), `build.py` (corpora + gold for `garden-eval`) |
 | `stt/` | Speech to text: the Mac experiment brief and report, the VPS earworm runner |
 | `encoder/` | The encoder engine port (ulei ADR-0087) and the reconcile judge (ADR-0096): reports E0–E19, the 24 h soak harness of the garden daemon, the memory diagnosis scripts, the judge eval outputs, the Mac NEON report; see `encoder/README.md`, open items in `encoder/OPEN.md` |
-| `evals/` | The eval runner (paseka ADR-0125 section 1.4): `paseka-evals profile` turns the measurement files of a profile run into one JSON report, `paseka-evals table` turns a release's reports into its metrics file and release-notes table, `paseka-evals records` validates and converts metric records; see Runner and Metric records below |
+| `evals/` | The eval runner (paseka ADR-0125 section 1.4): `paseka-evals profile` turns the measurement files of a profile run into one JSON report, `paseka-evals table` turns a release's reports into its metrics file and release-notes table, `paseka-evals records` validates and converts metric records; see Runner and Metric records below. `evals/c4g_proxy.py` records and replays an eval stack's model turns; see C4G recording proxy below |
 | `paseka-evals` | One-line wrapper that runs `evals` under `python3 -I` from any directory |
 | `thresholds.toml` | Thresholds the runner checks every report against |
 | `metrics.toml` | Registry of the `paseka-metric` records (paseka ADR-0180 section 6): every metric id, its unit, direction, chain stage and site check; see Metric records below |
@@ -252,6 +252,39 @@ nothing changes. `records judge-eval` turns paseka's `ci/judge_eval.py --out` re
 `gardener.judge_accuracy` (overall and per gold relation), `gardener.silent_corruptions` and the
 run's `cost.*`; with `--run-class replay` they are `harness-only`. The MemoryBench adapter writes
 its records with `memorybench/analyze.py --records` and `memorybench/figures.py`.
+
+## C4G recording proxy
+
+`evals/c4g_proxy.py` (paseka ADR-0125 section 7.1) listens on the Unix socket an eval stack's
+`paseka.toml` names as `qb.socket` and serves `POST /v1/model/turn`, the one C4G request of the
+night. It lives in paseka-evals only and is never part of a client install. Standard library
+only.
+
+```sh
+python3 -I evals/c4g_proxy.py record --listen SOCK --upstream GATEWAY_SOCK --cassette FILE
+python3 -I evals/c4g_proxy.py replay --listen SOCK --cassette FILE [--misses FILE]
+```
+
+- `record` forwards each turn to the gateway and passes its answer through to the client byte
+  for byte as it arrives. Each complete answer becomes one JSON line of a new cassette (an
+  existing FILE is refused): `{"key", "request", "answer"}`, where `answer` is
+  `{"status": 200, "events": [...]}` or `{"status": <non-200>, "error": <C4G Error>}`. A cut
+  stream, or a gateway that cannot be reached, is not recorded.
+- `request` is `{"method", "path", "body"}` with the turn's `request_id` and `session_key`
+  removed: in the night they are the only fields that differ between two runs over one input.
+  The module docstring cites the engine's source lines. `key` is the sha256 of the request's
+  canonical JSON (sorted keys, no spaces, UTF-8).
+- `replay` holds no upstream and opens no socket but its own. The answers of one key are served
+  in cassette order. A key it does not hold, or one asked more often than recorded, is a miss:
+  - the client gets a 503 `unavailable` C4G `Error`, and the night fails that turn;
+  - the miss and the unified diff against the nearest recorded request go to `--misses`
+    (default `<cassette>.misses.jsonl`) and to stderr.
+- SIGTERM or SIGINT stops either mode. Exit 0, or 3 when a request was missed or left
+  unrecorded: the stage needs a model run (`model-stage`).
+
+A miss is the cassette's invalidation signal. Cassettes are not yet named by the release's
+prompt-file hashes (ADR-0125 section 7.2). The Claude CLI boundary (`evals/fake_claude.py`) does
+not exist yet.
 
 ## Data licences
 
