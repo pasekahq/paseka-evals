@@ -30,6 +30,10 @@ on:
         description: Snapshot set pin, a path in paseka-evals whose run meta is memorybench/runs/<pin name>.json; or `synthetic`, the set memorybench/synthetic.py builds with the caller's binaries
         type: string
         default: snapshots/memorybench-2026-12-12.pin
+      pin-line:
+        description: Snapshot set pin line `<repo> <tag> <index sha256>`, kept by the caller; when set, set is not used and the run meta is memorybench/runs/<set>.json, set from the fetched index.json
+        type: string
+        default: ''
       outcomes-artifact:
         description: Name of the artifact of the outcomes and misses when the replay needs a model stage
         type: string
@@ -95,6 +99,7 @@ jobs:
           MODEL_URL: ${{ inputs.model-url }}
           MODEL_SHA256: ${{ inputs.model-sha256 }}
           SET: ${{ inputs.set }}
+          PIN_LINE: ${{ inputs.pin-line }}
         run: |
           for b in paseka-engine paseka-memory paseka-garden paseka-garden-embed; do
             if [[ ! -f "bin/$b" ]]; then
@@ -117,31 +122,36 @@ jobs:
               --output "$model" "$MODEL_URL"
             echo "$MODEL_SHA256  $model" | sha256sum --check --strict -
           fi
-          if [[ "$SET" == synthetic ]]; then
-            meta=paseka-evals/memorybench/synthetic/meta.json
-          else
+          if [[ -z "$PIN_LINE" && "$SET" == synthetic ]]; then
+            echo "meta=paseka-evals/memorybench/synthetic/meta.json" >> "$GITHUB_OUTPUT"
+          elif [[ -z "$PIN_LINE" ]]; then
             meta="paseka-evals/memorybench/runs/$(basename "$SET" .pin).json"
             if [[ ! -f "paseka-evals/$SET" || ! -f "$meta" ]]; then
               echo "::error title=night-replay::pin paseka-evals/$SET or its run meta $meta is missing"
               exit 1
             fi
+            echo "meta=$meta" >> "$GITHUB_OUTPUT"
           fi
-          {
-            echo "model=$model"
-            echo "meta=$meta"
-          } >> "$GITHUB_OUTPUT"
-      - name: Fetch the pinned set or build the synthetic one
+          echo "model=$model" >> "$GITHUB_OUTPUT"
+      - name: Fetch the pinned set or build the synthetic one, and its run meta
+        id: set
         env:
           SET: ${{ inputs.set }}
+          PIN_LINE: ${{ inputs.pin-line }}
           MODEL: ${{ steps.inputs.outputs.model }}
+          META: ${{ steps.inputs.outputs.meta }}
         run: |
-          if [[ "$SET" == synthetic ]]; then
+          if [[ -n "$PIN_LINE" ]]; then
+            python3 -I paseka-evals/memorybench/publish.py fetch --pin-line "$PIN_LINE" --dest "$RUNNER_TEMP/set"
+            META=$(python3 -I paseka-evals/memorybench/publish.py run-meta --set "$RUNNER_TEMP/set")
+          elif [[ "$SET" == synthetic ]]; then
             python3 -I paseka-evals/memorybench/synthetic.py build --bin bin --model "$MODEL" --out "$RUNNER_TEMP/assets"
             python3 -I paseka-evals/memorybench/snapshots.py extract --index "$RUNNER_TEMP/assets/index.json" \
               --assets "$RUNNER_TEMP/assets" --dest "$RUNNER_TEMP/set"
           else
             python3 -I paseka-evals/memorybench/publish.py fetch --pin "paseka-evals/$SET" --dest "$RUNNER_TEMP/set"
           fi
+          echo "meta=$META" >> "$GITHUB_OUTPUT"
       # Exit 0: every container replayed; 3: a model stage is needed, which is an outcome, not a
       # failure; anything else fails the job.
       - name: S2 night replay
@@ -178,7 +188,7 @@ jobs:
       - name: Gardener figures of the replay
         if: ${{ steps.replay.outputs.outcome == 'replayed' }}
         env:
-          META: ${{ steps.inputs.outputs.meta }}
+          META: ${{ steps.set.outputs.meta }}
           EVALS_SHA: ${{ steps.self.outputs.sha }}
           RUN_AT: ${{ steps.self.outputs.at }}
         run: |

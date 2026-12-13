@@ -134,10 +134,10 @@ pasekahq/paseka-evals snapshots-memorybench-2026-12-12 7253aa2a639eb19c610482cc6
 ```
 
 The sha256 is 64 lowercase hex digits. A missing or extra field, a second line, an uppercase or
-short sha256 is an error naming the pin file. There is no "latest": a set is selected by its tag and
-the hash of its index (ADR-0125 section 5.3).
+short sha256 is an error naming the pin file, or `pin-line` for a line given as `--pin-line`. There
+is no "latest": a set is selected by its tag and the hash of its index (ADR-0125 section 5.3).
 
-`publish.py fetch --pin FILE --dest DIR [--base-url URL]` downloads `index.json`, `NOTICE.md` and
+`publish.py fetch (--pin FILE | --pin-line LINE) --dest DIR [--base-url URL]` downloads `index.json`, `NOTICE.md` and
 every asset from `<base-url>/<repo>/releases/download/<tag>/` (default base `https://github.com`,
 no token: the repository is public) with the standard library. It refuses an `index.json` whose
 sha256 is not the pin's or whose `release` is not the pin's repo and tag, a `NOTICE.md` that is not
@@ -145,6 +145,10 @@ the index's `notice_sha256`, and an asset whose size or sha256 is not the index'
 with `snapshots.py extract`'s checks. DIR must not exist; it appears only once everything checked,
 with `index.json`, `NOTICE.md` and one directory per snapshot, ready for `figures.py --set` and
 `search_rerun.py --set`. Any failure exits non-zero naming the file and leaves no DIR.
+
+`publish.py run-meta --set DIR [--runs DIR]` prints the path of a fetched set's run meta,
+`<runs>/<set>.json` with `set` from DIR's `index.json` (default runs `memorybench/runs`); a set
+without one is an error naming the set and the missing path.
 
 `publish.py publish --assets DIR [--dry-run] [--api-url URL]` publishes the set `snapshots.py build` wrote into
 DIR as the pre-release named by its index's `release`. Before any upload it checks that every
@@ -209,10 +213,12 @@ with its own paseka binaries; it calls no model and needs no token. Inputs:
 | `binaries-artifact` | required | artifact of the calling run holding `paseka-garden` and `paseka-garden-embed` |
 | `model-artifact` | empty | artifact of the calling run holding one `*.paseka-infer` embedder model |
 | `model-url`, `model-sha256` | `paseka-garden-e5-small.paseka-infer` of paseka `v0.1.1-nightly.20261213` | the model downloaded and checked when `model-artifact` is empty |
-| `pin` | `snapshots/memorybench-2026-12-12.pin` | the snapshot set; its run meta is `memorybench/runs/<pin name>.json` |
+| `pin` | `snapshots/memorybench-2026-12-12.pin` | the snapshot set, a pin file in paseka-evals; its run meta is `memorybench/runs/<pin name>.json` |
+| `pin-line` | empty | the snapshot set as a pin line kept by the caller; when set, `pin` is not used and the run meta is `memorybench/runs/<set>.json` (`publish.py run-meta`), a missing one failing the job |
 
 It checks out paseka-evals at the commit the workflow was called from (`job.workflow_sha`),
-fetches the pinned set with `publish.py fetch`, reruns S3 on the union of the two minimal-run
+fetches the pinned set with `publish.py fetch` (a malformed `pin-line` fails the job naming
+`pin-line`), reruns S3 on the union of the two minimal-run
 selections, writes the records with `figures.py` under a `ci` run (id
 `evals-snapshot-<run id>-<attempt>`, the job's start time, the caller's repository and workflow,
 the run attempt's URL) and validates them with `paseka-evals records validate`. Artifact
@@ -223,7 +229,8 @@ S3 on the same selection. Any failed step fails the job; the caller decides that
 
 `.github/workflows/evals-snapshot-selftest.yml` calls it on pull requests and pushes to main that
 touch `memorybench/**`, `snapshots/**` or the two workflows, and on `workflow_dispatch`, with the
-binaries of the paseka release tarball `v0.1.1-nightly.20261213` (sha256 checked).
+binaries of the paseka release tarball `v0.1.1-nightly.20261213` (sha256 checked) and the
+published set's pin line as `pin-line`.
 
 ## The night replay
 
@@ -289,11 +296,13 @@ its own paseka binaries; it calls no model and configures no gateway socket or t
 | `binaries-artifact` | required | artifact of the calling run holding `paseka-engine`, `paseka-memory`, `paseka-garden` and `paseka-garden-embed` |
 | `model-artifact` | empty | artifact of the calling run holding one `*.paseka-infer` embedder model |
 | `model-url`, `model-sha256` | `paseka-garden-e5-small.paseka-infer` of paseka `v0.1.1-nightly.20261213` | the model downloaded and checked when `model-artifact` is empty |
-| `set` | `snapshots/memorybench-2026-12-12.pin` | a pin, whose run meta is `memorybench/runs/<pin name>.json`, or `synthetic`: the set `synthetic.py build` writes with the caller's binaries, run meta `synthetic/meta.json` |
+| `set` | `snapshots/memorybench-2026-12-12.pin` | a pin file in paseka-evals, whose run meta is `memorybench/runs/<pin name>.json`, or `synthetic`: the set `synthetic.py build` writes with the caller's binaries, run meta `synthetic/meta.json` |
+| `pin-line` | empty | the snapshot set as a pin line kept by the caller; when set, `set` is not used and the run meta is `memorybench/runs/<set>.json` (`publish.py run-meta`), a missing one failing the job |
 | `outcomes-artifact` | `night-replay-outcomes` | the name of the outcomes artifact |
 
 It checks out paseka-evals at the commit the workflow was called from (`job.workflow_sha`),
-fetches the pinned set with `publish.py fetch` or builds and extracts the synthetic one, and runs
+fetches the pinned set with `publish.py fetch` (a malformed `pin-line` fails the job naming
+`pin-line`) or builds and extracts the synthetic one, and runs
 `night_replay.py`. On exit 0 it writes the gardener figures of the replayed S2 with `figures.py`
 under a `replay` run (id `night-replay-<run id>-<attempt>`, the job's start time, the caller's
 repository and workflow, the run attempt's URL), validates them with `paseka-evals records
@@ -307,8 +316,9 @@ failed step fails the job. The workflow output `outcome` is `replayed` or `model
 touch `memorybench/**`, `snapshots/**`, `evals/c4g_proxy.py` or the two workflows, and on
 `workflow_dispatch`, with the four binaries of the paseka release tarball
 `v0.1.1-nightly.20261213` (sha256 checked): on the synthetic set, which must replay and upload
-`replay` records, and on the published pin, which has no cassette and must end in the notice with
-every container `no-cassette`.
+`replay` records, and on the published set, which has no cassette, by the checked-in pin (`set`)
+and by its pin line (`pin-line`): each must end in the notice with every container `no-cassette`,
+the same containers in both.
 
 Caveats of any comparison with published numbers: MemoryBench's published runs judge with GPT-4o;
 a Claude judge makes the comparison conditional. LoCoMo's headline excludes `adversarial`.

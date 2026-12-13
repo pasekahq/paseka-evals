@@ -1,7 +1,7 @@
 # Calls night-replay.yml as a caller would, with the static musl binaries of a published paseka
 # release: on the synthetic set, whose committed cassettes were recorded with that release, it must
-# replay and upload records; on the public snapshot set of the checked-in pin, which has no
-# cassette, it must end in the model-stage notice.
+# replay and upload records; on the public snapshot set, which has no cassette, given by the
+# checked-in pin and by its pin line, each must end in the model-stage notice.
 name: night-replay-selftest
 
 on:
@@ -78,9 +78,20 @@ jobs:
       binaries-artifact: night-replay-paseka-bin
       outcomes-artifact: night-replay-outcomes-published
 
+  pin-line:
+    name: pin-line
+    needs: paseka-bin
+    permissions:
+      contents: read # check out paseka-evals
+    uses: ./.github/workflows/night-replay.yml
+    with:
+      binaries-artifact: night-replay-paseka-bin
+      pin-line: pasekahq/paseka-evals snapshots-memorybench-2026-12-12 7253aa2a639eb19c610482cc67c9c7aabf6561025af7c9ae13d5106ec8d1a312
+      outcomes-artifact: night-replay-outcomes-pin-line
+
   outcomes:
     name: outcomes
-    needs: [synthetic, published]
+    needs: [synthetic, published, pin-line]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -88,14 +99,15 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Synthetic replayed, published needs a model stage
+      - name: Synthetic replayed, published and pin-line need a model stage
         env:
           SYNTHETIC: ${{ needs.synthetic.outputs.outcome }}
           PUBLISHED: ${{ needs.published.outputs.outcome }}
+          PIN_LINE: ${{ needs.pin-line.outputs.outcome }}
         run: |
-          echo "synthetic: $SYNTHETIC; published: $PUBLISHED"
-          if [[ "$SYNTHETIC" != replayed || "$PUBLISHED" != model-stage ]]; then
-            echo "::error title=night-replay-selftest::expected synthetic replayed and published model-stage, got $SYNTHETIC and $PUBLISHED"
+          echo "synthetic: $SYNTHETIC; published: $PUBLISHED; pin-line: $PIN_LINE"
+          if [[ "$SYNTHETIC" != replayed || "$PUBLISHED" != model-stage || "$PIN_LINE" != model-stage ]]; then
+            echo "::error title=night-replay-selftest::expected synthetic replayed, published and pin-line model-stage, got $SYNTHETIC, $PUBLISHED and $PIN_LINE"
             exit 1
           fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -106,14 +118,18 @@ jobs:
         with:
           name: night-replay-outcomes-published
           path: outcomes-published
-      - name: Replay records of the synthetic set, no-cassette outcomes of the published set
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: night-replay-outcomes-pin-line
+          path: outcomes-pin-line
+      - name: Replay records of the synthetic set, the same no-cassette outcomes of the published set by pin and pin line
         run: |
-          python3 -I - metrics-night-replay outcomes-published <<'PY'
+          python3 -I - metrics-night-replay outcomes-published outcomes-pin-line <<'PY'
           import json
           import sys
           from pathlib import Path
 
-          metrics, outcomes = Path(sys.argv[1]), Path(sys.argv[2])
+          metrics, outcomes, by_line = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
           recs = [json.loads(x) for x in (metrics / "records.jsonl").read_text().splitlines()]
           snap = json.loads((metrics / "snapshot.json").read_text())
           runs = {(r["run"]["class"], r["dataset"]["origin"]) for r in recs}
@@ -122,5 +138,8 @@ jobs:
           assert snap["kind"] == "bench-garden" and snap["replay"] is True, snap
           got = {p.name: json.loads(p.read_text())["outcome"] for p in sorted(outcomes.glob("*.json"))}
           assert got and set(got.values()) == {"no-cassette"}, got
-          print(f"synthetic: {len(recs)} replay records of {snap['name']}; published: {len(got)} no-cassette")
+          got_line = {p.name: json.loads(p.read_text())["outcome"] for p in sorted(by_line.glob("*.json"))}
+          assert got_line == got, got_line
+          print(f"synthetic: {len(recs)} replay records of {snap['name']}; published: {len(got)} no-cassette, "
+                f"the same by pin line")
           PY
