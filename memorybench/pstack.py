@@ -10,8 +10,9 @@ qb gateway socket of this account.
   pstack.py put TAG FILE.jsonl      put C10 items (lines: {source, external_id, who, at, text})
   pstack.py night TAG [--record CASSETTE | --replay CASSETTE]
                                     run `paseka-engine night` until nothing is waiting; with
-                                    --record or --replay through evals/c4g_proxy.py on the
-                                    gateway or on the cassette alone; exits 3 after a replay miss
+                                    --record (appending) or --replay through evals/c4g_proxy.py
+                                    on the gateway or on the cassette alone; exits 3 after a
+                                    replay miss or a request left unrecorded
   pstack.py search TAG K < query    C7 search, prints JSON with latency_ms
 """
 import base64, hashlib, re, http.client, json, os, signal, socket, subprocess, sys, time
@@ -223,12 +224,12 @@ class C4GProxy:
         d, r = cdir(tag), rdir(tag)
         self.mode, self.cassette = mode, os.path.abspath(cassette)
         self.sock = os.path.join(r, "c4g.sock")
-        self.misses = os.path.join(d, "logs", "c4g-misses.jsonl")
+        self.failed = os.path.join(d, "logs", "c4g-unrecorded.jsonl" if mode == "record" else "c4g-misses.jsonl")
         self.log = os.path.join(d, "logs", "c4g-proxy.log")
         if os.path.exists(self.sock):
             os.unlink(self.sock)
         argv = [sys.executable, "-I", C4G_PROXY, mode, "--listen", self.sock, "--cassette", self.cassette]
-        argv += ["--upstream", GATEWAY] if mode == "record" else ["--misses", self.misses]
+        argv += ["--upstream", GATEWAY, "--unrecorded", self.failed] if mode == "record" else ["--misses", self.failed]
         with open(self.log, "ab") as log:
             self.p = subprocess.Popen(argv, stdout=log, stderr=log, stdin=subprocess.DEVNULL)
         for _ in range(100):
@@ -241,7 +242,7 @@ class C4GProxy:
         raise RuntimeError(f"c4g_proxy {mode} not ready; see {self.log}")
 
     def missed(self):
-        return self.mode == "replay" and os.path.getsize(self.misses) > 0
+        return self.mode == "replay" and os.path.getsize(self.failed) > 0
 
     def stop(self):
         self.p.send_signal(signal.SIGTERM)
@@ -279,9 +280,9 @@ def night(tag, record=None, replay=None, max_runs=4):
         if os.path.exists(night_cfg):
             os.unlink(night_cfg)
     out = {"mode": mode, "cassette": proxy.cassette, "exit": code}
-    if mode == "replay":
-        out["misses"] = sum(1 for _ in open(proxy.misses))
-        out["misses_file"] = proxy.misses
+    failed = "unrecorded" if mode == "record" else "misses"
+    out[failed] = sum(1 for _ in open(proxy.failed))
+    out[failed + "_file"] = proxy.failed
     return {"runs": runs, "proxy": out}
 
 

@@ -304,5 +304,106 @@ class Streaming(unittest.TestCase):
         self.assertEqual(len(self.stub.seen), 3)
 
 
+def raw_turn(sock: str, head: bytes, body: bytes = b"") -> bytes:
+    """Everything the proxy sends back to one request until it closes the connection."""
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(3)
+    s.connect(sock)
+    s.sendall(head + body)
+    got = b""
+    while chunk := s.recv(65536):
+        got += chunk
+    s.close()
+    return got
+
+
+class BigHeadGateway(socketserver.ThreadingUnixStreamServer):
+    """A gateway whose answer head runs over 8 KiB."""
+
+    daemon_threads = True
+
+    def __init__(self, path: str):
+        super().__init__(path, BigHeadHandler)
+        threading.Thread(target=self.serve_forever, daemon=True).start()
+
+
+class BigHeadHandler(socketserver.StreamRequestHandler):
+    def handle(self):
+        self.rfile.readline()
+        self.wfile.write(b"HTTP/1.1 200 OK\r\nX-Pad: " + b"a" * 9000 + b"\r\n\r\n")
+
+
+class RecordFailures(unittest.TestCase):
+    """Every request record mode does not write to the cassette is counted, listed and exits 3."""
+
+    def setUp(self):
+        self.dir = short_dir()
+        self.cassette = self.dir / "c.jsonl"
+        self.unrecorded = self.dir / "unrecorded.jsonl"
+        self.stub = StubGateway(str(self.dir / "gw.sock"), answer_by_text)
+
+    def tearDown(self):
+        if self.stub.gate:
+            self.stub.gate.set()
+        self.stub.close()
+        shutil.rmtree(self.dir)
+
+    def record(self, upstream: str, *extra: str) -> Running:
+        return Running("record", self.dir / "rec.sock", self.cassette, "--upstream", upstream,
+                       "--unrecorded", str(self.unrecorded), *extra)
+
+    def lines(self, path: Path) -> list:
+        return [json.loads(x) for x in path.read_text().splitlines()]
+
+    def test_an_upstream_silent_past_the_idle_timeout_cuts_the_stream_and_exits_3(self):
+        self.stub.gate = threading.Event()
+        proxy = self.record(str(self.dir / "gw.sock"), "--upstream-idle-s", "0.3")
+        body = json.dumps(turn("stalled")).encode()
+        got = raw_turn(str(proxy.listen), b"POST /v1/model/turn HTTP/1.1\r\nHost: localhost\r\n"
+                       b"Content-Length: %d\r\n\r\n" % len(body), body)
+        code, err = proxy.stop()
+        self.assertIn(b'"route"', got)
+        self.assertFalse(got.endswith(b"0\r\n\r\n"))
+        self.assertEqual(code, 3)
+        self.assertEqual(self.cassette.read_text(), "")
+        [line] = self.lines(self.unrecorded)
+        self.assertIn("timed out", line["reason"])
+        self.assertIn(f"{line['key']} not recorded", err)
+
+    def test_an_upstream_head_over_8_kib_answers_503_and_exits_3(self):
+        BigHeadGateway(str(self.dir / "big.sock"))
+        proxy = self.record(str(self.dir / "big.sock"))
+        status, error = post_turn(str(proxy.listen), turn("big head"))
+        code, err = proxy.stop()
+        self.assertEqual((status, error["class"]), (503, "unavailable"))
+        self.assertIn("head over 8 KiB", error["message"])
+        self.assertEqual(code, 3)
+        [line] = self.lines(self.unrecorded)
+        self.assertIn(f"{line['key']} not recorded", err)
+
+    def test_a_malformed_content_length_answers_400_and_exits_3(self):
+        proxy = self.record(str(self.dir / "gw.sock"))
+        got = raw_turn(str(proxy.listen), b"POST /v1/model/turn HTTP/1.1\r\nHost: localhost\r\n"
+                       b"Content-Length: 12abc\r\n\r\n", b"{}")
+        code, err = proxy.stop()
+        head, _, body = got.partition(b"\r\n\r\n")
+        self.assertTrue(head.startswith(b"HTTP/1.1 400 "))
+        self.assertEqual(json.loads(body)["class"], "bad_request")
+        self.assertEqual(code, 3)
+        self.assertEqual(self.lines(self.unrecorded)[0]["key"], None)
+        self.assertIn("Content-Length is not a byte count", err)
+        self.assertEqual(self.stub.seen, [])
+
+    def test_a_second_record_appends_to_the_cassette_and_replay_serves_both_in_order(self):
+        for text in ("night one", "night two"):
+            proxy = self.record(str(self.dir / "gw.sock"))
+            post_turn(str(proxy.listen), turn(text))
+            self.assertEqual(proxy.stop()[0], 0)
+        replay = Running("replay", self.dir / "rep.sock", self.cassette)
+        got = [post_turn(str(replay.listen), turn(t, run="9-9")) for t in ("night one", "night two")]
+        self.assertEqual(replay.stop(), (0, ""))
+        self.assertEqual(got, [(200, events_for("night one")), (200, events_for("night two"))])
+
+
 if __name__ == "__main__":
     unittest.main()
