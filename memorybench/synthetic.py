@@ -276,7 +276,6 @@ def record(bin_dir: Path, model: Path) -> dict:
                 try:
                     nights = 0
                     while nights < MAX_NIGHTS:
-                        stack.settle(tag)
                         before = night_calls(stack.cdir(tag))
                         code, out = stack.pstack(["night", tag, "--record", str(cassette)], gateway=stub.server_address)
                         nights += 1

@@ -9,7 +9,8 @@ qb gateway socket of this account.
   pstack.py down TAG                stop them
   pstack.py put TAG FILE.jsonl      put C10 items (lines: {source, external_id, who, at, text})
   pstack.py night TAG [--record CASSETTE | --replay CASSETTE]
-                                    run `paseka-engine night` until nothing is waiting; with
+                                    run `paseka-engine night`, each run after the garden
+                                    settled, until nothing is waiting; with
                                     --record (appending) or --replay through evals/c4g_proxy.py
                                     on the gateway or on the cassette alone; exits 3 after a
                                     replay miss or a request left unrecorded
@@ -26,6 +27,7 @@ ORT = os.environ.get("PSTACK_ORT", os.path.expanduser("~/.local/share/paseka/gar
 C4G_PROXY = os.environ.get("PSTACK_C4G_PROXY", os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "evals", "c4g_proxy.py"))
 SOURCE = "bench"
+SETTLE_TIMEOUT_S = 120.0
 
 
 def cdir(tag):
@@ -201,10 +203,31 @@ def put(tag, path):
     return {"put": len(out)}
 
 
+def settle(tag, timeout=SETTLE_TIMEOUT_S):
+    """Waits until `tag`'s garden health has `vectors_missing` and `reconcile.waiting` 0: its worker
+    embeds and hints facts in the background, and a night's judge asks only about hinted facts.
+    A health without either field fails at once."""
+    sock = os.path.join(rdir(tag), "garden.sock")
+    deadline = time.monotonic() + timeout
+    while True:
+        h = post(sock, "health", {})
+        if "vectors_missing" not in h:
+            raise RuntimeError(f"container {tag}: garden health has no vectors_missing: {h}")
+        if "reconcile" not in h or "waiting" not in h["reconcile"]:
+            raise RuntimeError(f"container {tag}: garden health has no reconcile.waiting: {h}")
+        if h["vectors_missing"] == 0 and h["reconcile"]["waiting"] == 0:
+            return
+        if time.monotonic() > deadline:
+            raise RuntimeError(f"container {tag}: the garden did not settle in {timeout:g} s: {h}")
+        time.sleep(0.05)
+
+
 def night_runs(tag, cfg, max_runs, missed=lambda: False):
     d = cdir(tag)
     runs = []
     for i in range(max_runs):
+        # a recorded night and its replay ask the same turns only from the same settled garden
+        settle(tag)
         t0 = time.time()
         p = subprocess.run([os.path.join(BIN, "paseka-engine"), "night", "--config", cfg],
                            capture_output=True, text=True)

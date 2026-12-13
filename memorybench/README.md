@@ -47,7 +47,13 @@ night state and sockets (`pstack.py`). Models: the night calls the qb gateway so
 
 ## The night through the C4G proxy
 
-`pstack.py night TAG` calls the gateway at `PSTACK_GATEWAY` directly. With `--record CASSETTE` it
+`pstack.py night TAG` runs `paseka-engine night` again while the engine reports turns waiting, at
+most 4 runs. Before every run it waits, at most 120 s, until the garden has a vector and judge
+hints for every fact (health `vectors_missing` and `reconcile.waiting` 0): the garden's worker
+gives them in the background, and the judge asks only about hinted facts, so a recorded night and
+its replay ask the same turns. A health without either field fails the command at once.
+
+Without a flag the night calls the gateway at `PSTACK_GATEWAY` directly. With `--record CASSETTE` it
 runs the night through `evals/c4g_proxy.py record` in front of that gateway; with `--replay
 CASSETTE` through `evals/c4g_proxy.py replay` with no gateway at all (see C4G recording proxy in
 the repository README). The proxy listens on `c4g.sock` in the container's run directory
@@ -235,10 +241,8 @@ python3 -I memorybench/figures.py --set replayed --meta RUN_META.json --out figu
 
 Every S1 container gets a fresh stack (`pstack.py`) in a temporary root on a copy of its archive,
 no garden, its roles the archive's authors. A container whose S2 has `night/cassette.jsonl` runs
-`pstack.py night --replay` on it night after night while recorded answers wait, at most 6, each
-night after the garden has a vector and judge hints for every fact (health `vectors_missing` and
-`reconcile.waiting` 0): its worker gives them in the background, and the judge asks only about
-hinted facts. `qb.socket` of every config of the stack is the proxy's own socket, so a turn the
+`pstack.py night --replay` on it night after night while recorded answers wait, at most 6.
+`qb.socket` of every config of the stack is the proxy's own socket, so a turn the
 cassette lacks is a miss, never a live call. `replayed/outcomes/<container>.json` says
 `replayed`, `miss` (the proxy's misses in `<container>.misses.jsonl`; also a release that asks
 fewer turns than recorded, `unasked`) or `no-cassette`. When every container replayed the command
@@ -274,6 +278,37 @@ rewrites those cassettes: it builds S1 and records the nights of each container 
 `pstack.py night --record` against its stub gateway, night after night until one asks nothing.
 The cassettes are recorded with the binaries of paseka `v0.1.1-nightly.20261213`; another
 release whose prompts differ replays them as `miss`.
+
+### The night-replay workflow
+
+`.github/workflows/night-replay.yml` is a reusable workflow (`workflow_call`) for any caller with
+its own paseka binaries; it calls no model and configures no gateway socket or token. Inputs:
+
+| Input | Default | What |
+|---|---|---|
+| `binaries-artifact` | required | artifact of the calling run holding `paseka-engine`, `paseka-memory`, `paseka-garden` and `paseka-garden-embed` |
+| `model-artifact` | empty | artifact of the calling run holding one `*.paseka-infer` embedder model |
+| `model-url`, `model-sha256` | `paseka-garden-e5-small.paseka-infer` of paseka `v0.1.1-nightly.20261213` | the model downloaded and checked when `model-artifact` is empty |
+| `set` | `snapshots/memorybench-2026-12-12.pin` | a pin, whose run meta is `memorybench/runs/<pin name>.json`, or `synthetic`: the set `synthetic.py build` writes with the caller's binaries, run meta `synthetic/meta.json` |
+| `outcomes-artifact` | `night-replay-outcomes` | the name of the outcomes artifact |
+
+It checks out paseka-evals at the commit the workflow was called from (`job.workflow_sha`),
+fetches the pinned set with `publish.py fetch` or builds and extracts the synthetic one, and runs
+`night_replay.py`. On exit 0 it writes the gardener figures of the replayed S2 with `figures.py`
+under a `replay` run (id `night-replay-<run id>-<attempt>`, the job's start time, the caller's
+repository and workflow, the run attempt's URL), validates them with `paseka-evals records
+validate`, gives them in the job summary and a notice each, and uploads artifact
+`metrics-night-replay`: `records.jsonl` and the replayed S2's `snapshot.json`. On exit 3 it gives
+the `model-stage needed` line as a notice titled `night-replay`, uploads `replayed/outcomes/`
+(each container's outcome and misses) as `outcomes-artifact`, and succeeds. Any other exit or
+failed step fails the job. The workflow output `outcome` is `replayed` or `model-stage`.
+
+`.github/workflows/night-replay-selftest.yml` calls it on pull requests and pushes to main that
+touch `memorybench/**`, `snapshots/**`, `evals/c4g_proxy.py` or the two workflows, and on
+`workflow_dispatch`, with the four binaries of the paseka release tarball
+`v0.1.1-nightly.20261213` (sha256 checked): on the synthetic set, which must replay and upload
+`replay` records, and on the published pin, which has no cassette and must end in the notice with
+every container `no-cassette`.
 
 Caveats of any comparison with published numbers: MemoryBench's published runs judge with GPT-4o;
 a Claude judge makes the comparison conditional. LoCoMo's headline excludes `adversarial`.

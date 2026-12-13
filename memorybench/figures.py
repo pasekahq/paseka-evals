@@ -334,7 +334,7 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
         recs.append({
             "kind": "paseka-metric", "version": 1, "metric": metric,
             "value": round(value, 6) if isinstance(value, float) else value, "unit": unit, "n": n,
-            # the S0 of a public benchmark run predates `origin`
+            # an S0 dataset without `origin` is a public benchmark's
             "dataset": {"id": ds, "sha256": sources[ds]["sha256"], "subset": subset,
                         "origin": sources[ds].get("origin", "public")},
             "slice": slice_ or {}, "setting": setting or {}, "stage": stage,
