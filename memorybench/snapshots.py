@@ -271,11 +271,16 @@ def build_verdicts(run: Run, d: Path) -> str:
     return h.hexdigest()
 
 
-def finish(stage_dir: Path, kind: str, name: str, info: dict, out: Path) -> dict:
+def write_snapshot_json(stage_dir: Path, kind: str, name: str, info: dict) -> None:
+    """`snapshot.json` of a stage directory: `info` and the sha256 of every file already in it."""
     paths = [{"path": p.relative_to(stage_dir).as_posix(), "bytes": p.stat().st_size, "sha256": sha256_file(p)}
              for p in sorted(x for x in stage_dir.rglob("*") if x.is_file())]
     snap = {"kind": kind, "name": name, "schema": SCHEMA, **info, "paths": paths}
     (stage_dir / "snapshot.json").write_text(json.dumps(snap, indent=1, ensure_ascii=False) + "\n")
+
+
+def finish(stage_dir: Path, kind: str, name: str, info: dict, out: Path) -> dict:
+    write_snapshot_json(stage_dir, kind, name, info)
     asset = out / f"{name}.tar.gz"
     write_tar(stage_dir, asset)
     return {"kind": kind, "name": name, "asset": asset.name, "sha256": sha256_file(asset),

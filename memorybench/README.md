@@ -37,7 +37,10 @@ night state and sockets (`pstack.py`). Models: the night calls the qb gateway so
 | `latency.py` | Search latency apart from the run (k=5 and k=30, repeated, with host load) |
 | `scripts/context-at-k.ts` | Context tokens per question at any k from a run's search results, counted as the answer phase counts them (MemoryBench's tokenizer; no model) |
 | `snapshots.py` | Stage snapshots S0-S5 of a run (paseka ADR-0180 section 3) from its kept artifacts, and their extraction with sha256 checks |
-| `figures.py` | Free figures of a snapshot set as metric records: hit@N, recall@N, MRR, search latency, context tokens at k 5 and 30, evidence coverage, wrong fact dates, night tokens, and the attribution of the wrong answers |
+| `figures.py` | Free figures of a snapshot set as metric records: hit@N, recall@N, MRR, search latency, context tokens at k 5 and 30, evidence coverage, wrong fact dates, night tokens, and the attribution of the wrong answers; `--selection` restricts them to a selection file |
+| `search_rerun.py` | Stage S3 rerun from a set's S2 with any paseka build's binaries, on the whole set or a selection file |
+| `selection.py` | Writes a selection file from a dataset file |
+| `selection/` | The selection files of the minimal useful run (paseka ADR-0180 section 4) |
 | `runs/<run>.json` | A run's metadata for the records and snapshots: run id and class, the paseka release, models, embedder, datasets with sha256 and licence, the runs' subsets |
 
 ## Reproduce
@@ -89,6 +92,42 @@ python3 -I memorybench/analyze.py --records answers.jsonl --meta memorybench/run
 The two outputs together are `results/metrics/memorybench-2026-12-12.jsonl`. Building the set
 again from the run directory gives the same sha256 (`snapshots.py build --root ... --meta ...
 --context-tokens <dir of context-at-k.ts output> --out assets`).
+
+## The minimal useful run and the S3 rerun
+
+The slice of the minimal useful run is fixed by two selection files, each written from its
+dataset file:
+
+```sh
+python3 -I memorybench/selection.py locomo locomo10.json --sample conv-26 \
+    --out memorybench/selection/locomo-conv-26.txt                  # all 199 questions of conv-26
+python3 -I memorybench/selection.py longmemeval longmemeval_oracle.json \
+    --type knowledge-update:15 --type temporal-reasoning:15 \
+    --out memorybench/selection/lme-oracle-ku15-tr15.txt            # the first 15 of each type, in file order
+```
+
+A change of search code or setting reruns S3 from the set's S2 with the binaries under test (a
+release tarball's `paseka-garden` and `paseka-garden-embed`, and its embedder model):
+
+```sh
+python3 -I memorybench/search_rerun.py --set set --bin paseka/bin \
+    --model paseka-garden-e5-small.paseka-infer \
+    --selection memorybench/selection/locomo-conv-26.txt [--k 30] --out rerun
+python3 -I memorybench/figures.py --set rerun --meta memorybench/runs/memorybench-2026-12-12.json \
+    --selection memorybench/selection/locomo-conv-26.txt --out figures.jsonl --per-question attribution.jsonl
+```
+
+Each container of the selection gets its own `paseka-garden serve` on a 0600 copy of its S2
+garden in a short temporary directory (a Unix socket path is at most 107 bytes), stopped when its
+questions are done or on any failure; a garden that does not start or a search that fails stops
+the rerun with the container's name. `rerun` is a new set: the `bench-search` snapshot (per
+question `results/<run>/<questionId>.json` with `latencyMs`, `snapshot.json` naming the parent
+S2, the garden's `--version`, the binaries' sha256, the setting and the selection's sha256),
+`index.json` naming it as S3, and links to the input set's other snapshots. Its records carry the
+rerun binaries as `subject` for retrieval, speed and the attribution of the recorded wrong
+answers; the garden's figures keep S2's. The rerun S3 has no `context-tokens.jsonl` (MemoryBench's
+tokenizer is not run) and no isolated latency pass, so `tokens.context_per_question` is the
+chars / 4 estimate.
 
 Caveats of any comparison with published numbers: MemoryBench's published runs judge with GPT-4o;
 a Claude judge makes the comparison conditional. LoCoMo's headline excludes `adversarial`.
