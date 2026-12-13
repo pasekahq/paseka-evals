@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+"""C4G recording proxy of an eval stack (paseka ADR-0125 section 7.1), on the socket `paseka.toml`
+names as `qb.socket`; it serves `POST /v1/model/turn` only, the one C4G request of the night.
+
+  c4g_proxy.py record --listen SOCK --upstream SOCK --cassette FILE
+  c4g_proxy.py replay --listen SOCK --cassette FILE [--misses FILE]
+
+`record` forwards each turn to the gateway at `--upstream`, passes its answer through to the
+client byte for byte as it arrives, and appends one JSON line per complete answer to a new
+cassette: `{"key", "request", "answer"}`, the answer `{"status": 200, "events": [...]}` or
+`{"status": <non-200>, "error": <C4G Error>}`. A stream cut before its `stop` or `error` event,
+or a gateway that cannot be reached, is not recorded. `replay` opens no socket but `--listen`:
+it serves the answers of a key in cassette order, and a key it does not hold, or asked more often
+than recorded, is a miss: a 503 `unavailable` C4G `Error`, which the night takes as a failed turn,
+and a line with the unified diff against the nearest recorded request in `--misses` (default
+`<cassette>.misses.jsonl`) and on stderr. SIGTERM or SIGINT stops the proxy; it exits 3 when
+any request was missed or left unrecorded, so the caller knows a model-stage is needed.
+
+`request` is `{"method", "path", "body"}` with the turn body's fields that differ between two
+nights over one input removed, and the key is the sha256 of its canonical JSON. In paseka
+v0.1.1-nightly.20261213 these are, and are exactly:
+- `request_id`: `night-<run>-<call>`, crates/engine/src/night/extract.rs:492;
+- `session_key`: `night-<run>`, crates/engine/src/night/extract.rs:490;
+where `<run>` is the night's start time and process id (crates/engine/src/main.rs:503-511). The
+other fields are the route and `max_tokens` of the config (extract.rs:483-489), the system
+prompts are fixed texts (extract.rs `SEED_SYSTEM`, `HISTORY_SYSTEM`, night/judge.txt,
+night/merge_judge.txt) and the user message renders archive items and garden facts, whose ids
+are row numbers and entity slugs (crates/garden/src/edge.rs:1528, 1260).
+"""
+import argparse
+import difflib
+import hashlib
+import json
+import os
+import signal
+import socket
+import socketserver
+import sys
+import threading
+
+TURN = ("POST", "/v1/model/turn")
+NORMALIZED = ("request_id", "session_key")
+EXIT_INCOMPLETE = 3
+MAX_HEAD = 8 * 1024
+MAX_SUN_PATH = 107
+UPSTREAM_IDLE_S = 900
+REASONS = {400: "Bad Request", 404: "Not Found", 411: "Length Required", 503: "Service Unavailable"}
+
+
+class Refused(Exception):
+    """A request the proxy answers itself with a C4G `Error`."""
+
+    def __init__(self, status: int, cls: str, message: str):
+        super().__init__(message)
+        self.status, self.cls, self.message = status, cls, message
+
+
+def canonical(obj) -> bytes:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+
+
+def normalize(method: str, path: str, body: bytes) -> dict:
+    try:
+        turn = json.loads(body)
+    except ValueError:
+        raise Refused(400, "bad_request", "c4g_proxy: the body is not JSON") from None
+    if not isinstance(turn, dict):
+        raise Refused(400, "bad_request", "c4g_proxy: the body is not a JSON object")
+    return {"method": method, "path": path, "body": {k: v for k, v in turn.items() if k not in NORMALIZED}}
+
+
+def key_of(request: dict) -> str:
+    return hashlib.sha256(canonical(request)).hexdigest()
+
+
+def view(obj, path: str = "") -> list[str]:
+    """`obj` as one line per scalar and per line of each text, for a readable diff."""
+    if isinstance(obj, dict):
+        return [line for k in sorted(obj) for line in view(obj[k], f"{path}.{k}" if path else k)]
+    if isinstance(obj, list):
+        return [line for i, v in enumerate(obj) for line in view(v, f"{path}[{i}]")]
+    if isinstance(obj, str):
+        return [f"{path} | {line}" for line in obj.split("\n")]
+    return [f"{path} = {json.dumps(obj)}"]
+
+
+def dechunk(raw: bytes) -> tuple[bytes, bool]:
+    """The data of a chunked body and whether its last chunk arrived."""
+    data, pos = bytearray(), 0
+    while True:
+        end = raw.find(b"\r\n", pos)
+        if end < 0:
+            return bytes(data), False
+        size = int(raw[pos:end].split(b";")[0], 16)
+        if size == 0:
+            return bytes(data), True
+        if len(raw) < end + 2 + size + 2:
+            return bytes(data), False
+        data += raw[end + 2:end + 2 + size]
+        pos = end + 2 + size + 2
+
+
+def complete_events(raw: bytes) -> list | None:
+    """The events of a chunked NDJSON turn stream, `None` when it is malformed or ended before
+    its terminal event."""
+    try:
+        data, ended = dechunk(raw)
+        events = [json.loads(line) for line in data.split(b"\n") if line.strip()]
+    except ValueError:
+        return None
+    if not ended or not events or events[-1].get("type") not in ("stop", "error"):
+        return None
+    return events
+
+
+def read_head(rfile) -> tuple[bytes, list[str]]:
+    """The raw head up to its empty line and its lines."""
+    head = bytearray()
+    while not head.endswith(b"\r\n\r\n"):
+        line = rfile.readline(MAX_HEAD + 1)
+        if not line:
+            raise ConnectionError("the connection closed inside the head")
+        head += line
+        if len(head) > MAX_HEAD:
+            raise Refused(400, "bad_request", "c4g_proxy: head over 8 KiB")
+    return bytes(head), head.decode("latin-1").split("\r\n")[:-2]
+
+
+def headers_of(lines: list[str]) -> dict:
+    return {k.strip().lower(): v.strip() for k, _, v in (h.partition(":") for h in lines[1:])}
+
+
+class Proxy(socketserver.ThreadingUnixStreamServer):
+    def __init__(self, listen: str, cassette: str, upstream: str | None, misses: str | None):
+        self.upstream = upstream
+        self.lock = threading.Lock()
+        self.failures = 0
+        if upstream is None:
+            self.recorded: dict[str, list] = {}
+            self.requests: dict[str, dict] = {}
+            with open(cassette) as f:
+                for n, line in enumerate(f, 1):
+                    entry = json.loads(line)
+                    if key_of(entry["request"]) != entry["key"]:
+                        raise SystemExit(f"{cassette}:{n}: key is not the sha256 of its request")
+                    self.recorded.setdefault(entry["key"], []).append(entry["answer"])
+                    self.requests[entry["key"]] = entry["request"]
+            self.served: dict[str, int] = {}
+            self.out = open(misses, "w")
+        else:
+            self.out = open(cassette, "x")
+        super().__init__(listen, Handler)
+        os.chmod(listen, 0o600)
+
+    def write(self, obj: dict) -> None:
+        with self.lock:
+            self.out.write(json.dumps(obj, ensure_ascii=False) + "\n")
+            self.out.flush()
+
+    def fail(self, message: str) -> None:
+        with self.lock:
+            self.failures += 1
+        print(message, file=sys.stderr, flush=True)
+
+    def answer(self, key: str) -> dict | None:
+        with self.lock:
+            n = self.served.get(key, 0)
+            self.served[key] = n + 1
+            answers = self.recorded.get(key, [])
+            return answers[n] if n < len(answers) else None
+
+    def miss(self, key: str, request: dict) -> str:
+        asked = view(request)
+        nearest = max(self.requests, default=None, key=lambda k: difflib.SequenceMatcher(
+            None, view(self.requests[k]), asked, autojunk=False).ratio())
+        recorded = len(self.recorded.get(key, []))
+        diff = "\n".join(difflib.unified_diff(
+            view(self.requests[nearest]) if nearest else [], asked,
+            f"recorded {nearest}" if nearest else "recorded (empty cassette)", f"asked {key}", lineterm=""))
+        why = (f"asked more often than the {recorded} recorded" if recorded
+               else f"not recorded; nearest {nearest}")
+        self.write({"key": key, "nearest": nearest, "recorded": recorded, "request": request, "diff": diff})
+        self.fail(f"c4g_proxy replay: miss {key}: {why}\n{diff}")
+        return f"c4g_proxy replay: miss {key}: {why}; no live call"
+
+
+class Handler(socketserver.StreamRequestHandler):
+    server: Proxy
+
+    def handle(self) -> None:
+        try:
+            _, lines = read_head(self.rfile)
+            method, path, _ = (lines[0].split(" ") + ["", ""])[:3]
+            headers = headers_of(lines)
+            if (method, path) != TURN:
+                raise Refused(404, "bad_request", "c4g_proxy serves POST /v1/model/turn only")
+            if "transfer-encoding" in headers:
+                raise Refused(400, "bad_request", "c4g_proxy: Transfer-Encoding is refused")
+            if "content-length" not in headers:
+                raise Refused(411, "bad_request", "c4g_proxy: Content-Length is required")
+            body = self.rfile.read(int(headers["content-length"]))
+            request = normalize(method, path, body)
+            key = key_of(request)
+            if self.server.upstream is None:
+                self.replay(key, request)
+            else:
+                self.record(key, request, method, path, body)
+        except Refused as e:
+            self.error(e.status, {"class": e.cls, "retryable": False, "message": e.message})
+
+    def error(self, status: int, error: dict) -> None:
+        body = json.dumps(error).encode()
+        self.wfile.write(f"HTTP/1.1 {status} {REASONS.get(status, 'Error')}\r\nContent-Type: application/json\r\n"
+                         f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode() + body)
+
+    def replay(self, key: str, request: dict) -> None:
+        answer = self.server.answer(key)
+        if answer is None:
+            raise Refused(503, "unavailable", self.server.miss(key, request))
+        if answer["status"] != 200:
+            self.error(answer["status"], answer["error"])
+            return
+        self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\n"
+                         b"Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n")
+        for event in answer["events"]:
+            line = json.dumps(event, ensure_ascii=False).encode() + b"\n"
+            self.wfile.write(b"%x\r\n%s\r\n" % (len(line), line))
+        self.wfile.write(b"0\r\n\r\n")
+
+    def record(self, key: str, request: dict, method: str, path: str, body: bytes) -> None:
+        up = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        up.settimeout(UPSTREAM_IDLE_S)
+        try:
+            up.connect(self.server.upstream)
+            up.sendall(f"{method} {path} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n"
+                       f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode() + body)
+            rfile = up.makefile("rb", buffering=0)
+            head, lines = read_head(rfile)
+        except (OSError, ConnectionError) as e:
+            up.close()
+            self.server.fail(f"c4g_proxy record: gateway {self.server.upstream}: {e}; {key} not recorded")
+            raise Refused(503, "unavailable", f"c4g_proxy record: the gateway cannot be reached: {e}") from None
+        with up:
+            client = self.send(head)
+            raw = bytearray()
+            while chunk := rfile.read(64 * 1024):
+                raw += chunk
+                client = client and self.send(chunk)
+        status = int(lines[0].split(" ")[1])
+        chunked = "chunked" in headers_of(lines).get("transfer-encoding", "").lower()
+        answer = None
+        if status == 200 and chunked:
+            events = complete_events(bytes(raw))
+            answer = events and {"status": 200, "events": events}
+        elif status != 200 and not chunked:
+            try:
+                answer = {"status": status, "error": json.loads(raw)}
+            except ValueError:
+                pass
+        if answer is None:
+            self.server.fail(f"c4g_proxy record: the {status} answer of {key} is cut or breaks C4G; not recorded")
+            return
+        self.server.write({"key": key, "request": request, "answer": answer})
+
+    def send(self, data: bytes) -> bool:
+        """Writes `data` to the client; `False` once it went away, so the answer is still recorded."""
+        try:
+            self.wfile.write(data)
+            return True
+        except OSError:
+            return False
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="c4g_proxy.py", description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="mode", required=True)
+    rec = sub.add_parser("record")
+    rec.add_argument("--listen", required=True)
+    rec.add_argument("--upstream", required=True)
+    rec.add_argument("--cassette", required=True)
+    rep = sub.add_parser("replay")
+    rep.add_argument("--listen", required=True)
+    rep.add_argument("--cassette", required=True)
+    rep.add_argument("--misses")
+    a = ap.parse_args(argv)
+    if len(os.fsencode(a.listen)) > MAX_SUN_PATH:
+        ap.error(f"--listen is over {MAX_SUN_PATH} bytes: {a.listen}")
+    if os.path.exists(a.listen):
+        ap.error(f"--listen exists: {a.listen}")
+    if a.mode == "record" and os.path.exists(a.cassette):
+        ap.error(f"--cassette exists; a recording starts a new cassette: {a.cassette}")
+    if a.mode == "record":
+        server = Proxy(a.listen, a.cassette, a.upstream, None)
+    else:
+        server = Proxy(a.listen, a.cassette, None, a.misses or os.path.splitext(a.cassette)[0] + ".misses.jsonl")
+    stop = lambda *_: threading.Thread(target=server.shutdown).start()  # noqa: E731
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
+        server.out.close()
+        os.unlink(a.listen)
+    if server.failures:
+        print(f"c4g_proxy {a.mode}: {server.failures} request(s) missed or not recorded", file=sys.stderr)
+        return EXIT_INCOMPLETE
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

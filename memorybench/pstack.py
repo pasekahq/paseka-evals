@@ -8,7 +8,10 @@ qb gateway socket of this account.
   pstack.py up TAG [--roles a,b]    start paseka-memory and paseka-garden for TAG
   pstack.py down TAG                stop them
   pstack.py put TAG FILE.jsonl      put C10 items (lines: {source, external_id, who, at, text})
-  pstack.py night TAG               run `paseka-engine night` until nothing is waiting
+  pstack.py night TAG [--record CASSETTE | --replay CASSETTE]
+                                    run `paseka-engine night` until nothing is waiting; with
+                                    --record or --replay through evals/c4g_proxy.py on the
+                                    gateway or on the cassette alone; exits 3 after a replay miss
   pstack.py search TAG K < query    C7 search, prints JSON with latency_ms
 """
 import base64, hashlib, re, http.client, json, os, signal, socket, subprocess, sys, time
@@ -19,6 +22,8 @@ RUN = os.environ.get("PSTACK_RUN", "/run/user/%d/pe" % os.getuid())
 GATEWAY = os.environ.get("PSTACK_GATEWAY", "/run/user/%d/qb-gateway/gateway.sock" % os.getuid())
 EMBED_MODEL = os.environ.get("PSTACK_EMBED_MODEL", os.path.expanduser("~/.local/share/paseka/garden/e5-small"))
 ORT = os.environ.get("PSTACK_ORT", os.path.expanduser("~/.local/share/paseka/garden/onnxruntime/libonnxruntime.so"))
+C4G_PROXY = os.environ.get("PSTACK_C4G_PROXY", os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "evals", "c4g_proxy.py"))
 SOURCE = "bench"
 
 
@@ -189,9 +194,8 @@ def put(tag, path):
     return {"put": len(out)}
 
 
-def night(tag, max_runs=4):
+def night_runs(tag, cfg, max_runs, missed=lambda: False):
     d = cdir(tag)
-    cfg = os.path.join(d, "paseka.toml")
     runs = []
     for i in range(max_runs):
         t0 = time.time()
@@ -205,10 +209,80 @@ def night(tag, max_runs=4):
         runs.append({"exit": p.returncode, "s": round(time.time() - t0, 1), "waiting": waiting,
                      "stderr": p.stderr[-1500:]})
         # A failed session or judge batch stays waiting for the next night, which retries it up to
-        # the engine's GIVE_UP_AFTER (3) runs; rerun the night as the owner's timer would.
-        if waiting is None or waiting == 0:
+        # the engine's GIVE_UP_AFTER (3) runs; rerun the night as the owner's timer would. A replay
+        # miss fails every rerun the same way.
+        if waiting is None or waiting == 0 or missed():
             break
-    return {"runs": runs}
+    return runs
+
+
+class C4GProxy:
+    """evals/c4g_proxy.py on the container's run dir, in `mode` on `cassette`."""
+
+    def __init__(self, tag, mode, cassette):
+        d, r = cdir(tag), rdir(tag)
+        self.mode, self.cassette = mode, os.path.abspath(cassette)
+        self.sock = os.path.join(r, "c4g.sock")
+        self.misses = os.path.join(d, "logs", "c4g-misses.jsonl")
+        self.log = os.path.join(d, "logs", "c4g-proxy.log")
+        if os.path.exists(self.sock):
+            os.unlink(self.sock)
+        argv = [sys.executable, "-I", C4G_PROXY, mode, "--listen", self.sock, "--cassette", self.cassette]
+        argv += ["--upstream", GATEWAY] if mode == "record" else ["--misses", self.misses]
+        with open(self.log, "ab") as log:
+            self.p = subprocess.Popen(argv, stdout=log, stderr=log, stdin=subprocess.DEVNULL)
+        for _ in range(100):
+            if os.path.exists(self.sock):
+                return
+            if self.p.poll() is not None:
+                raise RuntimeError(f"c4g_proxy {mode} exited {self.p.returncode}; see {self.log}")
+            time.sleep(0.05)
+        self.stop()
+        raise RuntimeError(f"c4g_proxy {mode} not ready; see {self.log}")
+
+    def missed(self):
+        return self.mode == "replay" and os.path.getsize(self.misses) > 0
+
+    def stop(self):
+        self.p.send_signal(signal.SIGTERM)
+        try:
+            return self.p.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            self.p.kill()
+            return self.p.wait()
+
+
+def proxied_config(cfg, sock):
+    """`cfg` with `[qb] socket` set to `sock`."""
+    text, n = re.subn(r'(?m)^(\[qb\]\nsocket = )"[^"]*"$', lambda m: f'{m.group(1)}"{sock}"', open(cfg).read())
+    if n != 1:
+        raise RuntimeError(f"{cfg}: no single [qb] socket line to point at the proxy")
+    return text
+
+
+def night(tag, record=None, replay=None, max_runs=4):
+    d = cdir(tag)
+    cfg = os.path.join(d, "paseka.toml")
+    if record and replay:
+        raise ValueError("--record and --replay exclude each other")
+    if not (record or replay):
+        return {"runs": night_runs(tag, cfg, max_runs)}
+    mode, cassette = ("record", record) if record else ("replay", replay)
+    proxy = C4GProxy(tag, mode, cassette)
+    night_cfg = os.path.join(d, "paseka.night.toml")
+    try:
+        with open(night_cfg, "w") as f:
+            f.write(proxied_config(cfg, proxy.sock))
+        runs = night_runs(tag, night_cfg, max_runs, proxy.missed)
+    finally:
+        code = proxy.stop()
+        if os.path.exists(night_cfg):
+            os.unlink(night_cfg)
+    out = {"mode": mode, "cassette": proxy.cassette, "exit": code}
+    if mode == "replay":
+        out["misses"] = sum(1 for _ in open(proxy.misses))
+        out["misses_file"] = proxy.misses
+    return {"runs": runs, "proxy": out}
 
 
 def search(tag, k, q):
@@ -229,13 +303,16 @@ def main(argv):
     elif cmd == "put":
         r = put(tag, argv[2])
     elif cmd == "night":
-        r = night(tag)
+        record = argv[argv.index("--record") + 1] if "--record" in argv else None
+        replay = argv[argv.index("--replay") + 1] if "--replay" in argv else None
+        r = night(tag, record, replay)
     elif cmd == "search":
         r = search(tag, int(argv[2]), sys.stdin.read())
     else:
         raise SystemExit(__doc__)
     print(json.dumps(r, ensure_ascii=False))
+    return r["proxy"]["exit"] if cmd == "night" and "proxy" in r else 0
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    sys.exit(main(sys.argv[1:]))
