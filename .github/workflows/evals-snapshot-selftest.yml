@@ -1,0 +1,63 @@
+# Calls evals-snapshot.yml as a caller would, with the static musl binaries of a published paseka
+# release, on the public snapshot set of the checked-in pin.
+name: evals-snapshot-selftest
+
+on:
+  pull_request:
+    paths:
+      - 'memorybench/**'
+      - 'snapshots/**'
+      - '.github/workflows/evals-snapshot.yml'
+      - '.github/workflows/evals-snapshot-selftest.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'memorybench/**'
+      - 'snapshots/**'
+      - '.github/workflows/evals-snapshot.yml'
+      - '.github/workflows/evals-snapshot-selftest.yml'
+  workflow_dispatch:
+
+permissions: {}
+
+# A newer push to a pull request cancels the run for its older head. A push to main or a manual run
+# gets a group of its own, so it is never cancelled or replaced by a newer run (a cancelled main
+# run loses its artifacts).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  paseka-bin:
+    name: paseka-bin
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - name: Release tarball
+        env:
+          RELEASE: v0.1.1-nightly.20261213
+          TARBALL: paseka-x86_64-unknown-linux-musl.tar.gz
+          TARBALL_SHA256: dd4b80e9cd385ffb16a2c28d6b8e7eca103a35827201468b11d83ed50d53d70b
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 \
+            --output "$RUNNER_TEMP/$TARBALL" "https://github.com/pasekahq/paseka/releases/download/$RELEASE/$TARBALL"
+          echo "$TARBALL_SHA256  $RUNNER_TEMP/$TARBALL" | sha256sum --check --strict -
+          mkdir paseka-bin
+          tar -xzf "$RUNNER_TEMP/$TARBALL" -C paseka-bin paseka-garden paseka-garden-embed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: evals-snapshot-paseka-bin
+          path: paseka-bin/
+          retention-days: 3
+          if-no-files-found: error
+
+  evals-snapshot:
+    name: evals-snapshot
+    needs: paseka-bin
+    permissions:
+      contents: read # check out paseka-evals
+    uses: ./.github/workflows/evals-snapshot.yml
+    with:
+      binaries-artifact: evals-snapshot-paseka-bin

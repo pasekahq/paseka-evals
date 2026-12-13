@@ -25,7 +25,7 @@ from pathlib import Path
 
 # `python3 -I` leaves the script's own directory off sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from figures import SnapshotSet, read_selection  # noqa: E402
+from figures import Container, SnapshotSet, read_selection  # noqa: E402
 from pstack import post  # noqa: E402
 from snapshots import canonical, sha256_bytes, sha256_file, snapshot_name, write_snapshot_json  # noqa: E402
 
@@ -34,6 +34,8 @@ VERSION = re.compile(r"paseka-garden (\S+?)(?:-\d+-g([0-9a-f]{7,40}))?")
 SUN_PATH_MAX = 107
 START_TIMEOUT_S = 60.0
 STOP_TIMEOUT_S = 10.0
+# the fields figures.py reads of a fact (figures.tool_fact)
+FACT_FIELDS = ("fact", "entity", "valid_from", "source_ref", "score")
 
 
 def garden_version(bin_dir: Path) -> tuple[str, dict, str]:
@@ -155,28 +157,29 @@ class Garden:
         self.stop()
 
 
-def items_of(s1: Path, tag: str) -> dict[str, str]:
-    """archive id -> external id (the turn) of a container's S1 `items.jsonl`."""
-    out = {}
-    for line in (s1 / "containers" / tag / "items.jsonl").read_text().splitlines():
-        o = json.loads(line)
-        out[o["id"]] = o["external_id"]
-    return out
+def reply_facts(res) -> list[dict] | None:
+    """The facts of a search reply, or None when the reply is not `{facts: [fact, ...]}`."""
+    facts = res.get("facts") if isinstance(res, dict) else None
+    if not isinstance(facts, list):
+        return None
+    ok = all(isinstance(f, dict) and all(k in f for k in FACT_FIELDS) and isinstance(f["source_ref"], str)
+             for f in facts)
+    return facts if ok else None
 
 
-def search_container(g: Garden, qs: list[dict], items: dict[str, str], k: int, dest: Path) -> None:
+def search_container(g: Garden, qs: list[dict], container: Container, k: int, dest: Path) -> None:
     for q in qs:
         try:
             res, ms = g.search(q["question"], k)
         except (OSError, RuntimeError, ValueError, http.client.HTTPException) as e:
             raise g.fail(f"search of {q['questionId']} failed: {e}") from e
+        facts = reply_facts(res)
+        if facts is None:
+            raise g.fail(f"search of {q['questionId']} replied without facts carrying "
+                         f"{', '.join(FACT_FIELDS)}: {json.dumps(res)[:300]}")
         if res.get("lexical_only"):
             raise g.fail(f"search of {q['questionId']} fell back to lexical only")
-        facts = []
-        for f in res["facts"]:
-            ref = f["source_ref"]
-            item = items.get(ref.split(":", 1)[1]) if ref.startswith("archive:") else None
-            facts.append({**f, "_item": item, "_latency_ms": ms})
+        facts = [{**f, "_item": container.item(f["source_ref"]), "_latency_ms": ms} for f in facts]
         (dest / q["run"]).mkdir(parents=True, exist_ok=True)
         (dest / q["run"] / f"{q['questionId']}.json").write_text(json.dumps(
             {"questionId": q["questionId"], "question": q["question"], "questionType": q["type"],
@@ -213,8 +216,11 @@ def rerun(set_dir: Path, bin_dir: Path, model: Path, selection: Path | None, k: 
             garden = s2 / "containers" / tag / "garden.sqlite3"
             if not garden.is_file():
                 raise SystemExit(f"container {tag}: no garden.sqlite3 in S2")
+            if not (s1 / "containers" / tag / "items.jsonl").is_file():
+                raise SystemExit(f"container {tag}: no items.jsonl in S1")
+            container = Container(s1 / "containers" / tag, s2 / "containers" / tag)
             with Garden(tag, garden, bin_dir, model, version) as g:
-                search_container(g, qs, items_of(s1, tag), k, stage / "results")
+                search_container(g, qs, container, k, stage / "results")
                 containers[tag] = {"questions": len(qs), "dense": g.health["dense"],
                                    "vectors_missing": g.health["vectors_missing"]}
         info = {"identity": identity, "subject": subject, "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),

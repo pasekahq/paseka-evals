@@ -152,8 +152,9 @@ python3 -I memorybench/figures.py --set rerun --meta memorybench/runs/memorybenc
 
 Each container of the selection gets its own `paseka-garden serve` on a 0600 copy of its S2
 garden in a short temporary directory (a Unix socket path is at most 107 bytes), stopped when its
-questions are done or on any failure; a garden that does not start or a search that fails stops
-the rerun with the container's name. `rerun` is a new set: the `bench-search` snapshot (per
+questions are done or on any failure; a garden that does not start, a search that fails or a
+search reply without well-formed facts stops the rerun with the container's name and the question.
+A fact's cited turn comes from `figures.Container`, the one `source_ref` to turn mapping. `rerun` is a new set: the `bench-search` snapshot (per
 question `results/<run>/<questionId>.json` with `latencyMs`, `snapshot.json` naming the parent
 S2, the garden's `--version`, the binaries' sha256, the setting and the selection's sha256),
 `index.json` naming it as S3, and links to the input set's other snapshots. Its records carry the
@@ -161,6 +162,36 @@ rerun binaries as `subject` for retrieval, speed and the attribution of the reco
 answers; the garden's figures keep S2's. The rerun S3 has no `context-tokens.jsonl` (MemoryBench's
 tokenizer is not run) and no isolated latency pass, so `tokens.context_per_question` is the
 chars / 4 estimate.
+
+The records' `run` is the meta's unless `figures.py` gets a run of its own (`--run-id`,
+`--run-class`, `--run-at`, optional `--run-source` and `--run-url`); under a run of its own the
+night's `cost.*` records of S2 are left out, since that run spent nothing on the night.
+
+### The evals-snapshot workflow
+
+`.github/workflows/evals-snapshot.yml` is a reusable workflow (`workflow_call`) for any caller
+with its own paseka binaries; it calls no model and needs no token. Inputs:
+
+| Input | Default | What |
+|---|---|---|
+| `binaries-artifact` | required | artifact of the calling run holding `paseka-garden` and `paseka-garden-embed` |
+| `model-artifact` | empty | artifact of the calling run holding one `*.paseka-infer` embedder model |
+| `model-url`, `model-sha256` | `paseka-garden-e5-small.paseka-infer` of paseka `v0.1.1-nightly.20261213` | the model downloaded and checked when `model-artifact` is empty |
+| `pin` | `snapshots/memorybench-2026-12-12.pin` | the snapshot set; its run meta is `memorybench/runs/<pin name>.json` |
+
+It checks out paseka-evals at the commit the workflow was called from (`job.workflow_sha`),
+fetches the pinned set with `publish.py fetch`, reruns S3 on the union of the two minimal-run
+selections, writes the records with `figures.py` under a `ci` run (id
+`evals-snapshot-<run id>-<attempt>`, the job's start time, the caller's repository and workflow,
+the run attempt's URL) and validates them with `paseka-evals records validate`. Artifact
+`metrics-evals-snapshot` holds `records.jsonl`, `attribution.jsonl` (per question the link of a
+wrong answer) and the rerun S3's `snapshot.json`. The job summary and a notice per subset give
+`hit@5`, `recall@30`, `mrr` and the `e2e_errors` attribution beside the fetched set's published
+S3 on the same selection. Any failed step fails the job; the caller decides that it gates nothing.
+
+`.github/workflows/evals-snapshot-selftest.yml` calls it on pull requests and pushes to main that
+touch `memorybench/**`, `snapshots/**` or the two workflows, and on `workflow_dispatch`, with the
+binaries of the paseka release tarball `v0.1.1-nightly.20261213` (sha256 checked).
 
 Caveats of any comparison with published numbers: MemoryBench's published runs judge with GPT-4o;
 a Claude judge makes the comparison conditional. LoCoMo's headline excludes `adversarial`.

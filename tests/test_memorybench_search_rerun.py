@@ -19,7 +19,8 @@ from test_memorybench_snapshots import TAG, make_run  # noqa: E402
 VERSION = "paseka-garden v9.9.9-0-gabcdef12"
 
 # Serves health and the C7 search over the configured Unix socket: every current fact of the
-# store, by seq, top k. MODE "exit" dies at start, "search-fails" answers 500 to question q2.
+# store, by seq, top k. MODE "exit" dies at start, "search-fails" answers 500 to question q2,
+# "no-facts" answers q2 with a reply that has no facts.
 FAKE_GARDEN = '''#!{python}
 import json, os, socketserver, sqlite3, sys, tomllib
 from http.server import BaseHTTPRequestHandler
@@ -53,6 +54,8 @@ class H(BaseHTTPRequestHandler):
         elif self.path == "/v1/search" and body["private"] and body["no_miss"]:
             if MODE == "search-fails" and body["q"] == "q2":
                 status, out = 500, {{"error": "boom"}}
+            elif MODE == "no-facts" and body["q"] == "q2":
+                out = {{"hits": FACTS[:body["k"]]}}
             else:
                 out = {{"facts": FACTS[:body["k"]]}}
         else:
@@ -205,6 +208,50 @@ class SearchRerunTest(unittest.TestCase):
         (run,) = started(bin_dir)
         self.assertFalse(alive(run["pid"]))
         self.assertFalse((self.root / "out").exists())
+
+    def rerun_cli(self, bin_dir: Path, out: Path) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, "-I", str(REPO / "memorybench" / "search_rerun.py"),
+                               "--set", str(self.set), "--bin", str(bin_dir), "--model", str(self.model),
+                               "--selection", str(self.selection), "--out", str(out)],
+                              capture_output=True, text=True)
+
+    def test_search_reply_without_facts_is_an_error_naming_container_and_question(self):
+        bin_dir, out = fake_bin(self.root, "no-facts"), self.root / "out"
+        done = self.rerun_cli(bin_dir, out)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn(f"container {TAG}: search of conv-9-q2 replied without facts", done.stderr)
+        (run,) = started(bin_dir)
+        self.assertFalse(alive(run["pid"]))
+        self.assertFalse(Path(run["store"]).parent.exists())
+        self.assertFalse(out.exists())
+
+    def test_rerun_records_under_a_ci_run_of_their_own_carry_no_night_cost(self):
+        out = self.root / "rerun"
+        done = self.rerun_cli(fake_bin(self.root, "ok"), out)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        ci_run = {"id": "ci-run-7-1", "at": "2030-01-02T03:04:05Z", "class": "ci",
+                  "source": "owner/repo ci", "url": "https://ci.example/runs/7/attempts/1"}
+        recs, _ = self.figures(out, "--selection", str(self.selection),
+                               *(a for f, v in ci_run.items() for a in (f"--run-{f}", v)))
+        self.assertTrue(all(r["run"] == ci_run for r in recs))
+        metrics = {r["metric"] for r in recs}
+        self.assertFalse({m for m in metrics if m.startswith("cost.")})
+        self.assertTrue({"retrieval.mrr", "gardener.accepted_facts", "e2e_errors.total"} <= metrics)
+        self.assertEqual(next(r for r in recs if r["metric"] == "retrieval.mrr")["subject"],
+                         {"release": "v9.9.9", "commit": "abcdef12"})
+
+        meta_recs, _ = self.figures(out, "--selection", str(self.selection))
+        cost = [r for r in meta_recs if r["metric"].startswith("cost.")]
+        self.assertEqual({r["metric"] for r in cost}, {"cost.tokens_in", "cost.tokens_out"})
+        self.assertTrue(all(r["run"]["id"] == self.meta["run"]["id"] for r in cost))
+
+    def test_figures_run_of_its_own_without_class_or_time_is_an_error(self):
+        done = subprocess.run([sys.executable, "-I", str(REPO / "memorybench" / "figures.py"), "--set", str(self.set),
+                               "--meta", str(self.meta_file), "--out", str(self.root / "r.jsonl"),
+                               "--run-id", "ci-1"], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("--run-class, --run-at", done.stderr)
+        self.assertFalse((self.root / "r.jsonl").exists())
 
     def test_figures_selection_restricts_figures_and_attribution(self):
         recs, links = self.figures(self.set, "--selection", str(self.selection))
