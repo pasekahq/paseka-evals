@@ -32,8 +32,14 @@ def cdir(tag):
     return os.path.join(ROOT, "containers", tag)
 
 
-def rdir(tag):
-    return os.path.join(RUN, hashlib.sha1(tag.encode()).hexdigest()[:10])
+def rdir(tag, run=None):
+    """The directory of `tag`'s sockets under `run`, by default PSTACK_RUN."""
+    return os.path.join(RUN if run is None else run, hashlib.sha1(tag.encode()).hexdigest()[:10])
+
+
+def proxy_socket(tag, run=None):
+    """The socket the C4G proxy of `tag`'s night listens on."""
+    return os.path.join(rdir(tag, run), "c4g.sock")
 
 
 def config(tag, roles):
@@ -221,9 +227,9 @@ class C4GProxy:
     """evals/c4g_proxy.py on the container's run dir, in `mode` on `cassette`."""
 
     def __init__(self, tag, mode, cassette):
-        d, r = cdir(tag), rdir(tag)
+        d = cdir(tag)
         self.mode, self.cassette = mode, os.path.abspath(cassette)
-        self.sock = os.path.join(r, "c4g.sock")
+        self.sock = proxy_socket(tag)
         self.failed = os.path.join(d, "logs", "c4g-unrecorded.jsonl" if mode == "record" else "c4g-misses.jsonl")
         self.log = os.path.join(d, "logs", "c4g-proxy.log")
         if os.path.exists(self.sock):

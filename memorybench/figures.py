@@ -6,9 +6,10 @@
              [--run-id ID --run-class CLASS --run-at UTC [--run-source S] [--run-url URL]]
 
 DIR is a snapshot set unpacked by `snapshots.py extract` (index.json and one directory per
-snapshot) or written by `search_rerun.py`. `--selection` restricts every figure and the
+snapshot) or written by `search_rerun.py` or `night_replay.py`. `--selection` restricts every figure and the
 attribution to the listed question ids. A record's `run` is the meta's unless `--run-*` name a run
-of its own, such as a CI rerun of S3. A record's `subject` is the one in `snapshot.json` of the
+of its own, such as a CI rerun of S3; a replayed S2 (`"replay": true` in its `snapshot.json`)
+needs a run of its own of class `replay`. A record's `subject` is the one in `snapshot.json` of the
 stage whose binaries produced its input: S3 for retrieval, speed, context tokens and the
 attribution, S2 for the garden's figures; `setting.k` is S3's. Figures, each written as
 `paseka-metric` v1 records per dataset subset (every run, and the union of a dataset's runs) and
@@ -30,7 +31,9 @@ per question category:
 - `gardener.accepted_facts`, `gardener.stalled_sessions`, `cost.tokens_in` and `cost.tokens_out`
   of the night: from S2's night reports. Their `usd` is left out: it is priced at the stack
   config's placeholder prices, not at the model's list price. The `cost.*` records go only under
-  the meta's run, the one that spent them.
+  the meta's run, the one that spent them, and never for a replayed S2, which spent nothing.
+- A replayed S2's garden figures are `harness-only`, since its night served recorded answers,
+  except `gardener.fact_date_wrong_share`: the dates come from the code after the model.
 - `e2e_errors.*`: every wrong verdict of S5 attributed to one link: `not_searched` (no S3
   result), `no_evidence` (the question has no evidence annotation), `gardener_lost` (no current
   fact cites a gold turn), `not_found` (a fact cites one, but none is in the top k), else
@@ -50,6 +53,7 @@ CONTEXT_KS = (5, 30)
 PRODUCER = "paseka-evals memorybench/figures.py"
 RUN_FIELDS = ("id", "at", "class", "source", "url")
 CATEGORY_EXCLUDED = "adversarial"  # LoCoMo's false-premise category, outside its headline
+MEASURED_IN_REPLAY = ("gardener.fact_date_wrong_share",)
 
 
 def pct(xs: list[float], p: float) -> float | None:
@@ -308,7 +312,10 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
     sources = data["sources"]["datasets"]
     meta_run = {k: meta["run"].get(k) for k in RUN_FIELDS}
     run = meta_run if run is None else run
-    night_spent_in_run = run["id"] == meta_run["id"]
+    replayed = snap.dir("bench-garden") is not None and snap.info("bench-garden").get("replay", False)
+    if replayed and run["class"] != "replay":
+        raise SystemExit(f"the set's S2 is replayed: its records need a run of class replay, not {run['class']!r}")
+    night_spent_in_run = run["id"] == meta_run["id"] and not replayed
 
     def subject(kind):
         return snap.info(kind)["subject"] if snap.dir(kind) else None
@@ -323,14 +330,17 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
     models_night = {"night": meta["models"]["night"]}
 
     def add(metric, value, unit, n, ds, subset, stage, snapshot_kind, slice_=None, setting=None, models=None):
+        harness_only = replayed and snapshot_kind == "bench-garden" and metric not in MEASURED_IN_REPLAY
         recs.append({
             "kind": "paseka-metric", "version": 1, "metric": metric,
             "value": round(value, 6) if isinstance(value, float) else value, "unit": unit, "n": n,
-            "dataset": {"id": ds, "sha256": sources[ds]["sha256"], "subset": subset, "origin": "public"},
+            # the S0 of a public benchmark run predates `origin`
+            "dataset": {"id": ds, "sha256": sources[ds]["sha256"], "subset": subset,
+                        "origin": sources[ds].get("origin", "public")},
             "slice": slice_ or {}, "setting": setting or {}, "stage": stage,
             "subject": subject_of[snapshot_kind],
             "models": models if models is not None else models_night, "snapshot": snap.name(snapshot_kind),
-            "run": run, "producer": producer, "status": "measured"})
+            "run": run, "producer": producer, "status": "harness-only" if harness_only else "measured"})
 
     per_q = []
     for q in data["questions"]:

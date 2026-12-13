@@ -1,0 +1,84 @@
+{
+ "dataset": {
+  "id": "paseka-synthetic-people",
+  "url": "https://github.com/pasekahq/paseka-evals/blob/main/memorybench/synthetic/corpus.json",
+  "licence": "CC0-1.0"
+ },
+ "containers": {
+  "people-a": [
+   {
+    "session": "people-a-s1",
+    "summary": "The owner told the assistant about a friend, Ada Example: her move to Sample Town, her job and her dog.",
+    "turns": [
+     {"who": "user", "at": "2026-03-02T09:00:00Z", "text": "My friend Ada Example moved to Sample Town on 14 February.",
+      "facts": [{"entity": "Ada Example", "kind": "person", "fact": "Ada Example lives in Sample Town.",
+                 "attribute": "home_city", "valid_from": "2026-02-14", "confidence": 0.9}]},
+     {"who": "assistant", "at": "2026-03-02T09:00:30Z", "text": "Noted. Does she still work at the Harbour Library?"},
+     {"who": "user", "at": "2026-03-02T09:01:00Z", "text": "Yes, she has been a librarian at the Harbour Library since 2019.",
+      "facts": [{"entity": "Ada Example", "kind": "person", "fact": "Ada Example works as a librarian at the Harbour Library.",
+                 "attribute": "employer", "valid_from": "2019-01-01", "confidence": 0.9}]},
+     {"who": "user", "at": "2026-03-02T09:01:30Z", "text": "She also has a small grey dog called Pepper.",
+      "facts": [{"entity": "Ada Example", "kind": "person", "fact": "Ada Example has a small grey dog called Pepper.",
+                 "confidence": 0.8}]}
+    ]
+   },
+   {
+    "session": "people-a-s2",
+    "summary": "The owner said that Ada Example moved to Example City and will start a new job at the Example City Archive.",
+    "turns": [
+     {"who": "user", "at": "2026-04-10T18:00:00Z", "text": "Ada Example moved again: she has lived in Example City since 1 April.",
+      "facts": [{"entity": "Ada Example", "kind": "person", "fact": "Ada Example lives in Example City.",
+                 "attribute": "home_city", "valid_from": "2026-04-01", "confidence": 0.9}]},
+     {"who": "assistant", "at": "2026-04-10T18:00:30Z", "text": "Thanks, I will remember that she lives in Example City now."},
+     {"who": "user", "at": "2026-04-10T18:01:00Z", "text": "She starts a new job at the Example City Archive next Monday.",
+      "facts": [{"entity": "Ada Example", "kind": "person", "fact": "Ada Example works at the Example City Archive.",
+                 "attribute": "employer", "valid_from": "2026-04-13", "confidence": 0.8}]},
+     {"who": "user", "at": "2026-04-10T18:01:30Z", "text": "Pepper, her little grey dog, moved with her of course.",
+      "facts": [{"entity": "Ada Example", "kind": "person", "fact": "Ada Example has a little grey dog named Pepper.",
+                 "confidence": 0.8}]}
+    ]
+   }
+  ],
+  "people-b": [
+   {
+    "session": "people-b-s1",
+    "summary": "The owner talked about Bruno Sample: the Riverside half marathon he ran and his home in Sample Port.",
+    "turns": [
+     {"who": "user", "at": "2026-05-20T07:30:00Z", "text": "Bruno Sample ran the Riverside half marathon on 17 May.",
+      "facts": [{"entity": "Bruno Sample", "kind": "person", "fact": "Bruno Sample ran the Riverside half marathon.",
+                 "valid_from": "2026-05-17", "confidence": 0.9}]},
+     {"who": "assistant", "at": "2026-05-20T07:30:30Z", "text": "Well done to him. Is he still in Sample Port?"},
+     {"who": "user", "at": "2026-05-20T07:31:00Z", "text": "Yes, he has lived in Sample Port since 2021.",
+      "facts": [{"entity": "Bruno Sample", "kind": "person", "fact": "Bruno Sample lives in Sample Port.",
+                 "attribute": "home_city", "valid_from": "2021-01-01", "confidence": 0.9}]}
+    ]
+   },
+   {
+    "session": "people-b-s2",
+    "summary": "The owner said that Bruno Sample moved from Sample Port to Example Bay at the end of May.",
+    "turns": [
+     {"who": "user", "at": "2026-06-02T12:00:00Z", "text": "Bruno Sample moved to Example Bay on 30 May.",
+      "facts": [{"entity": "Bruno Sample", "kind": "person", "fact": "Bruno Sample lives in Example Bay.",
+                 "attribute": "home_city", "valid_from": "2026-05-30", "confidence": 0.9}]},
+     {"who": "assistant", "at": "2026-06-02T12:00:30Z", "text": "Got it, Example Bay from 30 May."}
+    ]
+   }
+  ]
+ },
+ "judge": [
+  {"facts": ["Ada Example has a small grey dog called Pepper.", "Ada Example has a little grey dog named Pepper."],
+   "relation": "duplicate"}
+ ],
+ "questions": [
+  {"id": "people-a-q1", "container": "people-a", "type": "knowledge-update", "question": "Where does Ada Example live now?",
+   "answer": "Example City", "evidence": [["people-a-s2", 1]]},
+  {"id": "people-a-q2", "container": "people-a", "type": "single-hop", "question": "What is the name of Ada Example's dog?",
+   "answer": "Pepper", "evidence": [["people-a-s1", 4]]},
+  {"id": "people-a-q3", "container": "people-a", "type": "multi-hop", "question": "Where did Ada Example work before the Example City Archive?",
+   "answer": "The Harbour Library", "evidence": [["people-a-s1", 3], ["people-a-s2", 3]]},
+  {"id": "people-b-q1", "container": "people-b", "type": "temporal", "question": "When did Bruno Sample run the Riverside half marathon?",
+   "answer": "17 May 2026", "evidence": [["people-b-s1", 1]]},
+  {"id": "people-b-q2", "container": "people-b", "type": "knowledge-update", "question": "Where did Bruno Sample live before Example Bay?",
+   "answer": "Sample Port", "evidence": [["people-b-s1", 3], ["people-b-s2", 1]]}
+ ]
+}
