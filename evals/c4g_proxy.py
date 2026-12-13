@@ -2,14 +2,18 @@
 """C4G recording proxy of an eval stack (paseka ADR-0125 section 7.1), on the socket `paseka.toml`
 names as `qb.socket`; it serves `POST /v1/model/turn` only, the one C4G request of the night.
 
-  c4g_proxy.py record --listen SOCK --upstream SOCK --cassette FILE
+  c4g_proxy.py record --listen SOCK --upstream SOCK --cassette FILE [--unrecorded FILE]
+                      [--upstream-idle-s S]
   c4g_proxy.py replay --listen SOCK --cassette FILE [--misses FILE]
 
 `record` forwards each turn to the gateway at `--upstream`, passes its answer through to the
-client byte for byte as it arrives, and appends one JSON line per complete answer to a new
-cassette: `{"key", "request", "answer"}`, the answer `{"status": 200, "events": [...]}` or
-`{"status": <non-200>, "error": <C4G Error>}`. A stream cut before its `stop` or `error` event,
-or a gateway that cannot be reached, is not recorded. `replay` opens no socket but `--listen`:
+client byte for byte as it arrives, and appends one JSON line per complete answer to the
+cassette, a new or an existing one: `{"key", "request", "answer"}`, the answer
+`{"status": 200, "events": [...]}` or `{"status": <non-200>, "error": <C4G Error>}`. Every
+request it does not record (one it refuses, a gateway that cannot be reached, is silent for
+`--upstream-idle-s` or breaks HTTP, a stream cut before its `stop` or `error` event) is a line
+`{"key", "reason"}` in `--unrecorded` (default `<cassette>.unrecorded.jsonl`) and on stderr.
+`replay` opens no socket but `--listen`:
 it serves the answers of a key in cassette order, and a key it does not hold, or asked more often
 than recorded, is a miss: a 503 `unavailable` C4G `Error`, which the night takes as a failed turn,
 and a line with the unified diff against the nearest recorded request in `--misses` (default
@@ -130,32 +134,61 @@ def headers_of(lines: list[str]) -> dict:
     return {k.strip().lower(): v.strip() for k, _, v in (h.partition(":") for h in lines[1:])}
 
 
+def read_cassette(path: str) -> list[dict]:
+    """The entries of a cassette; exits when a key is not the sha256 of its request."""
+    entries = []
+    with open(path) as f:
+        for n, line in enumerate(f, 1):
+            entry = json.loads(line)
+            if key_of(entry["request"]) != entry["key"]:
+                raise SystemExit(f"{path}:{n}: key is not the sha256 of its request")
+            entries.append(entry)
+    return entries
+
+
+def status_of(status_line: str) -> int:
+    version, _, rest = status_line.partition(" ")
+    code = rest[:3]
+    if not (version.startswith("HTTP/") and code.isascii() and code.isdigit()):
+        raise Refused(503, "unavailable", f"c4g_proxy: no HTTP status line: {status_line[:80]!r}")
+    return int(code)
+
+
 class Proxy(socketserver.ThreadingUnixStreamServer):
-    def __init__(self, listen: str, cassette: str, upstream: str | None, misses: str | None):
-        self.upstream = upstream
+    def __init__(self, listen: str, cassette: str, upstream: str | None, failed: str, idle_s: float | None):
+        """`failed` takes one JSON line per missed (replay) or unrecorded (record) request."""
+        self.upstream, self.idle_s = upstream, idle_s
         self.lock = threading.Lock()
         self.failures = 0
         if upstream is None:
             self.recorded: dict[str, list] = {}
             self.requests: dict[str, dict] = {}
-            with open(cassette) as f:
-                for n, line in enumerate(f, 1):
-                    entry = json.loads(line)
-                    if key_of(entry["request"]) != entry["key"]:
-                        raise SystemExit(f"{cassette}:{n}: key is not the sha256 of its request")
-                    self.recorded.setdefault(entry["key"], []).append(entry["answer"])
-                    self.requests[entry["key"]] = entry["request"]
+            for entry in read_cassette(cassette):
+                self.recorded.setdefault(entry["key"], []).append(entry["answer"])
+                self.requests[entry["key"]] = entry["request"]
             self.served: dict[str, int] = {}
-            self.out = open(misses, "w")
+            self.out = None
         else:
-            self.out = open(cassette, "x")
+            if os.path.exists(cassette):
+                read_cassette(cassette)
+            self.out = open(cassette, "a")
+        self.failed = open(failed, "w")
         super().__init__(listen, Handler)
         os.chmod(listen, 0o600)
 
-    def write(self, obj: dict) -> None:
+    def close_files(self) -> None:
+        if self.out:
+            self.out.close()
+        self.failed.close()
+
+    def write(self, f, obj: dict) -> None:
         with self.lock:
-            self.out.write(json.dumps(obj, ensure_ascii=False) + "\n")
-            self.out.flush()
+            f.write(json.dumps(obj, ensure_ascii=False) + "\n")
+            f.flush()
+
+    def unrecorded(self, key: str | None, reason: str) -> None:
+        self.write(self.failed, {"key": key, "reason": reason})
+        self.fail(f"{reason}; {key or 'a request without a key'} not recorded")
 
     def fail(self, message: str) -> None:
         with self.lock:
@@ -179,7 +212,7 @@ class Proxy(socketserver.ThreadingUnixStreamServer):
             f"recorded {nearest}" if nearest else "recorded (empty cassette)", f"asked {key}", lineterm=""))
         why = (f"asked more often than the {recorded} recorded" if recorded
                else f"not recorded; nearest {nearest}")
-        self.write({"key": key, "nearest": nearest, "recorded": recorded, "request": request, "diff": diff})
+        self.write(self.failed, {"key": key, "nearest": nearest, "recorded": recorded, "request": request, "diff": diff})
         self.fail(f"c4g_proxy replay: miss {key}: {why}\n{diff}")
         return f"c4g_proxy replay: miss {key}: {why}; no live call"
 
@@ -188,6 +221,7 @@ class Handler(socketserver.StreamRequestHandler):
     server: Proxy
 
     def handle(self) -> None:
+        key = None
         try:
             _, lines = read_head(self.rfile)
             method, path, _ = (lines[0].split(" ") + ["", ""])[:3]
@@ -198,7 +232,10 @@ class Handler(socketserver.StreamRequestHandler):
                 raise Refused(400, "bad_request", "c4g_proxy: Transfer-Encoding is refused")
             if "content-length" not in headers:
                 raise Refused(411, "bad_request", "c4g_proxy: Content-Length is required")
-            body = self.rfile.read(int(headers["content-length"]))
+            length = headers["content-length"]
+            if not (length.isascii() and length.isdigit()):
+                raise Refused(400, "bad_request", f"c4g_proxy: Content-Length is not a byte count: {length[:40]!r}")
+            body = self.rfile.read(int(length))
             request = normalize(method, path, body)
             key = key_of(request)
             if self.server.upstream is None:
@@ -206,6 +243,8 @@ class Handler(socketserver.StreamRequestHandler):
             else:
                 self.record(key, request, method, path, body)
         except Refused as e:
+            if self.server.upstream is not None:
+                self.server.unrecorded(key, e.message)
             self.error(e.status, {"class": e.cls, "retryable": False, "message": e.message})
 
     def error(self, status: int, error: dict) -> None:
@@ -228,25 +267,29 @@ class Handler(socketserver.StreamRequestHandler):
         self.wfile.write(b"0\r\n\r\n")
 
     def record(self, key: str, request: dict, method: str, path: str, body: bytes) -> None:
-        up = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        up.settimeout(UPSTREAM_IDLE_S)
-        try:
-            up.connect(self.server.upstream)
-            up.sendall(f"{method} {path} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n"
-                       f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode() + body)
-            rfile = up.makefile("rb", buffering=0)
-            head, lines = read_head(rfile)
-        except (OSError, ConnectionError) as e:
-            up.close()
-            self.server.fail(f"c4g_proxy record: gateway {self.server.upstream}: {e}; {key} not recorded")
-            raise Refused(503, "unavailable", f"c4g_proxy record: the gateway cannot be reached: {e}") from None
-        with up:
-            client = self.send(head)
-            raw = bytearray()
-            while chunk := rfile.read(64 * 1024):
-                raw += chunk
-                client = client and self.send(chunk)
-        status = int(lines[0].split(" ")[1])
+        """Raises `Refused` while the client has no answer head; after it, a failure cuts the stream."""
+        answered = False
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as up:
+            up.settimeout(self.server.idle_s)
+            try:
+                up.connect(self.server.upstream)
+                up.sendall(f"{method} {path} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n"
+                           f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode() + body)
+                rfile = up.makefile("rb", buffering=0)
+                head, lines = read_head(rfile)
+                status = status_of(lines[0])
+                client = self.send(head)
+                answered = True
+                raw = bytearray()
+                while chunk := rfile.read(64 * 1024):
+                    raw += chunk
+                    client = client and self.send(chunk)
+            except (OSError, Refused) as e:
+                reason = f"c4g_proxy record: gateway {self.server.upstream}: {e.message if isinstance(e, Refused) else e}"
+                if not answered:
+                    raise Refused(503, "unavailable", reason) from None
+                self.server.unrecorded(key, f"{reason}; the stream to the client is cut")
+                return
         chunked = "chunked" in headers_of(lines).get("transfer-encoding", "").lower()
         answer = None
         if status == 200 and chunked:
@@ -258,9 +301,9 @@ class Handler(socketserver.StreamRequestHandler):
             except ValueError:
                 pass
         if answer is None:
-            self.server.fail(f"c4g_proxy record: the {status} answer of {key} is cut or breaks C4G; not recorded")
+            self.server.unrecorded(key, f"c4g_proxy record: the {status} answer is cut or breaks C4G")
             return
-        self.server.write({"key": key, "request": request, "answer": answer})
+        self.server.write(self.server.out, {"key": key, "request": request, "answer": answer})
 
     def send(self, data: bytes) -> bool:
         """Writes `data` to the client; `False` once it went away, so the answer is still recorded."""
@@ -278,6 +321,8 @@ def main(argv: list[str]) -> int:
     rec.add_argument("--listen", required=True)
     rec.add_argument("--upstream", required=True)
     rec.add_argument("--cassette", required=True)
+    rec.add_argument("--unrecorded")
+    rec.add_argument("--upstream-idle-s", type=float, default=UPSTREAM_IDLE_S)
     rep = sub.add_parser("replay")
     rep.add_argument("--listen", required=True)
     rep.add_argument("--cassette", required=True)
@@ -287,12 +332,11 @@ def main(argv: list[str]) -> int:
         ap.error(f"--listen is over {MAX_SUN_PATH} bytes: {a.listen}")
     if os.path.exists(a.listen):
         ap.error(f"--listen exists: {a.listen}")
-    if a.mode == "record" and os.path.exists(a.cassette):
-        ap.error(f"--cassette exists; a recording starts a new cassette: {a.cassette}")
+    stem = os.path.splitext(a.cassette)[0]
     if a.mode == "record":
-        server = Proxy(a.listen, a.cassette, a.upstream, None)
+        server = Proxy(a.listen, a.cassette, a.upstream, a.unrecorded or stem + ".unrecorded.jsonl", a.upstream_idle_s)
     else:
-        server = Proxy(a.listen, a.cassette, None, a.misses or os.path.splitext(a.cassette)[0] + ".misses.jsonl")
+        server = Proxy(a.listen, a.cassette, None, a.misses or stem + ".misses.jsonl", None)
     stop = lambda *_: threading.Thread(target=server.shutdown).start()  # noqa: E731
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
@@ -300,7 +344,7 @@ def main(argv: list[str]) -> int:
         server.serve_forever()
     finally:
         server.server_close()
-        server.out.close()
+        server.close_files()
         os.unlink(a.listen)
     if server.failures:
         print(f"c4g_proxy {a.mode}: {server.failures} request(s) missed or not recorded", file=sys.stderr)

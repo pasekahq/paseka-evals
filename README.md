@@ -261,15 +261,21 @@ night. It lives in paseka-evals only and is never part of a client install. Stan
 only.
 
 ```sh
-python3 -I evals/c4g_proxy.py record --listen SOCK --upstream GATEWAY_SOCK --cassette FILE
+python3 -I evals/c4g_proxy.py record --listen SOCK --upstream GATEWAY_SOCK --cassette FILE \
+    [--unrecorded FILE] [--upstream-idle-s S]
 python3 -I evals/c4g_proxy.py replay --listen SOCK --cassette FILE [--misses FILE]
 ```
 
 - `record` forwards each turn to the gateway and passes its answer through to the client byte
-  for byte as it arrives. Each complete answer becomes one JSON line of a new cassette (an
-  existing FILE is refused): `{"key", "request", "answer"}`, where `answer` is
-  `{"status": 200, "events": [...]}` or `{"status": <non-200>, "error": <C4G Error>}`. A cut
-  stream, or a gateway that cannot be reached, is not recorded.
+  for byte as it arrives. Each complete answer is appended as one JSON line to the cassette, new
+  or existing (an existing one is checked first): `{"key", "request", "answer"}`, where `answer`
+  is `{"status": 200, "events": [...]}` or `{"status": <non-200>, "error": <C4G Error>}`.
+  Every request it does not record is a failure, a line `{"key", "reason"}` in `--unrecorded`
+  (default `<cassette>.unrecorded.jsonl`) and on stderr: one the proxy refuses (a malformed
+  head, a `Content-Length` that is not a byte count: a C4G 400 `bad_request`), a gateway that
+  cannot be reached, answers no byte for `--upstream-idle-s` (default 900) or sends a head over
+  8 KiB (a 503 `unavailable` before the answer starts, a cut stream after), and a stream cut
+  before its `stop` or `error` event.
 - `request` is `{"method", "path", "body"}` with the turn's `request_id` and `session_key`
   removed: in the night they are the only fields that differ between two runs over one input.
   The module docstring cites the engine's source lines. `key` is the sha256 of the request's

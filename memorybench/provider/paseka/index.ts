@@ -5,7 +5,8 @@
  * the local embedder), started by the helper `pstack.py` (PASEKA_PSTACK). Ingest puts each message
  * of a session into the archive as one item dated by the session; indexing runs the stock night
  * gardener `paseka-engine night` (stage c sorts the history into facts through the model, stage d
- * judges new facts against earlier ones); search is the garden's C7 `search` over its Unix socket.
+ * judges new facts against earlier ones), whose model turns `pstack.py night --record` appends to the
+ * container's `night/cassette.jsonl`; search is the garden's C7 `search` over its Unix socket.
  *
  * The model sees the facts as the engine's `garden_search` tool returns them. Each result also
  * carries `_item` (the external id of the archive item the fact cites, e.g. `conv-26-session_3/D3:5`)
@@ -216,7 +217,19 @@ export class PasekaProvider implements Provider {
 
   async awaitIndexing(_result: IngestResult, containerTag: string): Promise<void> {
     await this.up(containerTag)
-    const out = await pstack(["night", containerTag], 6 * 3_600_000)
+    const cassette = join(tagDir(containerTag), "night", "cassette.jsonl")
+    let out: any
+    try {
+      out = await pstack(["night", containerTag, "--record", cassette], 6 * 3_600_000)
+    } catch (e: any) {
+      // Exit 3 with proxy.exit 3: the recording lacks some turns, the night itself ran
+      const night = e?.code === 3 ? JSON.parse(String(e.stdout).trim().split("\n").pop() || "{}") : {}
+      if (night.proxy?.exit !== 3) throw e
+      logger.info(
+        `Night for ${containerTag}: ${night.proxy.unrecorded} request(s) not recorded in ${cassette}; see ${night.proxy.unrecorded_file}`
+      )
+      out = night
+    }
     const runs = out.runs || []
     logger.info(
       `Night for ${containerTag}: ${runs.length} run(s); last: ${(runs[runs.length - 1]?.stderr || "").trim().slice(0, 300)}`

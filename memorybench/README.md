@@ -13,7 +13,7 @@ the owner's live garden, archive and inbox are never opened.
 | MemoryBench phase | Paseka |
 |---|---|
 | `ingest` (one call per session) | each message becomes one C10 archive item of source `bench`, `external_id` `<session>/<turn>` (LoCoMo: `D<n>:<i>`, the dia_id of its `evidence`), `who` the speaker, `at` the session date + 30 s per turn; the item bytes embed the external id, so every turn is its own item and a fact's `archive:<sha256>` maps back to one turn |
-| `indexing` | `paseka-engine night` on the container's config, rerun while it reports `waiting` (a failed session is retried by the next night, up to the engine's `GIVE_UP_AFTER` = 3): stage c extracts the facts of each session through the model of route `small`, stage d judges new facts against earlier ones, stage e the entity merges |
+| `indexing` | `paseka-engine night` on the container's config, rerun while it reports `waiting` (a failed session is retried by the next night, up to the engine's `GIVE_UP_AFTER` = 3): stage c extracts the facts of each session through the model of route `small`, stage d judges new facts against earlier ones, stage e the entity merges; the night's model turns are recorded into `<container>/night/cassette.jsonl` (`pstack.py night --record`) |
 | `search` | C7 `search` `{q, k, private: true, no_miss: true}` on the container's garden socket; `k` is the benchmark's search limit (LoCoMo 30) |
 | `answer` | the facts rendered exactly as the engine's `garden_search` tool returns them to the model (`crates/engine/src/tools/garden.rs` `fact`) |
 
@@ -51,12 +51,17 @@ CASSETTE` through `evals/c4g_proxy.py replay` with no gateway at all (see C4G re
 the repository README). The proxy listens on `c4g.sock` in the container's run directory
 (`PSTACK_C4G_PROXY` names another `c4g_proxy.py`). Only that night's config points `qb.socket` at
 it: a copy, `paseka.night.toml`, which is removed afterwards. The proxy is stopped when the
-night ends or fails. Its log is `logs/c4g-proxy.log`, a replay's misses go to
-`logs/c4g-misses.jsonl`. After a miss the night is not rerun, and the command prints the runs
-and the proxy's exit and misses, then exits 3.
+night ends or fails. Its log is `logs/c4g-proxy.log`. A record appends to the cassette, so a
+second night of one container, as in a resumed run, adds its turns after the first's, and a
+replay serves them in that order. The command prints the runs and the proxy's `exit` and, for a
+record, `unrecorded` (the turns the cassette lacks, listed in `logs/c4g-unrecorded.jsonl`), for a
+replay, `misses` (in `logs/c4g-misses.jsonl`); it exits 3 when either is not 0. After a miss the
+night is not rerun.
 
-Recording into `<container>/night/cassette.jsonl` puts the cassette into the run's
-`snapshots/<container>/night/`, and from there into S2.
+The provider records every indexing night into `<container>/night/cassette.jsonl`, which puts the
+cassette into the run's `snapshots/<container>/night/`, and from there into S2. An exit 3 of a
+record does not fail the indexing: the provider logs the container and the unrecorded count, and
+the night's own runs decide as without a proxy. Without `--record` or `--replay` nothing records.
 
 ## Reproduce
 
