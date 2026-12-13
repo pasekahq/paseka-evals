@@ -1,0 +1,1458 @@
+{
+ "runs": {
+  "fixed/default/0": {
+   "model": {
+    "answers": 418,
+    "thinking": 417,
+    "produced": 9246,
+    "bad": 10,
+    "sessions_with_bad": 5
+   },
+   "whys": {
+    "candidate kind is unknown": 8,
+    "candidate date is not YYYY-MM-DD": 2
+   },
+   "ttl_values": {},
+   "off_prompt": {},
+   "sessions_by_why": {
+    "candidate kind is unknown": 3,
+    "candidate date is not YYYY-MM-DD": 2
+   },
+   "variants": {
+    "main": {
+     "sessions": 418,
+     "calls": 423,
+     "a1_valid": 9236,
+     "tokens_in": 1444833,
+     "tokens_out": 1545455,
+     "remapped": 0,
+     "delivered": 9185,
+     "dropped": 0,
+     "produced_final": 9185,
+     "ttl_to_none": 0,
+     "retried": 5,
+     "lost_sessions": 2,
+     "empty_sessions": 2,
+     "lost_valid": 45,
+     "usd": 9.172108
+    },
+    "drop": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 9236,
+     "tokens_in": 1427648,
+     "tokens_out": 1525764,
+     "remapped": 0,
+     "delivered": 9236,
+     "dropped": 10,
+     "produced_final": 9246,
+     "ttl_to_none": 0,
+     "usd": 9.056468
+    },
+    "ttl_none": {
+     "sessions": 418,
+     "calls": 423,
+     "a1_valid": 9236,
+     "tokens_in": 1444833,
+     "tokens_out": 1545455,
+     "remapped": 0,
+     "delivered": 9185,
+     "dropped": 0,
+     "produced_final": 9185,
+     "ttl_to_none": 0,
+     "retried": 5,
+     "lost_sessions": 2,
+     "empty_sessions": 2,
+     "lost_valid": 45,
+     "usd": 9.172108
+    },
+    "retry_err": {
+     "sessions": 418,
+     "calls": 423,
+     "a1_valid": 9236,
+     "tokens_in": 1445107,
+     "tokens_out": 1546633,
+     "remapped": 0,
+     "delivered": 9206,
+     "dropped": 0,
+     "produced_final": 9206,
+     "ttl_to_none": 0,
+     "retried": 5,
+     "lost_sessions": 1,
+     "empty_sessions": 1,
+     "lost_valid": 28,
+     "usd": 9.178272
+    },
+    "drop+ttl_none": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 9236,
+     "tokens_in": 1427648,
+     "tokens_out": 1525764,
+     "remapped": 0,
+     "delivered": 9236,
+     "dropped": 10,
+     "produced_final": 9246,
+     "ttl_to_none": 0,
+     "usd": 9.056468
+    },
+    "all": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 9236,
+     "tokens_in": 1427648,
+     "tokens_out": 1525764,
+     "remapped": 0,
+     "delivered": 9236,
+     "dropped": 10,
+     "produced_final": 9246,
+     "ttl_to_none": 0,
+     "usd": 9.056468
+    },
+    "all+remap": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 9236,
+     "tokens_in": 1427648,
+     "tokens_out": 1525764,
+     "remapped": 0,
+     "delivered": 9236,
+     "dropped": 10,
+     "produced_final": 9246,
+     "ttl_to_none": 0,
+     "usd": 9.056468
+    }
+   }
+  },
+  "fixed/default/1": {
+   "model": {
+    "answers": 418,
+    "thinking": 417,
+    "produced": 9259,
+    "bad": 25,
+    "sessions_with_bad": 11
+   },
+   "whys": {
+    "candidate ttl_kind is unknown": 1,
+    "candidate kind is unknown": 9,
+    "candidate date is not YYYY-MM-DD": 3,
+    "candidate names a message not in the transcript": 11,
+    "candidate has an unknown key": 1
+   },
+   "ttl_values": {
+    "rules": 1
+   },
+   "off_prompt": {},
+   "sessions_by_why": {
+    "candidate ttl_kind is unknown": 1,
+    "candidate kind is unknown": 5,
+    "candidate date is not YYYY-MM-DD": 3,
+    "candidate names a message not in the transcript": 1,
+    "candidate has an unknown key": 1
+   },
+   "variants": {
+    "main": {
+     "sessions": 418,
+     "calls": 429,
+     "a1_valid": 9234,
+     "tokens_in": 1465352,
+     "tokens_out": 1579084,
+     "remapped": 0,
+     "delivered": 9208,
+     "dropped": 0,
+     "produced_final": 9208,
+     "ttl_to_none": 0,
+     "retried": 11,
+     "lost_sessions": 2,
+     "empty_sessions": 2,
+     "lost_valid": 34,
+     "usd": 9.360772
+    },
+    "drop": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 9234,
+     "tokens_in": 1427648,
+     "tokens_out": 1535617,
+     "remapped": 0,
+     "delivered": 9234,
+     "dropped": 25,
+     "produced_final": 9259,
+     "ttl_to_none": 0,
+     "usd": 9.105733
+    },
+    "ttl_none": {
+     "sessions": 418,
+     "calls": 428,
+     "a1_valid": 9234,
+     "tokens_in": 1461865,
+     "tokens_out": 1574812,
+     "remapped": 0,
+     "delivered": 9206,
+     "dropped": 0,
+     "produced_final": 9206,
+     "ttl_to_none": 1,
+     "retried": 10,
+     "lost_sessions": 2,
+     "empty_sessions": 2,
+     "lost_valid": 34,
+     "usd": 9.335925
+    },
+    "retry_err": {
+     "sessions": 418,
+     "calls": 429,
+     "a1_valid": 9234,
+     "tokens_in": 1465952,
+     "tokens_out": 1582376,
+     "remapped": 0,
+     "delivered": 9219,
+     "dropped": 0,
+     "produced_final": 9219,
+     "ttl_to_none": 0,
+     "retried": 11,
+     "lost_sessions": 2,
+     "empty_sessions": 2,
+     "lost_valid": 34,
+     "usd": 9.377832
+    },
+    "drop+ttl_none": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 9234,
+     "tokens_in": 1427648,
+     "tokens_out": 1535617,
+     "remapped": 0,
+     "delivered": 9235,
+     "dropped": 24,
+     "produced_final": 9259,
+     "ttl_to_none": 1,
+     "usd": 9.105733
+    },
+    "all": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 9234,
+     "tokens_in": 1427648,
+     "tokens_out": 1535617,
+     "remapped": 0,
+     "delivered": 9235,
+     "dropped": 24,
+     "produced_final": 9259,
+     "ttl_to_none": 1,
+     "usd": 9.105733
+    },
+    "all+remap": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 9234,
+     "tokens_in": 1427648,
+     "tokens_out": 1535617,
+     "remapped": 11,
+     "delivered": 9246,
+     "dropped": 13,
+     "produced_final": 9259,
+     "ttl_to_none": 1,
+     "usd": 9.105733
+    }
+   }
+  },
+  "main/default/0": {
+   "model": {
+    "answers": 418,
+    "thinking": 418,
+    "produced": 9660,
+    "bad": 60,
+    "sessions_with_bad": 16
+   },
+   "whys": {
+    "candidate names a message not in the transcript": 44,
+    "candidate kind is unknown": 10,
+    "candidate date is not YYYY-MM-DD": 5,
+    "candidate ttl_kind is unknown": 1
+   },
+   "ttl_values": {
+    "rules": 1
+   },
+   "off_prompt": {},
+   "sessions_by_why": {
+    "candidate names a message not in the transcript": 4,
+    "candidate kind is unknown": 7,
+    "candidate date is not YYYY-MM-DD": 4,
+    "candidate ttl_kind is unknown": 1
+   },
+   "variants": {
+    "main": {
+     "sessions": 418,
+     "calls": 434,
+     "a1_valid": 9600,
+     "tokens_in": 1457289,
+     "tokens_out": 1672360,
+     "remapped": 0,
+     "delivered": 9563,
+     "dropped": 0,
+     "produced_final": 9563,
+     "ttl_to_none": 0,
+     "retried": 16,
+     "lost_sessions": 5,
+     "empty_sessions": 5,
+     "lost_valid": 63,
+     "usd": 9.819089
+    },
+    "drop": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 9600,
+     "tokens_in": 1402986,
+     "tokens_out": 1614260,
+     "remapped": 0,
+     "delivered": 9600,
+     "dropped": 60,
+     "produced_final": 9660,
+     "ttl_to_none": 0,
+     "usd": 9.474286
+    },
+    "ttl_none": {
+     "sessions": 418,
+     "calls": 433,
+     "a1_valid": 9600,
+     "tokens_in": 1453938,
+     "tokens_out": 1668783,
+     "remapped": 0,
+     "delivered": 9565,
+     "dropped": 0,
+     "produced_final": 9565,
+     "ttl_to_none": 1,
+     "retried": 15,
+     "lost_sessions": 5,
+     "empty_sessions": 5,
+     "lost_valid": 63,
+     "usd": 9.797853
+    },
+    "retry_err": {
+     "sessions": 418,
+     "calls": 434,
+     "a1_valid": 9600,
+     "tokens_in": 1458165,
+     "tokens_out": 1676585,
+     "remapped": 0,
+     "delivered": 9572,
+     "dropped": 0,
+     "produced_final": 9572,
+     "ttl_to_none": 0,
+     "retried": 16,
+     "lost_sessions": 5,
+     "empty_sessions": 5,
+     "lost_valid": 63,
+     "usd": 9.84109
+    },
+    "drop+ttl_none": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 9600,
+     "tokens_in": 1402986,
+     "tokens_out": 1614260,
+     "remapped": 0,
+     "delivered": 9601,
+     "dropped": 59,
+     "produced_final": 9660,
+     "ttl_to_none": 1,
+     "usd": 9.474286
+    },
+    "all": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 9600,
+     "tokens_in": 1402986,
+     "tokens_out": 1614260,
+     "remapped": 0,
+     "delivered": 9601,
+     "dropped": 59,
+     "produced_final": 9660,
+     "ttl_to_none": 1,
+     "usd": 9.474286
+    },
+    "all+remap": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 9600,
+     "tokens_in": 1402986,
+     "tokens_out": 1614260,
+     "remapped": 44,
+     "delivered": 9645,
+     "dropped": 15,
+     "produced_final": 9660,
+     "ttl_to_none": 1,
+     "usd": 9.474286
+    }
+   }
+  },
+  "main/default/1": {
+   "model": {
+    "answers": 418,
+    "thinking": 418,
+    "produced": 9639,
+    "bad": 81,
+    "sessions_with_bad": 16
+   },
+   "whys": {
+    "candidate ttl_kind is unknown": 1,
+    "candidate names a message not in the transcript": 62,
+    "candidate kind is unknown": 15,
+    "candidate date is not YYYY-MM-DD": 3
+   },
+   "ttl_values": {
+    "rules": 1
+   },
+   "off_prompt": {},
+   "sessions_by_why": {
+    "candidate ttl_kind is unknown": 1,
+    "candidate names a message not in the transcript": 6,
+    "candidate kind is unknown": 6,
+    "candidate date is not YYYY-MM-DD": 3
+   },
+   "variants": {
+    "main": {
+     "sessions": 418,
+     "calls": 434,
+     "a1_valid": 9558,
+     "tokens_in": 1457748,
+     "tokens_out": 1663381,
+     "remapped": 0,
+     "delivered": 9427,
+     "dropped": 0,
+     "produced_final": 9427,
+     "ttl_to_none": 0,
+     "retried": 16,
+     "lost_sessions": 9,
+     "empty_sessions": 9,
+     "lost_valid": 138,
+     "usd": 9.774653
+    },
+    "drop": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 9558,
+     "tokens_in": 1402986,
+     "tokens_out": 1605267,
+     "remapped": 0,
+     "delivered": 9558,
+     "dropped": 81,
+     "produced_final": 9639,
+     "ttl_to_none": 0,
+     "usd": 9.429321
+    },
+    "ttl_none": {
+     "sessions": 418,
+     "calls": 433,
+     "a1_valid": 9558,
+     "tokens_in": 1453913,
+     "tokens_out": 1659042,
+     "remapped": 0,
+     "delivered": 9431,
+     "dropped": 0,
+     "produced_final": 9431,
+     "ttl_to_none": 1,
+     "retried": 15,
+     "lost_sessions": 9,
+     "empty_sessions": 9,
+     "lost_valid": 138,
+     "usd": 9.749123
+    },
+    "retry_err": {
+     "sessions": 418,
+     "calls": 434,
+     "a1_valid": 9558,
+     "tokens_in": 1458623,
+     "tokens_out": 1666450,
+     "remapped": 0,
+     "delivered": 9523,
+     "dropped": 0,
+     "produced_final": 9523,
+     "ttl_to_none": 0,
+     "retried": 16,
+     "lost_sessions": 5,
+     "empty_sessions": 5,
+     "lost_valid": 62,
+     "usd": 9.790873
+    },
+    "drop+ttl_none": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 9558,
+     "tokens_in": 1402986,
+     "tokens_out": 1605267,
+     "remapped": 0,
+     "delivered": 9559,
+     "dropped": 80,
+     "produced_final": 9639,
+     "ttl_to_none": 1,
+     "usd": 9.429321
+    },
+    "all": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 9558,
+     "tokens_in": 1402986,
+     "tokens_out": 1605267,
+     "remapped": 0,
+     "delivered": 9559,
+     "dropped": 80,
+     "produced_final": 9639,
+     "ttl_to_none": 1,
+     "usd": 9.429321
+    },
+    "all+remap": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 9558,
+     "tokens_in": 1402986,
+     "tokens_out": 1605267,
+     "remapped": 61,
+     "delivered": 9620,
+     "dropped": 19,
+     "produced_final": 9639,
+     "ttl_to_none": 1,
+     "usd": 9.429321
+    }
+   }
+  },
+  "main/high/0": {
+   "model": {
+    "answers": 80,
+    "thinking": 80,
+    "produced": 1848,
+    "bad": 15,
+    "sessions_with_bad": 4
+   },
+   "whys": {
+    "candidate kind is unknown": 3,
+    "candidate names a message not in the transcript": 12
+   },
+   "ttl_values": {},
+   "off_prompt": {},
+   "sessions_by_why": {
+    "candidate kind is unknown": 3,
+    "candidate names a message not in the transcript": 1
+   },
+   "variants": {
+    "main": {
+     "sessions": 80,
+     "calls": 84,
+     "a1_valid": 1833,
+     "tokens_in": 284758,
+     "tokens_out": 324626,
+     "remapped": 0,
+     "delivered": 1800,
+     "dropped": 0,
+     "produced_final": 1800,
+     "ttl_to_none": 0,
+     "retried": 4,
+     "lost_sessions": 2,
+     "empty_sessions": 2,
+     "lost_valid": 32,
+     "usd": 1.907888
+    },
+    "drop": {
+     "sessions": 80,
+     "calls": 80,
+     "a1_valid": 1833,
+     "tokens_in": 270784,
+     "tokens_out": 309372,
+     "remapped": 0,
+     "delivered": 1833,
+     "dropped": 15,
+     "produced_final": 1848,
+     "ttl_to_none": 0,
+     "usd": 1.817644
+    },
+    "ttl_none": {
+     "sessions": 80,
+     "calls": 84,
+     "a1_valid": 1833,
+     "tokens_in": 284758,
+     "tokens_out": 324626,
+     "remapped": 0,
+     "delivered": 1800,
+     "dropped": 0,
+     "produced_final": 1800,
+     "ttl_to_none": 0,
+     "retried": 4,
+     "lost_sessions": 2,
+     "empty_sessions": 2,
+     "lost_valid": 32,
+     "usd": 1.907888
+    },
+    "retry_err": {
+     "sessions": 80,
+     "calls": 84,
+     "a1_valid": 1833,
+     "tokens_in": 284969,
+     "tokens_out": 323792,
+     "remapped": 0,
+     "delivered": 1813,
+     "dropped": 0,
+     "produced_final": 1813,
+     "ttl_to_none": 0,
+     "retried": 4,
+     "lost_sessions": 1,
+     "empty_sessions": 1,
+     "lost_valid": 5,
+     "usd": 1.903929
+    },
+    "drop+ttl_none": {
+     "sessions": 80,
+     "calls": 80,
+     "a1_valid": 1833,
+     "tokens_in": 270784,
+     "tokens_out": 309372,
+     "remapped": 0,
+     "delivered": 1833,
+     "dropped": 15,
+     "produced_final": 1848,
+     "ttl_to_none": 0,
+     "usd": 1.817644
+    },
+    "all": {
+     "sessions": 80,
+     "calls": 80,
+     "a1_valid": 1833,
+     "tokens_in": 270784,
+     "tokens_out": 309372,
+     "remapped": 0,
+     "delivered": 1833,
+     "dropped": 15,
+     "produced_final": 1848,
+     "ttl_to_none": 0,
+     "usd": 1.817644
+    },
+    "all+remap": {
+     "sessions": 80,
+     "calls": 80,
+     "a1_valid": 1833,
+     "tokens_in": 270784,
+     "tokens_out": 309372,
+     "remapped": 12,
+     "delivered": 1845,
+     "dropped": 3,
+     "produced_final": 1848,
+     "ttl_to_none": 0,
+     "usd": 1.817644
+    }
+   }
+  },
+  "main/medium/0": {
+   "model": {
+    "answers": 418,
+    "thinking": 1,
+    "produced": 6813,
+    "bad": 116,
+    "sessions_with_bad": 25
+   },
+   "whys": {
+    "candidate names a message not in the transcript": 86,
+    "candidate kind is unknown": 28,
+    "candidate date is not YYYY-MM-DD": 2
+   },
+   "ttl_values": {},
+   "off_prompt": {},
+   "sessions_by_why": {
+    "candidate names a message not in the transcript": 9,
+    "candidate kind is unknown": 14,
+    "candidate date is not YYYY-MM-DD": 2
+   },
+   "variants": {
+    "main": {
+     "sessions": 418,
+     "calls": 443,
+     "a1_valid": 6697,
+     "tokens_in": 1489377,
+     "tokens_out": 843843,
+     "remapped": 0,
+     "delivered": 6597,
+     "dropped": 0,
+     "produced_final": 6597,
+     "ttl_to_none": 0,
+     "retried": 25,
+     "lost_sessions": 14,
+     "empty_sessions": 14,
+     "lost_valid": 151,
+     "usd": 5.708592
+    },
+    "drop": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 6697,
+     "tokens_in": 1402986,
+     "tokens_out": 798462,
+     "remapped": 0,
+     "delivered": 6697,
+     "dropped": 116,
+     "produced_final": 6813,
+     "ttl_to_none": 0,
+     "usd": 5.395296
+    },
+    "ttl_none": {
+     "sessions": 418,
+     "calls": 443,
+     "a1_valid": 6697,
+     "tokens_in": 1489377,
+     "tokens_out": 843843,
+     "remapped": 0,
+     "delivered": 6597,
+     "dropped": 0,
+     "produced_final": 6597,
+     "ttl_to_none": 0,
+     "retried": 25,
+     "lost_sessions": 14,
+     "empty_sessions": 14,
+     "lost_valid": 151,
+     "usd": 5.708592
+    },
+    "retry_err": {
+     "sessions": 418,
+     "calls": 443,
+     "a1_valid": 6697,
+     "tokens_in": 1490718,
+     "tokens_out": 846547,
+     "remapped": 0,
+     "delivered": 6677,
+     "dropped": 0,
+     "produced_final": 6677,
+     "ttl_to_none": 0,
+     "retried": 25,
+     "lost_sessions": 8,
+     "empty_sessions": 8,
+     "lost_valid": 99,
+     "usd": 5.723453
+    },
+    "drop+ttl_none": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 6697,
+     "tokens_in": 1402986,
+     "tokens_out": 798462,
+     "remapped": 0,
+     "delivered": 6697,
+     "dropped": 116,
+     "produced_final": 6813,
+     "ttl_to_none": 0,
+     "usd": 5.395296
+    },
+    "all": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 6697,
+     "tokens_in": 1402986,
+     "tokens_out": 798462,
+     "remapped": 0,
+     "delivered": 6697,
+     "dropped": 116,
+     "produced_final": 6813,
+     "ttl_to_none": 0,
+     "usd": 5.395296
+    },
+    "all+remap": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 6697,
+     "tokens_in": 1402986,
+     "tokens_out": 798462,
+     "remapped": 86,
+     "delivered": 6783,
+     "dropped": 30,
+     "produced_final": 6813,
+     "ttl_to_none": 0,
+     "usd": 5.395296
+    }
+   }
+  },
+  "main/medium/1": {
+   "model": {
+    "answers": 418,
+    "thinking": 1,
+    "produced": 6822,
+    "bad": 122,
+    "sessions_with_bad": 25
+   },
+   "whys": {
+    "candidate names a message not in the transcript": 85,
+    "candidate kind is unknown": 36,
+    "candidate date is not YYYY-MM-DD": 1
+   },
+   "ttl_values": {},
+   "off_prompt": {},
+   "sessions_by_why": {
+    "candidate names a message not in the transcript": 9,
+    "candidate kind is unknown": 16,
+    "candidate date is not YYYY-MM-DD": 1
+   },
+   "variants": {
+    "main": {
+     "sessions": 418,
+     "calls": 443,
+     "a1_valid": 6700,
+     "tokens_in": 1489339,
+     "tokens_out": 845516,
+     "remapped": 0,
+     "delivered": 6677,
+     "dropped": 0,
+     "produced_final": 6677,
+     "ttl_to_none": 0,
+     "retried": 25,
+     "lost_sessions": 8,
+     "empty_sessions": 8,
+     "lost_valid": 66,
+     "usd": 5.716919
+    },
+    "drop": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 6700,
+     "tokens_in": 1402986,
+     "tokens_out": 801687,
+     "remapped": 0,
+     "delivered": 6700,
+     "dropped": 122,
+     "produced_final": 6822,
+     "ttl_to_none": 0,
+     "usd": 5.411421
+    },
+    "ttl_none": {
+     "sessions": 418,
+     "calls": 443,
+     "a1_valid": 6700,
+     "tokens_in": 1489339,
+     "tokens_out": 845516,
+     "remapped": 0,
+     "delivered": 6677,
+     "dropped": 0,
+     "produced_final": 6677,
+     "ttl_to_none": 0,
+     "retried": 25,
+     "lost_sessions": 8,
+     "empty_sessions": 8,
+     "lost_valid": 66,
+     "usd": 5.716919
+    },
+    "retry_err": {
+     "sessions": 418,
+     "calls": 443,
+     "a1_valid": 6700,
+     "tokens_in": 1490673,
+     "tokens_out": 846252,
+     "remapped": 0,
+     "delivered": 6695,
+     "dropped": 0,
+     "produced_final": 6695,
+     "ttl_to_none": 0,
+     "retried": 25,
+     "lost_sessions": 7,
+     "empty_sessions": 7,
+     "lost_valid": 65,
+     "usd": 5.721933
+    },
+    "drop+ttl_none": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 6700,
+     "tokens_in": 1402986,
+     "tokens_out": 801687,
+     "remapped": 0,
+     "delivered": 6700,
+     "dropped": 122,
+     "produced_final": 6822,
+     "ttl_to_none": 0,
+     "usd": 5.411421
+    },
+    "all": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 6700,
+     "tokens_in": 1402986,
+     "tokens_out": 801687,
+     "remapped": 0,
+     "delivered": 6700,
+     "dropped": 122,
+     "produced_final": 6822,
+     "ttl_to_none": 0,
+     "usd": 5.411421
+    },
+    "all+remap": {
+     "sessions": 418,
+     "calls": 418,
+     "a1_valid": 6700,
+     "tokens_in": 1402986,
+     "tokens_out": 801687,
+     "remapped": 84,
+     "delivered": 6784,
+     "dropped": 38,
+     "produced_final": 6822,
+     "ttl_to_none": 0,
+     "usd": 5.411421
+    }
+   }
+  }
+ },
+ "pooled": {
+  "fixed/default/main": {
+   "sessions": 836,
+   "empty_sessions": 4,
+   "empty_share": 0.004784688995215311,
+   "empty_ci": [
+    0.0018621680720442282,
+    0.012237633604843413
+   ],
+   "lost_sessions": 4,
+   "lost_valid_share": 0.004277206280454792,
+   "dropped_share": 0.0,
+   "valid_share": 1.0,
+   "delivered": 18393,
+   "remapped": 0,
+   "ttl_to_none": 0,
+   "retries": 16,
+   "tokens_in": 2910185,
+   "tokens_out": 3124539,
+   "usd": 18.53288
+  },
+  "fixed/default/drop": {
+   "sessions": 836,
+   "empty_sessions": 0,
+   "empty_share": 0.0,
+   "empty_ci": [
+    0.0,
+    0.004574195895988006
+   ],
+   "lost_sessions": 0,
+   "lost_valid_share": 0.0,
+   "dropped_share": 0.0018913807079167792,
+   "valid_share": 0.9981086192920832,
+   "delivered": 18470,
+   "remapped": 0,
+   "ttl_to_none": 0,
+   "retries": 0,
+   "tokens_in": 2855296,
+   "tokens_out": 3061381,
+   "usd": 18.162201
+  },
+  "fixed/default/ttl_none": {
+   "sessions": 836,
+   "empty_sessions": 4,
+   "empty_share": 0.004784688995215311,
+   "empty_ci": [
+    0.0018621680720442282,
+    0.012237633604843413
+   ],
+   "lost_sessions": 4,
+   "lost_valid_share": 0.004277206280454792,
+   "dropped_share": 0.0,
+   "valid_share": 1.0,
+   "delivered": 18391,
+   "remapped": 0,
+   "ttl_to_none": 1,
+   "retries": 15,
+   "tokens_in": 2906698,
+   "tokens_out": 3120267,
+   "usd": 18.508033
+  },
+  "fixed/default/retry_err": {
+   "sessions": 836,
+   "empty_sessions": 3,
+   "empty_share": 0.0035885167464114833,
+   "empty_ci": [
+    0.0012211318166165785,
+    0.010497268415046154
+   ],
+   "lost_sessions": 3,
+   "lost_valid_share": 0.0033567948023822416,
+   "dropped_share": 0.0,
+   "valid_share": 1.0,
+   "delivered": 18425,
+   "remapped": 0,
+   "ttl_to_none": 0,
+   "retries": 16,
+   "tokens_in": 2911059,
+   "tokens_out": 3129009,
+   "usd": 18.556104
+  },
+  "fixed/default/drop+ttl_none": {
+   "sessions": 836,
+   "empty_sessions": 0,
+   "empty_share": 0.0,
+   "empty_ci": [
+    0.0,
+    0.004574195895988006
+   ],
+   "lost_sessions": 0,
+   "lost_valid_share": 0.0,
+   "dropped_share": 0.001837341259119157,
+   "valid_share": 0.9981626587408808,
+   "delivered": 18471,
+   "remapped": 0,
+   "ttl_to_none": 1,
+   "retries": 0,
+   "tokens_in": 2855296,
+   "tokens_out": 3061381,
+   "usd": 18.162201
+  },
+  "fixed/default/all": {
+   "sessions": 836,
+   "empty_sessions": 0,
+   "empty_share": 0.0,
+   "empty_ci": [
+    0.0,
+    0.004574195895988006
+   ],
+   "lost_sessions": 0,
+   "lost_valid_share": 0.0,
+   "dropped_share": 0.001837341259119157,
+   "valid_share": 0.9981626587408808,
+   "delivered": 18471,
+   "remapped": 0,
+   "ttl_to_none": 1,
+   "retries": 0,
+   "tokens_in": 2855296,
+   "tokens_out": 3061381,
+   "usd": 18.162201
+  },
+  "fixed/default/all+remap": {
+   "sessions": 836,
+   "empty_sessions": 0,
+   "empty_share": 0.0,
+   "empty_ci": [
+    0.0,
+    0.004574195895988006
+   ],
+   "lost_sessions": 0,
+   "lost_valid_share": 0.0,
+   "dropped_share": 0.001242907322345312,
+   "valid_share": 0.9987570926776547,
+   "delivered": 18482,
+   "remapped": 11,
+   "ttl_to_none": 1,
+   "retries": 0,
+   "tokens_in": 2855296,
+   "tokens_out": 3061381,
+   "usd": 18.162201
+  },
+  "main/default/main": {
+   "sessions": 836,
+   "empty_sessions": 14,
+   "empty_share": 0.01674641148325359,
+   "empty_ci": [
+    0.010001191241854545,
+    0.027912624887282196
+   ],
+   "lost_sessions": 14,
+   "lost_valid_share": 0.010491700595051676,
+   "dropped_share": 0.0,
+   "valid_share": 1.0,
+   "delivered": 18990,
+   "remapped": 0,
+   "ttl_to_none": 0,
+   "retries": 32,
+   "tokens_in": 2915037,
+   "tokens_out": 3335741,
+   "usd": 19.593742
+  },
+  "main/default/drop": {
+   "sessions": 836,
+   "empty_sessions": 0,
+   "empty_share": 0.0,
+   "empty_ci": [
+    0.0,
+    0.004574195895988006
+   ],
+   "lost_sessions": 0,
+   "lost_valid_share": 0.0,
+   "dropped_share": 0.007306078035131354,
+   "valid_share": 0.9926939219648686,
+   "delivered": 19158,
+   "remapped": 0,
+   "ttl_to_none": 0,
+   "retries": 0,
+   "tokens_in": 2805972,
+   "tokens_out": 3219527,
+   "usd": 18.903607
+  },
+  "main/default/ttl_none": {
+   "sessions": 836,
+   "empty_sessions": 14,
+   "empty_share": 0.01674641148325359,
+   "empty_ci": [
+    0.010001191241854545,
+    0.027912624887282196
+   ],
+   "lost_sessions": 14,
+   "lost_valid_share": 0.010491700595051676,
+   "dropped_share": 0.0,
+   "valid_share": 1.0,
+   "delivered": 18996,
+   "remapped": 0,
+   "ttl_to_none": 2,
+   "retries": 30,
+   "tokens_in": 2907851,
+   "tokens_out": 3327825,
+   "usd": 19.546976
+  },
+  "main/default/retry_err": {
+   "sessions": 836,
+   "empty_sessions": 10,
+   "empty_share": 0.011961722488038277,
+   "empty_ci": [
+    0.006510075919100664,
+    0.021878134429136435
+   ],
+   "lost_sessions": 10,
+   "lost_valid_share": 0.0065246894247833805,
+   "dropped_share": 0.0,
+   "valid_share": 1.0,
+   "delivered": 19095,
+   "remapped": 0,
+   "ttl_to_none": 0,
+   "retries": 32,
+   "tokens_in": 2916788,
+   "tokens_out": 3343035,
+   "usd": 19.631963
+  },
+  "main/default/drop+ttl_none": {
+   "sessions": 836,
+   "empty_sessions": 0,
+   "empty_share": 0.0,
+   "empty_ci": [
+    0.0,
+    0.004574195895988006
+   ],
+   "lost_sessions": 0,
+   "lost_valid_share": 0.0,
+   "dropped_share": 0.007202445722576299,
+   "valid_share": 0.9927975542774237,
+   "delivered": 19160,
+   "remapped": 0,
+   "ttl_to_none": 2,
+   "retries": 0,
+   "tokens_in": 2805972,
+   "tokens_out": 3219527,
+   "usd": 18.903607
+  },
+  "main/default/all": {
+   "sessions": 836,
+   "empty_sessions": 0,
+   "empty_share": 0.0,
+   "empty_ci": [
+    0.0,
+    0.004574195895988006
+   ],
+   "lost_sessions": 0,
+   "lost_valid_share": 0.0,
+   "dropped_share": 0.007202445722576299,
+   "valid_share": 0.9927975542774237,
+   "delivered": 19160,
+   "remapped": 0,
+   "ttl_to_none": 2,
+   "retries": 0,
+   "tokens_in": 2805972,
+   "tokens_out": 3219527,
+   "usd": 18.903607
+  },
+  "main/default/all+remap": {
+   "sessions": 836,
+   "empty_sessions": 0,
+   "empty_share": 0.0,
+   "empty_ci": [
+    0.0,
+    0.004574195895988006
+   ],
+   "lost_sessions": 0,
+   "lost_valid_share": 0.0,
+   "dropped_share": 0.0017617493134359293,
+   "valid_share": 0.998238250686564,
+   "delivered": 19265,
+   "remapped": 105,
+   "ttl_to_none": 2,
+   "retries": 0,
+   "tokens_in": 2805972,
+   "tokens_out": 3219527,
+   "usd": 18.903607
+  },
+  "main/high/main": {
+   "sessions": 80,
+   "empty_sessions": 2,
+   "empty_share": 0.025,
+   "empty_ci": [
+    0.006882748898125228,
+    0.08664600055322111
+   ],
+   "lost_sessions": 2,
+   "lost_valid_share": 0.01745771958537916,
+   "dropped_share": 0.0,
+   "valid_share": 1.0,
+   "delivered": 1800,
+   "remapped": 0,
+   "ttl_to_none": 0,
+   "retries": 4,
+   "tokens_in": 284758,
+   "tokens_out": 324626,
+   "usd": 1.907888
+  },
+  "main/high/drop": {
+   "sessions": 80,
+   "empty_sessions": 0,
+   "empty_share": 0.0,
+   "empty_ci": [
+    0.0,
+    0.0458197362645751
+   ],
+   "lost_sessions": 0,
+   "lost_valid_share": 0.0,
+   "dropped_share": 0.008116883116883116,
+   "valid_share": 0.9918831168831169,
+   "delivered": 1833,
+   "remapped": 0,
+   "ttl_to_none": 0,
+   "retries": 0,
+   "tokens_in": 270784,
+   "tokens_out": 309372,
+   "usd": 1.817644
+  },
+  "main/high/ttl_none": {
+   "sessions": 80,
+   "empty_sessions": 2,
+   "empty_share": 0.025,
+   "empty_ci": [
+    0.006882748898125228,
+    0.08664600055322111
+   ],
+   "lost_sessions": 2,
+   "lost_valid_share": 0.01745771958537916,
+   "dropped_share": 0.0,
+   "valid_share": 1.0,
+   "delivered": 1800,
+   "remapped": 0,
+   "ttl_to_none": 0,
+   "retries": 4,
+   "tokens_in": 284758,
+   "tokens_out": 324626,
+   "usd": 1.907888
+  },
+  "main/high/retry_err": {
+   "sessions": 80,
+   "empty_sessions": 1,
+   "empty_share": 0.0125,
+   "empty_ci": [
+    0.002209918618306224,
+    0.06746432423965451
+   ],
+   "lost_sessions": 1,
+   "lost_valid_share": 0.002727768685215494,
+   "dropped_share": 0.0,
+   "valid_share": 1.0,
+   "delivered": 1813,
+   "remapped": 0,
+   "ttl_to_none": 0,
+   "retries": 4,
+   "tokens_in": 284969,
+   "tokens_out": 323792,
+   "usd": 1.903929
+  },
+  "main/high/drop+ttl_none": {
+   "sessions": 80,
+   "empty_sessions": 0,
+   "empty_share": 0.0,
+   "empty_ci": [
+    0.0,
+    0.0458197362645751
+   ],
+   "lost_sessions": 0,
+   "lost_valid_share": 0.0,
+   "dropped_share": 0.008116883116883116,
+   "valid_share": 0.9918831168831169,
+   "delivered": 1833,
+   "remapped": 0,
+   "ttl_to_none": 0,
+   "retries": 0,
+   "tokens_in": 270784,
+   "tokens_out": 309372,
+   "usd": 1.817644
+  },
+  "main/high/all": {
+   "sessions": 80,
+   "empty_sessions": 0,
+   "empty_share": 0.0,
+   "empty_ci": [
+    0.0,
+    0.0458197362645751
+   ],
+   "lost_sessions": 0,
+   "lost_valid_share": 0.0,
+   "dropped_share": 0.008116883116883116,
+   "valid_share": 0.9918831168831169,
+   "delivered": 1833,
+   "remapped": 0,
+   "ttl_to_none": 0,
+   "retries": 0,
+   "tokens_in": 270784,
+   "tokens_out": 309372,
+   "usd": 1.817644
+  },
+  "main/high/all+remap": {
+   "sessions": 80,
+   "empty_sessions": 0,
+   "empty_share": 0.0,
+   "empty_ci": [
+    0.0,
+    0.0458197362645751
+   ],
+   "lost_sessions": 0,
+   "lost_valid_share": 0.0,
+   "dropped_share": 0.0016233766233766235,
+   "valid_share": 0.9983766233766234,
+   "delivered": 1845,
+   "remapped": 12,
+   "ttl_to_none": 0,
+   "retries": 0,
+   "tokens_in": 270784,
+   "tokens_out": 309372,
+   "usd": 1.817644
+  },
+  "main/medium/main": {
+   "sessions": 836,
+   "empty_sessions": 22,
+   "empty_share": 0.02631578947368421,
+   "empty_ci": [
+    0.017441655861427534,
+    0.03952337182950847
+   ],
+   "lost_sessions": 22,
+   "lost_valid_share": 0.016197656191684704,
+   "dropped_share": 0.0,
+   "valid_share": 1.0,
+   "delivered": 13274,
+   "remapped": 0,
+   "ttl_to_none": 0,
+   "retries": 50,
+   "tokens_in": 2978716,
+   "tokens_out": 1689359,
+   "usd": 11.425511
+  },
+  "main/medium/drop": {
+   "sessions": 836,
+   "empty_sessions": 0,
+   "empty_share": 0.0,
+   "empty_ci": [
+    0.0,
+    0.004574195895988006
+   ],
+   "lost_sessions": 0,
+   "lost_valid_share": 0.0,
+   "dropped_share": 0.017455078841217456,
+   "valid_share": 0.9825449211587826,
+   "delivered": 13397,
+   "remapped": 0,
+   "ttl_to_none": 0,
+   "retries": 0,
+   "tokens_in": 2805972,
+   "tokens_out": 1600149,
+   "usd": 10.806717
+  },
+  "main/medium/ttl_none": {
+   "sessions": 836,
+   "empty_sessions": 22,
+   "empty_share": 0.02631578947368421,
+   "empty_ci": [
+    0.017441655861427534,
+    0.03952337182950847
+   ],
+   "lost_sessions": 22,
+   "lost_valid_share": 0.016197656191684704,
+   "dropped_share": 0.0,
+   "valid_share": 1.0,
+   "delivered": 13274,
+   "remapped": 0,
+   "ttl_to_none": 0,
+   "retries": 50,
+   "tokens_in": 2978716,
+   "tokens_out": 1689359,
+   "usd": 11.425511
+  },
+  "main/medium/retry_err": {
+   "sessions": 836,
+   "empty_sessions": 15,
+   "empty_share": 0.017942583732057416,
+   "empty_ci": [
+    0.010903019633959501,
+    0.02939219794040214
+   ],
+   "lost_sessions": 15,
+   "lost_valid_share": 0.012241546614913787,
+   "dropped_share": 0.0,
+   "valid_share": 1.0,
+   "delivered": 13372,
+   "remapped": 0,
+   "ttl_to_none": 0,
+   "retries": 50,
+   "tokens_in": 2981391,
+   "tokens_out": 1692799,
+   "usd": 11.445386
+  },
+  "main/medium/drop+ttl_none": {
+   "sessions": 836,
+   "empty_sessions": 0,
+   "empty_share": 0.0,
+   "empty_ci": [
+    0.0,
+    0.004574195895988006
+   ],
+   "lost_sessions": 0,
+   "lost_valid_share": 0.0,
+   "dropped_share": 0.017455078841217456,
+   "valid_share": 0.9825449211587826,
+   "delivered": 13397,
+   "remapped": 0,
+   "ttl_to_none": 0,
+   "retries": 0,
+   "tokens_in": 2805972,
+   "tokens_out": 1600149,
+   "usd": 10.806717
+  },
+  "main/medium/all": {
+   "sessions": 836,
+   "empty_sessions": 0,
+   "empty_share": 0.0,
+   "empty_ci": [
+    0.0,
+    0.004574195895988006
+   ],
+   "lost_sessions": 0,
+   "lost_valid_share": 0.0,
+   "dropped_share": 0.017455078841217456,
+   "valid_share": 0.9825449211587826,
+   "delivered": 13397,
+   "remapped": 0,
+   "ttl_to_none": 0,
+   "retries": 0,
+   "tokens_in": 2805972,
+   "tokens_out": 1600149,
+   "usd": 10.806717
+  },
+  "main/medium/all+remap": {
+   "sessions": 836,
+   "empty_sessions": 0,
+   "empty_share": 0.0,
+   "empty_ci": [
+    0.0,
+    0.004574195895988006
+   ],
+   "lost_sessions": 0,
+   "lost_valid_share": 0.0,
+   "dropped_share": 0.004987165383204987,
+   "valid_share": 0.995012834616795,
+   "delivered": 13567,
+   "remapped": 170,
+   "ttl_to_none": 0,
+   "retries": 0,
+   "tokens_in": 2805972,
+   "tokens_out": 1600149,
+   "usd": 10.806717
+  }
+ }
+}

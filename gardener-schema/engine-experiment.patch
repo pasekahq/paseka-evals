@@ -1,0 +1,153 @@
+diff --git a/crates/engine/src/night/extract.rs b/crates/engine/src/night/extract.rs
+index 69d324d..0195fc9 100644
+--- a/crates/engine/src/night/extract.rs
++++ b/crates/engine/src/night/extract.rs
+@@ -188,6 +188,8 @@ pub struct History {
+     pub summary: String,
+     /// The candidates.
+     pub candidates: Vec<Candidate>,
++    /// Why each candidate left out of `candidates` broke the schema.
++    pub dropped: Vec<Malformed>,
+ }
+ 
+ /// How a model answer breaks the output schema.
+@@ -320,10 +322,9 @@ fn candidate(value: &Value, messages: Option<usize>) -> Result<Candidate, Malfor
+     only(map, keys, "candidate has an unknown key")?;
+     let kind: EntityKind = serde_json::from_value(Value::String(required_text(map, "kind")?))
+         .map_err(|_| "candidate kind is unknown")?;
++    // The kind is optional: a value outside the enum is read as no kind, not as a broken answer.
+     let ttl_kind = optional_text(map, "ttl_kind")?
+-        .map(|t| serde_json::from_value::<TtlKind>(Value::String(t)))
+-        .transpose()
+-        .map_err(|_| "candidate ttl_kind is unknown")?;
++        .and_then(|t| serde_json::from_value::<TtlKind>(Value::String(t)).ok());
+     let date = |key, end| -> Result<Option<f64>, Malformed> {
+         optional_text(map, key)?
+             .map(|t| {
+@@ -439,9 +440,22 @@ pub fn parse_history(text: &str, messages: usize) -> Result<History, Malformed>
+         Some((at, _)) => summary[..at].to_owned(),
+         None => summary.to_owned(),
+     };
++    let mut kept = Vec::new();
++    let mut dropped = Vec::new();
++    for value in map
++        .get("candidates")
++        .and_then(Value::as_array)
++        .ok_or("candidates is not a list")?
++    {
++        match candidate(value, Some(messages)) {
++            Ok(c) => kept.push(c),
++            Err(why) => dropped.push(why),
++        }
++    }
+     Ok(History {
+         summary,
+-        candidates: candidates(&map, Some(messages))?,
++        candidates: kept,
++        dropped,
+     })
+ }
+ 
+@@ -676,18 +690,41 @@ mod tests {
+         assert_eq!(history.summary, "Ada moved.");
+         assert_eq!(history.candidates[0].message, Some(2));
+         assert_eq!(history.candidates[0].attribute, None);
+-        assert!(parse_history(answer, 1).is_err());
++        let short = parse_history(answer, 1).unwrap();
++        assert!(short.candidates.is_empty());
++        assert_eq!(
++            short.dropped,
++            vec!["candidate names a message not in the transcript"]
++        );
+         assert!(parse_history(r#"{"summary":"","candidates":[]}"#, 1).is_err());
+-        assert!(
++        assert_eq!(
+             parse_history(
+                 r#"{"summary":"s","candidates":[{"entity":"A","kind":"person","fact":"A","about":"owner"}]}"#,
+                 1
+             )
+-            .is_err()
++            .unwrap()
++            .dropped,
++            vec!["candidate lacks its message number"]
+         );
+         assert!(parse_history(r#"{"summary":"s","candidates":[],"x":1}"#, 1).is_err());
+     }
+ 
++    /// Issue d96e37a0200050bbe270: one candidate out of the schema cost the whole session.
++    #[test]
++    fn a_bad_history_candidate_is_dropped_alone_and_an_unknown_ttl_kind_is_none() {
++        let answer = r#"{"summary":"s","candidates":[
++ {"entity":"Ada","kind":"person","fact":"Ada moved.","message":1,"about":"person"},
++ {"entity":"Ada","kind":"person","fact":"Ada is on a waiting list.","message":2,"ttl_kind":"status","about":"person"},
++ {"entity":"Bo","kind":"person","fact":"Bo is item 7.","message":7,"about":"person"}]}"#;
++        let history = parse_history(answer, 2).unwrap();
++        assert_eq!(history.candidates.len(), 2);
++        assert_eq!(history.candidates[1].ttl_kind, None);
++        assert_eq!(
++            history.dropped,
++            vec!["candidate names a message not in the transcript"]
++        );
++    }
++
+     #[test]
+     fn a_seed_line_carries_what_the_record_types() {
+         let record = SeedRecord {
+diff --git a/crates/engine/src/night/stages.rs b/crates/engine/src/night/stages.rs
+index 3f41377..560c3c3 100644
+--- a/crates/engine/src/night/stages.rs
++++ b/crates/engine/src/night/stages.rs
+@@ -838,6 +838,7 @@ impl Night<'_> {
+         let estimate = estimate_tokens(system) + estimate_tokens(prompt);
+         let mut usage = (0, 0, 0.0);
+         let mut why = "";
++        let mut again = String::new();
+         for attempt in 1..=2 {
+             let cost = self.settings.prices.input_cost(estimate);
+             if !self.spending().allows(cost) {
+@@ -849,7 +850,8 @@ impl Night<'_> {
+             let Some(model) = self.model.as_deref_mut() else {
+                 return Err("no model".to_owned());
+             };
+-            let reply = match model.call(system, prompt) {
++            let asked = if again.is_empty() { prompt } else { again.as_str() };
++            let reply = match model.call(system, asked) {
+                 Ok(reply) => reply,
+                 Err(CallError::TooLong(_)) => {
+                     return Ok((Extracted::Failed("too long for the model"), attempt, usage));
+@@ -885,7 +887,15 @@ impl Night<'_> {
+             }
+             match parse(&reply.text) {
+                 Ok(answer) => return Ok((Extracted::Answer(answer), attempt, usage)),
+-                Err(e) => why = e,
++                Err(e) => {
++                    why = e;
++                    // The second call names what broke the schema (issue d96e37a0200050bbe270).
++                    again = format!(
++                        "{prompt}\nYour previous answer to this input broke the output schema \
++                         ({e}). Answer again with the whole JSON object, keeping every key and \
++                         value to the schema."
++                    );
++                }
+             }
+         }
+         Ok((Extracted::Failed(why), 2, usage))
+@@ -1330,6 +1340,7 @@ impl Night<'_> {
+         let History {
+             summary,
+             candidates,
++            dropped,
+         } = match answer {
+             Extracted::OverBudget => return Ok(Sent::OverBudget),
+             Extracted::Failed(why) => {
+@@ -1387,6 +1398,10 @@ impl Night<'_> {
+             line["forest_replaced"] = replaced.into();
+         }
+         line["candidates"] = candidates.len().into();
++        if !dropped.is_empty() {
++            line["dropped"] = dropped.len().into();
++            line["dropped_why"] = dropped.into();
++        }
+         line["refused_at_propose"] = refused.into();
+         line["outcomes"] = stats;
+         self.line(&line)?;
