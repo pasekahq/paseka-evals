@@ -302,7 +302,7 @@ def night_totals(d):
         agg["sources"] = t.get("sources")
     by_type = {}
     for x in night_lines(d):
-        if x.get("type") in ("session", "judge", "merge"):
+        if x.get("type") in ("session", "judge", "merge", "label"):
             b = by_type.setdefault(x["type"], {"calls": 0, "tokens_in": 0, "tokens_out": 0})
             b["calls"] += 1
             b["tokens_in"] += x.get("tokens_in") or 0
@@ -312,6 +312,63 @@ def night_totals(d):
 
 
 # ---------------------------------------------------------------- coverage
+
+def coverage_queue(d, meta, db, weights, blob_row):
+    """Coverage of a night over the whole archive (`--sources '*'`, paseka ADR-0185): the night's
+    `entries.tsv` names what became of every entry it took stock of; weighed here with the same
+    estimate. `sent`: entries of units done (messages cut to message_chars count the rest as
+    `cut`), `screened`: duplicates, slices of a held file, service, code, binary, empty, notices,
+    `not_reached`: entries left in the queue. `stock` is the share of the archive the stock covers."""
+    mc = meta["message_chars"]
+    states = {}
+    with open(os.path.join(d, "night", "entries.tsv")) as f:
+        next(f)
+        for line in f:
+            src, seq, state, rank = line.rstrip("\n").split("\t")
+            states[(src, int(seq))] = (state, int(rank))
+    seq_of = {(src, xid): seq for seq, src, xid in db.execute("SELECT seq, source, external_id FROM entry_seq")}
+    acc = {k: 0.0 for k in ("sent", "partial", "cut", "screened", "not_reached")}
+    by_state, tot, stocked, n = {}, {}, 0.0, {}
+    for src, xid, bid, who in db.execute("SELECT source, external_id, id, who FROM entries"):
+        wf, wc = weights.get(blob_row.get(bid), (0, 0))
+        tot[src] = tot.get(src, 0) + wf
+        st = states.get((src, seq_of.get((src, xid))))
+        if st is None:
+            continue
+        stocked += wf
+        state = st[0]
+        by_state[state] = by_state.get(state, 0) + wf
+        n[state] = n.get(state, 0) + 1
+        if state == "sent":
+            msg = not re.search(r"\.[A-Za-z0-9]{1,8}(#.*)?(/\d+)?$", xid)
+            keep = wc if msg else wf
+            acc["sent"] += keep
+            acc["cut"] += wf - keep
+        elif state == "partial":
+            acc["partial"] += wf
+        elif state in ("pending", "failed"):
+            acc["not_reached"] += wf
+        else:
+            acc["screened"] += wf
+    out = {"message_chars": mc, "mode": "queue",
+           "archive_tokens_by_source": {k: est_tokens(v) for k, v in sorted(tot.items())}}
+    out["archive_tokens"] = sum(out["archive_tokens_by_source"].values())
+    out["configured"] = {k: est_tokens(v) for k, v in acc.items()}
+    out["by_state"] = {k: est_tokens(v) for k, v in sorted(by_state.items())}
+    out["entries_by_state"] = n
+    out["stock_share"] = round(stocked / max(1.0, sum(tot.values())), 6)
+    q = os.path.join(d, "night", "queue.json")
+    if os.path.exists(q):
+        queue = read_json(q)
+        groups = queue.get("groups", [])
+        lab = [g for g in groups if g.get("label")]
+        out["queue"] = {"groups": len(groups), "labelled": len(lab),
+                        "labelled_token_share": round(sum(g["tokens"] for g in lab) / max(1, sum(g["tokens"] for g in groups)), 4),
+                        "units": queue.get("units"), "units_done": queue.get("units_done"),
+                        "groups_touched": sum(1 for g in groups if g.get("units_done"))}
+    write_json(os.path.join(d, "coverage.json"), out)
+    return out
+
 
 def cmd_coverage(a):
     """Tokens (the engine's estimate) of the archive by what the night did with them: `sent` (the
@@ -338,6 +395,8 @@ def cmd_coverage(a):
     weights = {row: (wf, wc) for row, wf, wc in db.execute(
         f"SELECT id, coalesce({weight_sql('c0')}, 0), coalesce({weight_sql('c0', mc)}, 0) FROM item_fts_content")}
     blob_row = dict(db.execute("SELECT id, row FROM blobs"))
+    if meta["sources"] == ["*"]:
+        return coverage_queue(d, meta, db, weights, blob_row)
     seqs = {(src, xid): seq for seq, src, xid in db.execute("SELECT seq, source, external_id FROM entry_seq")}
     by_src, tot = {}, {}
     for src, xid, bid, who in db.execute("SELECT source, external_id, id, who FROM entries"):
@@ -719,6 +778,13 @@ def render_md(reps):
     row("Отсеяно при проходе (роли/пусто)", lambda r: f"{r['coverage']['configured']['screened']:,}")
     row("Обрезано message_chars", lambda r: f"{r['coverage']['configured']['cut']:,}")
     row("Не дошла очередь", lambda r: f"{r['coverage']['configured']['not_reached']:,}")
+    na = "н/п (ночь по источникам)"
+    row("Частично (часть длинного документа)", lambda r: f"{r['coverage']['configured'].get('partial', 0):,}")
+    row("Опись: покрытие архива", lambda r: f"{100 * r['coverage']['stock_share']:.1f}%" if "stock_share" in r["coverage"] else na)
+    row("Опись: групп / с меткой модели (доля токенов)",
+        lambda r: (f"{r['coverage']['queue']['groups']:,} / {r['coverage']['queue']['labelled']:,} "
+                   f"({100 * r['coverage']['queue']['labelled_token_share']:.1f}%)") if "queue" in r["coverage"] else na)
+    row("Групп затронуто извлечением", lambda r: f"{r['coverage']['queue']['groups_touched']:,}" if "queue" in r["coverage"] else na)
     row("Вход модели ночи, токены", lambda r: f"{r['night']['tokens_in']:,}")
     row("Выход модели ночи, токены", lambda r: f"{r['night']['tokens_out']:,}")
     row("Сессий/частей отсортировано", lambda r: f"{r['night']['sessions']:,}")
