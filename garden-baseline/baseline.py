@@ -329,14 +329,20 @@ def cmd_coverage(a):
             cur[s] = v
     db = sqlite3.connect(f"file:{meta['archive']}?mode=ro", uri=True)
     out = {"message_chars": mc, "sources": {}}
-    wfull = weight_sql("t.c0")
-    wcut = weight_sql("t.c0", mc)
+    # Sequential scans only (a join per entry is a random read of a multi-GB file): the weights of
+    # every text row, the blob rows from the covering index of blobs.id, then entries and their seq.
+    weights = {row: (wf, wc) for row, wf, wc in db.execute(
+        f"SELECT id, coalesce({weight_sql('c0')}, 0), coalesce({weight_sql('c0', mc)}, 0) FROM item_fts_content")}
+    blob_row = dict(db.execute("SELECT id, row FROM blobs"))
+    seqs = {(src, xid): seq for seq, src, xid in db.execute("SELECT seq, source, external_id FROM entry_seq")}
+    by_src, tot = {}, {}
+    for src, xid, bid, who in db.execute("SELECT source, external_id, id, who FROM entries"):
+        wf, wc = weights.get(blob_row.get(bid), (0, 0))
+        tot[src] = tot.get(src, 0) + wf
+        if src in meta["sources"] and (src, xid) in seqs:
+            by_src.setdefault(src, []).append((seqs[src, xid], xid, who, wf, wc))
     for src in meta["sources"]:
-        rows = db.execute(
-            f"SELECT s.seq, e.external_id, e.who, coalesce({wfull}, 0), coalesce({wcut}, 0) "
-            "FROM entry_seq s JOIN entries e ON e.source = s.source AND e.external_id = s.external_id "
-            "JOIN blobs b ON b.id = e.id LEFT JOIN item_fts_content t ON t.id = b.row "
-            "WHERE s.source = ? ORDER BY s.seq", (src,)).fetchall()
+        rows = sorted(by_src.get(src, []))
         done = sent.get(src, set())
         c = cur.get(src, {})
         reach = max([c.get("after") or 0] + [seq for seq, xid, *_ in rows if xid.rsplit(sep, 1)[0] in done])
@@ -358,13 +364,8 @@ def cmd_coverage(a):
                                "tokens": {k: est_tokens(v) for k, v in acc.items()},
                                "reach_seq": reach, "sessions_sent": len(done)}
     if a.archive_total:
-        tot = {}
-        for src, w in db.execute(
-                f"SELECT e.source, sum(coalesce({wfull}, 0)) FROM entries e JOIN blobs b ON b.id = e.id "
-                "LEFT JOIN item_fts_content t ON t.id = b.row GROUP BY e.source"):
-            tot[src] = est_tokens(w or 0)
-        out["archive_tokens_by_source"] = tot
-        out["archive_tokens"] = sum(tot.values())
+        out["archive_tokens_by_source"] = {k: est_tokens(v) for k, v in sorted(tot.items())}
+        out["archive_tokens"] = sum(out["archive_tokens_by_source"].values())
     s = {k: sum(v["tokens"][k] for v in out["sources"].values()) for k in ("sent", "cut", "screened", "not_reached")}
     out["configured"] = s
     write_json(os.path.join(d, "coverage.json"), out)
