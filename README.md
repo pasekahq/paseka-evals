@@ -29,6 +29,7 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `snapshots/` | Indexes of published snapshot sets (names, sha256, sizes, parents; the blobs are release assets) |
 | `gardener-schema/` | The night gardener's stage c against answers out of the schema (ummanu issue `d96e37a0200050bbe270`): 418 synthetic sessions, the runner on the qb gateway, a port of the strict reader and its variants, effort and prompt comparison; see `gardener-schema/README.md` |
 | `memorybench/` | Provider for [MemoryBench](https://github.com/supermemoryai/memorybench) (MIT): end-to-end memory metrics (LoCoMo, LongMemEval) of the garden through the stock night gardener; isolated stacks, no owner data; see `memorybench/README.md` |
+| `garden-baseline/` | The night gardener on a copy of an owner's archive under a budget of input tokens (fresh stack, one night): tokens processed / screened, junk share of 30 random facts, gold questions the garden answers, cost; the script and a fictional fixture only, owner data stays on the owner's host; see `garden-baseline/README.md` |
 | `tests/` | Stdlib unittest suite; `tests/evals-fixtures/` holds the runner's synthetic inputs, `tests/evals_fixtures.py` the builders |
 
 Result file names: `res-<lang>-<n>` lexical as is; `fix-` English stop words and short tokens

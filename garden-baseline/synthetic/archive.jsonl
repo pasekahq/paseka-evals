@@ -1,0 +1,9 @@
+{"source": "dialogue", "external_id": "s1/0", "who": "user", "at": 1767225600, "text": "Привет! Я на этой неделе переехала из Казани в Тбилиси, ищу квартиру в Ваке."}
+{"source": "dialogue", "external_id": "s1/1", "who": "assistant", "at": 1767225660, "text": "Поздравляю с переездом! Могу помочь со списком районов."}
+{"source": "dialogue", "external_id": "s1/2", "who": "tool", "at": 1767225670, "text": "{\"tool\": \"weather\", \"result\": \"+12\"}"}
+{"source": "dialogue", "external_id": "s2/0", "who": "user", "at": 1767312000, "text": "Моего брата зовут Тимур, он врач в Казани. Напомни поздравить его 3 апреля."}
+{"source": "dialogue", "external_id": "s2/1", "who": "assistant", "at": 1767312060, "text": "Хорошо, запомнил: Тимур, 3 апреля."}
+{"source": "dialogue", "external_id": "s3/0", "who": "user", "at": 1767398400, "text": "Я решила уйти из банка и пойти дизайнером в студию Orbita, там спокойнее."}
+{"source": "dialogue", "external_id": "s3/1", "who": "assistant", "at": 1767398460, "text": "Понимаю. Когда первый рабочий день?"}
+{"source": "notes", "external_id": "n/0", "who": "user", "at": 1767484800, "text": "Не пью кофе после обеда, от него не сплю."}
+{"source": "files", "external_id": "chat/2025-12.jsonl", "at": 1767571200, "text": "2025-12-01 Мира: Взяла кошку из приюта, назвала Пуговица."}
