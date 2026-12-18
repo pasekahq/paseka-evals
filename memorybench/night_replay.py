@@ -156,8 +156,8 @@ def replay_container(stack: Stack, tag: str, archive: Path, cassette: Path, outc
     return {**outcome, "outcome": "replayed"}
 
 
-def garden_dir(stack: Stack, tag: str, dest: Path, cassette: Path) -> None:
-    """The replayed garden of `tag` (WAL checkpointed), its night state and the cassette, into `dest`."""
+def garden_dir(stack: Stack, tag: str, dest: Path) -> None:
+    """The garden of `tag` in `stack` (WAL checkpointed) and its night state, into `dest`."""
     c = stack.cdir(tag)
     con = sqlite3.connect(c / "garden.sqlite3")
     try:
@@ -170,7 +170,6 @@ def garden_dir(stack: Stack, tag: str, dest: Path, cassette: Path) -> None:
         shutil.copyfile(c / "night" / "cursor.json", dest / "night" / "cursor.json")
     for rep in sorted((c / "night" / "runs").glob("*.jsonl")):
         shutil.copyfile(rep, dest / "night" / "runs" / rep.name)
-    shutil.copyfile(cassette, dest / "night" / "cassette.jsonl")
 
 
 def write_set(snap: SnapshotSet, stack: Stack, outcomes: list[dict], cassettes: dict, bin_dir: Path,
@@ -186,7 +185,9 @@ def write_set(snap: SnapshotSet, stack: Stack, outcomes: list[dict], cassettes: 
               "replay": True}
     name = snapshot_name(KIND, identity, inputs)
     for tag in cassette_sha:
-        garden_dir(stack, tag, work / name / "containers" / tag, cassettes[tag])
+        dest = work / name / "containers" / tag
+        garden_dir(stack, tag, dest)
+        shutil.copyfile(cassettes[tag], dest / "night" / "cassette.jsonl")
     info = {"identity": identity, "subject": subject, "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
             "cassette": cassette_sha, "replay": True, "stage": "S2", "parent": inputs["parent"],
             "inputs": inputs, "binaries": {"version": version, **binaries},
