@@ -1,0 +1,30 @@
+From: Bubamara <news@bubamara.example>
+To: =?UTF-8?B?0JzQsNGA0LjQvdCwINCa0L7QstCw0LvRkdCy0LA=?= <marina.kovaleva@example.test>
+Subject: Bubamara in March: open doors day
+Date: Mon, 02 Mar 2026 16:30:00 +0100
+Message-ID: <march-2026@bubamara.example>
+List-Unsubscribe: <mailto:unsubscribe@bubamara.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b-march"
+
+--b-march
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Dear parents,
+
+on Friday, March 6, Bubamara opens its doors from 10:00 to 13:00. Children may bring a=
+ parent or a grandparent.
+
+Caf=C3=A9 corner: please bring a cake if you can.
+
+Bubamara team
+--b-march
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: 7bit
+
+<html><body><h1>Bubamara in March</h1>
+<p>On Friday, March 6, Bubamara opens its doors from 10:00 to 13:00.</p>
+<p>Caf&eacute; corner: please bring a cake if you can.</p>
+</body></html>
+--b-march--

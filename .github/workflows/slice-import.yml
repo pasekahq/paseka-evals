@@ -1,10 +1,13 @@
 # Stages S0 and S1 of the hand-written fixture slice through Paseka's real connector path: the
 # runner paseka-connectors runs paseka-connector-custom --kind cli with the recipes of
-# memorybench/slice/recipes in its transient units under the runner user's manager, into an
-# isolated paseka-memory archive, twice. All three binaries are built from the one paseka commit of
-# memorybench/slice/paseka.commit and cached by it. memorybench/slice_import.py fails the job when an
-# item is missing, its text, time or author differs from tests/slice-fixture/expected.jsonl, or the
-# second run stores anything.
+# memorybench/slice/recipes, and paseka-connector-gmail and paseka-connector-calendar against the
+# loopback fake Google of memorybench/slice_google.py, in its transient units under the runner
+# user's manager, into an isolated paseka-memory archive, twice. Every binary is built from the one
+# paseka commit of memorybench/slice/paseka.commit, paseka-connectors-https with its
+# connectors-loopback-http test switch, and cached by that commit, the rustc version and the build
+# arguments. Only a push to main saves the cache, so no pull request writes binaries that main
+# restores. memorybench/slice_import.py fails the job when an item is missing, its text, time or
+# author differs from tests/slice-fixture/expected.jsonl, or the second run stores anything.
 name: slice-import
 
 on:
@@ -12,6 +15,8 @@ on:
     paths:
       - 'memorybench/slice_export.py'
       - 'memorybench/slice_import.py'
+      - 'memorybench/slice_google.py'
+      - 'memorybench/stash_seal.py'
       - 'memorybench/slice/**'
       - 'memorybench/pstack.py'
       - 'memorybench/night_replay.py'
@@ -24,6 +29,8 @@ on:
     paths:
       - 'memorybench/slice_export.py'
       - 'memorybench/slice_import.py'
+      - 'memorybench/slice_google.py'
+      - 'memorybench/stash_seal.py'
       - 'memorybench/slice/**'
       - 'memorybench/pstack.py'
       - 'memorybench/night_replay.py'
@@ -31,12 +38,11 @@ on:
       - 'memorybench/snapshots.py'
       - 'tests/slice-fixture/**'
       - '.github/workflows/slice-import.yml'
-  workflow_dispatch:
 
 permissions: {}
 
-# A newer push to a pull request cancels the run for its older head. A push to main or a manual run
-# gets a group of its own, so it is never cancelled or replaced by a newer run (a cancelled main
+# A newer push to a pull request cancels the run for its older head. A push to main gets a group
+# of its own, so it is never cancelled or replaced by a newer run (a cancelled main
 # run loses its artifacts).
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
@@ -49,6 +55,12 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read # check out paseka-evals and the public paseka source
+    env:
+      PACKAGES: paseka-core paseka-connector-custom paseka-memory paseka-connector-google
+      FEATURES: paseka-core/connectors-loopback-http
+      BINARIES: >-
+        paseka-connectors paseka-connectors-https paseka-connector-custom paseka-memory
+        paseka-connector-gmail paseka-connector-calendar
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,12 +75,24 @@ jobs:
             exit 1
           fi
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
-      - name: Cached binaries of that commit
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - name: Cache key of the commit, the rustc version and the build arguments
+        id: key
+        env:
+          COMMIT: ${{ steps.pin.outputs.commit }}
+        run: |
+          set -euo pipefail
+          rustc="$(rustc --version | tr -c 'A-Za-z0-9.\n' '-')"
+          build="$(printf '%s|%s|%s' "$PACKAGES" "$FEATURES" "$BINARIES" | sha256sum | cut -c1-16)"
+          echo "key=slice-import-paseka-bin-$RUNNER_OS-$COMMIT-$rustc-$build" >> "$GITHUB_OUTPUT"
+      - name: Cached binaries of that key
         id: cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: paseka-bin
-          key: slice-import-paseka-bin-${{ runner.os }}-${{ steps.pin.outputs.commit }}
+          key: ${{ steps.key.outputs.key }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.cache.outputs.cache-hit != 'true'
         with:
@@ -76,19 +100,23 @@ jobs:
           ref: ${{ steps.pin.outputs.commit }}
           path: paseka-src
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
-        if: steps.cache.outputs.cache-hit != 'true'
-        with:
-          toolchain: stable
-      - name: Build paseka-connectors, paseka-connector-custom and paseka-memory
+      - name: Build the binaries of that commit
         if: steps.cache.outputs.cache-hit != 'true'
         working-directory: paseka-src
         run: |
           set -euo pipefail
-          cargo build --locked -p paseka-core -p paseka-connector-custom -p paseka-memory \
-            --bin paseka-connectors --bin paseka-connector-custom --bin paseka-memory
+          args=(--locked --features "$FEATURES")
+          for package in $PACKAGES; do args+=(-p "$package"); done
+          for bin in $BINARIES; do args+=(--bin "$bin"); done
+          cargo build "${args[@]}"
           mkdir ../paseka-bin
-          cp target/debug/paseka-connectors target/debug/paseka-connector-custom target/debug/paseka-memory ../paseka-bin/
+          for bin in $BINARIES; do cp "target/debug/$bin" ../paseka-bin/; done
+      - name: Save the binaries for later runs of main
+        if: steps.cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: paseka-bin
+          key: ${{ steps.key.outputs.key }}
       # dbus-user-session gives the user manager the bus that `systemd-run --user --wait` needs.
       - run: sudo apt-get install -y --no-install-recommends dbus-user-session || { sudo apt-get update && sudo apt-get install -y --no-install-recommends dbus-user-session; }
       - name: Start the runner user's manager

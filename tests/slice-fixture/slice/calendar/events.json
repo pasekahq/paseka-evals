@@ -1,0 +1,56 @@
+[
+ {
+  "kind": "calendar#event",
+  "id": "a1dockside0demo0312",
+  "status": "confirmed",
+  "created": "2026-03-02T09:20:11.000Z",
+  "updated": "2026-03-02T09:20:11.000Z",
+  "summary": "Dockside demo for Harbor Freight",
+  "description": "James and Ines from Harbor Freight; Gleb shows the fixed deploy pipeline.",
+  "location": "Zoom",
+  "organizer": {"email": "marina.kovaleva@example.test", "displayName": "Марина Ковалёва", "self": true},
+  "start": {"dateTime": "2026-03-12T15:00:00+01:00", "timeZone": "Europe/Belgrade"},
+  "end": {"dateTime": "2026-03-12T16:00:00+01:00", "timeZone": "Europe/Belgrade"},
+  "sequence": 0
+ },
+ {
+  "kind": "calendar#event",
+  "id": "b2bubamara0open0doors",
+  "status": "confirmed",
+  "created": "2026-03-02T16:41:30.000Z",
+  "updated": "2026-03-02T16:41:30.000Z",
+  "summary": "Bubamara: день открытых дверей",
+  "organizer": {"email": "marina.kovaleva@example.test", "displayName": "Марина Ковалёва", "self": true},
+  "start": {"date": "2026-03-06"},
+  "end": {"date": "2026-03-07"},
+  "transparency": "transparent",
+  "sequence": 0
+ },
+ {
+  "kind": "calendar#event",
+  "id": "c3dockside0retro",
+  "status": "confirmed",
+  "created": "2026-02-27T12:05:00.000Z",
+  "updated": "2026-02-27T12:05:00.000Z",
+  "summary": "Dockside retro",
+  "location": "Dockside office, room 2",
+  "organizer": {"email": "gleb.orlov@dockside.example", "displayName": "Глеб Орлов"},
+  "start": {"dateTime": "2026-03-12T11:00:00+01:00", "timeZone": "Europe/Belgrade"},
+  "end": {"dateTime": "2026-03-12T12:00:00+01:00", "timeZone": "Europe/Belgrade"},
+  "sequence": 0
+ },
+ {
+  "kind": "calendar#event",
+  "id": "c3dockside0retro",
+  "status": "confirmed",
+  "created": "2026-02-27T12:05:00.000Z",
+  "updated": "2026-03-02T09:47:30.000Z",
+  "summary": "Dockside retro",
+  "description": "Moved after the demo. Agenda: the deploy pipeline, cache invalidation (Pavel).",
+  "location": "Dockside office, room 2",
+  "organizer": {"email": "gleb.orlov@dockside.example", "displayName": "Глеб Орлов"},
+  "start": {"dateTime": "2026-03-13T14:00:00+01:00", "timeZone": "Europe/Belgrade"},
+  "end": {"dateTime": "2026-03-13T15:00:00+01:00", "timeZone": "Europe/Belgrade"},
+  "sequence": 1
+ }
+]
