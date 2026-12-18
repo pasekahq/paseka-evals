@@ -1,2 +1,3 @@
 # RFC 5322 messages keep their CRLF line ends byte for byte.
 tests/slice-fixture/slice/mail/*.eml -text
+tests/junk-fixture/out/slice/mail/*.eml -text

@@ -253,18 +253,16 @@ def night_runs(tag, cfg, max_runs, missed=lambda: False):
 
 
 class C4GProxy:
-    """evals/c4g_proxy.py on the container's run dir, in `mode` on `cassette`."""
+    """evals/c4g_proxy.py listening on `sock` in `mode` on `cassette`, recording from the gateway
+    `upstream`; its unrecorded or missed turns go to `failed`, its output to `log`."""
 
-    def __init__(self, tag, mode, cassette):
-        d = cdir(tag)
+    def __init__(self, mode, cassette, sock, failed, log, upstream=None):
         self.mode, self.cassette = mode, os.path.abspath(cassette)
-        self.sock = proxy_socket(tag)
-        self.failed = os.path.join(d, "logs", "c4g-unrecorded.jsonl" if mode == "record" else "c4g-misses.jsonl")
-        self.log = os.path.join(d, "logs", "c4g-proxy.log")
+        self.sock, self.failed, self.log = sock, failed, log
         if os.path.exists(self.sock):
             os.unlink(self.sock)
         argv = [sys.executable, "-I", C4G_PROXY, mode, "--listen", self.sock, "--cassette", self.cassette]
-        argv += ["--upstream", GATEWAY, "--unrecorded", self.failed] if mode == "record" else ["--misses", self.failed]
+        argv += ["--upstream", upstream, "--unrecorded", self.failed] if mode == "record" else ["--misses", self.failed]
         with open(self.log, "ab") as log:
             self.p = subprocess.Popen(argv, stdout=log, stderr=log, stdin=subprocess.DEVNULL)
         for _ in range(100):
@@ -304,7 +302,10 @@ def night(tag, record=None, replay=None, max_runs=4):
     if not (record or replay):
         return {"runs": night_runs(tag, cfg, max_runs)}
     mode, cassette = ("record", record) if record else ("replay", replay)
-    proxy = C4GProxy(tag, mode, cassette)
+    logs = os.path.join(d, "logs")
+    failed_file = os.path.join(logs, "c4g-unrecorded.jsonl" if mode == "record" else "c4g-misses.jsonl")
+    proxy = C4GProxy(mode, cassette, proxy_socket(tag), failed_file, os.path.join(logs, "c4g-proxy.log"),
+                     GATEWAY if mode == "record" else None)
     night_cfg = os.path.join(d, "paseka.night.toml")
     try:
         with open(night_cfg, "w") as f:

@@ -43,6 +43,7 @@ night state and sockets (`pstack.py`). Models: the night calls the qb gateway so
 | `night_replay.py` | Stage S2 replayed from a set's S1 and the night cassettes of its S2 with any paseka build's binaries, no model call |
 | `synthetic.py`, `synthetic/` | The synthetic set for the night replay: corpus, run meta and the committed night cassettes |
 | `slice_export.py`, `slice_google.py`, `stash_seal.py`, `slice_import.py`, `slice/` | A raw export slice of a fictional life into S0 and S1 through Paseka's connector runner: the `--kind cli` program, its recipes, the loopback fake Google, the stash writer, the pinned paseka commit, the import; see Raw export slices |
+| `junk.py`, `junk/` | A model-written junk slice of `synth/world.json`: the ledger, the slice and its side file, the plan and render prompts; see Junk slice generator |
 | `selection.py` | Writes a selection file from a dataset file |
 | `selection/` | The selection files of the minimal useful run (paseka ADR-0180 section 4) |
 | `runs/<run>.json` | A run's metadata for the records and snapshots: run id and class, the paseka release, models, embedder, datasets with sha256 and licence, the runs' subsets |
@@ -388,3 +389,63 @@ an all-day event and an event moved later) and its expected items.
 files. On a cache miss it builds the six binaries from the pinned commit; the cache key holds the
 commit, the `rustc` version and the build arguments, and only a push to main saves it. It uploads
 the set as artifact `slice-import-set`.
+
+## Junk slice generator
+
+`junk.py` writes a raw export slice of the fictional life of `synth/world.json` over a window of
+days, mostly junk around a few facts. The model writes it in two stages, each turn a C4G `POST
+/v1/model/turn` through `evals/c4g_proxy.py`:
+
+- `plan`: one turn with the system prompt `junk/plan.md` and the world, the window and the seed
+  writes the ledger, the facts of the window day by day;
+- `render`: one turn per day with `junk/render.md`, the world, the seed, that day's facts, the
+  earlier facts and the chats, events and note names of the earlier days writes the day's items
+  of every channel.
+
+```sh
+python3 -I memorybench/junk.py --world synth/world.json --start 2026-11-16 --days 7 --seed 1 \
+    --out DIR --cassette CASSETTE --record --gateway GATEWAY_SOCK \
+    --prices PRICES --run-id ID --run-at 2026-12-18T00:00:00Z [--route small] [--prompts DIR] [--min-noise 0.85]
+python3 -I memorybench/junk.py ...the same... --replay      # no --gateway: the cassette alone
+```
+
+`--record` appends every turn to the cassette; `--replay` serves them from it alone, and a turn it
+does not hold is a miss: the proxy's diff goes to stderr and the command exits 3. A turn's request
+is the route, `max_tokens` 32000, a fixed `request_id` (`junk-plan`, `junk-render-<day>`) and the
+prompt and a user message rendered from the seed, the window, the world file and the earlier
+answers, so a replay writes the slice, the ledger and the side file byte for byte. Exit 0 done, 1
+the gateway answered a turn with an error, 2 a usage or input error or an answer that breaks a
+check, 3 a turn missed or left unrecorded. `--out` is a new directory; nothing is written to it
+unless every check passes:
+
+| Path | What |
+|---|---|
+| `slice/` | the slice in the layout of Raw export slices: one `result.json` per chat, a transcript per voice note, a note per file, an `.eml` per mail (id: 16 hex digits of the day and its order), every version of every event in `calendar/events.json`; times in Europe/Belgrade |
+| `ledger.jsonl` | one fact per line in `(day, id)` order: `id` (`f` and digits), `day` (in the window), `valid_from`, optionally `valid_until` and `supersedes` (an earlier fact the fact replaces), `people`, `places` and `projects` (ids of `world.json`), `lang` (`ru` or `en`), `text`; the gold source of the questions |
+| `carries.jsonl` | the side file, not part of the slice: one line per item, `source` (`telegram`, `voice`, `notes`, `mail`, `calendar`), `external_id` (the id `slice_export.py` or the Gmail and Calendar connectors give it), `updated` for an event version, `file`, `facts` (the ledger ids it tells) and `mistakes` (the ids it tells wrongly) |
+| `meta.json` | the run, the world's sha256, the window, seed and route, the prompts' sha256, the model of each stage, the turns, items, the share of items carrying no fact and the invented names the answers declared |
+| `metrics.jsonl` | the `cost` records of the run |
+
+The ledger check refuses a fact whose day is outside the window, whose person, place or project id
+is not in `world.json`, whose `supersedes` names no earlier fact, or that lacks a field. The render
+check refuses an item naming a fact of a later day, a Telegram message without `from` or without a
+text or sticker, a sender, forward origin, public channel or mail name whose words are neither in
+`world.json` nor in the answer's declared `names`, a mail address or link outside `.example`,
+`.test` and `.invalid`, a reply to a later message, and an event version not after the one before.
+Over the window it needs an item in every channel, every fact told by an item that reaches the
+archive (an event's last version, or any other item), a fact told twice, a mistake corrected by a
+later item, an HTML mail, a mail quoting another, and at least `--min-noise` of the items carrying
+no fact.
+
+`metrics.jsonl` holds `cost.tokens_in` (input, cache read and cache write tokens),
+`cost.tokens_out` and `cost.usd_api_equiv` for each stage, summed from the `usage` event of every
+turn: stage `sources`, `slice` `{"stage": "sources", "part": "plan" | "render"}`, `n` the turns,
+`models` the stage's model from the turns' `route` events, `setting` the route and seed, dataset
+`paseka-synthetic-junk` with the world's sha256 and subset `<start>+<days>d`. `--prices` is a JSON
+object of USD per million tokens per model, `{"<model>": {"input", "output", "cache_read",
+"cache_write"}}`; a model it lacks exits 2. A record run is class `model-stage`, status
+`measured`; a replay is class `replay`, status `harness-only`.
+
+`tests/junk-fixture/` is a two-day slice recorded against a stub gateway (`tests/junk_stub.py`,
+the canned answers `answers.json`, the stub model's prices `prices.json`): `cassette.jsonl` and
+`out/`. `python3 -I tests/junk_stub.py` records them anew.
