@@ -41,7 +41,7 @@ night state and sockets (`pstack.py`). Models: the night calls the qb gateway so
 | `search_rerun.py` | Stage S3 rerun from a set's S2 with any paseka build's binaries, on the whole set or a selection file |
 | `night_replay.py` | Stage S2 replayed from a set's S1 and the night cassettes of its S2 with any paseka build's binaries, no model call |
 | `synthetic.py`, `synthetic/` | The synthetic set for the night replay: corpus, run meta and the committed night cassettes |
-| `slice_export.py`, `slice_import.py`, `slice/` | A raw export slice of a fictional life into S0 and S1 through Paseka's connector runner: the `--kind cli` program, its recipes, the pinned paseka commit, the import; see Raw export slices |
+| `slice_export.py`, `slice_google.py`, `stash_seal.py`, `slice_import.py`, `slice/` | A raw export slice of a fictional life into S0 and S1 through Paseka's connector runner: the `--kind cli` program, its recipes, the loopback fake Google, the stash writer, the pinned paseka commit, the import; see Raw export slices |
 | `selection.py` | Writes a selection file from a dataset file |
 | `selection/` | The selection files of the minimal useful run (paseka ADR-0180 section 4) |
 | `runs/<run>.json` | A run's metadata for the records and snapshots: run id and class, the paseka release, models, embedder, datasets with sha256 and licence, the runs' subsets |
@@ -334,8 +334,8 @@ synthetic end-to-end eval (paseka ADR-0180). One directory `<slice>/` holds:
 | `telegram/<chat>/result.json` | a Telegram Desktop machine-readable JSON chat export: `name`, `type`, `id`, `messages[]` with `id`, `type`, `date`, `date_unixtime`, `from`, `from_id`, `text` (a string or an entity list), optionally `forwarded_from`, `reply_to_message_id`, `media_type: "sticker"` with `sticker_emoji` |
 | `voice/<id>.json` | one speech-to-text transcript `{"id", "at", "lang", "duration_s", "text"}`, `at` RFC 3339 with an offset, `id` the file name; the text may carry recognition errors |
 | `notes/<name>.md` | one note, its first line `<!-- at: RFC 3339 -->` |
-| `mail/<id>.eml` | reserved: one RFC 5322 message per file |
-| `calendar/events.json` | reserved: Google Calendar API v3 Event resources |
+| `mail/<id>.eml` | one RFC 5322 message per file (CRLF line ends, multipart and HTML allowed), `<id>` its Gmail id in lowercase hex; its `Date` with a zone is Gmail's `internalDate` |
+| `calendar/events.json` | a list of Google Calendar API v3 Event resources, `id` of letters, digits, `_` and `-`; a later version of an event repeats its `id` with a newer `updated` |
 
 `slice_export.py SLICE KIND [--after CURSOR] [--limit N]` prints the items of `telegram`, `voice`
 or `notes` as `{"entries": [...]}`, the one JSON document a `--kind cli` recipe maps (paseka
@@ -354,21 +354,36 @@ python3 -I memorybench/slice_import.py --slice SLICE --expected EXPECTED.jsonl -
     --work "$(mktemp -d -p "$XDG_RUNTIME_DIR")" --out set --paseka-commit "$(cat memorybench/slice/paseka.commit)"
 ```
 
-`paseka-bin` holds `paseka-connectors`, `paseka-connector-custom` and `paseka-memory`, built from
-the commit of `slice/paseka.commit`; the runs need a user manager for `systemd-run --user` and
-Landlock ABI 3 or later. A `pstack.py` stack starts `paseka-memory` alone. Each kind is a custom
-connector `slice-<kind>` laid out as `connector_custom_add` registers one: its own copy of the
-wrapper, the recipe, `connector.json` running `/usr/bin/python3 -I bin/slice_export.py SLICE
-KIND` under the wrapper, the marker `custom`, and the owner's `read` grant on SLICE alone.
-`paseka-connectors run` runs each twice. The command exits 1 when a run is not `ok`, the second
-run stores anything, or the archive's items differ from EXPECTED (one line per item: `source`,
-`external_id`, `who`, `at`, `text`). Otherwise `set` gets S0 `bench-sources` (the slice's files
-under `slice/`), S1 `bench-archive` (`containers/slice/memory.archive` with `put_at` set to `at`,
-and `items.jsonl`: per entry `source`, `external_id`, archive `id` and `record`), both named and
-described as `snapshots.py` does, `index.json` and `NOTICE.md`.
+`paseka-bin` holds `paseka-connectors`, `paseka-connectors-https` (built with the
+`connectors-loopback-http` test switch), `paseka-connector-custom`, `paseka-connector-gmail`,
+`paseka-connector-calendar` and `paseka-memory`, built from the commit of `slice/paseka.commit`;
+the runs need a user manager for `systemd-run --user` and Landlock ABI 3 or later. A `pstack.py`
+stack starts `paseka-memory` alone. Each kind is a custom connector `slice-<kind>` laid out as
+`connector_custom_add` registers one: its own copy of the wrapper, the recipe, `connector.json`
+running `/usr/bin/python3 -I bin/slice_export.py SLICE KIND` under the wrapper, the marker
+`custom`, and the owner's `read` grant on SLICE alone. Mail and calendar go through Paseka's
+native connectors `gmail` and `calendar` (paseka ADR-0191): their manifests with `key` `google`,
+a stash written by `stash_seal.py` holding the synthetic grant of `slice_google.SECRETS`, and
+`[connectors.<name>] secrets` naming it. Every run gets `PASEKA_CONNECTORS_HTTPS_LOOPBACK`, so
+the holder sends the token refresh and every Gmail and Calendar call to `slice_google.py`, one
+loopback fake serving SLICE: the token endpoint answers the stash's grant, `messages.list` pages
+newest first and honours `after:`, `messages.get` answers `format=raw` with the `.eml` bytes and
+`snippet`, and `events.list` gives the last version of each event over pages, then the sync
+token `sync-<n>` after which nothing changed. The slice is its own present: `newer_than:` and
+`timeMin` select everything. `paseka-connectors run` runs each connector twice. The command exits
+1 when a run is not `ok`, the second run stores anything, or the archive's items differ from
+EXPECTED (one line per item: `source`, `external_id`, `who`, `at`, `text`; a mail's and an event's
+text as the pinned connector builds it). Otherwise `set` gets S0 `bench-sources` (the slice's
+files under `slice/`), S1 `bench-archive` (`containers/slice/memory.archive` with `put_at` set to
+`at`, and `items.jsonl`: per entry `source`, `external_id`, archive `id` and `record`, for mail
+the `.eml` file, for an event the events file, the event's `id` and the `updated` of the version
+put), both named and described as `snapshots.py` does, `index.json` and `NOTICE.md`.
 
 `tests/slice-fixture/` is a hand-written slice (two chats with a reply, a sticker, a service
-message and a forward; a Russian and an English transcript; two notes) and its expected items.
+message and a forward; a Russian and an English transcript; two notes; a plain Russian mail, an
+HTML newsletter with its plain part and an English reply quoting an earlier mail; a timed event,
+an all-day event and an event moved later) and its expected items.
 `.github/workflows/slice-import.yml` imports it on pull requests and pushes to main touching these
-files, builds the three binaries from the pinned commit on a cache miss, caches them by the
-commit, and uploads the set as artifact `slice-import-set`.
+files. On a cache miss it builds the six binaries from the pinned commit; the cache key holds the
+commit, the `rustc` version and the build arguments, and only a push to main saves it. It uploads
+the set as artifact `slice-import-set`.

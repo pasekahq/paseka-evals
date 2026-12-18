@@ -1,0 +1,22 @@
+From: James Whitfield <james.whitfield@harbor.example>
+To: Marina Kovaleva <marina.kovaleva@example.test>
+Cc: Gleb Orlov <gleb.orlov@dockside.example>
+Subject: Re: Dockside demo
+Date: Tue, 03 Mar 2026 09:02:47 +0100
+Message-ID: <re-dockside-demo@harbor.example>
+In-Reply-To: <dockside-demo-0@example.test>
+References: <dockside-demo-0@example.test>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=us-ascii
+Content-Transfer-Encoding: 7bit
+
+Hi Marina,
+
+March 12 at 15:00 CET works for us. I will bring Ines from QA.
+
+Best,
+James
+
+On Sun, 1 Mar 2026 at 19:40, Marina Kovaleva <marina.kovaleva@example.test> wrote:
+> James, could we move the Dockside demo to the 12th?
+> The deploy pipeline needs one more week.

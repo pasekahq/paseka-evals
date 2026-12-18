@@ -1,22 +1,26 @@
 #!/usr/bin/env python3
 """Stages S0 and S1 of a raw export slice (paseka ADR-0180): the slice goes into an isolated
 `paseka-memory` archive through Paseka's connector runner, one custom `cli` connector per source
-kind (paseka ADR-0193), never through `paseka-memory import`.
+kind (paseka ADR-0193) and the native `gmail` and `calendar` connectors (paseka ADR-0191), never
+through `paseka-memory import`.
 
   slice_import.py --slice DIR --bin DIR --expected FILE --work DIR --out ASSETS_DIR --paseka-commit SHA
 
-BIN holds `paseka-connectors`, `paseka-connector-custom` and `paseka-memory`. A `pstack.py`
-stack in WORK starts `paseka-memory` alone. Each kind of `slice_export.py` is registered as
-`connector_custom_add` registers one (directory, own copy of the wrapper, the recipe of
-`slice/recipes/`, the marker `custom`) with the owner's `read` grant on DIR only, and runs twice
-with `paseka-connectors run`. Exit 1 when a run is not `ok`, the second run stores anything, or
-the archive's items differ from the lines of FILE (`source`, `external_id`, `who`, `at`, `text`).
-Otherwise ASSETS_DIR gets S0 `bench-sources` (the slice's files) and S1 `bench-archive`
-(`memory.archive` without the put clock and `items.jsonl`: archive id -> source record), named
-and described as `snapshots.py` does, with `index.json`.
+BIN holds the binaries of `BINARIES`, `paseka-connectors-https` built with `connectors-loopback-http`.
+A `pstack.py` stack in WORK starts `paseka-memory` alone. Each kind of `slice_export.py` is
+registered as `connector_custom_add` registers one (directory, own copy of the wrapper, the recipe
+of `slice/recipes/`, the marker `custom`) with the owner's `read` grant on DIR only. `gmail` and
+`calendar` hold the grant of a synthetic stash, and their holder's calls go to `slice_google.py`
+serving DIR's `mail/` and `calendar/`. `paseka-connectors run` runs each connector twice. Exit 1
+when a run is not `ok`, the second run stores anything, or the archive's items differ from the
+lines of FILE (`source`, `external_id`, `who`, `at`, `text`). Otherwise ASSETS_DIR gets S0
+`bench-sources` (the slice's files) and S1 `bench-archive` (`memory.archive` without the put clock
+and `items.jsonl`: archive id -> source record), named and described as `snapshots.py` does, with
+`index.json`.
 """
 import argparse
 import json
+import os
 import shutil
 import sqlite3
 import subprocess
@@ -29,15 +33,21 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pstack  # noqa: E402
 import slice_export  # noqa: E402
+import slice_google  # noqa: E402
 from night_replay import Stack  # noqa: E402
 from snapshots import SET_KIND, canonical, finish, sha256_bytes, sha256_file, snapshot_name  # noqa: E402
+from stash_seal import write_stash  # noqa: E402
 from synthetic import copy_without_put_clock  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 RECIPES = HERE / "slice" / "recipes"
 EXPORT = HERE / "slice_export.py"
-BINARIES = ("paseka-connectors", "paseka-connector-custom", "paseka-memory")
+GOOGLE_FAKE = HERE / "slice_google.py"
+BINARIES = ("paseka-connectors", "paseka-connector-custom", "paseka-memory", "paseka-connectors-https",
+            "paseka-connector-gmail", "paseka-connector-calendar")
 CONNECTORS = {kind: f"slice-{kind}" for kind in slice_export.KINDS}
+# The native connectors by name, as paseka ADR-0191 names their manifests and archive sources.
+GOOGLE = {"gmail": "paseka-connector-gmail", "calendar": "paseka-connector-calendar"}
 TAG = "slice"
 SET = "slice-import"
 # Under /usr, the only absolute program path a run's Landlock rules let it execute.
@@ -66,17 +76,32 @@ def register(connectors: Path, kind: str, slice_dir: Path, custom: Path) -> None
     (d / "custom").touch()
 
 
+def register_google(connectors: Path, name: str, program: Path) -> None:
+    """The native connector `name` in `connectors` with its own copy of `program`, its manifest
+    as paseka ADR-0191 gives it."""
+    d = connectors / name
+    (d / "bin").mkdir(parents=True)
+    shutil.copy2(program, d / "bin" / program.name)
+    (d / "connector.json").write_text(json.dumps({
+        "name": name, "version": "0.0.1", "contract": "0.4.0", "transport": "stdio",
+        "command": [f"bin/{program.name}"], "schedule": {"every": 900}, "source": {"addresses": []},
+        "key": "google"}, indent=1) + "\n")
+
+
 def runner_config(memory_socket: Path, work: Path, run_dir: Path, slice_dir: Path) -> str:
     owner = "".join(f'\n[connectors.{name}]\nread = "{slice_dir}"\n' for name in CONNECTORS.values())
-    return (f'[memory]\nsocket = "{memory_socket}"\n\n'
+    owner += "".join(f'\n[connectors.{name}]\nsecrets = "{",".join(slice_google.SECRETS)}"\n' for name in GOOGLE)
+    return (f'[memory]\nsocket = "{memory_socket}"\n\n[stash]\ndir = "{work / "stash"}"\n\n'
             f'[connectors]\ndir = "{work / "connectors"}"\nstate = "{work / "state"}"\n'
             f'log = "{work / "connectors.log"}"\nrun_dir = "{run_dir}"\n' + owner)
 
 
-def run(bin_dir: Path, config: Path, log: Path, name: str) -> dict:
-    """The record of one `paseka-connectors run NAME`; a run that is not `ok` stops with it."""
+def run(bin_dir: Path, config: Path, log: Path, name: str, google_port: int) -> dict:
+    """The record of one `paseka-connectors run NAME`, the holder's calls sent to the fake Google
+    on `google_port`; a run that is not `ok` stops with it."""
+    env = {**os.environ, "PASEKA_CONNECTORS_HTTPS_LOOPBACK": f"127.0.0.1:{google_port}"}
     p = subprocess.run([bin_dir / "paseka-connectors", "run", name, "--config", config],
-                       capture_output=True, text=True, timeout=RUN_TIMEOUT)
+                       capture_output=True, text=True, timeout=RUN_TIMEOUT, env=env)
     records = [json.loads(x) for x in log.read_text().splitlines()] if log.exists() else []
     mine = [r for r in records if r["connector"] == name]
     if not mine:
@@ -126,6 +151,7 @@ def build_archive(slice_dir: Path, archive: Path, items: list[dict], d: Path) ->
     the slice record it came from."""
     records = {(CONNECTORS[k], e["id"]): e["record"]
                for k in slice_export.KINDS for e in slice_export.export(slice_dir, k)["entries"]}
+    records.update(slice_google.records(slice_dir))
     dest = d / "containers" / TAG
     dest.mkdir(parents=True)
     copy_without_put_clock(archive, dest / "memory.archive")
@@ -149,20 +175,22 @@ def write_set(slice_dir: Path, bin_dir: Path, commit: str, archive: Path, items:
         n0 = snapshot_name("bench-sources", "data", inputs0)
         entries.append({"stage": "S0", **finish(d0, "bench-sources", n0, {
             **common, "identity": "data", "subject": {"release": None, "commit": None}, "stage": "S0",
-            "parent": None, "inputs": inputs0, "note": "the raw export slice: telegram/, voice/, notes/"}, out)})
+            "parent": None, "inputs": inputs0,
+            "note": "the raw export slice: telegram/, voice/, notes/, mail/, calendar/"}, out)})
 
         d1 = tmp / "S1"
         build_archive(slice_dir, archive, items, d1)
         inputs1 = {"parent": n0, "paseka_commit": commit,
                    "binaries": sha256_bytes(canonical({n: sha256_file(bin_dir / n) for n in BINARIES})),
-                   "export": sha256_file(EXPORT),
+                   "export": sha256_file(EXPORT), "google_fake": sha256_file(GOOGLE_FAKE),
                    "recipes": {k: sha256_file(RECIPES / f"{k}.json") for k in slice_export.KINDS}}
         n1 = snapshot_name("bench-archive", identity, inputs1)
         entries.append({"stage": "S1", **finish(d1, "bench-archive", n1, {
             **common, "identity": identity, "stage": "S1", "parent": n0, "inputs": inputs1,
-            "note": "memory.archive (one item per message, transcript and note, put by paseka-connectors "
-                    "through paseka-connector-custom --kind cli; put_at = at) and items.jsonl: "
-                    "archive id -> slice record"}, out)})
+            "note": "memory.archive (one item per message, transcript, note, mail and event, put by "
+                    "paseka-connectors through paseka-connector-custom --kind cli and through "
+                    "paseka-connector-gmail and paseka-connector-calendar against slice_google.py; "
+                    "put_at = at) and items.jsonl: archive id -> slice record"}, out)})
     notice = out / "NOTICE.md"
     notice.write_text(NOTICE)
     index = {"kind": SET_KIND, "version": 1, "set": SET, "release": None,
@@ -176,21 +204,25 @@ def write_set(slice_dir: Path, bin_dir: Path, commit: str, archive: Path, items:
 def import_slice(slice_dir: Path, bin_dir: Path, expected: list[dict], work: Path, out: Path, commit: str) -> dict:
     """Runs every connector twice into a fresh archive, checks it and writes the set; the runs'
     counts and the snapshot names."""
-    with Stack(work / "stack", bin_dir, None) as stack:
+    with slice_google.FakeGoogle(slice_dir) as google, Stack(work / "stack", bin_dir, None) as stack:
         stack.pstack(["up", TAG, "--services", "memory"])
         connectors = stack.root / "connectors-work"
         (connectors / "connectors").mkdir(parents=True)
         for kind in slice_export.KINDS:
             register(connectors / "connectors", kind, slice_dir, bin_dir / "paseka-connector-custom")
+        for name, program in GOOGLE.items():
+            register_google(connectors / "connectors", name, bin_dir / program)
+        write_stash(connectors / "stash", slice_google.SECRETS)
         config = connectors / "paseka.toml"
         config.write_text(runner_config(Path(pstack.rdir(TAG, str(stack.run))) / "memory.sock", connectors,
                                         stack.run / "c", slice_dir))
         log = connectors / "connectors.log"
-        runs = {name: [run(bin_dir, config, log, name)] for name in CONNECTORS.values()}
+        names = [*CONNECTORS.values(), *GOOGLE]
+        runs = {name: [run(bin_dir, config, log, name, google.port)] for name in names}
         # a run's unit and broker socket are named by its connector and Unix second
         time.sleep(1.1)
-        for name in CONNECTORS.values():
-            runs[name].append(run(bin_dir, config, log, name))
+        for name in names:
+            runs[name].append(run(bin_dir, config, log, name, google.port))
         stack.down(TAG)
         archive = stack.cdir(TAG) / "memory.archive"
         items = archived(archive)
