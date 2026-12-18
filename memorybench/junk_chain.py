@@ -136,9 +136,9 @@ def stage_of(system: str) -> str:
 
 class Guard(socketserver.ThreadingUnixStreamServer):
     """A C4G forwarder on `path` to the gateway `upstream` that adds every answered turn to
-    `tally` as `night-<stage>-<day>-<n>` and refuses, with a 503, any turn once the output left
-    under the cap is short of it and the turns in flight at their stages' estimates, or once a
-    total exceeded a cap or an answer could not be tallied."""
+    `tally` as `night-<stage>-<day>-<n>` before the caller gets the answer, and refuses, with a
+    503, any turn once the output left under the cap is short of it and the turns in flight at
+    their stages' estimates, or once a total exceeded a cap or an answer could not be tallied."""
 
     daemon_threads = True
 
@@ -200,7 +200,7 @@ class GuardHandler(socketserver.StreamRequestHandler):
         except (CapError, GatewayError) as e:
             self.refuse(f"junk_chain guard: {str(e).splitlines()[0]}")
             return
-        answered, events = False, None
+        head, raw, events, failure = b"", bytearray(), None, None
         try:
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as up:
                 up.connect(self.server.upstream)
@@ -208,21 +208,20 @@ class GuardHandler(socketserver.StreamRequestHandler):
                            b"Content-Length: %d\r\nConnection: close\r\n\r\n" % len(body) + body)
                 rfile = up.makefile("rb", buffering=0)
                 head, lines = c4g_proxy.read_head(rfile)
-                self.wfile.write(head)
-                answered = True
-                raw = bytearray()
                 while chunk := rfile.read(64 * 1024):
                     raw += chunk
-                    self.wfile.write(chunk)
             status = c4g_proxy.status_of(lines[0])
             chunked = "chunked" in c4g_proxy.headers_of(lines).get("transfer-encoding", "").lower()
             # an answer other than 200 spent no model output; a 200 that cannot be read stops the guard
             events = c4g_proxy.complete_events(bytes(raw)) if status == 200 and chunked else []
         except (OSError, c4g_proxy.Refused) as e:
-            if not answered:
-                self.refuse(f"junk_chain guard: gateway {self.server.upstream}: {e}")
+            failure = e
         finally:
             self.server.settle(stage, request_id, events)
+        if head:
+            self.wfile.write(head + raw)
+        else:
+            self.refuse(f"junk_chain guard: gateway {self.server.upstream}: {failure}")
 
     def refuse(self, message: str) -> None:
         data = json.dumps({"class": "unavailable", "retryable": False, "message": message}).encode()
