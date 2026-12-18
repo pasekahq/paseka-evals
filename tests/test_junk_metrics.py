@@ -59,7 +59,9 @@ QUESTIONS = [
     ("q006", "null", [], ["J"], ["J"], "incorrect"),
     ("q007", "paraphrase", ["f7"], ["J"] * 11 + ["F7"], ["J"], "incorrect"),  # in the top 30, not recalled
 ]
-NIGHTS = {"2026-11-16": ("record", 12.5, [(100, 10, 5), (100, 10, 5)]), "2026-11-17": ("replay", 3.25, [(300, 30, 0)])}
+# day -> (mode, wall_s, turns served from a cassette, usage per turn)
+NIGHTS = {"2026-11-16": ("record", 12.5, 0, [(100, 10, 5), (100, 10, 5)]),
+          "2026-11-17": ("replay", 3.25, 1, [(300, 30, 0)])}
 
 
 def jsonl(path: Path, rows: list[dict]) -> None:
@@ -79,7 +81,8 @@ def cassette_line(n: int, usage: tuple[int, int, int]) -> dict:
         {"type": "usage", "usage": {"input": usage[0], "output": usage[1], "cache_read": usage[2], "cache_write": 0}}]}}
 
 
-def build(root: Path, answer_model: str = "test-answer", without: str | None = None) -> tuple[Path, Path]:
+def build(root: Path, answer_model: str = "test-answer", without: str | None = None,
+          nights: dict = NIGHTS) -> tuple[Path, Path]:
     """The set (S0 to S5) and the gold of `QUESTIONS`; `without` is a path left out of its stage."""
     gold, set_dir = root / "gold", root / "set"
     set_dir.mkdir()
@@ -102,9 +105,9 @@ def build(root: Path, answer_model: str = "test-answer", without: str | None = N
         con.execute("INSERT INTO facts VALUES (?, 1795300000.0, ?, NULL, ?)", (n, f"archive:{aid}", 1.0 if fid == "old" else None))
     con.commit()
     con.close()
-    for day, (mode, wall, turns) in NIGHTS.items():
+    for day, (mode, wall, served, turns) in nights.items():
         jsonl(g / "nights" / f"{day}.jsonl", [cassette_line(n, u) for n, u in enumerate(turns)])
-    jsonl(g / "nights.jsonl", [{"day": d, "mode": m, "wall_s": w} for d, (m, w, _) in NIGHTS.items()])
+    jsonl(g / "nights.jsonl", [{"day": d, "mode": m, "wall_s": w, "served": sv} for d, (m, w, sv, _) in nights.items()])
     s = stages["S3"] = root / "S3"
     jsonl(s / "questions.jsonl", questions)
     for q, _, _, found, recall, _ in QUESTIONS:
@@ -145,6 +148,7 @@ class JunkMetrics(unittest.TestCase):
         self.dir = Path(tempfile.mkdtemp(prefix="jm-"))
         self.addCleanup(shutil.rmtree, self.dir)
         self.out = self.dir / "run.jsonl"
+        self.attribution = self.dir / "rows.jsonl"
 
     def run_cli(self, **build_args) -> tuple[int, str]:
         set_dir, gold = build(self.dir, **build_args)
@@ -152,7 +156,7 @@ class JunkMetrics(unittest.TestCase):
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
             code = junk_metrics.main(["--set", str(set_dir), "--gold", str(gold), "--run-id", "jm-test",
                                       "--run-class", "model-chain", "--run-at", "2026-12-18T00:00:00Z",
-                                      "--out", str(self.out)])
+                                      "--out", str(self.out), "--attribution", str(self.attribution)])
         return code, err.getvalue()
 
     def records(self) -> list[dict]:
@@ -164,7 +168,7 @@ class JunkMetrics(unittest.TestCase):
 
     def test_each_question_is_attributed_to_its_first_failing_link(self):
         self.assertEqual(self.run_cli(), (0, ""))
-        rows = {r["questionId"]: r for r in map(json.loads, (self.dir / "run.attribution.jsonl").read_text().splitlines())}
+        rows = {r["questionId"]: r for r in map(json.loads, self.attribution.read_text().splitlines())}
         self.assertEqual({q: (r["link"], r["first_failing"]) for q, r in rows.items()}, {
             "q001": ("archive_lost", "in_archive"), "q002": ("gardener_lost", "extracted"),
             "q003": ("not_found", "found@30"), "q004": ("model_ignored", "correct"), "q005": (None, None),
@@ -221,6 +225,12 @@ class JunkMetrics(unittest.TestCase):
         walls = {r["slice"]["day"]: (r["value"], r["status"]) for r in self.records() if r["metric"] == "speed.night_wall_ms"}
         self.assertEqual(walls, {"2026-11-16": (12500, "measured"), "2026-11-17": (3250, "harness-only")})
 
+    def test_a_resumed_record_night_has_a_harness_only_wall_time(self):
+        mode, wall, _, turns = NIGHTS["2026-11-16"]
+        self.assertEqual(self.run_cli(nights={**NIGHTS, "2026-11-16": (mode, wall, 1, turns)})[0], 0)
+        walls = {r["slice"]["day"]: r["status"] for r in self.records() if r["metric"] == "speed.night_wall_ms"}
+        self.assertEqual(walls, {"2026-11-16": "harness-only", "2026-11-17": "harness-only"})
+
     def test_a_stub_model_makes_every_record_harness_only(self):
         self.assertEqual(self.run_cli(answer_model="synthetic-stub")[0], 0)
         self.assertEqual({r["status"] for r in self.records()}, {"harness-only"})
@@ -230,6 +240,7 @@ class JunkMetrics(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("answers.jsonl is missing", err)
         self.assertFalse(self.out.exists())
+        self.assertFalse(self.attribution.exists())
 
 
 if __name__ == "__main__":

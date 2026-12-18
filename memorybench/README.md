@@ -497,8 +497,9 @@ day of its window:
 python3 -I memorybench/junk_chain.py nights --slice DIR/slice --start 2026-10-30 --days 7 \
     --work WORK --bin paseka-bin --model paseka-garden-e5-small.paseka-infer \
     --paseka-commit "$(cat memorybench/slice/paseka.commit)" [--route small] \
-    --record --gateway GATEWAY_SOCK --tally TALLY --run-id ID --max-tokens-in 600000 --max-tokens-out 100000
-python3 -I memorybench/junk_chain.py nights ...the same... --replay     # no --gateway, --tally, --run-id or caps
+    --record --gateway GATEWAY_SOCK --tally TALLY --run-id ID --max-tokens-in 600000 --max-tokens-out 100000 \
+    [--resume EARLIER_NIGHTS]
+python3 -I memorybench/junk_chain.py nights ...the same... --replay     # no --gateway, --tally, --run-id, caps or --resume
 ```
 
 `paseka-bin` holds the six binaries of Raw export slices and `paseka-engine`, `paseka-garden` and
@@ -511,14 +512,26 @@ connectors of Raw export slices, registered once with persistent cursors, run on
 made of the items of days up to d; their cursors leave only day d's items new. The command exits
 1 when a run is not `ok`, a run meets a duplicate, or the archive gains other entries than day d's
 items whose source and external id it does not hold yet (a later version of an event already put
-is the archive's conflict and leaves it as put). Then one `pstack.py night` runs:
+is the archive's conflict and leaves it as put). A run that fails with `Interrupted system call`
+(the archive client does not retry an interrupted socket call) runs once more, logged on stderr;
+it puts again what the failed run stored, so its duplicates are not counted, and a second failure
+exits 1. Then one `pstack.py night` runs, with `PASEKA_NIGHT_CONCURRENCY=1`:
 
 - `WORK/nights/<d>.jsonl` exists: replayed from it with no gateway; a miss (copied to
   `WORK/misses/<d>.jsonl`) or a night that asks fewer turns than the cassette holds exits 3;
 - it does not, and `--replay`: exit 3 before the night;
 - it does not, and `--record`: recorded into `<d>.jsonl.part` through a guard in front of
   `--gateway` and renamed to `<d>.jsonl` only when every run of the night exits 0, no turn is
-  left unrecorded and the guard refused none.
+  left unrecorded and the guard refused none. With `--resume DIR`, which must hold `<d>.jsonl` for
+  every day, a turn whose key that earlier cassette answered is served from it (C4G recording
+  proxy `--resume`) and never reaches the guard or the tally; the night's cassette holds the turns
+  it used, served or asked.
+
+One stage-c call is in flight: stage c numbers new garden facts in the order its calls answer,
+and the judge and merge requests carry those numbers, so with the engine's default of 4 calls a
+replay serves a recorded judge or merge turn only when the answers come back in the recorded
+order. With one call the numbers follow the queue, which is deterministic. The night's garden
+writes are on one thread either way (paseka ADR-0186 section 7); only the model calls overlap.
 
 The guard is junk.py's tally and pre-turn guard for the night's turns: each answered turn is a
 line of `TALLY` under `--run-id` with request id `night-<stage>-<d>-<n>`, the stage by its system
@@ -536,7 +549,8 @@ night and records again from that night on.
 `accepted` and `stalled` (given up in a run or still waiting after the last) summed over the
 night's run reports, `tokens_in` (input, cache read and cache write) and `tokens_out` from the
 last usage event of every answered turn of the night's cassette, `wall_s` (the night's wall
-time), `cited` (facts of the garden after the night whose `source_ref` cites an archive item new
+time), `served` (turns of the night's cassette not asked live: all of a replayed night's, those a
+record served from `--resume`), `cited` (facts of the garden after the night whose `source_ref` cites an archive item new
 that day), `reports` (the night's run report files) and `cassette_sha256`.
 
 After the last night `WORK/set/` holds the set, named and described as `snapshots.py` does, with
@@ -594,7 +608,11 @@ Request ids are `answer-<id>` and `judge-<id>`.
 
 Each turn is served by its request key (`evals/c4g_proxy.py`) from `--cassettes`:
 `answers.jsonl` for the answer turns, `verdicts.jsonl` for the judge turns, one line per accepted
-turn: `key`, `request_id`, `request`, `answer` and the turn's `duration_ms`. A turn they lack:
+turn: `key`, `request_id`, `request`, `answer` and the turn's `duration_ms`. The key of an answer
+turn reads every `[f<digits>~<digits>,` of its messages as `[f<digits>~*,`, in record and replay
+alike, while its stored request keeps the real id: the engine stamps a revised fact's id with the
+wall-clock second of the night that revised it, so the same night gives another id on every run.
+No other key is normalised. A turn they lack:
 
 - `--replay`: the run asks no gateway and exits 3 at the end, naming every request id missed (a
   missed answer's judge turn is not asked);
@@ -625,11 +643,12 @@ records, with no model call:
 
 ```sh
 python3 -I memorybench/junk_metrics.py --set WORK/set --gold DIR --run-id ID \
-    --run-class replay|model-stage|model-chain|full|ci --run-at 2026-12-18T00:00:00Z --out RUN.jsonl
+    --run-class replay|model-stage|model-chain|full|ci --run-at 2026-12-18T00:00:00Z \
+    --out results/metrics/RUN.jsonl --attribution results/attribution/RUN.jsonl
 ```
 
-`DIR` holds `ledger.jsonl`, `carries.jsonl` and `questions.jsonl`. `RUN.jsonl` gets the records,
-`RUN.attribution.jsonl` beside it one row per question, and stdout a per-layer table. Exit 2 for a
+`DIR` holds `ledger.jsonl`, `carries.jsonl` and `questions.jsonl`. `--out` gets the records,
+`--attribution` one row per question, and stdout a per-layer table. Exit 2 for a
 missing snapshot, file or field, a question of the gold without an S3 search, an answer or a
 verdict, or a recalled fact without an id in its recall search; nothing is written then. Exit 1
 for a record the registry refuses.
@@ -671,8 +690,9 @@ Records, each with the snapshot name of the stage it reads, dataset `paseka-synt
 | `speed.turn_ms`, slice `{"turn": "answer"}` (median) and with `"percentile": 95` | S4's recorded `durationMs` | S4 |
 
 The models come from `model` of S2's, S4's and S5's `snapshot.json`. Every record is
-`harness-only` when one of them is the stub's `synthetic-stub`, else `measured`; a night replayed
-in S2 (`mode` `replay` in `nights.jsonl`) gives a `harness-only` wall time, the replay's own.
+`harness-only` when one of them is the stub's `synthetic-stub`, else `measured`; a night with a
+turn served from a cassette (`served` above 0 in `nights.jsonl`: replayed, or resumed in a record)
+gives a `harness-only` wall time; only a night whose turns were all asked live is `measured`.
 A share over nothing (no recalled fact, a day without raw items) has no record.
 
 An attribution row: `run`, `questionId`, `type`, `link` (the `e2e_errors` figure of a wrong
@@ -688,7 +708,10 @@ answer without gold, `null` when none fails), `links` (`in_archive`, `extracted`
 
 `.github/workflows/junk-nights.yml` runs on pull requests and pushes to main touching these files.
 It builds the nine binaries from the pinned commit (`paseka-garden-embed` in release mode with its
-`native` encoder), cached as slice-import does, downloads the embedder model of paseka
+`native` encoder), cached as slice-import does, and uploads them as artifact `junk-paseka-bin` (7
+days) with their `SHA256SUMS` and `paseka.commit`, the commit they were built from; an artifact keeps
+no file mode, so a host running them checks `sha256sum --check SHA256SUMS` and the commit against
+`memorybench/slice/paseka.commit`, then makes them executable. It downloads the embedder model of paseka
 `v0.1.1-nightly.20261213` (sha256 checked), records the nights against the stub (artifact
 `junk-nights-recorded`; when `tests/same_lines.py` finds that a cassette's lines, in any order,
 differ from the committed ones, a warning and the job log carry them as a base64 tar.gz), then
@@ -704,3 +727,17 @@ that `paseka-evals records validate` refuses, a `retrieval.n` other than the fix
 with gold, an `answer.accuracy` whose `n` is not 10, or a record that is not `harness-only`. Once
 the nights replayed, it uploads `WORK/set/` as far as the stages got, with `nights.jsonl` and the
 metric records and their attribution when written, as artifact `junk-nights-set`.
+
+The committed week `synth/junk/junk-week-2026-10-30/` holds the record of its model chain, run id
+`junk-week-2026-10-30-chain`: `nights/<day>.jsonl` (7 nights, route `sonnet`), `answers/answers.jsonl`
+(route `opus`) and `answers/verdicts.jsonl` (route `sonnet`), and `tally.jsonl`, every turn's tokens
+over all attempts. Its records are `results/metrics/junk-week-2026-10-30-chain.jsonl`, its
+attribution `results/attribution/junk-week-2026-10-30-chain.jsonl`, and its set's `index.json`
+`snapshots/junk-week-2026-10-30-chain.json`; the tarballs are not published, the cassettes and the
+replay below rebuild them. The job replays the week the same way, with no gateway: its 7 nights from
+those cassettes, S3 for its `questions.jsonl`, and S4 and S5 from its `answers/`. It fails on any
+exit but 0 (a miss included), a night not replayed, an S4 or S5 not in `replay` mode, with a recorded
+turn or without every question, or when `tests/same_records.py` finds that `junk_metrics.py` on the
+replayed set, with the week's gold, gives other records than the committed ones: each record keyed
+by `evals.records.comparison_key` and `stage`, compared without `run`, `producer`, `status` and
+`snapshot` (a snapshot's name hashes the binaries), the `speed.*` timings left out.

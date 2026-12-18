@@ -13,7 +13,10 @@
 # no gateway, failing on a miss, a failed night, a day none of whose archive items a fact cites, or
 # a question without an S3 result, an answer or a verdict. memorybench/junk_metrics.py then writes
 # the replayed set's metric records, which must validate, score every fixture question with gold for
-# retrieval, judge all 10 and be harness-only.
+# retrieval, judge all 10 and be harness-only. The binaries go up as artifact junk-paseka-bin for a
+# live run on another host. The committed week synth/junk/junk-week-2026-10-30 is replayed the
+# same way from its night, answer and verdict cassettes, and its metric records must give the
+# committed run's values.
 name: junk-nights
 
 on:
@@ -42,6 +45,9 @@ on:
       - 'tests/junk-fixture/**'
       - 'tests/junk_nights_stub.py'
       - 'tests/same_lines.py'
+      - 'tests/same_records.py'
+      - 'synth/junk/junk-week-2026-10-30/**'
+      - 'results/metrics/junk-week-2026-10-30-chain.jsonl'
       - '.github/workflows/junk-nights.yml'
   push:
     branches: [main]
@@ -69,6 +75,9 @@ on:
       - 'tests/junk-fixture/**'
       - 'tests/junk_nights_stub.py'
       - 'tests/same_lines.py'
+      - 'tests/same_records.py'
+      - 'synth/junk/junk-week-2026-10-30/**'
+      - 'results/metrics/junk-week-2026-10-30-chain.jsonl'
       - '.github/workflows/junk-nights.yml'
 
 permissions: {}
@@ -84,7 +93,7 @@ jobs:
   junk-nights:
     name: junk-nights
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 120
     permissions:
       contents: read # check out paseka-evals and the public paseka source
     env:
@@ -156,6 +165,23 @@ jobs:
         with:
           path: paseka-bin
           key: ${{ steps.key.outputs.key }}
+      # An artifact keeps no file mode: a host using these binaries verifies SHA256SUMS, then chmod +x.
+      - name: The binaries with their SHA256SUMS and the pinned commit
+        env:
+          COMMIT: ${{ steps.pin.outputs.commit }}
+        run: |
+          set -euo pipefail
+          mkdir junk-paseka-bin
+          cp paseka-bin/* junk-paseka-bin/
+          (cd paseka-bin && sha256sum -- *) > junk-paseka-bin/SHA256SUMS
+          echo "$COMMIT" > junk-paseka-bin/paseka.commit
+          cat junk-paseka-bin/SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junk-paseka-bin
+          path: junk-paseka-bin/
+          retention-days: 7
+          if-no-files-found: error
       # dbus-user-session gives the user manager the bus that `systemd-run --user --wait` needs.
       - run: sudo apt-get install -y --no-install-recommends dbus-user-session || { sudo apt-get update && sudo apt-get install -y --no-install-recommends dbus-user-session; }
       - name: Start the runner user's manager
@@ -321,7 +347,7 @@ jobs:
           set -euo pipefail
           python3 -I memorybench/junk_metrics.py --set "$WORK/set" --gold tests/junk-fixture/out \
             --run-id "junk-nights-$GITHUB_RUN_ID" --run-class replay --run-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --out "$WORK/junk-metrics.jsonl"
+            --out "$WORK/junk-metrics.jsonl" --attribution "$WORK/junk-attribution.jsonl"
           ./paseka-evals records validate "$WORK/junk-metrics.jsonl"
           python3 -I - "$WORK/junk-metrics.jsonl" tests/junk-fixture/out/questions.jsonl <<'EOF'
           import json, sys
@@ -351,7 +377,7 @@ jobs:
           mkdir junk-nights-set
           cp -r "$WORK/set/." junk-nights-set/
           cp "$WORK/nights.jsonl" junk-nights-set/
-          for f in junk-metrics.jsonl junk-metrics.attribution.jsonl; do
+          for f in junk-metrics.jsonl junk-attribution.jsonl; do
             if [ -f "$WORK/$f" ]; then cp "$WORK/$f" junk-nights-set/; fi
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -361,3 +387,73 @@ jobs:
           path: junk-nights-set/
           retention-days: 7
           if-no-files-found: error
+      - name: Replay the week's 7 committed nights
+        id: week-nights
+        if: ${{ !cancelled() }}
+        env:
+          PASEKA_COMMIT: ${{ steps.pin.outputs.commit }}
+          WEEK: synth/junk/junk-week-2026-10-30
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d -p "$XDG_RUNTIME_DIR" week.XXXXXX)"
+          mkdir "$work/nights"
+          cp "$WEEK"/nights/*.jsonl "$work/nights/"
+          python3 -I memorybench/junk_chain.py nights --slice "$WEEK/slice" --start 2026-10-30 --days 7 \
+            --work "$work" --bin paseka-bin --model "$RUNNER_TEMP/model/embedder.paseka-infer" \
+            --paseka-commit "$PASEKA_COMMIT" --route sonnet --replay
+          python3 -I - "$work/nights.jsonl" <<'EOF'
+          import json, sys
+          nights = [json.loads(x) for x in open(sys.argv[1])]
+          for n in nights:
+              print(json.dumps(n))
+          bad = [n["day"] for n in nights if n["mode"] != "replay"]
+          if len(nights) != 7 or bad:
+              print(f"::error title=junk-nights::week nights {bad} of {len(nights)} not replayed")
+              sys.exit(1)
+          EOF
+          echo "work=$work" >> "$GITHUB_OUTPUT"
+      - name: The week's S3, then its committed S4 and S5 replayed
+        id: week-answers
+        if: ${{ !cancelled() && steps.week-nights.outcome == 'success' }}
+        env:
+          WORK: ${{ steps.week-nights.outputs.work }}
+          WEEK: synth/junk/junk-week-2026-10-30
+        run: |
+          set -euo pipefail
+          python3 -I memorybench/junk_answers.py search --set "$WORK/set" --questions "$WEEK/questions.jsonl" \
+            --bin paseka-bin --model "$RUNNER_TEMP/model/embedder.paseka-infer"
+          python3 -I memorybench/junk_answers.py answers --set "$WORK/set" --cassettes "$WEEK/answers" \
+            --answer-route opus --judge-route sonnet --replay
+          python3 -I - "$WORK/set" "$WEEK/questions.jsonl" <<'EOF'
+          import json, sys, tarfile
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          ids = sorted(json.loads(x)["id"] for x in open(sys.argv[2]) if x.strip())
+          stages = {s["stage"]: s for s in json.loads((root / "index.json").read_text())["snapshots"]}
+          wrong = []
+          for stage, rows in (("S4", "answers.jsonl"), ("S5", "verdicts.jsonl")):
+              with tarfile.open(root / stages[stage]["asset"]) as tar:
+                  f = {m.name: tar.extractfile(m).read().decode() for m in tar.getmembers()}
+              info = json.loads(f["snapshot.json"])
+              got = sorted(json.loads(x)["questionId"] for x in f[rows].splitlines())
+              print(stage, info["name"], info["mode"], info["turns"], info["cost"])
+              if info["mode"] != "replay" or info["turns"]["recorded"] or got != ids:
+                  wrong.append(f"{stage}: mode {info['mode']}, turns {info['turns']}, questions {got}")
+          if wrong:
+              print(f"::error title=junk-nights::week {'; '.join(wrong)}")
+              sys.exit(1)
+          EOF
+      # Status and timings differ by design: a replay is harness-only and has its own wall time.
+      - name: The week's metric records against the committed run's
+        if: ${{ !cancelled() && steps.week-answers.outcome == 'success' }}
+        env:
+          WORK: ${{ steps.week-nights.outputs.work }}
+          WEEK: synth/junk/junk-week-2026-10-30
+        run: |
+          set -euo pipefail
+          python3 -I memorybench/junk_metrics.py --set "$WORK/set" --gold "$WEEK" \
+            --run-id "junk-week-replay-$GITHUB_RUN_ID" --run-class replay --run-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --out "$WORK/week-metrics.jsonl" --attribution "$WORK/week-attribution.jsonl"
+          ./paseka-evals records validate "$WORK/week-metrics.jsonl"
+          python3 -I tests/same_records.py "$WORK/week-metrics.jsonl" results/metrics/junk-week-2026-10-30-chain.jsonl \
+            --without run --without producer --without status --without snapshot --skip speed.

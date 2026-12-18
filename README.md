@@ -25,7 +25,7 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `thresholds.toml` | Thresholds the runner checks every report against |
 | `metrics.toml` | Registry of the `paseka-metric` records (paseka ADR-0180 section 6): every metric id, its unit, direction, chain stage and site check; see Metric records below |
 | `results/metrics/` | Metric records, one JSON Lines file per run (`<run id>.jsonl`) |
-| `results/attribution/` | Per-question attribution of a run's wrong answers (`memorybench/figures.py --per-question`) |
+| `results/attribution/` | Per-question attribution of a run's wrong answers, one JSON Lines file per run (`memorybench/figures.py --per-question`, `memorybench/junk_metrics.py --attribution`) |
 | `snapshots/` | Indexes of published snapshot sets (names, sha256, sizes, parents; the blobs are release assets) |
 | `gardener-schema/` | The night gardener's stage c against answers out of the schema (ummanu issue `d96e37a0200050bbe270`): 418 synthetic sessions, the runner on the qb gateway, a port of the strict reader and its variants, effort and prompt comparison; see `gardener-schema/README.md` |
 | `memorybench/` | Provider for [MemoryBench](https://github.com/supermemoryai/memorybench) (MIT): end-to-end memory metrics (LoCoMo, LongMemEval) of the garden through the stock night gardener; isolated stacks, no owner data; see `memorybench/README.md` |
@@ -264,7 +264,7 @@ only.
 
 ```sh
 python3 -I evals/c4g_proxy.py record --listen SOCK --upstream GATEWAY_SOCK --cassette FILE \
-    [--unrecorded FILE] [--upstream-idle-s S]
+    [--unrecorded FILE] [--upstream-idle-s S] [--resume FILE]
 python3 -I evals/c4g_proxy.py replay --listen SOCK --cassette FILE [--misses FILE]
 ```
 
@@ -277,7 +277,9 @@ python3 -I evals/c4g_proxy.py replay --listen SOCK --cassette FILE [--misses FIL
   head, a `Content-Length` that is not a byte count: a C4G 400 `bad_request`), a gateway that
   cannot be reached, answers no byte for `--upstream-idle-s` (default 900) or sends a head over
   8 KiB (a 503 `unavailable` before the answer starts, a cut stream after), and a stream cut
-  before its `stop` or `error` event.
+  before its `stop` or `error` event. With `--resume FILE`, a turn whose key that earlier
+  cassette answered with a 200 is served its answer with no gateway call (each answer of a key
+  once, in cassette order) and appended to the cassette like a recorded one.
 - `request` is `{"method", "path", "body"}` with the turn's `request_id` and `session_key`
   removed: in the night they are the only fields that differ between two runs over one input.
   The module docstring cites the engine's source lines. `key` is the sha256 of the request's

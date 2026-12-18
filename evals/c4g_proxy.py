@@ -3,7 +3,7 @@
 names as `qb.socket`; it serves `POST /v1/model/turn` only, the one C4G request of the night.
 
   c4g_proxy.py record --listen SOCK --upstream SOCK --cassette FILE [--unrecorded FILE]
-                      [--upstream-idle-s S]
+                      [--upstream-idle-s S] [--resume FILE]
   c4g_proxy.py replay --listen SOCK --cassette FILE [--misses FILE]
 
 `record` forwards each turn to the gateway at `--upstream`, passes its answer through to the
@@ -13,6 +13,8 @@ cassette, a new or an existing one: `{"key", "request", "answer"}`, the answer
 request it does not record (one it refuses, a gateway that cannot be reached, is silent for
 `--upstream-idle-s` or breaks HTTP, a stream cut before its `stop` or `error` event) is a line
 `{"key", "reason"}` in `--unrecorded` (default `<cassette>.unrecorded.jsonl`) and on stderr.
+With `--resume`, a request whose key an earlier cassette answered with a 200 is served that answer,
+each answer of a key once in cassette order, and appended to the cassette with no gateway call.
 `replay` opens no socket but `--listen`:
 it serves the answers of a key in cassette order, and a key it does not hold, or asked more often
 than recorded, is a miss: a 503 `unavailable` C4G `Error`, which the night takes as a failed turn,
@@ -134,14 +136,14 @@ def headers_of(lines: list[str]) -> dict:
     return {k.strip().lower(): v.strip() for k, _, v in (h.partition(":") for h in lines[1:])}
 
 
-def read_cassette(path: str) -> list[dict]:
-    """The entries of a cassette; exits when a key is not the sha256 of its request."""
+def read_cassette(path: str, key=key_of) -> list[dict]:
+    """The entries of a cassette; exits when an entry's key is not `key` of its request."""
     entries = []
     with open(path) as f:
         for n, line in enumerate(f, 1):
             entry = json.loads(line)
-            if key_of(entry["request"]) != entry["key"]:
-                raise SystemExit(f"{path}:{n}: key is not the sha256 of its request")
+            if key(entry["request"]) != entry["key"]:
+                raise SystemExit(f"{path}:{n}: the key does not match its request")
             entries.append(entry)
     return entries
 
@@ -155,22 +157,27 @@ def status_of(status_line: str) -> int:
 
 
 class Proxy(socketserver.ThreadingUnixStreamServer):
-    def __init__(self, listen: str, cassette: str, upstream: str | None, failed: str, idle_s: float | None):
-        """`failed` takes one JSON line per missed (replay) or unrecorded (record) request."""
+    def __init__(self, listen: str, cassette: str, upstream: str | None, failed: str, idle_s: float | None,
+                 resume: str | None):
+        """`failed` takes one JSON line per missed (replay) or unrecorded (record) request; a record
+        serves the 200 answers of `resume` by key."""
         self.upstream, self.idle_s = upstream, idle_s
         self.lock = threading.Lock()
         self.failures = 0
+        self.recorded: dict[str, list] = {}
+        self.requests: dict[str, dict] = {}
+        self.served: dict[str, int] = {}
         if upstream is None:
-            self.recorded: dict[str, list] = {}
-            self.requests: dict[str, dict] = {}
             for entry in read_cassette(cassette):
                 self.recorded.setdefault(entry["key"], []).append(entry["answer"])
                 self.requests[entry["key"]] = entry["request"]
-            self.served: dict[str, int] = {}
             self.out = None
         else:
             if os.path.exists(cassette):
                 read_cassette(cassette)
+            for entry in read_cassette(resume) if resume else []:
+                if entry["answer"]["status"] == 200:
+                    self.recorded.setdefault(entry["key"], []).append(entry["answer"])
             self.out = open(cassette, "a")
         self.failed = open(failed, "w")
         super().__init__(listen, Handler)
@@ -240,6 +247,9 @@ class Handler(socketserver.StreamRequestHandler):
             key = key_of(request)
             if self.server.upstream is None:
                 self.replay(key, request)
+            elif (resumed := self.server.answer(key)) is not None:
+                self.stream(resumed)
+                self.server.write(self.server.out, {"key": key, "request": request, "answer": resumed})
             else:
                 self.record(key, request, method, path, body)
         except Refused as e:
@@ -259,6 +269,10 @@ class Handler(socketserver.StreamRequestHandler):
         if answer["status"] != 200:
             self.error(answer["status"], answer["error"])
             return
+        self.stream(answer)
+
+    def stream(self, answer: dict) -> None:
+        """The events of a 200 `answer` as a chunked NDJSON turn stream."""
         self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\n"
                          b"Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n")
         for event in answer["events"]:
@@ -323,6 +337,7 @@ def main(argv: list[str]) -> int:
     rec.add_argument("--cassette", required=True)
     rec.add_argument("--unrecorded")
     rec.add_argument("--upstream-idle-s", type=float, default=UPSTREAM_IDLE_S)
+    rec.add_argument("--resume", help="an earlier cassette whose 200 answers are served by key")
     rep = sub.add_parser("replay")
     rep.add_argument("--listen", required=True)
     rep.add_argument("--cassette", required=True)
@@ -334,9 +349,10 @@ def main(argv: list[str]) -> int:
         ap.error(f"--listen exists: {a.listen}")
     stem = os.path.splitext(a.cassette)[0]
     if a.mode == "record":
-        server = Proxy(a.listen, a.cassette, a.upstream, a.unrecorded or stem + ".unrecorded.jsonl", a.upstream_idle_s)
+        server = Proxy(a.listen, a.cassette, a.upstream, a.unrecorded or stem + ".unrecorded.jsonl", a.upstream_idle_s,
+                       a.resume)
     else:
-        server = Proxy(a.listen, a.cassette, None, a.misses or stem + ".misses.jsonl", None)
+        server = Proxy(a.listen, a.cassette, None, a.misses or stem + ".misses.jsonl", None, None)
     stop = lambda *_: threading.Thread(target=server.shutdown).start()  # noqa: E731
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)

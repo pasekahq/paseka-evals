@@ -6,12 +6,15 @@ connectors, whose cursors make only that day's items new, then the gardener runs
   junk_chain.py nights --slice DIR --start YYYY-MM-DD --days N --work DIR --bin DIR --model FILE
                        --paseka-commit SHA [--route R]
                        (--replay | --record --gateway SOCK --tally FILE --run-id ID
-                        --max-tokens-in N --max-tokens-out N)
+                        --max-tokens-in N --max-tokens-out N [--resume DIR])
 
-Night d replays its accepted cassette `WORK/nights/<d>.jsonl` with no gateway; without one it is
-recorded through `--gateway` behind the tally's pre-turn guard, or stops a `--replay` with exit 3.
-Only a night whose runs all succeed with nothing missed, unrecorded or refused becomes accepted.
-`WORK/nights.jsonl` gets one line per night. After the last night `WORK/set/` holds S0, S1 and
+Every night runs with one stage-c call in flight. Night d replays its accepted cassette
+`WORK/nights/<d>.jsonl` with no gateway; without one it is recorded through `--gateway` behind the
+tally's pre-turn guard, each turn `--resume`'s `<d>.jsonl` answers served from it, or stops a
+`--replay` with exit 3. A connector run whose archive put was interrupted runs once more. Only a
+night whose runs all succeed with nothing missed, unrecorded or refused becomes accepted.
+`WORK/nights.jsonl` gets one line per night, its `served` the turns of its cassette not asked live
+(all of a replayed night's). After the last night `WORK/set/` holds S0, S1 and
 S2 named and described as `snapshots.py` does, with `index.json`. Exit 0 done, 1 a connector run,
 the archive's check or a night failed, 2 a usage or input error, 3 a night needs the model (no
 cassette in `--replay`, a miss, or fewer turns asked than recorded), 4 the run id's tokens over a
@@ -55,6 +58,10 @@ ROUTE = "small"
 SOURCES = "*"
 BINARIES = tuple(dict.fromkeys(slice_import.BINARIES + night_replay.BINARIES))
 EXIT_FAILED, EXIT_USAGE, EXIT_MODEL_STAGE, EXIT_CAP = 1, 2, 3, 4
+# Stage c numbers new facts in the order its calls answer, and judge and merge requests carry those
+# numbers, so only one call in flight makes a night's requests, and its replay, deterministic.
+SERIAL = {"PASEKA_NIGHT_CONCURRENCY": "1"}
+INTERRUPTED = "Interrupted system call"
 # The system prompts of the night and of junk_answers.py by their opening words, and the stage
 # the guard tallies them under.
 STAGES = {"You sort a personal archive": "extract", "You sort the history": "extract",
@@ -209,10 +216,10 @@ class GuardHandler(socketserver.StreamRequestHandler):
                 up.connect(self.server.upstream)
                 up.sendall(b"POST /v1/model/turn HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n"
                            b"Content-Length: %d\r\nConnection: close\r\n\r\n" % len(body) + body)
-                rfile = up.makefile("rb", buffering=0)
-                head, lines = c4g_proxy.read_head(rfile)
-                while chunk := rfile.read(64 * 1024):
-                    raw += chunk
+                with up.makefile("rb", buffering=0) as rfile:
+                    head, lines = c4g_proxy.read_head(rfile)
+                    while chunk := rfile.read(64 * 1024):
+                        raw += chunk
             status = c4g_proxy.status_of(lines[0])
             chunked = "chunked" in c4g_proxy.headers_of(lines).get("transfer-encoding", "").lower()
             # an answer other than 200 spent no model output; a 200 that cannot be read stops the guard
@@ -272,20 +279,39 @@ def cited(garden: Path, ids: set[str]) -> int:
     return sum(1 for r in refs if r.startswith("archive:") and r.split(":", 1)[1] in ids)
 
 
+def connector_run(bin_dir: Path, config: Path, log: Path, name: str, port: int) -> tuple[dict, bool]:
+    """The record of connector `name`'s run and whether it ran twice: a run whose archive put was
+    interrupted runs once more, and any other failure or a second one stops."""
+    try:
+        return slice_import.run(bin_dir, config, log, name, port), False
+    except SystemExit as e:
+        if INTERRUPTED not in str(e):
+            raise
+        print(f"junk_chain.py: {name} runs once more after an interrupted archive put: {e}", file=sys.stderr)
+    return slice_import.run(bin_dir, config, log, name, port), True
+
+
 def import_day(bin_dir: Path, config: Path, log: Path, names: list[str], view: Path, archive: Path,
                day_items: list[dict], before: dict) -> list[dict]:
     """Runs every connector once on `view` and checks that the archive, which held `before`
     (archive entries by source and external id), gained exactly the day's items of a new source
-    and external id and that no run met a duplicate; the new entries."""
+    and external id and that no run met a duplicate; the new entries. A connector's name is its
+    archive source."""
+    runs, retried = {}, set()
     with slice_google.FakeGoogle(view) as google:
-        runs = {name: slice_import.run(bin_dir, config, log, name, google.port) for name in names}
+        for name in names:
+            runs[name], again = connector_run(bin_dir, config, log, name, google.port)
+            if again:
+                retried.add(name)
     after = {(i["source"], i["external_id"]): i for i in slice_import.archived(archive)}
     want = {(i["source"], i["external_id"]) for i in day_items} - before.keys()
     new = after.keys() - before.keys()
     wrong = [f"missing {s} {x}" for s, x in sorted(want - new)] + [f"unexpected {s} {x}" for s, x in sorted(new - want)]
-    wrong += [f"{n}: a duplicate put" for n, r in runs.items() if r["duplicate"]]
-    if sum(r["stored"] for r in runs.values()) != len(new):
-        wrong.append(f"the runs stored {sum(r['stored'] for r in runs.values())}, the archive gained {len(new)}")
+    # a retry puts again what the interrupted run stored, so the archive counts a retried source
+    wrong += [f"{n}: a duplicate put" for n, r in runs.items() if r["duplicate"] and n not in retried]
+    stored = sum(r["stored"] for n, r in runs.items() if n not in retried) + sum(1 for s, _ in new if s in retried)
+    if stored != len(new):
+        wrong.append(f"the runs stored {stored}, the archive gained {len(new)}")
     if wrong:
         counts = {n: {k: r[k] for k in ("stored", "duplicate", "conflict")} for n, r in runs.items()}
         raise NightFailed("; ".join(wrong) + f"; runs: {json.dumps(counts)}")
@@ -293,17 +319,20 @@ def import_day(bin_dir: Path, config: Path, log: Path, names: list[str], view: P
     return [after[k] for k in sorted(new)]
 
 
-def night(stack: Stack, guard: Guard | None, day: str, mode: str, cassette: Path, keep: Path) -> dict:
-    """Runs night `day` in `stack`; its runs, reports and model calls. A miss or turns left
-    unasked raise `ModelStage` with the misses copied to `keep`; a failed run, an unrecorded turn or
-    a stopped guard raise `NightFailed` or the guard's `CapError`."""
+def night(stack: Stack, guard: Guard | None, day: str, mode: str, cassette: Path, keep: Path,
+          resume: Path | None) -> dict:
+    """Runs night `day` in `stack` with one stage-c call in flight, a record serving `resume`'s
+    answers by key; its runs, reports, model calls and the turns its guard asked live. A miss or turns left unasked raise
+    `ModelStage` with the misses copied to `keep`; a failed run, an unrecorded turn or a stopped
+    guard raise `NightFailed` or the guard's `CapError`."""
     runs_dir = stack.cdir(TAG) / "night" / "runs"
     seen = set(runs_dir.glob("*.jsonl"))
     if guard is not None:
         guard.day = day
+    asked = guard.turns if guard is not None else 0
     t0 = time.monotonic()
-    code, out = stack.pstack(["night", TAG, f"--{mode}", str(cassette)],
-                             gateway=str(guard.server_address) if mode == "record" else None)
+    args = ["night", TAG, f"--{mode}", str(cassette)] + (["--resume", str(resume)] if resume else [])
+    code, out = stack.pstack(args, gateway=str(guard.server_address) if mode == "record" else None, env=SERIAL)
     wall = round(time.monotonic() - t0, 1)
     reports = sorted(set(runs_dir.glob("*.jsonl")) - seen)
     lines = [[json.loads(x) for x in p.read_text().splitlines() if x.strip()] for p in reports]
@@ -325,20 +354,24 @@ def night(stack: Stack, guard: Guard | None, day: str, mode: str, cassette: Path
     if failed:
         raise NightFailed(f"night {day}: a run exited {failed[0]['exit']}: {failed[0]['stderr'][-500:]}")
     return {"runs": len(out["runs"]), "calls": calls, "wall_s": wall, "reports": [p.name for p in reports],
-            "totals": night_totals(lines)}
+            "totals": night_totals(lines), "live": (guard.turns if guard is not None else 0) - asked}
 
 
 def nights(slice_dir: Path, start: date, days: int, work: Path, bin_dir: Path, model: Path, commit: str,
-           route: str, guard: Guard | None) -> dict:
+           route: str, guard: Guard | None, resume: Path | None) -> dict:
     """Imports and gardens every day of the window in a fresh stack, replaying each accepted
-    night and recording the others through `guard` (none in replay mode); writes
-    `WORK/nights.jsonl` and, after the last night, the set `WORK/set/`. Returns the set's index."""
+    night and recording the others through `guard` (none in replay mode), served from
+    `resume/<day>.jsonl` where it answers; writes `WORK/nights.jsonl` and, after the last night, the
+    set `WORK/set/`. Returns the set's index."""
     dates = window_dates(start, days)
     items = slice_items(slice_dir)
     by_day = partition(items, dates)
     out = work / "set"
     if out.exists():
         raise slice_export.ExportError(f"{out} exists")
+    lacking = [d for d in dates if resume is not None and not (resume / f"{d}.jsonl").is_file()]
+    if lacking:
+        raise slice_export.ExportError(f"{resume} has no cassette of {', '.join(lacking)}")
     for d in ("nights", "misses"):
         (work / d).mkdir(parents=True, exist_ok=True)
     lines_file = work / "nights.jsonl"
@@ -359,14 +392,16 @@ def nights(slice_dir: Path, start: date, days: int, work: Path, bin_dir: Path, m
             for key, record in slice_import.slice_records(view).items():
                 records.setdefault(key, record)
             mode, cassette = plan(work / "nights", day, guard is not None)
-            result = night(stack, guard, day, mode, cassette, work / "misses" / f"{day}.jsonl")
+            earlier = resume / f"{day}.jsonl" if resume is not None and mode == "record" else None
+            result = night(stack, guard, day, mode, cassette, work / "misses" / f"{day}.jsonl", earlier)
             if mode == "record":
                 cassette = cassette.rename(work / "nights" / f"{day}.jsonl")
             tokens_in, tokens_out, _ = cassette_usage(cassette)
             line = {"day": day, "mode": mode, "items": len(new), "runs": result["runs"],
                     "sessions": result["totals"]["sessions"], "accepted": result["totals"]["accepted"],
                     "stalled": result["totals"]["stalled"], "tokens_in": tokens_in, "tokens_out": tokens_out,
-                    "wall_s": result["wall_s"], "cited": cited(garden, {i["id"] for i in new}),
+                    "wall_s": result["wall_s"],
+                    "served": len(cassette.read_text().splitlines()) - result["live"], "cited": cited(garden, {i["id"] for i in new}),
                     "reports": result["reports"], "cassette_sha256": sha256_file(cassette)}
             with open(lines_file, "a") as f:
                 f.write(json.dumps(line) + "\n")
@@ -464,12 +499,15 @@ def main(argv: list[str]) -> int:
     p.add_argument("--run-id", help="the run id whose turns the tally caps")
     p.add_argument("--max-tokens-in", type=int, help="cap on the run id's input tokens over every attempt")
     p.add_argument("--max-tokens-out", type=int, help="cap on the run id's output tokens over every attempt")
+    p.add_argument("--resume", type=Path, help="earlier night cassettes <day>.jsonl whose answers a record serves")
     a = ap.parse_args(argv)
     if a.days < 1:
         ap.error("--days is not positive")
     for flag in ("gateway", "tally", "run_id", "max_tokens_in", "max_tokens_out"):
         if a.record != (getattr(a, flag) is not None):
             ap.error(f"--{flag.replace('_', '-')} goes with --record and only with it")
+    if a.resume is not None and not a.record:
+        ap.error("--resume goes with --record")
     if not re.fullmatch(r"[0-9a-f]{40}", a.paseka_commit):
         ap.error("--paseka-commit is not a 40-character commit SHA")
     tally = Tally(a.tally, a.run_id, {}, a.max_tokens_in, a.max_tokens_out, "night") if a.record else None
@@ -481,7 +519,7 @@ def main(argv: list[str]) -> int:
                 contextlib.ExitStack() as guarded:
             guard = guarded.enter_context(Guard(str(Path(tmp) / "guard.sock"), a.gateway, tally)) if a.record else None
             index = nights(a.slice.resolve(), a.start, a.days, a.work.resolve(), a.bin.resolve(), a.model.resolve(),
-                           a.paseka_commit, a.route, guard)
+                           a.paseka_commit, a.route, guard, a.resume.resolve() if a.resume else None)
     except slice_export.ExportError as e:
         print(f"junk_chain.py: {e}", file=sys.stderr)
         return EXIT_USAGE

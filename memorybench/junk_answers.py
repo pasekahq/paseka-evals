@@ -60,6 +60,8 @@ WHITE_SPACE = re.compile("[\t\n\x0b\x0c\r \x85\xa0\u1680\u2000-\u200a\u2028\u202
 ANSWER_MAX_TOKENS = 4000
 JUDGE_MAX_TOKENS = 2000
 LABELS = ("correct", "incorrect")
+# the engine stamps a revised fact's id with the wall-clock second of the night that revised it
+FACT_VERSION = re.compile(r"\[(f\d+)~\d+,")
 TALLY_PREFIX = "bench"
 EXIT_MODEL, EXIT_USAGE, EXIT_MISS, EXIT_CAP = 1, 2, 3, 4
 
@@ -185,6 +187,15 @@ def render_recall(facts: list[dict]) -> tuple[str | None, list]:
     return f"{MEMORY_CONTEXT_OPEN}{RECALL_HEADER}{''.join(lines)}{MEMORY_CONTEXT_CLOSE}", ids
 
 
+def answer_key(request: dict) -> str:
+    """The cassette key of an answer turn: `c4g_proxy.key_of` of `request` with every
+    `[f<n>~<version>,` of its messages read as `[f<n>~*,`."""
+    body = request["body"]
+    messages = [{**m, "content": [{**c, "text": FACT_VERSION.sub(r"[\1~*,", c["text"])} for c in m["content"]]}
+                for m in body["messages"]]
+    return c4g_proxy.key_of({**request, "body": {**body, "messages": messages}})
+
+
 def verdict_of(text: str, request_id: str) -> dict:
     try:
         v = answer_of(text, request_id)
@@ -202,14 +213,14 @@ def answer_text(text: str, request_id: str) -> str:
 
 
 class Turns:
-    """One stage's turns, each served by its request key from the accepted turns of `cassette`, else
-    asked through `guard` and appended to `cassette` once `accept` takes it; with no guard a turn
-    the cassette lacks is a miss."""
+    """One stage's turns, each served by `key` of its request from the accepted turns of `cassette`,
+    else asked through `guard` and appended to `cassette` once `accept` takes it; with no guard a
+    turn the cassette lacks is a miss."""
 
-    def __init__(self, cassette: Path, guard: Guard | None):
-        self.cassette, self.guard = cassette, guard
+    def __init__(self, cassette: Path, guard: Guard | None, key):
+        self.cassette, self.guard, self.key = cassette, guard, key
         try:
-            entries = c4g_proxy.read_cassette(str(cassette)) if cassette.is_file() else []
+            entries = c4g_proxy.read_cassette(str(cassette), key) if cassette.is_file() else []
         except SystemExit as e:
             raise InputError(str(e)) from None
         self.entries = {e["key"]: e for e in entries}
@@ -221,7 +232,7 @@ class Turns:
         request_id = body["request_id"]
         data = json.dumps(body, ensure_ascii=False).encode()
         req = c4g_proxy.normalize(*c4g_proxy.TURN, data)
-        key = c4g_proxy.key_of(req)
+        key = self.key(req)
         entry = self.entries.get(key)
         if entry is not None:
             t = reading(request_id, entry["answer"]["events"])
@@ -287,7 +298,8 @@ def answers(set_dir: Path, cassettes: Path, routes: dict, guard: Guard | None) -
         window = info3["window"]
         today = (date.fromisoformat(window["start"]) + timedelta(days=window["days"])).isoformat()
         files = {s: cassettes / f"{s}.jsonl" for s in ("answers", "verdicts")}
-        asked = {s: Turns(p, guard) for s, p in files.items()}
+        keys = {"answers": answer_key, "verdicts": c4g_proxy.key_of}
+        asked = {s: Turns(p, guard, keys[s]) for s, p in files.items()}
         said = {}
         for q in questions:
             found = json.loads((s3 / "recall" / f"{q['id']}.json").read_text("utf-8"))["results"]

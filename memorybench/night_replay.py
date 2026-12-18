@@ -67,12 +67,13 @@ class Stack:
     def proxy_socket(self, tag: str) -> str:
         return pstack.proxy_socket(tag, str(self.run))
 
-    def pstack(self, args: list[str], gateway: str | None = None) -> tuple[int, dict | None]:
-        """Exit status and printed JSON of `pstack.py ARGS`; `gateway` is the container's
-        `qb.socket`, by default its replay proxy's socket. Exit 3 is a replay miss or an
-        unrecorded turn; any other failure stops with pstack's stderr."""
+    def pstack(self, args: list[str], gateway: str | None = None,
+               env: dict[str, str] | None = None) -> tuple[int, dict | None]:
+        """Exit status and printed JSON of `pstack.py ARGS` run with `env` added to the environment;
+        `gateway` is the container's `qb.socket`, by default its replay proxy's socket. Exit 3 is a
+        replay miss or an unrecorded turn; any other failure stops with pstack's stderr."""
         tag = args[1]
-        env = {**os.environ, "PSTACK_ROOT": str(self.root), "PSTACK_RUN": str(self.run),
+        env = {**os.environ, **(env or {}), "PSTACK_ROOT": str(self.root), "PSTACK_RUN": str(self.run),
                "PSTACK_GATEWAY": gateway or self.proxy_socket(tag),
                "PSTACK_EMBED_MODEL": str(self.root / "model"),
                "PSTACK_ORT": str(self.root / "no-onnxruntime.so")}

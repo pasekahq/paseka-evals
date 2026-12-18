@@ -11,12 +11,13 @@ qb gateway socket of this account.
                                     archive sources (default bench, `*` every source)
   pstack.py down TAG                stop them
   pstack.py put TAG FILE.jsonl      put C10 items (lines: {source, external_id, who, at, text})
-  pstack.py night TAG [--record CASSETTE | --replay CASSETTE]
+  pstack.py night TAG [--record CASSETTE [--resume FILE] | --replay CASSETTE]
                                     run `paseka-engine night`, each run after the garden
                                     settled, until nothing is waiting; with
                                     --record (appending) or --replay through evals/c4g_proxy.py
-                                    on the gateway or on the cassette alone; exits 3 after a
-                                    replay miss or a request left unrecorded
+                                    on the gateway or on the cassette alone, a record serving
+                                    the answers of --resume by key; exits 3 after a replay miss
+                                    or a request left unrecorded
   pstack.py search TAG K < query    C7 search, prints JSON with latency_ms
 """
 import base64, hashlib, re, http.client, json, os, signal, socket, subprocess, sys, time
@@ -258,13 +259,14 @@ class C4GProxy:
     """evals/c4g_proxy.py listening on `sock` in `mode` on `cassette`, recording from the gateway
     `upstream`; its unrecorded or missed turns go to `failed`, its output to `log`."""
 
-    def __init__(self, mode, cassette, sock, failed, log, upstream=None):
+    def __init__(self, mode, cassette, sock, failed, log, upstream=None, resume=None):
         self.mode, self.cassette = mode, os.path.abspath(cassette)
         self.sock, self.failed, self.log = sock, failed, log
         if os.path.exists(self.sock):
             os.unlink(self.sock)
         argv = [sys.executable, "-I", C4G_PROXY, mode, "--listen", self.sock, "--cassette", self.cassette]
         argv += ["--upstream", upstream, "--unrecorded", self.failed] if mode == "record" else ["--misses", self.failed]
+        argv += ["--resume", os.path.abspath(resume)] if resume else []
         with open(self.log, "ab") as log:
             self.p = subprocess.Popen(argv, stdout=log, stderr=log, stdin=subprocess.DEVNULL)
         for _ in range(100):
@@ -296,18 +298,20 @@ def proxied_config(cfg, sock):
     return text
 
 
-def night(tag, record=None, replay=None, max_runs=4):
+def night(tag, record=None, replay=None, max_runs=4, resume=None):
     d = cdir(tag)
     cfg = os.path.join(d, "paseka.toml")
     if record and replay:
         raise ValueError("--record and --replay exclude each other")
+    if resume and not record:
+        raise ValueError("--resume goes with --record")
     if not (record or replay):
         return {"runs": night_runs(tag, cfg, max_runs)}
     mode, cassette = ("record", record) if record else ("replay", replay)
     logs = os.path.join(d, "logs")
     failed_file = os.path.join(logs, "c4g-unrecorded.jsonl" if mode == "record" else "c4g-misses.jsonl")
     proxy = C4GProxy(mode, cassette, proxy_socket(tag), failed_file, os.path.join(logs, "c4g-proxy.log"),
-                     GATEWAY if mode == "record" else None)
+                     GATEWAY if mode == "record" else None, resume)
     night_cfg = os.path.join(d, "paseka.night.toml")
     try:
         with open(night_cfg, "w") as f:
@@ -349,7 +353,8 @@ def main(argv):
     elif cmd == "night":
         record = argv[argv.index("--record") + 1] if "--record" in argv else None
         replay = argv[argv.index("--replay") + 1] if "--replay" in argv else None
-        r = night(tag, record, replay)
+        resume = argv[argv.index("--resume") + 1] if "--resume" in argv else None
+        r = night(tag, record, replay, resume=resume)
     elif cmd == "search":
         r = search(tag, int(argv[2]), sys.stdin.read())
     else:

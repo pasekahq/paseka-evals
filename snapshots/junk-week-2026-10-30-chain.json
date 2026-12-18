@@ -1,0 +1,79 @@
+{
+ "kind": "paseka-evals-snapshot-set",
+ "version": 1,
+ "set": "junk-nights",
+ "release": null,
+ "builder": {
+  "name": "paseka-evals memorybench/junk_chain.py",
+  "commit": null
+ },
+ "subject": {
+  "release": null,
+  "commit": "0770ab2a2800273c0aecb941d07ac4a843494d2c"
+ },
+ "identity": "paseka-0770ab2a",
+ "licences": "NOTICE.md",
+ "notice_sha256": "bac5157253b6bb4e23a9ebbfa46b78330c75a798a166ffd871a94f70646ca524",
+ "snapshots": [
+  {
+   "stage": "S0",
+   "kind": "bench-sources",
+   "name": "bench-sources-data-cf8d67afb3c4-s1",
+   "asset": "bench-sources-data-cf8d67afb3c4-s1.tar.gz",
+   "sha256": "f4b93d9fcbecbde69ab759d84dc581ddcaff4b54728b69835858ca7b9560e834",
+   "bytes": 44179,
+   "parent": null,
+   "inputs_sha256": "cf8d67afb3c4a829494c8ea99f5f7604163d72b96548b451a375ea96b1549a9c"
+  },
+  {
+   "stage": "S1",
+   "kind": "bench-archive",
+   "name": "bench-archive-paseka-0770ab2a-29dac1702a83-s1",
+   "asset": "bench-archive-paseka-0770ab2a-29dac1702a83-s1.tar.gz",
+   "sha256": "aa2babf470e283ab081c0ae605cdbea1df8450afc16ba7d98640c0788f3c21da",
+   "bytes": 410707,
+   "parent": "bench-sources-data-cf8d67afb3c4-s1",
+   "inputs_sha256": "29dac1702a831b3d16936eccd4041de0238c4cb2947a83c481ea5894b55832a1"
+  },
+  {
+   "stage": "S2",
+   "kind": "bench-garden",
+   "name": "bench-garden-paseka-0770ab2a-0fc50ef9ffa8-s1",
+   "asset": "bench-garden-paseka-0770ab2a-0fc50ef9ffa8-s1.tar.gz",
+   "sha256": "f28106db74abb75474beb6bca5329c18081e25865a57d7bb05d547685ae7bc78",
+   "bytes": 356608,
+   "parent": "bench-archive-paseka-0770ab2a-29dac1702a83-s1",
+   "inputs_sha256": "0fc50ef9ffa8ce7acc0e78240200412805af570462130d1560adba3e4b2cabbd"
+  },
+  {
+   "stage": "S3",
+   "kind": "bench-search",
+   "name": "bench-search-paseka-0770ab2a-baf4a285cae4-s1",
+   "asset": "bench-search-paseka-0770ab2a-baf4a285cae4-s1.tar.gz",
+   "sha256": "10db5cf1192482dd5168a1ff8b72119be8c0a40c5f7cb851536929d16303cdda",
+   "bytes": 63470,
+   "parent": "bench-garden-paseka-0770ab2a-0fc50ef9ffa8-s1",
+   "inputs_sha256": "baf4a285cae4911747c95d615ec021b71e944539b78d8e6f1d903271caed76f4"
+  },
+  {
+   "stage": "S4",
+   "kind": "bench-answers",
+   "name": "bench-answers-paseka-0770ab2a-10b01186f9b9-s1",
+   "asset": "bench-answers-paseka-0770ab2a-10b01186f9b9-s1.tar.gz",
+   "sha256": "a9061739af682456ceb42272a3d0c25237abc25f1f0495c87fd4a50a90433541",
+   "bytes": 54424,
+   "parent": "bench-search-paseka-0770ab2a-baf4a285cae4-s1",
+   "inputs_sha256": "10b01186f9b96ae0369ce1b0abe922327bb3e05cc3208f8f1968e9f7da3fe066"
+  },
+  {
+   "stage": "S5",
+   "kind": "bench-verdicts",
+   "name": "bench-verdicts-paseka-0770ab2a-5493297c8656-s1",
+   "asset": "bench-verdicts-paseka-0770ab2a-5493297c8656-s1.tar.gz",
+   "sha256": "807e8a4e4c96f4e21cead5dc8ba42ac4a6d8b6afd75d42041331a1ff2fba6191",
+   "bytes": 26378,
+   "parent": "bench-answers-paseka-0770ab2a-10b01186f9b9-s1",
+   "inputs_sha256": "5493297c865629336ab8352a4dc39763d13fabc874123a2385bbee5baecf8df0"
+  }
+ ]
+}
