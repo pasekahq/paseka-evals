@@ -29,7 +29,7 @@ night state and sockets (`pstack.py`). Models: the night calls the qb gateway so
 | `provider/paseka/index.ts` | The provider: copy to `src/providers/paseka/index.ts` of MemoryBench |
 | `harness.patch` | Changes to MemoryBench 5d50af45 (`git apply`): registers the provider, adds `sonnet-5.5`, `LONGMEMEVAL_FILE` (e.g. `longmemeval_oracle.json`), `MEMORYBENCH_QUESTION_IDS_FILE` (explicit selection), `MEMORYBENCH_SKIP_LLM_RETRIEVAL=1` (skips the LLM relevance pass, which doubles judge calls; retrieval is scored against evidence by `analyze.py` instead) |
 | `scripts/dump-prompts.ts` | Rebuilds the exact answer and judge prompts of a run (MemoryBench does not store them) |
-| `pstack.py` | The isolated stack: `up [--services memory]`, `down`, `put`, `night [--record CASSETTE \| --replay CASSETTE]`, `search` |
+| `pstack.py` | The isolated stack: `up [--services memory] [--route R] [--sources S]` (the night's route, default `small`, and archive sources, default `bench`, `*` every source), `down`, `put`, `night [--record CASSETTE \| --replay CASSETTE]`, `search` |
 | `run.sh` | One MemoryBench run on the provider with the gateway's credentials |
 | `pipeline.py` | The card's sequence: quota watchdog, projection after the first dialogue, the remaining runs, prompts, metrics, latency, snapshots |
 | `analyze.py` | No-LLM metrics: accuracy by type, hit@N / recall@N against LoCoMo `evidence` and LongMemEval `has_answer` turns, search latency, context tokens, night tokens |
@@ -44,6 +44,7 @@ night state and sockets (`pstack.py`). Models: the night calls the qb gateway so
 | `synthetic.py`, `synthetic/` | The synthetic set for the night replay: corpus, run meta and the committed night cassettes |
 | `slice_export.py`, `slice_google.py`, `stash_seal.py`, `slice_import.py`, `slice/` | A raw export slice of a fictional life into S0 and S1 through Paseka's connector runner: the `--kind cli` program, its recipes, the loopback fake Google, the stash writer, the pinned paseka commit, the import; see Raw export slices |
 | `junk.py`, `junk/` | A model-written junk slice of `synth/world.json`: the ledger, the slice and its side file, the eval questions, the plan, render and questions prompts; see Junk slice generator |
+| `junk_chain.py` | Stages S1 and S2 of a junk slice, one connector import and one night per day, each night recorded or replayed from its own cassette; see Junk nights |
 | `selection.py` | Writes a selection file from a dataset file |
 | `selection/` | The selection files of the minimal useful run (paseka ADR-0180 section 4) |
 | `runs/<run>.json` | A run's metadata for the records and snapshots: run id and class, the paseka release, models, embedder, datasets with sha256 and licence, the runs' subsets |
@@ -484,3 +485,79 @@ object of USD per million tokens per model, `{"<model>": {"input", "output", "ca
 `tests/junk-fixture/` is a two-day slice with two questions of each type, recorded against a stub
 gateway (`tests/junk_stub.py`, the canned answers `answers.json`, the stub model's prices
 `prices.json`): `cassette.jsonl` and `out/`. `python3 -I tests/junk_stub.py` records them anew.
+
+## Junk nights
+
+`junk_chain.py nights` runs stages S1 and S2 of paseka ADR-0180 on a junk slice, one night per
+day of its window:
+
+```sh
+python3 -I memorybench/junk_chain.py nights --slice DIR/slice --start 2026-10-30 --days 7 \
+    --work WORK --bin paseka-bin --model paseka-garden-e5-small.paseka-infer \
+    --paseka-commit "$(cat memorybench/slice/paseka.commit)" [--route small] \
+    --record --gateway GATEWAY_SOCK --tally TALLY --run-id ID --max-tokens-in 600000 --max-tokens-out 100000
+python3 -I memorybench/junk_chain.py nights ...the same... --replay     # no --gateway, --tally, --run-id or caps
+```
+
+`paseka-bin` holds the six binaries of Raw export slices and `paseka-engine`, `paseka-garden` and
+`paseka-garden-embed`, all built from the commit of `slice/paseka.commit`. An item's day is the
+Europe/Belgrade date it was said, written or sent, an event version's the date it was updated; an
+item of a day outside the window exits 2. One `pstack.py` stack in `WORK/stack` (removed at the
+end) starts `paseka-memory` and `paseka-garden` with the night's route `--route` and
+`night.sources = "*"`, so stage c walks every source of the archive. For each day d in order the
+connectors of Raw export slices, registered once with persistent cursors, run once on a slice
+made of the items of days up to d; their cursors leave only day d's items new. The command exits
+1 when a run is not `ok`, a run meets a duplicate, or the archive gains other entries than day d's
+items whose source and external id it does not hold yet (a later version of an event already put
+is the archive's conflict and leaves it as put). Then one `pstack.py night` runs:
+
+- `WORK/nights/<d>.jsonl` exists: replayed from it with no gateway; a miss (copied to
+  `WORK/misses/<d>.jsonl`) or a night that asks fewer turns than the cassette holds exits 3;
+- it does not, and `--replay`: exit 3 before the night;
+- it does not, and `--record`: recorded into `<d>.jsonl.part` through a guard in front of
+  `--gateway` and renamed to `<d>.jsonl` only when every run of the night exits 0, no turn is
+  left unrecorded and the guard refused none.
+
+The guard is junk.py's tally and pre-turn guard for the night's turns: each answered turn is a
+line of `TALLY` under `--run-id` with request id `night-<stage>-<d>-<n>`, the stage by its system
+prompt (`extract` for the archive, history and seedbed prompts, `label`, `judge`, `merge`, else
+`other`). Before a turn it estimates that turn and the turns in flight at the most output tokens
+a tallied turn of their stage took, or the turn's `max_tokens` for a stage with none, and refuses
+the turn (503) when the output left under `--max-tokens-out` is less; once a total exceeds a cap,
+or an answer cannot be read for its usage, it refuses every later turn. A refused turn fails the
+night with exit 4 (a cap) or 1. A run id already over a cap exits 4 before the first day. A night
+that is not accepted leaves no `<d>.jsonl`, so a rerun with the same `WORK` replays every earlier
+night and records again from that night on.
+
+`WORK/nights.jsonl` is written anew by each run, one line per night: `day`, `mode` (`replay` or
+`record`), `items` (archive items new that day), `runs` (engine runs of the night), `sessions`,
+`accepted` and `stalled` (given up in a run or still waiting after the last) summed over the
+night's run reports, `tokens_in` (input, cache read and cache write) and `tokens_out` from the
+last usage event of every answered turn of the night's cassette, `wall_s` (the night's wall
+time), `cited` (facts of the garden after the night whose `source_ref` cites an archive item new
+that day), `reports` (the night's run report files) and `cassette_sha256`.
+
+After the last night `WORK/set/` holds the set, named and described as `snapshots.py` does, with
+`index.json` and `NOTICE.md` (CC0-1.0), parents S0 -> S1 -> S2:
+
+| Stage | Kind | Holds |
+|---|---|---|
+| S0 | `bench-sources` | the slice's files under `slice/` |
+| S1 | `bench-archive` | `containers/slice/memory.archive` after the last day (`put_at` set to `at`) and `items.jsonl`: per entry `source`, `external_id`, archive `id` and the slice `record` of the version put; inputs as for Raw export slices and the `window` |
+| S2 | `bench-garden` | `containers/slice/garden.sqlite3` (WAL checkpointed), `night/` (the night's state and every run's report under `runs/`), `nights/<d>.jsonl` and `nights.jsonl`; `snapshot.json` with the cassettes' sha256, the night binaries' `--version` and sha256, the route, the window, the models of the cassettes' route events and their recorded tokens as `cost` |
+
+`tests/junk-fixture/nights/` holds the cassettes of the fixture's two nights, recorded against the
+stub gateway of `tests/junk_nights_stub.py` with the binaries of the pinned commit: it answers a
+label for every group, per numbered line the facts of `junk-fixture/night-answers.json` whose
+`anchor` it holds (each day has one), their judge verdict, `unsure` for an entity pair and nothing
+for a seedbed record. `python3 -I tests/junk_nights_stub.py --bin DIR --model FILE --paseka-commit
+SHA --out DIR` records them anew.
+
+`.github/workflows/junk-nights.yml` runs on pull requests and pushes to main touching these files.
+It builds the nine binaries from the pinned commit (`paseka-garden-embed` in release mode with its
+`native` encoder), cached as slice-import does, downloads the embedder model of paseka
+`v0.1.1-nightly.20261213` (sha256 checked), records the nights against the stub (artifact
+`junk-nights-recorded`; when they differ from the committed cassettes a warning and the job log
+carry them as a base64 tar.gz), then replays the committed cassettes on
+`tests/junk-fixture/out/slice` and fails on any exit but 0, a night not replayed, or a night whose
+`cited` is 0. It uploads `WORK/set/` and `nights.jsonl` as artifact `junk-nights-set`.

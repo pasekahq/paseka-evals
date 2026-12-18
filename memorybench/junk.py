@@ -699,11 +699,13 @@ class Cost:
 
 
 class Tally:
-    """The turns of every attempt of one run id in a JSON Lines file, one line per turn, and the
-    caps on their summed input and output tokens."""
+    """The turns of every attempt of one run id in a JSON Lines file, one line per turn carrying
+    `fields`, and the caps on their summed input and output tokens. A turn's request id starts
+    with `<prefix>-<stage>`."""
 
-    def __init__(self, path: Path, run_id: str, seed: int, max_in: int, max_out: int):
-        self.path, self.run_id, self.seed, self.max_in, self.max_out = path, run_id, seed, max_in, max_out
+    def __init__(self, path: Path, run_id: str, fields: dict, max_in: int, max_out: int, prefix: str):
+        self.path, self.run_id, self.fields = path, run_id, fields
+        self.max_in, self.max_out, self.prefix = max_in, max_out, prefix
         lines = [json.loads(x) for x in path.read_text("utf-8").splitlines()] if path.exists() else []
         self.turns = [x for x in lines if x["run_id"] == run_id]
         self.attempt = 1 + max((x["attempt"] for x in self.turns), default=0)
@@ -717,20 +719,20 @@ class Tally:
 
     def report(self) -> str:
         """Per turn of the run id its tokens, then the totals against the caps."""
-        rows = [f"attempt {x['attempt']} seed {x['seed']} {x['request_id']} {x['model']}: "
-                f"in {x['tokens_in']} out {x['tokens_out']}" for x in self.turns]
+        rows = [f"attempt {x['attempt']} " + "".join(f"{k} {x[k]} " for k in self.fields)
+                + f"{x['request_id']} {x['model']}: in {x['tokens_in']} out {x['tokens_out']}" for x in self.turns]
         tokens_in, tokens_out = self.totals()
         return "\n".join(rows + [f"run {self.run_id}: in {tokens_in}/{self.max_in} out {tokens_out}/{self.max_out}"])
 
-    def estimate(self, stage: str) -> int:
-        """The most output tokens a tallied turn of `stage` took, or `MAX_TOKENS` before one."""
-        return max((x["tokens_out"] for x in self.turns if x["request_id"].startswith(f"junk-{stage}")),
-                   default=MAX_TOKENS)
+    def estimate(self, stage: str, ceiling: int) -> int:
+        """The most output tokens a tallied turn of `stage` took, or `ceiling` before one."""
+        return max((x["tokens_out"] for x in self.turns if x["request_id"].startswith(f"{self.prefix}-{stage}")),
+                   default=ceiling)
 
-    def cover(self, stages: list[str]) -> None:
+    def cover(self, stages: list[str], ceiling: int) -> None:
         """Raises `CapError` when the output left under the cap is short of a turn of each of
         `stages` at its stage's estimate."""
-        need = sum(self.estimate(s) for s in stages)
+        need = sum(self.estimate(s, ceiling) for s in stages)
         left = self.max_out - self.totals()[1]
         if need > left:
             raise CapError(f"run {self.run_id}: {left} output tokens left under the cap, the {len(stages)} "
@@ -739,13 +741,13 @@ class Tally:
     def add(self, request_id: str, t: dict) -> None:
         """Appends the turn `t`; raises `CapError` once a total exceeds its cap."""
         tokens_in, tokens_out = tokens(t["usage"])
-        line = {"run_id": self.run_id, "attempt": self.attempt, "seed": self.seed, "request_id": request_id,
+        line = {"run_id": self.run_id, "attempt": self.attempt, **self.fields, "request_id": request_id,
                 "model": t["model"], "tokens_in": tokens_in, "tokens_out": tokens_out}
         with open(self.path, "a", encoding="utf-8") as f:
             f.write(json.dumps(line, ensure_ascii=False) + "\n")
         self.turns.append(line)
         total_in, total_out = self.totals()
-        print(f"junk.py: {request_id} {t['model']}: in {tokens_in} out {tokens_out}; "
+        print(f"tally: {request_id} {t['model']}: in {tokens_in} out {tokens_out}; "
               f"run {self.run_id}: in {total_in}/{self.max_in} out {total_out}/{self.max_out}", file=sys.stderr)
         if self.over():
             raise CapError(f"the tokens of run {self.run_id} exceed a cap\n{self.report()}")
@@ -784,7 +786,7 @@ def generate(sock: str, world_bytes: bytes, start: date, days: int, seed: int, p
             break
         else:
             if tally is not None:
-                tally.cover([stage, *later])
+                tally.cover([stage, *later], MAX_TOKENS)
             answer = {"status": 200, "events": turn(sock, data, request_id)}
             t = reading(request_id, answer["events"])
             if tally is not None:
@@ -898,7 +900,7 @@ def main(argv: list[str]) -> int:
         print(f"junk.py: {e}", file=sys.stderr)
         return EXIT_CHECK
     routes = {s: getattr(a, f"{s}_route") for s in STAGES}
-    tally = Tally(a.tally, a.run_id, a.seed, a.max_tokens_in, a.max_tokens_out) if a.record else None
+    tally = Tally(a.tally, a.run_id, {"seed": a.seed}, a.max_tokens_in, a.max_tokens_out, "junk") if a.record else None
     if tally is not None and tally.over():
         print(f"junk.py: the tokens of run {a.run_id} already exceed a cap\n{tally.report()}", file=sys.stderr)
         return EXIT_CAP

@@ -60,6 +60,11 @@ def external_id(session: str, n: int) -> str:
 TURN_LINE = re.compile(r"\[(\d+)\](?: \d{4}-\d\d-\d\d \d\d:\d\d)? [^:]+: (.*)")
 
 
+def verdict_pairs(judge: list[dict]) -> dict[tuple[str, str], str]:
+    """The judge's relation per ordered pair of fact texts of each `{"facts", "relation"}` verdict."""
+    return {(a, b): v["relation"] for v in judge for a in v["facts"] for b in v["facts"] if a != b}
+
+
 class StubGateway(socketserver.ThreadingUnixStreamServer):
     """A C4G gateway on a Unix socket that answers the night's prompts from the corpus: the facts
     of each transcript message, the judge's verdicts, `unsure` for an entity pair, nothing for a
@@ -69,8 +74,12 @@ class StubGateway(socketserver.ThreadingUnixStreamServer):
 
     def __init__(self, path: str, corpus: dict):
         self.sessions = {s["session"]: s for c in corpus["containers"].values() for s in c}
-        self.verdicts = {(a, b): v["relation"] for v in corpus["judge"] for a in v["facts"] for b in v["facts"] if a != b}
-        super().__init__(path, StubHandler)
+        self.verdicts = verdict_pairs(corpus["judge"])
+        self.serve(path)
+
+    def serve(self, path: str) -> None:
+        """Listens on `path` and answers in a thread of its own."""
+        socketserver.ThreadingUnixStreamServer.__init__(self, path, StubHandler)
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
     def __enter__(self):

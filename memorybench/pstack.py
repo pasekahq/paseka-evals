@@ -5,9 +5,10 @@ Each container gets its own paseka.toml, archive, garden store, night state and 
 owner's live garden, archive and inbox are never touched. LLM calls of the night go through the
 qb gateway socket of this account.
 
-  pstack.py up TAG [--roles a,b] [--services memory]
+  pstack.py up TAG [--roles a,b] [--services memory] [--route R] [--sources S]
                                     start paseka-memory and paseka-garden for TAG, or only
-                                    the services named
+                                    the services named; the night's route (default small) and
+                                    archive sources (default bench, `*` every source)
   pstack.py down TAG                stop them
   pstack.py put TAG FILE.jsonl      put C10 items (lines: {source, external_id, who, at, text})
   pstack.py night TAG [--record CASSETTE | --replay CASSETTE]
@@ -29,6 +30,7 @@ ORT = os.environ.get("PSTACK_ORT", os.path.expanduser("~/.local/share/paseka/gar
 C4G_PROXY = os.environ.get("PSTACK_C4G_PROXY", os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "evals", "c4g_proxy.py"))
 SOURCE = "bench"
+ROUTE = "small"
 SERVICES = ("memory", "garden")
 SETTLE_TIMEOUT_S = 120.0
 
@@ -47,7 +49,7 @@ def proxy_socket(tag, run=None):
     return os.path.join(rdir(tag, run), "c4g.sock")
 
 
-def config(tag, roles):
+def config(tag, roles, route=ROUTE, sources=SOURCE):
     d, r = cdir(tag), rdir(tag)
     return f"""# isolated eval stack for container {tag}
 [inbox]
@@ -72,7 +74,7 @@ model_dir = "{EMBED_MODEL}"
 ort_library = "{ORT}"
 
 [night]
-route = "small"
+route = "{route}"
 state = "{d}/night"
 max_usd = "50.0"
 judge_max_usd = "20.0"
@@ -80,7 +82,7 @@ price_input = "1.0"
 price_output = "5.0"
 price_cache_read = "0.1"
 price_cache_write = "1.25"
-sources = "{SOURCE}"
+sources = "{sources}"
 separator = "/"
 roles = "{roles}"
 message_chars = 3000
@@ -122,7 +124,7 @@ def alive(pidfile):
         return None
 
 
-def up(tag, roles, services=SERVICES):
+def up(tag, roles, services=SERVICES, route=None, sources=None):
     d, r = cdir(tag), rdir(tag)
     os.makedirs(os.path.join(d, "night"), exist_ok=True)
     os.chmod(d, 0o700)
@@ -130,8 +132,8 @@ def up(tag, roles, services=SERVICES):
     os.makedirs(os.path.join(d, "logs"), exist_ok=True)
     os.makedirs(r, mode=0o700, exist_ok=True)
     cfg = os.path.join(d, "paseka.toml")
-    if not os.path.exists(cfg) or roles:
-        open(cfg, "w").write(config(tag, roles or "user,assistant"))
+    if not os.path.exists(cfg) or roles or route or sources:
+        open(cfg, "w").write(config(tag, roles or "user,assistant", route or ROUTE, sources or SOURCE))
     key = os.path.join(d, "producer.key")
     if not os.path.exists(key):
         fd = os.open(key, os.O_WRONLY | os.O_CREAT, 0o600)
@@ -337,7 +339,9 @@ def main(argv):
         services = argv[argv.index("--services") + 1].split(",") if "--services" in argv else SERVICES
         if set(services) - set(SERVICES):
             raise SystemExit(f"--services {','.join(services)}: only {', '.join(SERVICES)}")
-        r = up(tag, roles, services)
+        route = argv[argv.index("--route") + 1] if "--route" in argv else None
+        sources = argv[argv.index("--sources") + 1] if "--sources" in argv else None
+        r = up(tag, roles, services, route, sources)
     elif cmd == "down":
         r = down(tag)
     elif cmd == "put":

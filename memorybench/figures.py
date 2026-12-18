@@ -137,6 +137,25 @@ def read_selection(path: Path, questions: list[dict]) -> list[dict]:
     return [q for q in questions if q["questionId"] in ids]
 
 
+def night_totals(reports: list[list[dict]]) -> dict:
+    """Tokens, USD, sessions and accepted facts summed over the `total` lines of night run
+    reports, and the sessions stalled: given up in any run or still waiting after the last."""
+    t = {"tokens_in": 0, "tokens_out": 0, "usd": 0.0, "sessions": 0, "accepted": 0, "stalled": 0}
+    last_waiting = 0
+    for rep in reports:
+        for o in rep:
+            if o.get("type") == "total":
+                t["tokens_in"] += o.get("tokens_in", 0)
+                t["tokens_out"] += o.get("tokens_out", 0)
+                t["usd"] += o.get("usd", 0.0)
+                t["sessions"] += o.get("sessions", 0)
+                t["accepted"] += o.get("accepted", 0)
+                t["stalled"] += o.get("given_up", 0)
+                last_waiting = o.get("waiting", 0)
+    t["stalled"] += last_waiting
+    return t
+
+
 class Container:
     """S1 + S2 of one container: items, archive times, current facts and the night reports."""
 
@@ -194,21 +213,6 @@ class Container:
                     datetime.fromtimestamp(said, timezone.utc).date():
                 wrong += 1
         return wrong, known
-
-    def night_totals(self) -> dict:
-        t = {"tokens_in": 0, "tokens_out": 0, "usd": 0.0, "accepted": 0, "stalled": 0}
-        last_waiting = 0
-        for rep in self.night:
-            for o in rep:
-                if o.get("type") == "total":
-                    t["tokens_in"] += o.get("tokens_in", 0)
-                    t["tokens_out"] += o.get("tokens_out", 0)
-                    t["usd"] += o.get("usd", 0.0)
-                    t["accepted"] += o.get("accepted", 0)
-                    t["stalled"] += o.get("given_up", 0)
-                    last_waiting = o.get("waiting", 0)
-        t["stalled"] += last_waiting
-        return t
 
 
 def load(snap: SnapshotSet) -> dict:
@@ -423,7 +427,7 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
                     "bench-garden")
             tot = defaultdict(float)
             for c in cs:
-                for key, v in c.night_totals().items():
+                for key, v in night_totals(c.night).items():
                     tot[key] += v
             if any(c.night for c in cs):
                 add("gardener.accepted_facts", int(tot["accepted"]), "count", None, ds, subset, "night", "bench-garden")

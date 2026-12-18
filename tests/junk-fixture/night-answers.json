@@ -1,0 +1,61 @@
+{
+ "facts": [
+  {
+   "anchor": "концерт в «Сунце» 28-го",
+   "entity": "Концерт Сони",
+   "kind": "event",
+   "fact": "Концерт Сони в школе «Сунце» 28 ноября 2026 года в 18:00.",
+   "type": "event",
+   "mine": true,
+   "matters": 3,
+   "confidence": 0.9,
+   "about": "world",
+   "valid_from": "2026-11-28"
+  },
+  {
+   "anchor": "the rent of the flat",
+   "entity": "Belgrade flat",
+   "kind": "place",
+   "fact": "The rent of the Belgrade flat rises from 1250 € to 1300 € a month from 1 January 2027.",
+   "type": "place",
+   "mine": true,
+   "matters": 3,
+   "confidence": 0.9,
+   "about": "world",
+   "valid_from": "2027-01-01"
+  },
+  {
+   "anchor": "на 29-е в 17:00",
+   "entity": "Концерт Сони",
+   "kind": "event",
+   "fact": "Концерт Сони перенесли на 29 ноября 2026 года, 17:00.",
+   "type": "event",
+   "mine": true,
+   "matters": 3,
+   "confidence": 0.9,
+   "about": "world",
+   "valid_from": "2026-11-29"
+  },
+  {
+   "anchor": "kickoff on Tuesday",
+   "entity": "Dockside v2 kickoff",
+   "kind": "event",
+   "fact": "The Dockside v2 kickoff call with James is on Tuesday 24 November 2026 at 15:00.",
+   "type": "event",
+   "mine": true,
+   "matters": 3,
+   "confidence": 0.9,
+   "about": "world",
+   "valid_from": "2026-11-24"
+  }
+ ],
+ "judge": [
+  {
+   "facts": [
+    "Концерт Сони в школе «Сунце» 28 ноября 2026 года в 18:00.",
+    "Концерт Сони перенесли на 29 ноября 2026 года, 17:00."
+   ],
+   "relation": "supersedes"
+  }
+ ]
+}
