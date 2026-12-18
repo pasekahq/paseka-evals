@@ -55,10 +55,12 @@ ROUTE = "small"
 SOURCES = "*"
 BINARIES = tuple(dict.fromkeys(slice_import.BINARIES + night_replay.BINARIES))
 EXIT_FAILED, EXIT_USAGE, EXIT_MODEL_STAGE, EXIT_CAP = 1, 2, 3, 4
-# The night's system prompts by their opening words, and the stage the guard tallies them under.
+# The system prompts of the night and of junk_answers.py by their opening words, and the stage
+# the guard tallies them under.
 STAGES = {"You sort a personal archive": "extract", "You sort the history": "extract",
           "You sort notes": "extract", "You take stock": "label", "You check new facts": "judge",
-          "You check whether two entities": "merge"}
+          "You check whether two entities": "merge", "You answer a question": "answer",
+          "You grade an answer": "verdict"}
 
 
 class NightFailed(Exception):
@@ -136,7 +138,8 @@ def stage_of(system: str) -> str:
 
 class Guard(socketserver.ThreadingUnixStreamServer):
     """A C4G forwarder on `path` to the gateway `upstream` that adds every answered turn to
-    `tally` as `night-<stage>-<day>-<n>` before the caller gets the answer, and refuses, with a
+    `tally` as `<tally prefix>-<stage>-<day>-<n>` before the caller gets the answer (`day` is the
+    night's day, or the question id of a junk_answers.py turn), and refuses, with a
     503, any turn once the output left under the cap is short of it and the turns in flight at
     their stages' estimates, or once a total exceeded a cap or an answer could not be tallied."""
 
@@ -171,7 +174,7 @@ class Guard(socketserver.ThreadingUnixStreamServer):
                 raise
             self.turns += 1
             self.flight.append(stage)
-            return f"night-{stage}-{self.day}-{self.turns}"
+            return f"{self.tally.prefix}-{stage}-{self.day}-{self.turns}"
 
     def settle(self, stage: str, request_id: str, events: list | None) -> None:
         """Adds an answered turn's events to the tally, none for an answer that is not a turn

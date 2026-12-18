@@ -68,7 +68,8 @@ def verdict_pairs(judge: list[dict]) -> dict[tuple[str, str], str]:
 class StubGateway(socketserver.ThreadingUnixStreamServer):
     """A C4G gateway on a Unix socket that answers the night's prompts from the corpus: the facts
     of each transcript message, the judge's verdicts, `unsure` for an entity pair, nothing for a
-    seedbed record. A prompt it does not know is answered 400."""
+    seedbed record. A prompt it does not know is answered 400. An answer is the turn's text as
+    JSON, or as is when it is a string."""
 
     daemon_threads = True
 
@@ -109,7 +110,7 @@ class StubGateway(socketserver.ThreadingUnixStreamServer):
             items.append({"ref": o["ref"], "verdicts": verdicts})
         return {"items": items}
 
-    def answer(self, body: dict) -> dict | None:
+    def answer(self, body: dict) -> dict | str | None:
         system, prompt = body["system"], body["messages"][0]["content"][0]["text"]
         lines = [json.loads(x) for x in prompt.splitlines() if x.startswith("{")]
         if system.startswith("You sort the history"):
@@ -143,7 +144,7 @@ class StubHandler(socketserver.StreamRequestHandler):
             self.wfile.write(b"HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\n"
                              b"Content-Length: %d\r\nConnection: close\r\n\r\n%s" % (len(data), data))
             return
-        text = json.dumps(answer, ensure_ascii=False)
+        text = answer if isinstance(answer, str) else json.dumps(answer, ensure_ascii=False)
         prompt_chars = len(body["system"]) + len(body["messages"][0]["content"][0]["text"])
         events = [{"type": "route", "route": {"vendor": "stub", "model": STUB_MODEL, "login_label": "stub",
                                               "lease": "stub"}},

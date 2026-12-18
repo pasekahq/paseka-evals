@@ -663,10 +663,16 @@ def answer_of(text: str, where: str):
         raise CheckError(f"{where}: the answer is not JSON: {e}") from None
 
 
-def request(route: str, system: str, request_id: str, user: dict) -> dict:
-    text = json.dumps(user, ensure_ascii=False, sort_keys=True, indent=1)
-    return {"route": route, "system": system, "max_tokens": MAX_TOKENS, "request_id": request_id,
-            "messages": [{"role": "user", "content": [{"type": "text", "text": text}]}]}
+def request(route: str, system: str, request_id: str, user: dict, max_tokens: int = MAX_TOKENS) -> dict:
+    """A C4G turn body whose one user message is `user` as JSON."""
+    return turn_body(route, system, request_id, [json.dumps(user, ensure_ascii=False, sort_keys=True, indent=1)],
+                     max_tokens)
+
+
+def turn_body(route: str, system: str, request_id: str, texts: list[str], max_tokens: int) -> dict:
+    """A C4G turn body of one user message of one text block per text of `texts`."""
+    return {"route": route, "system": system, "max_tokens": max_tokens, "request_id": request_id,
+            "messages": [{"role": "user", "content": [{"type": "text", "text": t}]} for t in texts]}
 
 
 def tokens(usage: dict) -> tuple[int, int]:

@@ -1,0 +1,22 @@
+{
+ "q001": {"answer": "The Dockside v2 kickoff call with James is on Tuesday 24 November at 15:00.",
+          "label": "correct", "explanation": "It gives the gold's day and time of the kickoff call."},
+ "q002": {"answer": "С января аренда квартиры в Белграде будет 1300 € в месяц.",
+          "label": "correct", "explanation": "It gives the gold's new rent of 1300 € from January."},
+ "q003": {"answer": "From 1 January 2027 the flat costs 1300 € a month instead of 1250 €.",
+          "label": "correct", "explanation": "It gives the gold's rent and the date it starts."},
+ "q004": {"answer": "Выступление Сони теперь 29 ноября в 17:00.",
+          "label": "correct", "explanation": "It gives the gold's new date and time of the concert."},
+ "q005": {"answer": "Концерт Сони перенесли с 28 ноября 18:00 на 29 ноября 17:00.",
+          "label": "correct", "explanation": "It gives both the earlier and the latest date and time."},
+ "q006": {"answer": "Sonya's concert is on 29 November at 17:00.",
+          "label": "incorrect", "explanation": "It gives only the new date, not the 28 November date asked for."},
+ "q007": {"answer": "Jelena did not lower the rent: she raised it to 1250 € a month, and it rises to 1300 € from January 2027.",
+          "label": "correct", "explanation": "It rejects the premise that the rent was lowered."},
+ "q008": {"answer": "28 ноября концерта нет: его перенесли на 29 ноября, 17:00.",
+          "label": "correct", "explanation": "It corrects the premise of a concert on 28 November."},
+ "q009": {"answer": "У меня нет записи о цене билета на концерт Сони.",
+          "label": "correct", "explanation": "It says there is no record of the ticket price."},
+ "q010": {"answer": "I have no record of a budget James named for the Antwerp terminals.",
+          "label": "correct", "explanation": "It says there is no record of such a budget."}
+}
