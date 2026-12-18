@@ -194,10 +194,11 @@ class Resume(unittest.TestCase):
         p = junk_stub.record(self.dir / "out", self.dir / "cassette.jsonl", tally, resume=junk_stub.CASSETTE,
                              prompts=prompts, asked=asked)
         self.assertEqual(p.returncode, 0, p.stderr)
-        live = ["junk-render-2026-11-16", "junk-render-2026-11-17", "junk-questions"]
+        live = ["junk-render-2026-11-16", "junk-render-2026-11-17"]
         self.assertEqual(asked, live)
         self.assertEqual([json.loads(x)["request_id"] for x in lines(tally)], live)
-        self.assertEqual(lines(self.dir / "cassette.jsonl")[0], lines(junk_stub.CASSETTE)[0])
+        served = [lines(junk_stub.CASSETTE)[i] for i in (0, 3)]
+        self.assertEqual([lines(self.dir / "cassette.jsonl")[i] for i in (0, 3)], served)
 
     def test_an_answer_a_check_refused_is_not_served_on_the_next_resume(self):
         bad = copy.deepcopy(ANSWERS)
