@@ -1,12 +1,14 @@
 """memorybench/junk.py over the committed two-day fixture: its cassette replays to the committed
-files, a record against the stub gateway writes the same cassette, the files pass the slice
-parsers, the cost records match the recorded usage, a changed prompt misses, and the ledger,
-render and questions checks refuse what breaks them. No network, no model."""
+files, a record against the stub gateway writes the same cassette, a resumed record serves only
+recorded accepted turns, the files pass the slice parsers, the cost records match the recorded
+usage, a changed prompt misses, and the ledger, render and questions checks refuse what breaks
+them; the committed week's cassette replays to its files. No network, no model."""
 
 import copy
 
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -93,17 +95,39 @@ class Caps(unittest.TestCase):
 
     def test_a_record_over_a_cap_exits_4_after_the_turn_that_crosses_it_and_writes_nothing(self):
         (plan, plan_in, _), (render, render_in, _) = self.turns[:2]
-        for max_in, max_out, crossed in ((plan_in + render_in - 1, junk_stub.CAP, render),
-                                         (junk_stub.CAP, 0, plan)):
-            with self.subTest(max_in=max_in, max_out=max_out):
-                tally = self.dir / f"tally-{max_out}.jsonl"
-                out = self.dir / f"out-{max_out}"
-                p = junk_stub.record(out, self.dir / f"cassette-{max_out}.jsonl", tally, max_in, max_out)
-                self.assertEqual(p.returncode, 4, p.stderr)
-                self.assertFalse(out.exists())
-                self.assertIn("exceed a cap", p.stderr)
-                self.assertEqual(json.loads(tally.read_text("utf-8").splitlines()[-1])["request_id"], crossed)
+        tally = self.dir / "tally.jsonl"
+        p = junk_stub.record(self.dir / "out", self.dir / "cassette.jsonl", tally, plan_in + render_in - 1)
+        self.assertEqual(p.returncode, 4, p.stderr)
+        self.assertFalse((self.dir / "out").exists())
+        self.assertIn("exceed a cap", p.stderr)
+        self.assertEqual(json.loads(tally.read_text("utf-8").splitlines()[-1])["request_id"], render)
         self.assertIn(f"attempt 1 seed 7 {plan} synthetic-stub: in {plan_in}", p.stderr)
+
+    def test_a_record_whose_output_left_is_short_of_the_turns_to_ask_exits_4_before_asking(self):
+        unmeasured = 4 * junk.MAX_TOKENS
+        asked = []
+        p = junk_stub.record(self.dir / "out-0", self.dir / "cassette-0.jsonl", self.dir / "tally-0.jsonl",
+                             max_out=unmeasured - 1, asked=asked)
+        self.assertEqual(p.returncode, 4, p.stderr)
+        self.assertIn(f"{unmeasured - 1} output tokens left under the cap, the 4 turns still to ask need {unmeasured}",
+                      p.stderr)
+        self.assertEqual(asked, [])
+        self.assertFalse((self.dir / "tally-0.jsonl").exists())
+        self.assertFalse((self.dir / "out-0").exists())
+
+        measured = [("junk-plan", 300), ("junk-render-2026-11-16", 1000), ("junk-render-2026-11-17", 400),
+                    ("junk-questions", 300)]
+        spent = sum(out for _, out in measured)
+        need = 300 + 2 * 1000 + 300
+        for max_out, code in ((spent + need - 1, 4), (spent + need, 0)):
+            with self.subTest(max_out=max_out):
+                tally = self.dir / f"tally-{max_out}.jsonl"
+                tally.write_text("".join(json.dumps({"run_id": "junk-fixture", "attempt": 1, "seed": 7,
+                                                     "request_id": rid, "model": "synthetic-stub", "tokens_in": 1,
+                                                     "tokens_out": out}) + "\n" for rid, out in measured), "utf-8")
+                p = junk_stub.record(self.dir / f"out-{max_out}", self.dir / f"cassette-{max_out}.jsonl", tally,
+                                     max_out=max_out)
+                self.assertEqual(p.returncode, code, p.stderr)
 
     def test_the_totals_of_a_run_id_carry_over_its_reruns(self):
         total_in = sum(t[1] for t in self.turns)
@@ -136,6 +160,90 @@ class Caps(unittest.TestCase):
                                      "tokens_out": 0}) + "\n", "utf-8")
         p = junk_stub.record(self.dir / "out", self.dir / "cassette.jsonl", tally)
         self.assertEqual(p.returncode, 0, p.stderr)
+
+
+def lines(path: Path) -> list[str]:
+    return path.read_text("utf-8").splitlines()
+
+
+class Resume(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp(prefix="junk-test-"))
+        self.addCleanup(shutil.rmtree, self.dir)
+
+    def test_a_resume_serves_every_recorded_accepted_turn_without_the_gateway_or_a_tally_line(self):
+        tally = self.dir / "tally.jsonl"
+        first = junk_stub.record(self.dir / "out-1", self.dir / "cassette-1.jsonl", tally)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        tallied = lines(tally)
+        asked = []
+        second = junk_stub.record(self.dir / "out-2", self.dir / "cassette-2.jsonl", tally,
+                                  resume=self.dir / "cassette-1.jsonl", asked=asked)
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(asked, [])
+        self.assertEqual(lines(tally), tallied)
+        self.assertEqual((self.dir / "cassette-2.jsonl").read_bytes(), junk_stub.CASSETTE.read_bytes())
+        self.assertEqual(tree(self.dir / "out-2"), tree(OUT))
+
+    def test_a_request_that_differs_from_the_recorded_one_goes_to_the_gateway_and_the_tally(self):
+        prompts = self.dir / "prompts"
+        shutil.copytree(junk.PROMPTS, prompts)
+        with open(prompts / "render.md", "a") as f:
+            f.write("Write more spam.\n")
+        tally, asked = self.dir / "tally.jsonl", []
+        p = junk_stub.record(self.dir / "out", self.dir / "cassette.jsonl", tally, resume=junk_stub.CASSETTE,
+                             prompts=prompts, asked=asked)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        live = ["junk-render-2026-11-16", "junk-render-2026-11-17", "junk-questions"]
+        self.assertEqual(asked, live)
+        self.assertEqual([json.loads(x)["request_id"] for x in lines(tally)], live)
+        self.assertEqual(lines(self.dir / "cassette.jsonl")[0], lines(junk_stub.CASSETTE)[0])
+
+    def test_an_answer_a_check_refused_is_not_served_on_the_next_resume(self):
+        bad = copy.deepcopy(ANSWERS)
+        bad["render"]["2026-11-17"]["telegram"][0]["from"] = "Борис Бритва"
+        tally, asked = self.dir / "tally.jsonl", []
+        failed = junk_stub.record(self.dir / "out-1", self.dir / "cassette-1.jsonl", tally, answers=bad, asked=asked)
+        self.assertEqual(failed.returncode, 2, failed.stderr)
+        self.assertIn("neither in the world nor in names", failed.stderr)
+        self.assertEqual(asked, ["junk-plan", "junk-render-2026-11-16", "junk-render-2026-11-17"])
+        self.assertEqual(lines(self.dir / "cassette-1.jsonl"), lines(junk_stub.CASSETTE)[:2])
+
+        refused = json.loads(lines(junk_stub.CASSETTE)[2])
+        for event in refused["answer"]["events"]:
+            if event["type"] == "text_delta":
+                event["text"] = json.dumps(bad["render"]["2026-11-17"], ensure_ascii=False)
+        resume = self.dir / "resume.jsonl"
+        resume.write_text("".join(x + "\n" for x in lines(self.dir / "cassette-1.jsonl"))
+                          + json.dumps(refused, ensure_ascii=False) + "\n", "utf-8")
+        asked.clear()
+        p = junk_stub.record(self.dir / "out-2", self.dir / "cassette-2.jsonl", tally, resume=resume, asked=asked)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(asked, ["junk-render-2026-11-17", "junk-questions"])
+        self.assertEqual((self.dir / "cassette-2.jsonl").read_bytes(), junk_stub.CASSETTE.read_bytes())
+        self.assertEqual(slice_files(self.dir / "out-2"), slice_files(OUT))
+
+
+WEEK = REPO / "synth" / "junk" / "junk-week-2026-10-30"
+
+
+class CommittedWeek(unittest.TestCase):
+    def test_a_replay_of_the_committed_cassette_writes_the_committed_slice_byte_for_byte(self):
+        meta = json.loads((WEEK / "meta.json").read_text("utf-8"))
+        out = Path(tempfile.mkdtemp(prefix="junk-test-")) / "out"
+        self.addCleanup(shutil.rmtree, out.parent)
+        argv = [sys.executable, "-I", str(junk_stub.JUNK), "--world", str(REPO / "synth" / meta["world"]["file"]),
+                "--start", meta["window"]["start"], "--days", str(meta["window"]["days"]),
+                "--seed", str(meta["seed"]), "--out", str(out), "--cassette", str(WEEK / "cassette.jsonl"),
+                "--replay", "--prices", str(WEEK / "prices.json"), "--run-id", meta["run"]["id"],
+                "--run-at", meta["run"]["at"], "--min-noise", str(meta["min_noise"]),
+                "--questions-per-type", str(meta["questions_per_type"])]
+        argv += [x for stage, route in meta["routes"].items() for x in (f"--{stage}-route", route)]
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        committed = {k: v for k, v in tree(WEEK).items() if k.startswith("slice/")
+                     or k in ("ledger.jsonl", "carries.jsonl", "questions.jsonl")}
+        self.assertEqual({k: v for k, v in tree(out).items() if k in committed or k.startswith("slice/")}, committed)
 
 
 class SliceParsers(unittest.TestCase):

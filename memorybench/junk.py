@@ -4,7 +4,8 @@ over a window of days, then each day's raw exports in the layout `slice_export.p
 `slice_google.py` read, every model turn through `evals/c4g_proxy.py`.
 
   junk.py --world FILE --start YYYY-MM-DD --days N --seed N --out DIR --cassette FILE
-          (--record --gateway SOCK --tally FILE --max-tokens-in N --max-tokens-out N | --replay)
+          (--record --gateway SOCK --tally FILE --max-tokens-in N --max-tokens-out N [--resume FILE]
+           | --replay)
           --prices FILE --run-id ID --run-at UTC [--plan-route R] [--render-route R]
           [--questions-route R] [--prompts DIR] [--min-noise SHARE] [--questions-per-type N]
 
@@ -13,11 +14,15 @@ day's items, stage `questions` once for the eval questions with gold answers fro
 the world. A turn's request depends only on the seed, the window, the world file and the
 prompts, so a replay of the cassette writes the same `slice/`, `ledger.jsonl`, `carries.jsonl`
 and `questions.jsonl`. DIR also gets `meta.json` and the `cost` records `metrics.jsonl`. A record
-adds every turn's tokens to the run id's totals in `--tally`, over every attempt. Exit 0 done,
-1 the gateway answered a turn with an error, 2 a usage or input error or a model answer that
-breaks a check, 3 a turn missed in replay or left unrecorded, 4 the run id's tokens over a cap.
+writes only the turns whose answers pass their checks to the cassette; it serves a turn from the
+`--resume` cassette when its request is recorded there with an answer that passes, else asks the
+gateway and adds the turn's tokens to the run id's totals in `--tally`, over every attempt. Exit 0
+done, 1 the gateway answered a turn with an error, 2 a usage or input error or a model answer that
+breaks a check, 3 a turn missed in replay or left unrecorded, 4 the run id's tokens over a cap, or
+the output left under it short of the turns still to ask.
 """
 import argparse
+import copy
 import email.policy
 import email.utils
 import json
@@ -36,7 +41,7 @@ HERE = Path(__file__).resolve().parent
 # `python3 -I` leaves the script's own directory off sys.path
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
-from evals import records  # noqa: E402
+from evals import c4g_proxy, records  # noqa: E402
 from pstack import C4GProxy, UnixHTTP  # noqa: E402
 from snapshots import sha256_bytes  # noqa: E402
 
@@ -86,7 +91,8 @@ class GatewayError(Exception):
 
 
 class CapError(Exception):
-    """The tokens of a run id's turns, over every attempt, exceed a cap."""
+    """The tokens of a run id's turns, over every attempt, exceed a cap, or the output left under
+    it cannot cover the turns still to ask."""
 
 
 # --- the ledger ---
@@ -612,23 +618,24 @@ def eml(i: dict) -> bytes:
 
 # --- the model ---
 
-def turn(sock: str, body: dict) -> dict:
-    """One C4G turn: its `text`, last `usage` and route `model`."""
+def turn(sock: str, data: bytes, request_id: str) -> list[dict]:
+    """The events of one C4G turn of body `data`."""
     c = UnixHTTP(sock, TURN_TIMEOUT_S)
     try:
-        c.request("POST", "/v1/model/turn", json.dumps(body, ensure_ascii=False).encode(),
-                  {"Content-Type": "application/json"})
+        c.request("POST", "/v1/model/turn", data, {"Content-Type": "application/json"})
         r = c.getresponse()
-        data = r.read()
+        answer = r.read()
     finally:
         c.close()
     if r.status != 200:
-        raise GatewayError(f"{body['request_id']}: {r.status} {data[:500].decode(errors='replace')}")
+        raise GatewayError(f"{request_id}: {r.status} {answer[:500].decode(errors='replace')}")
+    return [json.loads(line) for line in answer.splitlines() if line.strip()]
+
+
+def reading(request_id: str, events: list[dict]) -> dict:
+    """A turn's `text`, last `usage` and route `model` from its events."""
     out = {"text": "", "usage": None, "model": None}
-    for line in data.splitlines():
-        if not line.strip():
-            continue
-        ev = json.loads(line)
+    for ev in events:
         if ev["type"] == "text_delta":
             out["text"] += ev["text"]
         elif ev["type"] == "usage":
@@ -636,12 +643,12 @@ def turn(sock: str, body: dict) -> dict:
         elif ev["type"] == "route":
             out["model"] = ev["route"]["model"]
         elif ev["type"] == "error":
-            raise GatewayError(f"{body['request_id']}: {json.dumps(ev.get('error'))[:500]}")
+            raise GatewayError(f"{request_id}: {json.dumps(ev.get('error'))[:500]}")
         elif ev["type"] == "stop":
             if out["usage"] is None or out["model"] is None:
-                raise GatewayError(f"{body['request_id']}: the turn has no usage or no route")
+                raise GatewayError(f"{request_id}: the turn has no usage or no route")
             return out
-    raise GatewayError(f"{body['request_id']}: the stream ended before its stop event")
+    raise GatewayError(f"{request_id}: the stream ended before its stop event")
 
 
 def answer_of(text: str, where: str):
@@ -715,6 +722,20 @@ class Tally:
         tokens_in, tokens_out = self.totals()
         return "\n".join(rows + [f"run {self.run_id}: in {tokens_in}/{self.max_in} out {tokens_out}/{self.max_out}"])
 
+    def estimate(self, stage: str) -> int:
+        """The most output tokens a tallied turn of `stage` took, or `MAX_TOKENS` before one."""
+        return max((x["tokens_out"] for x in self.turns if x["request_id"].startswith(f"junk-{stage}")),
+                   default=MAX_TOKENS)
+
+    def cover(self, stages: list[str]) -> None:
+        """Raises `CapError` when the output left under the cap is short of a turn of each of
+        `stages` at its stage's estimate."""
+        need = sum(self.estimate(s) for s in stages)
+        left = self.max_out - self.totals()[1]
+        if need > left:
+            raise CapError(f"run {self.run_id}: {left} output tokens left under the cap, the {len(stages)} "
+                           f"turns still to ask need {need}\n{self.report()}")
+
     def add(self, request_id: str, t: dict) -> None:
         """Appends the turn `t`; raises `CapError` once a total exceeds its cap."""
         tokens_in, tokens_out = tokens(t["usage"])
@@ -730,36 +751,73 @@ class Tally:
             raise CapError(f"the tokens of run {self.run_id} exceed a cap\n{self.report()}")
 
 
+def read_resume(path: Path) -> dict[str, list[dict]]:
+    """The 200 answers of an earlier cassette by request key, in cassette order."""
+    out: dict[str, list[dict]] = {}
+    for entry in c4g_proxy.read_cassette(str(path)):
+        if entry["answer"]["status"] == 200:
+            out.setdefault(entry["key"], []).append(entry["answer"])
+    return out
+
+
 def generate(sock: str, world_bytes: bytes, start: date, days: int, seed: int, prompts: dict, routes: dict,
-             min_noise: float, per_type: int, prices: dict, tally: Tally | None):
-    """The ledger, the slice, the questions and the cost per stage of one window; the turns go to
-    `sock`, and to `tally` when one is given."""
+             min_noise: float, per_type: int, prices: dict, tally: Tally | None, accepted: Path | None,
+             resume: dict[str, list[dict]]):
+    """The ledger, the slice, the questions and the cost per stage of one window. A turn whose
+    request `resume` holds with an answer its check takes is served from it; any other goes to
+    `sock`, and to `tally` when one is given. Each accepted turn is appended to `accepted`."""
     world = json.loads(world_bytes)
     dates = window_dates(start, days)
     costs = {s: Cost(prices) for s in STAGES}
 
-    def ask(stage: str, request_id: str, user: dict) -> dict:
-        t = turn(sock, request(routes[stage], prompts[stage], request_id, user))
-        if tally is not None:
-            tally.add(request_id, t)
+    def ask(stage: str, request_id: str, user: dict, accept, later: list[str]):
+        """`accept` of the turn's text: it raises `CheckError` for an answer that breaks a check."""
+        data = json.dumps(request(routes[stage], prompts[stage], request_id, user), ensure_ascii=False).encode()
+        req = c4g_proxy.normalize(*c4g_proxy.TURN, data)
+        key = c4g_proxy.key_of(req)
+        for answer in resume.get(key, []):
+            try:
+                t = reading(request_id, answer["events"])
+                value = accept(t["text"])
+            except (GatewayError, CheckError):
+                continue
+            break
+        else:
+            if tally is not None:
+                tally.cover([stage, *later])
+            answer = {"status": 200, "events": turn(sock, data, request_id)}
+            t = reading(request_id, answer["events"])
+            if tally is not None:
+                tally.add(request_id, t)
+            value = accept(t["text"])
         costs[stage].add(t)
-        return t
+        if accepted is not None:
+            with open(accepted, "a", encoding="utf-8") as f:
+                f.write(json.dumps({"key": key, "request": req, "answer": answer}, ensure_ascii=False) + "\n")
+        return value
 
-    plan = ask("plan", "junk-plan", {"seed": seed, "window": {"start": dates[0], "days": days, "dates": dates},
-                                     "world": world})
-    ledger = check_ledger(world, start, days, answer_of(plan["text"], "plan"))
+    def rendered(day: str):
+        def accept(text: str) -> Slice:
+            trial = copy.deepcopy(junk)
+            trial.add_day(day, answer_of(text, f"render {day}"))
+            return trial
+        return accept
+
+    ledger = ask("plan", "junk-plan", {"seed": seed, "window": {"start": dates[0], "days": days, "dates": dates},
+                                       "world": world},
+                 lambda text: check_ledger(world, start, days, answer_of(text, "plan")), ["render"] * days + ["questions"])
     junk = Slice(world, ledger)
-    for day in dates:
+    for n, day in enumerate(dates):
         user = {"seed": seed, "day": day, "world": world, **junk.context(),
                 "facts": [f for f in ledger if f["day"] == day],
                 "earlier": [f for f in ledger if f["day"] < day]}
-        t = ask("render", f"junk-render-{day}", user)
-        junk.add_day(day, answer_of(t["text"], f"render {day}"))
+        junk = ask("render", f"junk-render-{day}", user, rendered(day), ["render"] * (days - n - 1) + ["questions"])
     junk.check(min_noise)
-    t = ask("questions", "junk-questions",
-            {"seed": seed, "per_type": per_type, "world": world, "ledger": ledger,
-             "archived": junk.archived_facts(), "told_words": {f["id"]: junk.told_words(f["id"]) for f in ledger}})
-    questions = check_questions(world, junk, per_type, answer_of(t["text"], "questions"))
+    questions = ask("questions", "junk-questions",
+                    {"seed": seed, "per_type": per_type, "world": world, "ledger": ledger,
+                     "archived": junk.archived_facts(),
+                     "told_words": {f["id"]: junk.told_words(f["id"]) for f in ledger}},
+                    lambda text: check_questions(world, junk, per_type, answer_of(text, "questions")), [])
     return ledger, junk, questions, costs
 
 
@@ -807,6 +865,7 @@ def main(argv: list[str]) -> int:
                                                "kept across attempts; outside --out")
     ap.add_argument("--max-tokens-in", type=int, help="cap on the run id's input tokens over every attempt")
     ap.add_argument("--max-tokens-out", type=int, help="cap on the run id's output tokens over every attempt")
+    ap.add_argument("--resume", type=Path, help="an earlier cassette whose accepted turns --record serves")
     ap.add_argument("--prompts", type=Path, default=PROMPTS, help="the directory of plan.md, render.md and questions.md")
     ap.add_argument("--min-noise", type=float, default=MIN_NOISE, help="least share of items carrying no fact")
     ap.add_argument("--questions-per-type", type=int, default=QUESTIONS_PER_TYPE, help="questions of each type")
@@ -822,6 +881,10 @@ def main(argv: list[str]) -> int:
         ap.error("a --max-tokens cap is negative")
     if a.record and a.out.resolve() in a.tally.resolve().parents:
         ap.error("--tally is inside --out")
+    if a.resume is not None and not (a.record and a.resume.is_file()):
+        ap.error("--resume is not a file or goes without --record")
+    if a.record and a.cassette.exists():
+        ap.error(f"--cassette exists: {a.cassette}")
     if not records.UTC.fullmatch(a.run_at):
         ap.error("--run-at is not UTC YYYY-MM-DDTHH:MM:SSZ")
     if a.out.exists():
@@ -830,6 +893,7 @@ def main(argv: list[str]) -> int:
         ap.error(f"--cassette is not a file: {a.cassette}")
     try:
         prices = read_prices(a.prices)
+        resume = read_resume(a.resume) if a.resume is not None else {}
     except (OSError, ValueError, CheckError) as e:
         print(f"junk.py: {e}", file=sys.stderr)
         return EXIT_CHECK
@@ -844,11 +908,13 @@ def main(argv: list[str]) -> int:
     kind = "record" if a.record else "replay"
     failed, log = work / f"c4g-{'unrecorded' if a.record else 'misses'}.jsonl", work / "c4g-proxy.log"
     try:
-        proxy = C4GProxy(kind, a.cassette, str(work / "c4g.sock"), str(failed), str(log), a.gateway)
+        # The record proxy takes every live answer, a refused one too; the cassette only accepted turns.
+        proxy = C4GProxy(kind, work / "live.jsonl" if a.record else a.cassette, str(work / "c4g.sock"),
+                         str(failed), str(log), a.gateway)
         code, error = 0, None
         try:
             result = generate(proxy.sock, world_bytes, a.start, a.days, a.seed, prompts, routes, a.min_noise,
-                              a.questions_per_type, prices, tally)
+                              a.questions_per_type, prices, tally, a.cassette if a.record else None, resume)
         except GatewayError as e:
             code, error = EXIT_GATEWAY, e
         except CheckError as e:

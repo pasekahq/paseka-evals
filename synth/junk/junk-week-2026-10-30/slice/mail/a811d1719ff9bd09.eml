@@ -1,0 +1,24 @@
+From: Raiffeisen Srbija <statements@raiffeisen-srbija.example>
+To: =?utf-8?b?0JzQsNGA0LjQvdCwINCa0L7QstCw0LvRkdCy0LA=?=
+ <marina@severny-veter.example>
+Subject: Your monthly statement is available
+Date: Sat, 31 Oct 2026 18:00:00 +0100
+Message-ID: <a811d1719ff9bd09@raiffeisen-srbija.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b-a811d1719ff9bd09"
+
+--b-a811d1719ff9bd09
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Your October statement is now available in online banking.
+
+--b-a811d1719ff9bd09
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<html><body><p>Your October statement is now available in online banking.</p>=
+</body></html>
+
+--b-a811d1719ff9bd09--

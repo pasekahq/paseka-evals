@@ -1,0 +1,308 @@
+{
+ "name": "Дина Хайруллина",
+ "type": "personal_chat",
+ "id": 2158235799,
+ "messages": [
+  {
+   "id": 1,
+   "type": "message",
+   "date": "2026-10-30T12:00:40",
+   "date_unixtime": "1793358040",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "text": "Мариш, привет! Как вы? Давно не созванивались"
+  },
+  {
+   "id": 2,
+   "type": "message",
+   "date": "2026-10-30T12:04:10",
+   "date_unixtime": "1793358250",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Всё ок, в выходные позвоню"
+  },
+  {
+   "id": 3,
+   "type": "message",
+   "date": "2026-10-30T12:05:00",
+   "date_unixtime": "1793358300",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "text": "🫶"
+  },
+  {
+   "id": 4,
+   "type": "message",
+   "date": "2026-10-31T09:12:00",
+   "date_unixtime": "1793434320",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Динка, привет. Лёва ночью сильно кашлял, замучились. Записала нас к Иличу на 3 ноября на 17:30, но, может, ты что-то посоветуешь до того?"
+  },
+  {
+   "id": 5,
+   "type": "message",
+   "date": "2026-10-31T09:20:00",
+   "date_unixtime": "1793434800",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "text": "Привет! Температура есть? Свистящее дыхание?"
+  },
+  {
+   "id": 6,
+   "type": "message",
+   "date": "2026-10-31T09:22:00",
+   "date_unixtime": "1793434920",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "температуры нет, свиста вроде нет"
+  },
+  {
+   "id": 7,
+   "type": "message",
+   "date": "2026-10-31T09:25:00",
+   "date_unixtime": "1793435100",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "text": "Тогда тёплое питьё, увлажнитель, ингалятор по схеме. Если появится свист — не ждите визита, сразу вызывайте."
+  },
+  {
+   "id": 8,
+   "type": "message",
+   "date": "2026-10-31T09:26:00",
+   "date_unixtime": "1793435160",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "спасибо ❤️"
+  },
+  {
+   "id": 9,
+   "type": "message",
+   "date": "2026-10-31T20:00:00",
+   "date_unixtime": "1793473200",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "🤗",
+   "text": ""
+  },
+  {
+   "id": 10,
+   "type": "message",
+   "date": "2026-11-01T13:05:00",
+   "date_unixtime": "1793534700",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "text": "Мариш, привет! Как воскресенье?"
+  },
+  {
+   "id": 11,
+   "type": "message",
+   "date": "2026-11-01T13:20:00",
+   "date_unixtime": "1793535600",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Привет! Тихо. Лёва уже почти не кашляет, гуляем"
+  },
+  {
+   "id": 12,
+   "type": "message",
+   "date": "2026-11-01T13:21:00",
+   "date_unixtime": "1793535660",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "text": "Слава богу 🙏"
+  },
+  {
+   "id": 13,
+   "type": "message",
+   "date": "2026-11-01T13:22:00",
+   "date_unixtime": "1793535720",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "🤗",
+   "text": ""
+  },
+  {
+   "id": 14,
+   "type": "message",
+   "date": "2026-11-02T11:05:00",
+   "date_unixtime": "1793613900",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "😂",
+   "text": ""
+  },
+  {
+   "id": 15,
+   "type": "message",
+   "date": "2026-11-02T11:08:00",
+   "date_unixtime": "1793614080",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "😂😂"
+  },
+  {
+   "id": 16,
+   "type": "message",
+   "date": "2026-11-02T11:10:00",
+   "date_unixtime": "1793614200",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "text": "созвонимся на неделе?"
+  },
+  {
+   "id": 17,
+   "type": "message",
+   "date": "2026-11-02T11:12:00",
+   "date_unixtime": "1793614320",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "давай в четверг вечером"
+  },
+  {
+   "id": 18,
+   "type": "message",
+   "date": "2026-11-02T11:13:00",
+   "date_unixtime": "1793614380",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "text": "ок"
+  },
+  {
+   "id": 19,
+   "type": "message",
+   "date": "2026-11-03T10:02:17",
+   "date_unixtime": "1793696537",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "text": "Мариш, у нас в Казани уже снег!"
+  },
+  {
+   "id": 20,
+   "type": "message",
+   "date": "2026-11-03T10:05:44",
+   "date_unixtime": "1793696744",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "а у нас дождь 😩"
+  },
+  {
+   "id": 21,
+   "type": "message",
+   "date": "2026-11-03T10:06:20",
+   "date_unixtime": "1793696780",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "text": "😂 в четверг в 20:00 в силе?"
+  },
+  {
+   "id": 22,
+   "type": "message",
+   "date": "2026-11-03T10:07:02",
+   "date_unixtime": "1793696822",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "в силе, жду"
+  },
+  {
+   "id": 23,
+   "type": "message",
+   "date": "2026-11-04T10:20:00",
+   "date_unixtime": "1793784000",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "forwarded_from": "Педиатр на связи",
+   "text": "5 признаков, что ребёнку не хватает витамина D. Прочти, пригодится)"
+  },
+  {
+   "id": 24,
+   "type": "message",
+   "date": "2026-11-04T11:30:00",
+   "date_unixtime": "1793788200",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 23,
+   "text": "прочитаю вечером"
+  },
+  {
+   "id": 25,
+   "type": "message",
+   "date": "2026-11-04T11:31:00",
+   "date_unixtime": "1793788260",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "😂",
+   "text": ""
+  },
+  {
+   "id": 26,
+   "type": "message",
+   "date": "2026-11-04T20:10:00",
+   "date_unixtime": "1793819400",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "text": "Мариш, завтра в 20:00 в силе?"
+  },
+  {
+   "id": 27,
+   "type": "message",
+   "date": "2026-11-04T20:12:00",
+   "date_unixtime": "1793819520",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 26,
+   "text": "да, в силе"
+  },
+  {
+   "id": 28,
+   "type": "message",
+   "date": "2026-11-04T20:13:00",
+   "date_unixtime": "1793819580",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "👍",
+   "text": ""
+  },
+  {
+   "id": 29,
+   "type": "message",
+   "date": "2026-11-05T15:05:12",
+   "date_unixtime": "1793887512",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "text": "Мариш, можем сегодня на 20:30? Айрат с работы задерживается"
+  },
+  {
+   "id": 30,
+   "type": "message",
+   "date": "2026-11-05T15:08:40",
+   "date_unixtime": "1793887720",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 29,
+   "text": "давай, переставлю"
+  },
+  {
+   "id": 31,
+   "type": "message",
+   "date": "2026-11-05T15:11:00",
+   "date_unixtime": "1793887860",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "❤️",
+   "text": ""
+  }
+ ]
+}

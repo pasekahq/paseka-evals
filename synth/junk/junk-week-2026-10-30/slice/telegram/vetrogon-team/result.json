@@ -1,0 +1,703 @@
+{
+ "name": "Ветрогон: команда",
+ "type": "private_group",
+ "id": 2525185460,
+ "messages": [
+  {
+   "id": 1,
+   "type": "message",
+   "date": "2026-10-30T09:05:11",
+   "date_unixtime": "1793347511",
+   "from": "Катя Мельник",
+   "from_id": "user3140707144",
+   "text": "всем доброе утро ☕"
+  },
+  {
+   "id": 2,
+   "type": "message",
+   "date": "2026-10-30T09:06:30",
+   "date_unixtime": "1793347590",
+   "from": "Тимур Сафин",
+   "from_id": "user1593573168",
+   "text": "утро"
+  },
+  {
+   "id": 3,
+   "type": "message",
+   "date": "2026-10-30T09:10:44",
+   "date_unixtime": "1793347844",
+   "from": "Тимур Сафин",
+   "from_id": "user1593573168",
+   "text": "смержил фикс по таймзонам, глянете ревью?"
+  },
+  {
+   "id": 4,
+   "type": "message",
+   "date": "2026-10-30T09:45:02",
+   "date_unixtime": "1793349902",
+   "from": "Глеб Орлов",
+   "from_id": "user3131177860",
+   "text": "Коллеги, цифра месяца: на конец октября у Ветрогона 1 140 платящих кафе 🎉"
+  },
+  {
+   "id": 5,
+   "type": "message",
+   "date": "2026-10-30T09:46:10",
+   "date_unixtime": "1793349970",
+   "from": "Катя Мельник",
+   "from_id": "user3140707144",
+   "reply_to_message_id": 4,
+   "text": "🔥🔥🔥"
+  },
+  {
+   "id": 6,
+   "type": "message",
+   "date": "2026-10-30T09:46:40",
+   "date_unixtime": "1793350000",
+   "from": "Тимур Сафин",
+   "from_id": "user1593573168",
+   "reply_to_message_id": 4,
+   "text": "ура"
+  },
+  {
+   "id": 7,
+   "type": "message",
+   "date": "2026-10-30T09:47:15",
+   "date_unixtime": "1793350035",
+   "from": "Павел Греков",
+   "from_id": "user632538584",
+   "text": "👏"
+  },
+  {
+   "id": 8,
+   "type": "message",
+   "date": "2026-10-30T09:52:00",
+   "date_unixtime": "1793350320",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Огонь! Глеб, потом скинь разбивку по странам"
+  },
+  {
+   "id": 9,
+   "type": "message",
+   "date": "2026-10-30T09:53:21",
+   "date_unixtime": "1793350401",
+   "from": "Глеб Орлов",
+   "from_id": "user3131177860",
+   "text": "скину в понедельник"
+  },
+  {
+   "id": 10,
+   "type": "message",
+   "date": "2026-10-30T13:02:00",
+   "date_unixtime": "1793361720",
+   "from": "Тимур Сафин",
+   "from_id": "user1593573168",
+   "text": "обед 🍜"
+  },
+  {
+   "id": 11,
+   "type": "message",
+   "date": "2026-10-30T13:03:10",
+   "date_unixtime": "1793361790",
+   "from": "Катя Мельник",
+   "from_id": "user3140707144",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "😂",
+   "text": ""
+  },
+  {
+   "id": 12,
+   "type": "message",
+   "date": "2026-10-30T20:00:00",
+   "date_unixtime": "1793386800",
+   "from": "Павел Греков",
+   "from_id": "user632538584",
+   "text": "в выходные я на дежурстве, если что — пишите"
+  },
+  {
+   "id": 13,
+   "type": "message",
+   "date": "2026-10-30T20:02:15",
+   "date_unixtime": "1793386935",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "спасибо, Павел"
+  },
+  {
+   "id": 14,
+   "type": "message",
+   "date": "2026-10-30T20:03:00",
+   "date_unixtime": "1793386980",
+   "from": "Катя Мельник",
+   "from_id": "user3140707144",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "👍",
+   "text": ""
+  },
+  {
+   "id": 15,
+   "type": "message",
+   "date": "2026-10-31T09:30:00",
+   "date_unixtime": "1793435400",
+   "from": "Тимур Сафин",
+   "from_id": "user1593573168",
+   "text": "Всем доброе утро, кто сегодня на дежурстве?"
+  },
+  {
+   "id": 16,
+   "type": "message",
+   "date": "2026-10-31T09:31:00",
+   "date_unixtime": "1793435460",
+   "from": "Павел Греков",
+   "from_id": "user632538584",
+   "text": "я, всё спокойно"
+  },
+  {
+   "id": 17,
+   "type": "message",
+   "date": "2026-10-31T09:31:00",
+   "date_unixtime": "1793435460",
+   "from": "Глеб Орлов",
+   "from_id": "user3131177860",
+   "text": "👍"
+  },
+  {
+   "id": 18,
+   "type": "message",
+   "date": "2026-10-31T09:35:00",
+   "date_unixtime": "1793435700",
+   "from": "Катя Мельник",
+   "from_id": "user3140707144",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "☕",
+   "text": ""
+  },
+  {
+   "id": 19,
+   "type": "message",
+   "date": "2026-10-31T10:10:00",
+   "date_unixtime": "1793437800",
+   "from": "Тимур Сафин",
+   "from_id": "user1593573168",
+   "text": "Ревью по биллингу скину в понедельник"
+  },
+  {
+   "id": 20,
+   "type": "message",
+   "date": "2026-10-31T10:12:00",
+   "date_unixtime": "1793437920",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "ок"
+  },
+  {
+   "id": 21,
+   "type": "message",
+   "date": "2026-10-31T18:05:00",
+   "date_unixtime": "1793466300",
+   "from": "Глеб Орлов",
+   "from_id": "user3131177860",
+   "text": "🍻 хорошей субботы всем"
+  },
+  {
+   "id": 22,
+   "type": "message",
+   "date": "2026-10-31T18:06:00",
+   "date_unixtime": "1793466360",
+   "from": "Павел Греков",
+   "from_id": "user632538584",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "😎",
+   "text": ""
+  },
+  {
+   "id": 23,
+   "type": "message",
+   "date": "2026-11-01T12:30:00",
+   "date_unixtime": "1793532600",
+   "from": "Тимур Сафин",
+   "from_id": "user1593573168",
+   "text": "Всем хорошего воскресенья. Мелкий релиз выкатим в понедельник с утра, ок?"
+  },
+  {
+   "id": 24,
+   "type": "message",
+   "date": "2026-11-01T12:41:00",
+   "date_unixtime": "1793533260",
+   "from": "Глеб Орлов",
+   "from_id": "user3131177860",
+   "text": "ок, только без сюрпризов 😄"
+  },
+  {
+   "id": 25,
+   "type": "message",
+   "date": "2026-11-01T12:45:00",
+   "date_unixtime": "1793533500",
+   "from": "Катя Мельник",
+   "from_id": "user3140707144",
+   "text": "иконки скину в понедельник"
+  },
+  {
+   "id": 26,
+   "type": "message",
+   "date": "2026-11-01T12:50:00",
+   "date_unixtime": "1793533800",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "ок, всем отдыхать"
+  },
+  {
+   "id": 27,
+   "type": "message",
+   "date": "2026-11-01T12:51:00",
+   "date_unixtime": "1793533860",
+   "from": "Тимур Сафин",
+   "from_id": "user1593573168",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "👌",
+   "text": ""
+  },
+  {
+   "id": 28,
+   "type": "message",
+   "date": "2026-11-02T09:30:00",
+   "date_unixtime": "1793608200",
+   "from": "Тимур Сафин",
+   "from_id": "user1593573168",
+   "text": "Доброе утро. Релиз 2.14 выкачу после обеда"
+  },
+  {
+   "id": 29,
+   "type": "message",
+   "date": "2026-11-02T09:31:00",
+   "date_unixtime": "1793608260",
+   "from": "Катя Мельник",
+   "from_id": "user3140707144",
+   "text": "ок, иконки в сторах уже обновила"
+  },
+  {
+   "id": 30,
+   "type": "message",
+   "date": "2026-11-02T09:33:00",
+   "date_unixtime": "1793608380",
+   "from": "Павел Греков",
+   "from_id": "user632538584",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "👍",
+   "text": ""
+  },
+  {
+   "id": 31,
+   "type": "message",
+   "date": "2026-11-02T10:15:00",
+   "date_unixtime": "1793610900",
+   "from": "Глеб Орлов",
+   "from_id": "user3131177860",
+   "text": "Ребята, отправил оффер Милошу Ранковичу — продажник на Балканы. 2 000 € в месяц + 10% с продаж, старт 1 декабря"
+  },
+  {
+   "id": 32,
+   "type": "message",
+   "date": "2026-11-02T10:17:00",
+   "date_unixtime": "1793611020",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 31,
+   "text": "Глеб, ты точно сумму сверил с тем, что мы обсуждали?"
+  },
+  {
+   "id": 33,
+   "type": "message",
+   "date": "2026-11-02T10:19:00",
+   "date_unixtime": "1793611140",
+   "from": "Глеб Орлов",
+   "from_id": "user3131177860",
+   "reply_to_message_id": 31,
+   "text": "Стоп, опечатался, сорри. В оффере 2 500 € в месяц + 10% с продаж, старт 1 декабря"
+  },
+  {
+   "id": 34,
+   "type": "message",
+   "date": "2026-11-02T10:20:00",
+   "date_unixtime": "1793611200",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 33,
+   "text": "ок, так лучше"
+  },
+  {
+   "id": 35,
+   "type": "message",
+   "date": "2026-11-02T11:30:00",
+   "date_unixtime": "1793615400",
+   "from": "Павел Греков",
+   "from_id": "user632538584",
+   "text": "Диск в норме, алертов нет"
+  },
+  {
+   "id": 36,
+   "type": "message",
+   "date": "2026-11-02T14:05:00",
+   "date_unixtime": "1793624700",
+   "from": "Тимур Сафин",
+   "from_id": "user1593573168",
+   "text": "Релиз выкатил, следим за логами"
+  },
+  {
+   "id": 37,
+   "type": "message",
+   "date": "2026-11-02T14:06:00",
+   "date_unixtime": "1793624760",
+   "from": "Катя Мельник",
+   "from_id": "user3140707144",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "🎉",
+   "text": ""
+  },
+  {
+   "id": 38,
+   "type": "message",
+   "date": "2026-11-03T08:52:09",
+   "date_unixtime": "1793692329",
+   "from": "Тимур Сафин",
+   "from_id": "user1593573168",
+   "text": "доброе"
+  },
+  {
+   "id": 39,
+   "type": "message",
+   "date": "2026-11-03T08:53:40",
+   "date_unixtime": "1793692420",
+   "from": "Катя Мельник",
+   "from_id": "user3140707144",
+   "text": "утро ☕"
+  },
+  {
+   "id": 40,
+   "type": "message",
+   "date": "2026-11-03T09:03:22",
+   "date_unixtime": "1793693002",
+   "from": "Павел Греков",
+   "from_id": "user632538584",
+   "text": "диск 62%, за ночь алертов нет"
+  },
+  {
+   "id": 41,
+   "type": "message",
+   "date": "2026-11-03T09:05:15",
+   "date_unixtime": "1793693115",
+   "from": "Глеб Орлов",
+   "from_id": "user3131177860",
+   "text": "кто сегодня смотрит ревью релиза 2.14?"
+  },
+  {
+   "id": 42,
+   "type": "message",
+   "date": "2026-11-03T09:10:48",
+   "date_unixtime": "1793693448",
+   "from": "Тимур Сафин",
+   "from_id": "user1593573168",
+   "reply_to_message_id": 41,
+   "text": "я, после обеда"
+  },
+  {
+   "id": 43,
+   "type": "message",
+   "date": "2026-11-03T09:11:30",
+   "date_unixtime": "1793693490",
+   "from": "Катя Мельник",
+   "from_id": "user3140707144",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "👍",
+   "text": ""
+  },
+  {
+   "id": 44,
+   "type": "message",
+   "date": "2026-11-03T11:40:18",
+   "date_unixtime": "1793702418",
+   "from": "Глеб Орлов",
+   "from_id": "user3131177860",
+   "text": "кто-нибудь смотрел новую страницу тарифов? https://vetrogon.example/pricing"
+  },
+  {
+   "id": 45,
+   "type": "message",
+   "date": "2026-11-03T11:42:06",
+   "date_unixtime": "1793702526",
+   "from": "Катя Мельник",
+   "from_id": "user3140707144",
+   "reply_to_message_id": 44,
+   "text": "видела, кнопку подправлю"
+  },
+  {
+   "id": 46,
+   "type": "message",
+   "date": "2026-11-03T11:43:00",
+   "date_unixtime": "1793702580",
+   "from": "Глеб Орлов",
+   "from_id": "user3131177860",
+   "text": "+"
+  },
+  {
+   "id": 47,
+   "type": "message",
+   "date": "2026-11-03T15:20:09",
+   "date_unixtime": "1793715609",
+   "from": "Тимур Сафин",
+   "from_id": "user1593573168",
+   "text": "релиз 2.14 выкатил на стейдж"
+  },
+  {
+   "id": 48,
+   "type": "message",
+   "date": "2026-11-03T15:21:30",
+   "date_unixtime": "1793715690",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 47,
+   "text": "ок, гляну вечером"
+  },
+  {
+   "id": 49,
+   "type": "message",
+   "date": "2026-11-03T15:22:00",
+   "date_unixtime": "1793715720",
+   "from": "Павел Греков",
+   "from_id": "user632538584",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "🙏",
+   "text": ""
+  },
+  {
+   "id": 50,
+   "type": "message",
+   "date": "2026-11-04T09:10:00",
+   "date_unixtime": "1793779800",
+   "from": "Тимур Сафин",
+   "from_id": "user1593573168",
+   "text": "Всем доброе утро. Стейдж обновил, можно тестить"
+  },
+  {
+   "id": 51,
+   "type": "message",
+   "date": "2026-11-04T09:12:30",
+   "date_unixtime": "1793779950",
+   "from": "Павел Греков",
+   "from_id": "user632538584",
+   "text": "ок, слежу за логами"
+  },
+  {
+   "id": 52,
+   "type": "message",
+   "date": "2026-11-04T09:13:10",
+   "date_unixtime": "1793779990",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "+"
+  },
+  {
+   "id": 53,
+   "type": "message",
+   "date": "2026-11-04T14:20:00",
+   "date_unixtime": "1793798400",
+   "from": "Катя Мельник",
+   "from_id": "user3140707144",
+   "text": "Ребят, сдала макеты нового онбординга мобильного приложения Ветрогона. Всё лежит в папке дизайна, жду комментарии"
+  },
+  {
+   "id": 54,
+   "type": "message",
+   "date": "2026-11-04T14:21:00",
+   "date_unixtime": "1793798460",
+   "from": "Глеб Орлов",
+   "from_id": "user3131177860",
+   "reply_to_message_id": 53,
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "🔥",
+   "text": ""
+  },
+  {
+   "id": 55,
+   "type": "message",
+   "date": "2026-11-04T14:22:00",
+   "date_unixtime": "1793798520",
+   "from": "Тимур Сафин",
+   "from_id": "user1593573168",
+   "text": "+"
+  },
+  {
+   "id": 56,
+   "type": "message",
+   "date": "2026-11-04T14:25:00",
+   "date_unixtime": "1793798700",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 53,
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "👏",
+   "text": ""
+  },
+  {
+   "id": 57,
+   "type": "message",
+   "date": "2026-11-04T15:40:00",
+   "date_unixtime": "1793803200",
+   "from": "Глеб Орлов",
+   "from_id": "user3131177860",
+   "text": "Новости: Милош принял оффер! Выходит к нам с 1 декабря"
+  },
+  {
+   "id": 58,
+   "type": "message",
+   "date": "2026-11-04T15:41:00",
+   "date_unixtime": "1793803260",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 57,
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "🎉",
+   "text": ""
+  },
+  {
+   "id": 59,
+   "type": "message",
+   "date": "2026-11-04T15:42:00",
+   "date_unixtime": "1793803320",
+   "from": "Катя Мельник",
+   "from_id": "user3140707144",
+   "reply_to_message_id": 57,
+   "text": "ура, наконец-то"
+  },
+  {
+   "id": 60,
+   "type": "message",
+   "date": "2026-11-04T17:30:00",
+   "date_unixtime": "1793809800",
+   "from": "Глеб Орлов",
+   "from_id": "user3131177860",
+   "reply_to_message_id": 57,
+   "text": "Поправка, а то ввёл вас в заблуждение: старт у Милоша не с 1 декабря, а с 8 декабря. Оффер он принял, просто ему нужно доработать на прежнем месте"
+  },
+  {
+   "id": 61,
+   "type": "message",
+   "date": "2026-11-04T17:32:00",
+   "date_unixtime": "1793809920",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 60,
+   "text": "ок, записала"
+  },
+  {
+   "id": 62,
+   "type": "message",
+   "date": "2026-11-04T17:35:00",
+   "date_unixtime": "1793810100",
+   "from": "Павел Греков",
+   "from_id": "user632538584",
+   "text": "+"
+  },
+  {
+   "id": 63,
+   "type": "message",
+   "date": "2026-11-05T08:45:20",
+   "date_unixtime": "1793864720",
+   "from": "Глеб Орлов",
+   "from_id": "user3131177860",
+   "text": "доброе утро, команда ☕"
+  },
+  {
+   "id": 64,
+   "type": "message",
+   "date": "2026-11-05T08:47:50",
+   "date_unixtime": "1793864870",
+   "from": "Тимур Сафин",
+   "from_id": "user1593573168",
+   "text": "PR по таймзонам висит со вторника, посмотрите кто-нибудь"
+  },
+  {
+   "id": 65,
+   "type": "message",
+   "date": "2026-11-05T08:52:11",
+   "date_unixtime": "1793865131",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 64,
+   "text": "после созвона гляну"
+  },
+  {
+   "id": 66,
+   "type": "message",
+   "date": "2026-11-05T08:53:00",
+   "date_unixtime": "1793865180",
+   "from": "Катя Мельник",
+   "from_id": "user3140707144",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "🙌",
+   "text": ""
+  },
+  {
+   "id": 67,
+   "type": "message",
+   "date": "2026-11-05T11:20:30",
+   "date_unixtime": "1793874030",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Тимур, Павел, отдельная просьба не по Ветрогону: по Dockside v2 нужна ваша оценка. Тимур — бэкенд, Павел — инфраструктура. Срок — до 12 ноября. Сможете взять?"
+  },
+  {
+   "id": 68,
+   "type": "message",
+   "date": "2026-11-05T11:26:04",
+   "date_unixtime": "1793874364",
+   "from": "Тимур Сафин",
+   "from_id": "user1593573168",
+   "reply_to_message_id": 67,
+   "text": "ок, посмотрю бэк. запишу, что нужно уточнить"
+  },
+  {
+   "id": 69,
+   "type": "message",
+   "date": "2026-11-05T11:27:18",
+   "date_unixtime": "1793874438",
+   "from": "Павел Греков",
+   "from_id": "user632538584",
+   "reply_to_message_id": 67,
+   "text": "возьму инфру 👍"
+  },
+  {
+   "id": 70,
+   "type": "message",
+   "date": "2026-11-05T11:30:00",
+   "date_unixtime": "1793874600",
+   "from": "Глеб Орлов",
+   "from_id": "user3131177860",
+   "text": "жду новостей от James 🤞"
+  },
+  {
+   "id": 71,
+   "type": "message",
+   "date": "2026-11-05T11:32:41",
+   "date_unixtime": "1793874761",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 70,
+   "text": "в пятницу на синке расскажу"
+  }
+ ]
+}

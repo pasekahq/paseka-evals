@@ -1,0 +1,25 @@
+From: Lucky Draw Center <prize@luckydraw.test>
+To: Marina Kovaleva <marina@severnyveter.example>
+Subject: Congratulations! You have been selected
+Date: Wed, 04 Nov 2026 22:00:00 +0100
+Message-ID: <3c39b12e15e852c2@luckydraw.test>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b-3c39b12e15e852c2"
+
+--b-3c39b12e15e852c2
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Congratulations! You have been selected as a lucky winner. Claim your prize n=
+ow: https://luckydraw.test/claim
+
+--b-3c39b12e15e852c2
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<html><body><h1>Congratulations!</h1><p>You have been selected as a lucky win=
+ner.</p><p><a href=3D"https://luckydraw.test/claim">Claim your prize now</a><=
+/p></body></html>
+
+--b-3c39b12e15e852c2--

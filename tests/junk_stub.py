@@ -26,12 +26,14 @@ CAP = 10**6
 
 
 class JunkStub(socketserver.ThreadingUnixStreamServer):
-    """The canned answer of a turn by its request id: the plan, a day's render or the questions."""
+    """The canned answer of a turn by its request id: the plan, a day's render or the questions;
+    `asked` gets the request id of every turn it answers."""
 
     daemon_threads = True
 
     def __init__(self, path: str, answers: dict):
         self.answers = answers
+        self.asked: list[str] = []
         super().__init__(path, StubHandler)
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
@@ -43,6 +45,7 @@ class JunkStub(socketserver.ThreadingUnixStreamServer):
         self.server_close()
 
     def answer(self, body: dict) -> dict | None:
+        self.asked.append(body["request_id"])
         stage, _, day = body["request_id"].removeprefix("junk-").partition("-")
         return self.answers[stage].get(day) if day else self.answers[stage]
 
@@ -63,15 +66,23 @@ def run(out: Path, cassette: Path, *mode: str, prompts: Path | None = None) -> s
     return subprocess.run(argv, capture_output=True, text=True, timeout=30)
 
 
-def record(out: Path, cassette: Path, tally: Path | None = None, max_in: int = CAP,
-           max_out: int = CAP) -> subprocess.CompletedProcess:
-    """A record of the fixture against the stub under the caps; `tally` None is a fresh one."""
+def record(out: Path, cassette: Path, tally: Path | None = None, max_in: int = CAP, max_out: int = CAP,
+           resume: Path | None = None, answers: dict | None = None, prompts: Path | None = None,
+           asked: list | None = None) -> subprocess.CompletedProcess:
+    """A record of the fixture against the stub under the caps, serving from `resume`; `tally` None
+    is a fresh one, `answers` None the fixture's, and `asked` gets the request ids the stub answered."""
     work = short_dir()
     try:
         sock = str(work / "stub.sock")
-        with JunkStub(sock, json.loads((FIXTURE / "answers.json").read_text("utf-8"))):
-            return run(out, cassette, "--record", "--gateway", sock, "--tally", str(tally or work / "tally.jsonl"),
-                       "--max-tokens-in", str(max_in), "--max-tokens-out", str(max_out))
+        mode = ["--record", "--gateway", sock, "--tally", str(tally or work / "tally.jsonl"),
+                "--max-tokens-in", str(max_in), "--max-tokens-out", str(max_out)]
+        if resume is not None:
+            mode += ["--resume", str(resume)]
+        with JunkStub(sock, answers or json.loads((FIXTURE / "answers.json").read_text("utf-8"))) as stub:
+            p = run(out, cassette, *mode, prompts=prompts)
+        if asked is not None:
+            asked += stub.asked
+        return p
     finally:
         shutil.rmtree(work)
 

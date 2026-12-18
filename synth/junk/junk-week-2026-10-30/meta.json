@@ -1,0 +1,98 @@
+{
+ "run": {
+  "id": "junk-week-2026-10-30",
+  "at": "2026-12-18T14:09:58Z",
+  "class": "model-stage",
+  "source": "memorybench/junk.py",
+  "url": null
+ },
+ "world": {
+  "file": "world.json",
+  "sha256": "348c2bdc8ebfe846375b5d4eff06e8c5c55bbef610e0c8fe5bdce6c582573370"
+ },
+ "window": {
+  "start": "2026-10-30",
+  "days": 7
+ },
+ "seed": 1,
+ "routes": {
+  "plan": "opus",
+  "render": "sonnet",
+  "questions": "opus"
+ },
+ "prompts": {
+  "plan": "7d9a56c4f3c0ad93ee39f2b8d4eda15b5ffb265095d6bec1898242708a5aa4c6",
+  "render": "efb68fbba03de8dcba286dc24f9b1af8b73daf2630b38f32068543867b2df439",
+  "questions": "8a3e343493a978a6f8183e0a40f2a585189ead4bf2b40911613081cf79473ac9"
+ },
+ "models": {
+  "plan": "claude-opus-5-5",
+  "render": "claude-sonnet-5-5",
+  "questions": "claude-opus-5-5"
+ },
+ "turns": {
+  "plan": 1,
+  "render": 7,
+  "questions": 1
+ },
+ "items": 572,
+ "noise_share": 0.92,
+ "min_noise": 0.85,
+ "names": [
+  "Almora Outlet",
+  "Belgrade Dev Weekly",
+  "Cloud Weekly",
+  "Fjordpay",
+  "Go Weekly Brief",
+  "Gopher Weekly",
+  "Gopher Дайджест",
+  "Lucky Draw Center",
+  "Market Zeleni",
+  "Nova Iskra",
+  "Nova Iskra Team",
+  "Pragmatic Platform Weekly",
+  "Prize Center",
+  "Айрат",
+  "Ана (мама Луки)",
+  "Ана Лазич",
+  "Ана Миличевич",
+  "Ана Милованович",
+  "Ана Радич",
+  "Белград на связи",
+  "Борис (папа Нины)",
+  "Быстрый Займ",
+  "Ветрогон: команда",
+  "Гудало",
+  "Дарко Милошевич",
+  "Звукарь на связи",
+  "Зерно и вода",
+  "Ивана Ристич",
+  "Игорь Лукич",
+  "Избранное",
+  "Инфостан Белград",
+  "Ирина Соколова",
+  "Лотерея «Счастье»",
+  "Магазин «Радуга»",
+  "Мария Ристич",
+  "Миа",
+  "Мила Станкович",
+  "Милана",
+  "Милица",
+  "Милица Лукич",
+  "Милош Ранкович",
+  "Мира Залесская",
+  "Мия",
+  "Наталья Громова",
+  "Педиатр на связи",
+  "Призы для вас",
+  "Родители 3Б «Сунце»",
+  "Светлана Дёмина",
+  "Тамара",
+  "Тамара Миленкович",
+  "Татьяна Власова",
+  "ТехноМир Плюс",
+  "Турбюро «Солнечный берег»",
+  "Школа «Сунце» — секретариат"
+ ],
+ "questions_per_type": 6
+}

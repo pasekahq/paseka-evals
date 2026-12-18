@@ -409,26 +409,35 @@ three stages, each turn a C4G `POST /v1/model/turn` through `evals/c4g_proxy.py`
 ```sh
 python3 -I memorybench/junk.py --world synth/world.json --start 2026-11-16 --days 7 --seed 1 \
     --out DIR --cassette CASSETTE --record --gateway GATEWAY_SOCK \
-    --tally TALLY --max-tokens-in 400000 --max-tokens-out 150000 \
+    --tally TALLY --max-tokens-in 400000 --max-tokens-out 150000 [--resume EARLIER_CASSETTE] \
     --prices PRICES --run-id ID --run-at 2026-12-18T00:00:00Z [--plan-route main] [--render-route small] \
     [--questions-route main] [--prompts DIR] [--min-noise 0.85] [--questions-per-type 6]
 python3 -I memorybench/junk.py ...the same... --replay      # no --gateway, --tally or caps: the cassette alone
 ```
 
-`--record` appends every turn to the cassette; `--replay` serves them from it alone, and a turn it
-does not hold is a miss: the proxy's diff goes to stderr and the command exits 3. A record also
-appends one line per turn to `TALLY`, a file outside `--out` kept across attempts: `run_id`,
-`attempt` (one more than the run id's last), `seed`, `request_id`, `model`, `tokens_in` (input,
-cache read and cache write) and `tokens_out`. After every turn it prints the turn's tokens and the
-run id's totals over every attempt; once a total exceeds `--max-tokens-in` or `--max-tokens-out`
-it prints every turn of the run id and exits 4, and a record whose run id is already over a cap
-exits 4 before its first turn. A turn's request
+`--record` writes a new cassette of the accepted turns, those whose answers pass their checks, in
+turn order; an answer a check refuses never enters it. `--replay` serves the turns from it alone,
+and a turn it does not hold is a miss: the proxy's diff goes to stderr and the command exits 3.
+With `--resume` a record serves a turn from that earlier cassette when the cassette holds its
+request (the key of `evals/c4g_proxy.py`) with an answer that passes the turn's check, and writes
+it to the new cassette as recorded; the gateway sees only a request the earlier cassette lacks or
+holds with refused answers alone. A record appends one line per gateway turn, never a served one,
+to `TALLY`, a file outside `--out` kept across attempts: `run_id`, `attempt` (one more than the run
+id's last), `seed`, `request_id`, `model`, `tokens_in` (input, cache read and cache write) and
+`tokens_out`. After every gateway turn it prints the turn's tokens and the run id's totals over
+every attempt; once a total exceeds `--max-tokens-in` or `--max-tokens-out` it prints every turn of
+the run id and exits 4, and a record whose run id is already over a cap exits 4 before its first
+turn. Before every gateway turn it estimates that turn and every later one of the window at the
+most output tokens a tallied turn of its stage (`plan`, `render`, `questions`) took, or
+`max_tokens` for a stage with none, and exits 4 without asking when the output left under
+`--max-tokens-out` is less than their sum. A turn's request
 is the stage's route (`--plan-route`, `--render-route`, `--questions-route`), `max_tokens` 32000, a fixed `request_id` (`junk-plan`, `junk-render-<day>`,
 `junk-questions`) and the prompt and a user message rendered from the seed, the window, the world
 file and the earlier answers, so a replay writes the slice, the ledger, the side file and the
 questions byte for byte. Exit 0 done, 1
 the gateway answered a turn with an error, 2 a usage or input error or an answer that breaks a
-check, 3 a turn missed or left unrecorded, 4 a run id over a token cap. `--out` is a new directory; nothing is written to it
+check, 3 a turn missed or left unrecorded, 4 a run id over a token cap or short of the output the
+turns still to ask need. `--out` is a new directory; nothing is written to it
 unless every check passes:
 
 | Path | What |
