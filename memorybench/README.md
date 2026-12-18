@@ -34,6 +34,7 @@ night state and sockets (`pstack.py`). Models: the night calls the qb gateway so
 | `pipeline.py` | The card's sequence: quota watchdog, projection after the first dialogue, the remaining runs, prompts, metrics, latency, snapshots |
 | `analyze.py` | No-LLM metrics: accuracy by type, hit@N / recall@N against LoCoMo `evidence` and LongMemEval `has_answer` turns, search latency, context tokens, night tokens |
 | `results-2026-12-12.md` | The first run: LoCoMo conv-26 + conv-41, LongMemEval oracle 30, paseka v0.1.0; findings |
+| `results-2026-12-18-opus.md` | The same slice with answers on Opus 5.5 and a Sonnet control, paseka v0.1.3-nightly.20261218; records `memorybench-2026-12-18-{opus,sonnetctl}` |
 | `latency.py` | Search latency apart from the run (k=5 and k=30, repeated, with host load) |
 | `scripts/context-at-k.ts` | Context tokens per question at any k from a run's search results, counted as the answer phase counts them (MemoryBench's tokenizer; no model) |
 | `snapshots.py` | Stage snapshots S0-S5 of a run (paseka ADR-0180 section 3) from its kept artifacts, and their extraction with sha256 checks |
