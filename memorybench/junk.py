@@ -212,7 +212,8 @@ class Slice:
         events = {}
         for e in self.of("calendar"):
             events[e["event"]] = {k: e[k] for k in ("summary", "start", "end", "status")}
-        return {"chats": self.chats, "events": events, "notes": sorted(i["name"] for i in self.of("notes"))}
+        chats = {slug: {**chat, "last_id": max(self.message_ids(slug), default=0)} for slug, chat in self.chats.items()}
+        return {"chats": chats, "events": events, "notes": sorted(i["name"] for i in self.of("notes"))}
 
     def name(self, value, where: str) -> str:
         if not isinstance(value, str) or not value.strip():
@@ -272,13 +273,16 @@ class Slice:
         for key in ("telegram", "voice", "notes", "mail", "calendar"):
             if not isinstance(answer.get(key, []), list):
                 raise CheckError(f"{where}: {key} is not a list")
-        today = []
+        replies = []
         for n, m in enumerate(answer.get("telegram", [])):
             w = f"{where} telegram {n}"
             item = self.common("telegram", day, m, w)
             if m.get("chat") not in self.chats:
                 raise CheckError(f"{w}: chat {m.get('chat')!r} is not in chats")
-            item.update(chat=m["chat"], sender=self.name(m.get("from"), f"{w} from"))
+            mid = m.get("id")
+            if not isinstance(mid, int) or isinstance(mid, bool) or mid < 1 or mid in self.message_ids(m["chat"]):
+                raise CheckError(f"{w}: id {mid!r} is not a positive integer new in chat {m['chat']}")
+            item.update(chat=m["chat"], message=mid, sender=self.name(m.get("from"), f"{w} from"))
             if m.get("sticker") is not None:
                 item["sticker"] = text_of(m, "sticker", w)
             else:
@@ -286,13 +290,15 @@ class Slice:
             if m.get("forwarded_from") is not None:
                 item["forwarded_from"] = self.name(m["forwarded_from"], f"{w} forwarded_from")
             if m.get("reply_to") is not None:
-                r = m["reply_to"]
-                target = today[r] if isinstance(r, int) and not isinstance(r, bool) and 0 <= r < n else None
-                if target is None or target["chat"] != item["chat"] or target["at"] > item["at"]:
-                    raise CheckError(f"{w}: reply_to {r!r} is not an earlier message of this chat")
-                item["reply"] = target
-            today.append(item)
+                replies.append((w, item, m["reply_to"]))
             self.items.append(item)
+        for w, item, r in replies:
+            target = None
+            if isinstance(r, int) and not isinstance(r, bool):
+                target = next((i for i in self.of("telegram") if i["chat"] == item["chat"] and i["message"] == r), None)
+            if target is None or target["at"] > item["at"]:
+                raise CheckError(f"{w}: reply_to {r!r} is not the id of an earlier message of this chat")
+            item["reply"] = target
         for n, v in enumerate(answer.get("voice", [])):
             w = f"{where} voice {n}"
             item = self.common("voice", day, v, w)
@@ -373,6 +379,9 @@ class Slice:
         at = at_of(d, clock, where)
         return {"at": at, "value": {"dateTime": at.isoformat(), "timeZone": TZ.key}}
 
+    def message_ids(self, chat: str) -> set[int]:
+        return {i["message"] for i in self.of("telegram") if i["chat"] == chat}
+
     def archived(self, item: dict) -> bool:
         """Whether the item reaches the archive: every item but a calendar version a later one replaces."""
         return item["source"] != "calendar" or not any(
@@ -429,8 +438,6 @@ class Slice:
             messages = sorted((i for i in self.of("telegram") if i["chat"] == slug), key=lambda i: (i["at"], i["seq"]))
             if not messages:
                 continue
-            for n, i in enumerate(messages, 1):
-                i["message"] = n
             exported = []
             for i in messages:
                 m = {"id": i["message"], "type": "message", "date": i["at"].replace(tzinfo=None).isoformat(),

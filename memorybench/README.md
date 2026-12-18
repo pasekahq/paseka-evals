@@ -399,8 +399,8 @@ three stages, each turn a C4G `POST /v1/model/turn` through `evals/c4g_proxy.py`
 - `plan`: one turn with the system prompt `junk/plan.md` and the world, the window and the seed
   writes the ledger, the facts of the window day by day;
 - `render`: one turn per day with `junk/render.md`, the world, the seed, that day's facts, the
-  earlier facts and the chats, events and note names of the earlier days writes the day's items
-  of every channel;
+  earlier facts and the chats (with the `last_id` of their messages), events and note names of
+  the earlier days writes the day's items of every channel;
 - `questions`: one turn with `junk/questions.md`, the world, the seed, the ledger, per fact
   whether an item that reaches the archive tells it and the content words of the items that tell
   it (`told_words`, the words the paraphrase check refuses), and the count per type writes the
@@ -445,7 +445,9 @@ is not in `world.json`, whose `supersedes` names no earlier fact, or that lacks 
 check refuses an item naming a fact of a later day, a Telegram message without `from` or without a
 text or sticker, a sender, forward origin, public channel or mail name whose words are neither in
 `world.json` nor in the answer's declared `names`, a mail address or link outside `.example`,
-`.test` and `.invalid`, a reply to a later message, and an event version not after the one before.
+`.test` and `.invalid`, a Telegram message `id` that is not a positive integer new in its chat, a
+`reply_to` that is not the `id` of a message of its chat no later than the reply, and an event
+version not after the one before. The slice's Telegram message ids are the answers' `id`s.
 Over the window it needs an item in every channel, every fact told by an item that reaches the
 archive (an event's last version, or any other item), a fact told twice, a mistake corrected by a
 later item, an HTML mail, a mail quoting another, and at least `--min-noise` of the items carrying

@@ -213,7 +213,8 @@ class LedgerCheck(unittest.TestCase):
 class RenderCheck(unittest.TestCase):
     def add(self, **over) -> None:
         answer = {"names": [], "chats": {"family": {"name": "Семья", "type": "private_group"}},
-                  "telegram": [{"chat": "family", "time": "08:00", "from": "Артём Ковалёв", "text": "привет", "facts": []}]}
+                  "telegram": [{"chat": "family", "id": 1, "time": "08:00", "from": "Артём Ковалёв", "text": "привет",
+                                "facts": []}]}
         answer["telegram"][0].update(over)
         answer["telegram"][0] = {k: v for k, v in answer["telegram"][0].items() if v is not None}
         junk.Slice(WORLD, junk.check_ledger(WORLD, START, 1, {"facts": [fact()]})).add_day("2026-11-16", answer)
@@ -234,6 +235,48 @@ class RenderCheck(unittest.TestCase):
     def test_a_link_outside_the_reserved_domains_is_refused(self):
         with self.assertRaisesRegex(junk.CheckError, "not on a .example or .test domain"):
             self.add(text="смотри https://shop.com/sale")
+
+
+def telegram_day(*messages: dict) -> dict:
+    """A render answer of the family chat: each of `messages` over a text message from Artem."""
+    base = {"chat": "family", "from": "Артём Ковалёв", "text": "привет", "facts": []}
+    return {"names": [], "chats": {"family": {"name": "Семья", "type": "private_group"}},
+            "telegram": [{**base, **m} for m in messages]}
+
+
+def first_day() -> junk.Slice:
+    """A slice whose first day holds family messages 1 at 08:00 and 2 at 09:00."""
+    s = junk.Slice(WORLD, junk.check_ledger(WORLD, START, 2, {"facts": [fact()]}))
+    s.add_day("2026-11-16", telegram_day({"id": 1, "time": "08:00"}, {"id": 2, "time": "09:00"}))
+    return s
+
+
+class TelegramIds(unittest.TestCase):
+    def setUp(self):
+        self.slice = first_day()
+
+    def test_a_reply_to_an_earlier_days_message_is_exported_with_that_message_id(self):
+        self.assertEqual(self.slice.context()["chats"]["family"]["last_id"], 2)
+        self.slice.add_day("2026-11-17", telegram_day({"id": 4, "time": "07:00", "reply_to": 3},
+                                                      {"id": 3, "time": "06:00", "reply_to": 1}))
+        export = json.loads(self.slice.files()["telegram/family/result.json"])
+        self.assertEqual([(m["id"], m.get("reply_to_message_id")) for m in export["messages"]],
+                         [(1, None), (2, None), (3, 1), (4, 3)])
+        self.assertEqual(self.slice.context()["chats"]["family"]["last_id"], 4)
+
+    def test_an_id_not_a_new_positive_integer_of_its_chat_is_refused(self):
+        for bad in (2, 0, "3", None):
+            with self.subTest(id=bad):
+                with self.assertRaisesRegex(junk.CheckError, "is not a positive integer new in chat family"):
+                    self.slice.add_day("2026-11-17", telegram_day({"id": bad, "time": "07:00"}))
+
+    def test_a_reply_to_an_id_of_no_earlier_message_of_the_chat_is_refused(self):
+        later = {"id": 4, "time": "07:30"}
+        for reply_to in (5, 0, True, 4):
+            with self.subTest(reply_to=reply_to):
+                with self.assertRaisesRegex(junk.CheckError, f"reply_to {reply_to!r} is not the id of an earlier"):
+                    first_day().add_day("2026-11-17", telegram_day({"id": 3, "time": "07:00", "reply_to": reply_to},
+                                                                   later))
 
 
 def fixture_slice(render: dict) -> junk.Slice:
