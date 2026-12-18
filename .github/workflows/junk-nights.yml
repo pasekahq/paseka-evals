@@ -11,7 +11,9 @@
 # judge turns are recorded against the stub gateway of tests/junk_nights_stub.py and uploaded,
 # then the committed tests/junk-fixture/nights/ and tests/junk-fixture/answers/ are replayed with
 # no gateway, failing on a miss, a failed night, a day none of whose archive items a fact cites, or
-# a question without an S3 result, an answer or a verdict.
+# a question without an S3 result, an answer or a verdict. memorybench/junk_metrics.py then writes
+# the replayed set's metric records, which must validate, score every fixture question with gold for
+# retrieval, judge all 10 and be harness-only.
 name: junk-nights
 
 on:
@@ -19,6 +21,9 @@ on:
     paths:
       - 'memorybench/junk_chain.py'
       - 'memorybench/junk_answers.py'
+      - 'memorybench/junk_metrics.py'
+      - 'metrics.toml'
+      - 'evals/records.py'
       - 'memorybench/junk/answer.md'
       - 'memorybench/junk/judge.md'
       - 'memorybench/junk.py'
@@ -43,6 +48,9 @@ on:
     paths:
       - 'memorybench/junk_chain.py'
       - 'memorybench/junk_answers.py'
+      - 'memorybench/junk_metrics.py'
+      - 'metrics.toml'
+      - 'evals/records.py'
       - 'memorybench/junk/answer.md'
       - 'memorybench/junk/judge.md'
       - 'memorybench/junk.py'
@@ -259,6 +267,7 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
       - name: Replay the committed S4 and S5, check S3 to S5 of every question
+        id: answers
         if: ${{ !cancelled() && steps.search.outcome == 'success' }}
         env:
           WORK: ${{ steps.nights.outputs.work }}
@@ -304,7 +313,35 @@ jobs:
               print(f"::error title=junk-nights::{'; '.join(wrong)}")
               sys.exit(1)
           EOF
-      # The set as far as it got: S0 to S2 after the nights, and S3 to S5 when their steps wrote them.
+      - name: Metric records of the replayed S0 to S5
+        if: ${{ !cancelled() && steps.answers.outcome == 'success' }}
+        env:
+          WORK: ${{ steps.nights.outputs.work }}
+        run: |
+          set -euo pipefail
+          python3 -I memorybench/junk_metrics.py --set "$WORK/set" --gold tests/junk-fixture/out \
+            --run-id "junk-nights-$GITHUB_RUN_ID" --run-class replay --run-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --out "$WORK/junk-metrics.jsonl"
+          ./paseka-evals records validate "$WORK/junk-metrics.jsonl"
+          python3 -I - "$WORK/junk-metrics.jsonl" tests/junk-fixture/out/questions.jsonl <<'EOF'
+          import json, sys
+          recs = [json.loads(x) for x in open(sys.argv[1])]
+          gold = sum(1 for x in open(sys.argv[2]) if x.strip() and json.loads(x)["facts"])
+          def overall(metric):
+              found = [r for r in recs if r["metric"] == metric and r["slice"] == {}]
+              return found[0] if len(found) == 1 else {"value": None, "n": None}
+          n, accuracy = overall("retrieval.n"), overall("answer.accuracy")
+          statuses = sorted({r["status"] for r in recs})
+          print(f"retrieval.n {n['value']}, answer.accuracy {accuracy['value']} of {accuracy['n']}, status {statuses}")
+          wrong = [] if n["value"] == gold else [f"retrieval.n is {n['value']}, not the {gold} questions with gold"]
+          wrong += [] if accuracy["n"] == 10 else [f"answer.accuracy has n {accuracy['n']}, not 10"]
+          wrong += [] if statuses == ["harness-only"] else [f"the records are {statuses}, not harness-only"]
+          if wrong:
+              print(f"::error title=junk-nights::{'; '.join(wrong)}")
+              sys.exit(1)
+          EOF
+      # The set as far as it got: S0 to S2 after the nights, S3 to S5 when their steps wrote them, and
+      # the metric records with their attribution when they were written.
       - name: Collect the set
         if: ${{ !cancelled() && steps.nights.outcome == 'success' }}
         env:
@@ -314,6 +351,9 @@ jobs:
           mkdir junk-nights-set
           cp -r "$WORK/set/." junk-nights-set/
           cp "$WORK/nights.jsonl" junk-nights-set/
+          for f in junk-metrics.jsonl junk-metrics.attribution.jsonl; do
+            if [ -f "$WORK/$f" ]; then cp "$WORK/$f" junk-nights-set/; fi
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && steps.nights.outcome == 'success' }}
         with:

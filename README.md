@@ -252,7 +252,8 @@ needs `--dataset` for every label, so no record goes out without its origin; wit
 nothing changes. `records judge-eval` turns paseka's `ci/judge_eval.py --out` result into
 `gardener.judge_accuracy` (overall and per gold relation), `gardener.silent_corruptions` and the
 run's `cost.*`; with `--run-class replay` they are `harness-only`. The MemoryBench adapter writes
-its records with `memorybench/analyze.py --records` and `memorybench/figures.py`.
+its records with `memorybench/analyze.py --records` and `memorybench/figures.py`, a junk run with
+`memorybench/junk_metrics.py`.
 
 ## C4G recording proxy
 

@@ -162,10 +162,12 @@ class Container:
     def __init__(self, archive_dir: Path | None, garden_dir: Path):
         items_path = (archive_dir or garden_dir) / "items.jsonl"
         self.item_of = {}  # archive id -> external id
+        self.items = {}  # archive id -> its items.jsonl line
         if items_path.exists():
             for line in items_path.read_text().splitlines():
                 o = json.loads(line)
                 self.item_of[o["id"]] = o["external_id"]
+                self.items[o["id"]] = o
         self.at = {}  # archive id -> unix time of the turn
         if archive_dir is not None and (archive_dir / "memory.archive").exists():
             con = sqlite3.connect(f"file:{archive_dir / 'memory.archive'}?mode=ro&immutable=1", uri=True)

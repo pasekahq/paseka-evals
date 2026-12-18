@@ -12,7 +12,7 @@
 #   site_check  the check id of the site's content/metrics.yaml the figure feeds, or "" for none
 #
 # The eight groups of the profile report and their figure names are kept (evals/profiles.py
-# FIGURES), so thresholds.toml stays valid. Added groups: answer, cost, plugin, release.
+# FIGURES), so thresholds.toml stays valid. Added groups: answer, archive, cost, plugin, release.
 # There is no group for the owner's garden or the Hive's host (ADR-0180 section 1).
 
 # --- e2e_errors: attribution of the recorded wrong answers (ADR-0180 section 7, link 6) ---
@@ -34,6 +34,14 @@ stage = "search"
 site_check = "answer-accuracy"
 
 [[metric]]
+id = "e2e_errors.archive_lost"
+title = "Wrong answers whose gold evidence no archive item holds"
+unit = "count"
+direction = "zero"
+stage = "archive"
+site_check = ""
+
+[[metric]]
 id = "e2e_errors.gardener_lost"
 title = "Wrong answers whose gold evidence no current fact cites"
 unit = "count"
@@ -50,6 +58,14 @@ stage = "search"
 site_check = "answer-accuracy"
 
 [[metric]]
+id = "e2e_errors.not_recalled"
+title = "Wrong answers whose evidence a fact in the top k cites, outside the recall block the answer saw"
+unit = "count"
+direction = "zero"
+stage = "turn"
+site_check = ""
+
+[[metric]]
 id = "e2e_errors.model_ignored"
 title = "Wrong answers with a fact citing the evidence in the top k"
 unit = "count"
@@ -64,6 +80,16 @@ unit = "count"
 direction = "zero"
 stage = "judge"
 site_check = "answer-accuracy"
+
+# --- archive: the items the connectors put ---
+
+[[metric]]
+id = "archive.evidence_share"
+title = "Share of gold evidence items the archive holds"
+unit = "share"
+direction = "higher"
+stage = "archive"
+site_check = ""
 
 # --- retrieval: the fact in the top N (link 4) ---
 
@@ -222,6 +248,14 @@ stage = "search"
 site_check = "latency"
 
 [[metric]]
+id = "speed.night_wall_ms"
+title = "Wall time of one night"
+unit = "ms"
+direction = "lower"
+stage = "night"
+site_check = ""
+
+[[metric]]
 id = "speed.turn_ms"
 title = "Turn latency"
 unit = "ms"
@@ -289,6 +323,22 @@ title = "Model output tokens"
 unit = "tokens"
 direction = "lower"
 stage = "*"
+site_check = ""
+
+[[metric]]
+id = "cost.tokens_in_per_100_items"
+title = "Model input tokens of a night per 100 raw items of its day"
+unit = "tokens"
+direction = "lower"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "cost.tokens_out_per_100_items"
+title = "Model output tokens of a night per 100 raw items of its day"
+unit = "tokens"
+direction = "lower"
+stage = "night"
 site_check = ""
 
 [[metric]]
