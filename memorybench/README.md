@@ -497,8 +497,9 @@ day of its window:
 python3 -I memorybench/junk_chain.py nights --slice DIR/slice --start 2026-10-30 --days 7 \
     --work WORK --bin paseka-bin --model paseka-garden-e5-small.paseka-infer \
     --paseka-commit "$(cat memorybench/slice/paseka.commit)" [--route small] \
-    --record --gateway GATEWAY_SOCK --tally TALLY --run-id ID --max-tokens-in 600000 --max-tokens-out 100000
-python3 -I memorybench/junk_chain.py nights ...the same... --replay     # no --gateway, --tally, --run-id or caps
+    --record --gateway GATEWAY_SOCK --tally TALLY --run-id ID --max-tokens-in 600000 --max-tokens-out 100000 \
+    [--resume EARLIER_NIGHTS]
+python3 -I memorybench/junk_chain.py nights ...the same... --replay     # no --gateway, --tally, --run-id, caps or --resume
 ```
 
 `paseka-bin` holds the six binaries of Raw export slices and `paseka-engine`, `paseka-garden` and
@@ -511,14 +512,26 @@ connectors of Raw export slices, registered once with persistent cursors, run on
 made of the items of days up to d; their cursors leave only day d's items new. The command exits
 1 when a run is not `ok`, a run meets a duplicate, or the archive gains other entries than day d's
 items whose source and external id it does not hold yet (a later version of an event already put
-is the archive's conflict and leaves it as put). Then one `pstack.py night` runs:
+is the archive's conflict and leaves it as put). A run that fails with `Interrupted system call`
+(the archive client does not retry an interrupted socket call) runs once more, logged on stderr;
+it puts again what the failed run stored, so its duplicates are not counted, and a second failure
+exits 1. Then one `pstack.py night` runs, with `PASEKA_NIGHT_CONCURRENCY=1`:
 
 - `WORK/nights/<d>.jsonl` exists: replayed from it with no gateway; a miss (copied to
   `WORK/misses/<d>.jsonl`) or a night that asks fewer turns than the cassette holds exits 3;
 - it does not, and `--replay`: exit 3 before the night;
 - it does not, and `--record`: recorded into `<d>.jsonl.part` through a guard in front of
   `--gateway` and renamed to `<d>.jsonl` only when every run of the night exits 0, no turn is
-  left unrecorded and the guard refused none.
+  left unrecorded and the guard refused none. With `--resume DIR`, which must hold `<d>.jsonl` for
+  every day, a turn whose key that earlier cassette answered is served from it (C4G recording
+  proxy `--resume`) and never reaches the guard or the tally; the night's cassette holds the turns
+  it used, served or asked.
+
+One stage-c call is in flight: stage c numbers new garden facts in the order its calls answer,
+and the judge and merge requests carry those numbers, so with the engine's default of 4 calls a
+replay serves a recorded judge or merge turn only when the answers come back in the recorded
+order. With one call the numbers follow the queue, which is deterministic. The night's garden
+writes are on one thread either way (paseka ADR-0186 section 7); only the model calls overlap.
 
 The guard is junk.py's tally and pre-turn guard for the night's turns: each answered turn is a
 line of `TALLY` under `--run-id` with request id `night-<stage>-<d>-<n>`, the stage by its system

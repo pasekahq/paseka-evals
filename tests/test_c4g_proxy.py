@@ -404,6 +404,23 @@ class RecordFailures(unittest.TestCase):
         self.assertEqual(replay.stop(), (0, ""))
         self.assertEqual(got, [(200, events_for("night one")), (200, events_for("night two"))])
 
+    def test_a_resumed_record_serves_the_earlier_answers_by_key_and_asks_the_gateway_the_rest(self):
+        earlier = self.dir / "earlier.jsonl"
+        proxy = self.record(str(self.dir / "gw.sock"))
+        for text in ("kept", "kept", "refuse me"):
+            post_turn(str(proxy.listen), turn(text))
+        self.assertEqual(proxy.stop()[0], 0)
+        self.cassette.rename(earlier)
+        self.stub.answer = lambda body: (200, events_for("live " + body["messages"][0]["content"][0]["text"]))
+        proxy = self.record(str(self.dir / "gw.sock"), "--resume", str(earlier))
+        got = [post_turn(str(proxy.listen), turn(t, run="9-9")) for t in ("kept", "new", "kept", "kept", "refuse me")]
+        self.assertEqual(proxy.stop()[0], 0)
+        self.assertEqual(got, [(200, events_for("kept")), (200, events_for("live new")), (200, events_for("kept")),
+                               (200, events_for("live kept")), (200, events_for("live refuse me"))])
+        self.assertEqual([x["body"]["messages"][0]["content"][0]["text"] for x in self.stub.seen[3:]],
+                         ["new", "kept", "refuse me"])
+        self.assertEqual([x["answer"]["events"] for x in self.lines(self.cassette)], [e for _, e in got])
+
 
 if __name__ == "__main__":
     unittest.main()

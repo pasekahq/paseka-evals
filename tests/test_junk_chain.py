@@ -1,8 +1,11 @@
 """memorybench/junk_chain.py without paseka: a slice's items by their Europe/Belgrade day and the
 slice of each day as the connectors read it, the replay, record or error choice of each night and
-a night's outcome from its runs, and the pre-turn guard's night stage estimates."""
+a night's outcome from its runs, a connector run's retry, and the pre-turn guard's night stage
+estimates."""
 
+import contextlib
 import email.message
+import io
 import json
 import os
 import shutil
@@ -120,13 +123,13 @@ class FakeStack:
 
     def __init__(self, root: Path, code: int, out: dict, total: dict):
         self.root, self.code, self.out, self.total = root, code, out, total
-        self.asked: list[tuple[list[str], str | None]] = []
+        self.asked: list[tuple[list[str], str | None, dict | None]] = []
 
     def cdir(self, tag: str) -> Path:
         return self.root / tag
 
-    def pstack(self, args: list[str], gateway: str | None = None):
-        self.asked.append((args, gateway))
+    def pstack(self, args: list[str], gateway: str | None = None, env: dict | None = None):
+        self.asked.append((args, gateway, env))
         runs = self.cdir(junk_chain.TAG) / "night" / "runs"
         runs.mkdir(parents=True, exist_ok=True)
         (runs / f"run-{len(list(runs.iterdir()))}.jsonl").write_text(json.dumps({"type": "total", **self.total}) + "\n")
@@ -141,16 +144,17 @@ class Night(unittest.TestCase):
         self.cassette.write_text("{}\n{}\n")
         self.total = {"calls": 2, "sessions": 3, "accepted": 4, "given_up": 1, "waiting": 0}
 
-    def run_night(self, mode: str, code: int, runs: list[dict], proxy: dict, guard=None, total=None):
+    def run_night(self, mode: str, code: int, runs: list[dict], proxy: dict, guard=None, total=None, resume=None):
         stack = FakeStack(self.dir / "stack", code, {"runs": runs, "proxy": proxy}, total or self.total)
-        return stack, junk_chain.night(stack, guard, DAYS[0], mode, self.cassette, self.dir / "misses.jsonl")
+        return stack, junk_chain.night(stack, guard, DAYS[0], mode, self.cassette, self.dir / "misses.jsonl", resume)
 
     def test_a_replayed_night_reports_its_own_runs_and_asks_with_no_gateway(self):
         earlier = self.dir / "stack" / junk_chain.TAG / "night" / "runs" / "run-0.jsonl"
         earlier.parent.mkdir(parents=True)
         earlier.write_text(json.dumps({"type": "total", "calls": 9, "sessions": 9, "accepted": 9}) + "\n")
         stack, result = self.run_night("replay", 0, [{"exit": 0, "waiting": 0}], {"misses": 0})
-        self.assertEqual(stack.asked, [(["night", junk_chain.TAG, "--replay", str(self.cassette)], None)])
+        self.assertEqual(stack.asked, [(["night", junk_chain.TAG, "--replay", str(self.cassette)], None,
+                                        {"PASEKA_NIGHT_CONCURRENCY": "1"})])
         self.assertEqual((result["calls"], result["reports"]), (2, ["run-1.jsonl"]))
         self.assertEqual({k: result["totals"][k] for k in ("sessions", "accepted", "stalled")},
                          {"sessions": 3, "accepted": 4, "stalled": 1})
@@ -172,6 +176,13 @@ class Night(unittest.TestCase):
             self.run_night("record", 0, [{"exit": 1, "stderr": "boom"}], {"unrecorded": 0}, guard)
         self.assertEqual(guard.day, DAYS[0])
 
+    def test_a_recorded_night_serves_its_earlier_cassette_through_the_guard_one_call_at_a_time(self):
+        guard = SimpleNamespace(day=None, stopped=None, server_address="/run/guard.sock")
+        earlier = self.dir / "earlier.jsonl"
+        stack, _ = self.run_night("record", 0, [{"exit": 0}], {"unrecorded": 0}, guard, resume=earlier)
+        self.assertEqual(stack.asked, [(["night", junk_chain.TAG, "--record", str(self.cassette), "--resume",
+                                         str(earlier)], "/run/guard.sock", {"PASEKA_NIGHT_CONCURRENCY": "1"})])
+
     def test_a_recorded_night_the_guard_stopped_at_the_cap_raises_its_cap_error(self):
         guard = SimpleNamespace(day=None, stopped=CapError("over"), server_address="/run/guard.sock")
         with self.assertRaisesRegex(CapError, "over"):
@@ -181,6 +192,52 @@ class Night(unittest.TestCase):
         guard = SimpleNamespace(day=None, stopped=None, server_address="/run/guard.sock")
         with self.assertRaisesRegex(junk_chain.NightFailed, "1 turn\\(s\\) unrecorded"):
             self.run_night("record", 3, [{"exit": 0}], {"unrecorded": 1}, guard)
+
+
+class ConnectorRetry(unittest.TestCase):
+    """`junk_chain.connector_run` on a fake `paseka-connectors` that writes the run record of each
+    outcome it is given, in turn, to the runner's log."""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.log, self.outcomes = self.dir / "connectors.log", self.dir / "outcomes.json"
+        fake = self.dir / "paseka-connectors"
+        fake.write_text(f"""#!/usr/bin/env python3
+import json, sys
+outcomes = json.load(open({str(self.outcomes)!r}))
+outcome, stderr = outcomes.pop(0)
+json.dump(outcomes, open({str(self.outcomes)!r}, "w"))
+with open({str(self.log)!r}, "a") as f:
+    f.write(json.dumps({{"connector": sys.argv[2], "outcome": outcome, "stderr": stderr, "stored": 3}}) + "\\n")
+sys.exit(0 if outcome == "ok" else 1)
+""")
+        fake.chmod(0o755)
+
+    def run_with(self, *outcomes: tuple[str, str]):
+        self.outcomes.write_text(json.dumps(outcomes))
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            try:
+                return junk_chain.connector_run(self.dir, self.dir / "paseka.toml", self.log, "gmail", 1), err.getvalue()
+            finally:
+                self.left = json.loads(self.outcomes.read_text())
+
+    def test_a_run_whose_archive_put_was_interrupted_runs_once_more(self):
+        eintr = ("archive", 'put "6ad5": socket: Interrupted system call (os error 4)')
+        (record, again), err = self.run_with(eintr, ("ok", ""))
+        self.assertEqual((record["outcome"], again, self.left), ("ok", True, []))
+        self.assertIn("gmail runs once more after an interrupted archive put", err)
+
+    def test_a_second_interrupted_put_or_another_failure_stops(self):
+        eintr = ("archive", "socket: Interrupted system call (os error 4)")
+        with self.assertRaisesRegex(SystemExit, "Interrupted system call"):
+            self.run_with(eintr, eintr, ("ok", ""))
+        self.assertEqual(self.left, [["ok", ""]])
+        with self.assertRaisesRegex(SystemExit, "connection refused"):
+            self.run_with(("archive", "socket: connection refused"), ("ok", ""))
+        self.assertEqual(self.left, [["ok", ""]])
+        self.assertEqual(self.run_with(("ok", ""))[0], ({"connector": "gmail", "outcome": "ok", "stderr": "",
+                                                          "stored": 3}, False))
 
 
 class Upstream(StubGateway):
