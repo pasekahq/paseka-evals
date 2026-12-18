@@ -22,6 +22,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 # `python3 -I` leaves the script's own directory off sys.path
@@ -175,7 +176,6 @@ def write_set(slice_dir: Path, bin_dir: Path, commit: str, archive: Path, items:
 def import_slice(slice_dir: Path, bin_dir: Path, expected: list[dict], work: Path, out: Path, commit: str) -> dict:
     """Runs every connector twice into a fresh archive, checks it and writes the set; the runs'
     counts and the snapshot names."""
-    runs = {}
     with Stack(work / "stack", bin_dir, None) as stack:
         stack.pstack(["up", TAG, "--services", "memory"])
         connectors = stack.root / "connectors-work"
@@ -186,8 +186,11 @@ def import_slice(slice_dir: Path, bin_dir: Path, expected: list[dict], work: Pat
         config.write_text(runner_config(Path(pstack.rdir(TAG, str(stack.run))) / "memory.sock", connectors,
                                         stack.run / "c", slice_dir))
         log = connectors / "connectors.log"
+        runs = {name: [run(bin_dir, config, log, name)] for name in CONNECTORS.values()}
+        # a run's unit and broker socket are named by its connector and Unix second
+        time.sleep(1.1)
         for name in CONNECTORS.values():
-            runs[name] = [run(bin_dir, config, log, name) for _ in range(2)]
+            runs[name].append(run(bin_dir, config, log, name))
         stack.down(TAG)
         archive = stack.cdir(TAG) / "memory.archive"
         items = archived(archive)
