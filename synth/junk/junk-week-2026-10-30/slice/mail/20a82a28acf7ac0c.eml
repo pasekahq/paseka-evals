@@ -1,0 +1,25 @@
+From: Gopher Weekly <news@gopherweekly.example>
+To: Marina Kovaleva <marina@severnyveter.example>
+Subject: Gopher Weekly #212: generics in the wild
+Date: Tue, 03 Nov 2026 07:10:00 +0100
+Message-ID: <20a82a28acf7ac0c@gopherweekly.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b-20a82a28acf7ac0c"
+
+--b-20a82a28acf7ac0c
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+This week: generics in production code, a faster JSON decoder, and a guide to=
+ profiling goroutine leaks. Read online: https://gopherweekly.example/212
+
+--b-20a82a28acf7ac0c
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<h2>Gopher Weekly #212</h2><ul><li>Generics in production code</li><li>A fast=
+er JSON decoder</li><li>Profiling goroutine leaks</li></ul><p><a href=3D"http=
+s://gopherweekly.example/212">Read online</a></p>
+
+--b-20a82a28acf7ac0c--

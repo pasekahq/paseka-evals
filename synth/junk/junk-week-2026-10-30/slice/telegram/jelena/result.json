@@ -1,0 +1,227 @@
+{
+ "name": "Jelena Jovanovic",
+ "type": "personal_chat",
+ "id": 898420611,
+ "messages": [
+  {
+   "id": 1,
+   "type": "message",
+   "date": "2026-10-30T11:30:25",
+   "date_unixtime": "1793356225",
+   "from": "Jelena Jovanovic",
+   "from_id": "user3479832942",
+   "text": "Dear Marina, good morning. Just confirming that the plumber will come on the morning of Wednesday, November 4 to replace the boiler at Njegoševa 41. Please make sure someone is at home. Best, Jelena"
+  },
+  {
+   "id": 2,
+   "type": "message",
+   "date": "2026-10-30T11:36:10",
+   "date_unixtime": "1793356570",
+   "from": "Marina Kovaleva",
+   "from_id": "user2142131762",
+   "text": "Hi Jelena, thank you for letting me know. We'll make sure someone is home."
+  },
+  {
+   "id": 3,
+   "type": "message",
+   "date": "2026-10-30T11:38:02",
+   "date_unixtime": "1793356682",
+   "from": "Jelena Jovanovic",
+   "from_id": "user3479832942",
+   "text": "Great. He will call you before he comes."
+  },
+  {
+   "id": 4,
+   "type": "message",
+   "date": "2026-10-30T11:38:30",
+   "date_unixtime": "1793356710",
+   "from": "Jelena Jovanovic",
+   "from_id": "user3479832942",
+   "text": "Have a nice weekend!"
+  },
+  {
+   "id": 5,
+   "type": "message",
+   "date": "2026-10-30T11:39:15",
+   "date_unixtime": "1793356755",
+   "from": "Marina Kovaleva",
+   "from_id": "user2142131762",
+   "text": "You too!"
+  },
+  {
+   "id": 6,
+   "type": "message",
+   "date": "2026-10-31T11:15:00",
+   "date_unixtime": "1793441700",
+   "from": "Jelena Jovanovic",
+   "from_id": "user3479832942",
+   "text": "Hi Marina, hope you're well. Happy Halloween to the kids!"
+  },
+  {
+   "id": 7,
+   "type": "message",
+   "date": "2026-10-31T11:20:00",
+   "date_unixtime": "1793442000",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Thank you Jelena, they're very excited 🎃"
+  },
+  {
+   "id": 8,
+   "type": "message",
+   "date": "2026-10-31T11:25:00",
+   "date_unixtime": "1793442300",
+   "from": "Jelena Jovanovic",
+   "from_id": "user3479832942",
+   "text": "Please let me know if anything else in the flat needs attention."
+  },
+  {
+   "id": 9,
+   "type": "message",
+   "date": "2026-10-31T11:26:00",
+   "date_unixtime": "1793442360",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Will do, thanks!"
+  },
+  {
+   "id": 10,
+   "type": "message",
+   "date": "2026-11-01T10:30:00",
+   "date_unixtime": "1793525400",
+   "from": "Jelena Jovanovic",
+   "from_id": "user3479832942",
+   "text": "Hi Marina, happy Sunday! Could you send me the electricity meter reading when you have a minute?"
+  },
+  {
+   "id": 11,
+   "type": "message",
+   "date": "2026-11-01T11:10:00",
+   "date_unixtime": "1793527800",
+   "from": "Marina Kovaleva",
+   "from_id": "user2142131762",
+   "reply_to_message_id": 10,
+   "text": "Hi Jelena, sure, I'll send you a photo tonight."
+  },
+  {
+   "id": 12,
+   "type": "message",
+   "date": "2026-11-01T11:12:00",
+   "date_unixtime": "1793527920",
+   "from": "Jelena Jovanovic",
+   "from_id": "user3479832942",
+   "text": "Perfect, thank you!"
+  },
+  {
+   "id": 13,
+   "type": "message",
+   "date": "2026-11-02T16:00:00",
+   "date_unixtime": "1793631600",
+   "from": "Jelena Jovanovic",
+   "from_id": "user3479832942",
+   "text": "Hello Marina, I hope you had a nice weekend!"
+  },
+  {
+   "id": 14,
+   "type": "message",
+   "date": "2026-11-02T16:10:00",
+   "date_unixtime": "1793632200",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Thank you Jelena, you too!"
+  },
+  {
+   "id": 15,
+   "type": "message",
+   "date": "2026-11-03T08:40:18",
+   "date_unixtime": "1793691618",
+   "from": "Jelena Jovanovic",
+   "from_id": "user3479832942",
+   "text": "Good morning Marina. Bad news: the plumber called me, he is ill and cannot come tomorrow. We moved the boiler replacement to Friday, November 6, same morning slot. Sorry for the inconvenience."
+  },
+  {
+   "id": 16,
+   "type": "message",
+   "date": "2026-11-03T08:46:44",
+   "date_unixtime": "1793692004",
+   "from": "Marina Kovaleva",
+   "from_id": "user2142131762",
+   "reply_to_message_id": 15,
+   "text": "Thanks for letting me know, Jelena. Friday morning works, someone will be home."
+  },
+  {
+   "id": 17,
+   "type": "message",
+   "date": "2026-11-03T08:47:10",
+   "date_unixtime": "1793692030",
+   "from": "Jelena Jovanovic",
+   "from_id": "user3479832942",
+   "text": "Great, thank you 🙏"
+  },
+  {
+   "id": 18,
+   "type": "message",
+   "date": "2026-11-04T11:05:00",
+   "date_unixtime": "1793786700",
+   "from": "Jelena Jovanovic",
+   "from_id": "user3479832942",
+   "text": "Dear Marina, kindly send me the water meter reading by Friday. Thank you!"
+  },
+  {
+   "id": 19,
+   "type": "message",
+   "date": "2026-11-04T11:10:00",
+   "date_unixtime": "1793787000",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 18,
+   "text": "Hi Jelena, will do tomorrow."
+  },
+  {
+   "id": 20,
+   "type": "message",
+   "date": "2026-11-05T09:20:45",
+   "date_unixtime": "1793866845",
+   "from": "Jelena Jovanovic",
+   "from_id": "user3479832942",
+   "text": "Hi Marina, could you please send me the October water meter reading when you have a moment? Thank you!"
+  },
+  {
+   "id": 21,
+   "type": "message",
+   "date": "2026-11-05T09:25:10",
+   "date_unixtime": "1793867110",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 20,
+   "text": "Of course, I'll send a photo this evening."
+  },
+  {
+   "id": 22,
+   "type": "message",
+   "date": "2026-11-05T09:26:00",
+   "date_unixtime": "1793867160",
+   "from": "Jelena Jovanovic",
+   "from_id": "user3479832942",
+   "text": "Perfect, thanks 🙂"
+  },
+  {
+   "id": 23,
+   "type": "message",
+   "date": "2026-11-05T19:50:20",
+   "date_unixtime": "1793904620",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Hi Jelena, the October water meter reading is 1284.6 m³. Photo attached on my side, let me know if you can't see it."
+  },
+  {
+   "id": 24,
+   "type": "message",
+   "date": "2026-11-05T19:55:00",
+   "date_unixtime": "1793904900",
+   "from": "Jelena Jovanovic",
+   "from_id": "user3479832942",
+   "text": "Thank you, got it!"
+  }
+ ]
+}

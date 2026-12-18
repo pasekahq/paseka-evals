@@ -1,0 +1,30 @@
+From: Go Weekly Brief <news@gobrief.example>
+To: Marina Kovaleva <marina@severnyveter.example>
+Subject: This week in Go: reading goroutine profiles
+Date: Sun, 01 Nov 2026 07:30:00 +0100
+Message-ID: <6214930750220057@gobrief.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b-6214930750220057"
+
+--b-6214930750220057
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+This week in Go
+
+- How to read goroutine profiles
+- Five context mistakes in services
+- Community picks
+
+Unsubscribe: https://gobrief.example/unsub
+
+--b-6214930750220057
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<h2>This week in Go</h2><ul><li>How to read goroutine profiles</li><li>Five c=
+ontext mistakes in services</li><li>Community picks</li></ul><p><a href=3D"ht=
+tps://gobrief.example/unsub">Unsubscribe</a></p>
+
+--b-6214930750220057--

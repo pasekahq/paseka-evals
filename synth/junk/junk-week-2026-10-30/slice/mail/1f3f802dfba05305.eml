@@ -1,0 +1,26 @@
+From: Cloud Weekly <digest@cloudweekly.example>
+To: Marina Kovaleva <marina@severnyveter.example>
+Subject: Cloud Weekly #88: cheaper egress, slower regions
+Date: Thu, 05 Nov 2026 06:55:00 +0100
+Message-ID: <1f3f802dfba05305@cloudweekly.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b-1f3f802dfba05305"
+
+--b-1f3f802dfba05305
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+This week: how to cut egress costs, why some regions got slower, and a guide =
+to sane alerting thresholds. Read online: https://cloudweekly.example/88
+
+--b-1f3f802dfba05305
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<html><body><h2>Cloud Weekly #88</h2><ul><li>How to cut egress costs</li><li>=
+Why some regions got slower</li><li>A guide to sane alerting thresholds</li><=
+/ul><p><a href=3D"https://cloudweekly.example/88">Read online</a></p></body><=
+/html>
+
+--b-1f3f802dfba05305--

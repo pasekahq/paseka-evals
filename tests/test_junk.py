@@ -1,12 +1,14 @@
 """memorybench/junk.py over the committed two-day fixture: its cassette replays to the committed
-files, a record against the stub gateway writes the same cassette, the files pass the slice
-parsers, the cost records match the recorded usage, a changed prompt misses, and the ledger,
-render and questions checks refuse what breaks them. No network, no model."""
+files, a record against the stub gateway writes the same cassette, a resumed record serves only
+recorded accepted turns, the files pass the slice parsers, the cost records match the recorded
+usage, a changed prompt misses, and the ledger, render and questions checks refuse what breaks
+them; the committed week's cassette replays to its files. No network, no model."""
 
 import copy
 
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -52,6 +54,7 @@ class Fixture(unittest.TestCase):
         self.assertEqual(meta["run"]["class"], "replay")
         self.assertEqual(meta["models"], {"plan": "synthetic-stub", "render": "synthetic-stub",
                                           "questions": "synthetic-stub"})
+        self.assertEqual(meta["routes"], {"plan": "main", "render": "small", "questions": "main"})
 
     def test_a_record_against_the_stub_writes_the_committed_cassette_and_files(self):
         cassette = self.dir / "cassette.jsonl"
@@ -70,6 +73,178 @@ class Fixture(unittest.TestCase):
         self.assertIn("miss", p.stderr)
         self.assertIn("Write more spam.", p.stderr)
         self.assertFalse((self.dir / "out").exists())
+
+
+def turn_tokens() -> list[tuple[str, int, int]]:
+    """Per turn of the fixture's cassette, in order: its request id, input and output tokens."""
+    out = []
+    for line in junk_stub.CASSETTE.read_text("utf-8").splitlines():
+        entry = json.loads(line)
+        (u,) = [e["usage"] for e in entry["answer"]["events"] if e["type"] == "usage"]
+        user = json.loads(entry["request"]["body"]["messages"][0]["content"][0]["text"])
+        rid = "junk-questions" if "ledger" in user else f"junk-render-{user['day']}" if "day" in user else "junk-plan"
+        out.append((rid, u["input"] + u["cache_read"] + u["cache_write"], u["output"]))
+    return out
+
+
+class Caps(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp(prefix="junk-test-"))
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.turns = turn_tokens()
+
+    def test_a_record_over_a_cap_exits_4_after_the_turn_that_crosses_it_and_writes_nothing(self):
+        (plan, plan_in, _), (render, render_in, _) = self.turns[:2]
+        tally = self.dir / "tally.jsonl"
+        p = junk_stub.record(self.dir / "out", self.dir / "cassette.jsonl", tally, plan_in + render_in - 1)
+        self.assertEqual(p.returncode, 4, p.stderr)
+        self.assertFalse((self.dir / "out").exists())
+        self.assertIn("exceed a cap", p.stderr)
+        self.assertEqual(json.loads(tally.read_text("utf-8").splitlines()[-1])["request_id"], render)
+        self.assertIn(f"attempt 1 seed 7 {plan} synthetic-stub: in {plan_in}", p.stderr)
+
+    def test_a_record_whose_output_left_is_short_of_the_turns_to_ask_exits_4_before_asking(self):
+        unmeasured = 4 * junk.MAX_TOKENS
+        asked = []
+        p = junk_stub.record(self.dir / "out-0", self.dir / "cassette-0.jsonl", self.dir / "tally-0.jsonl",
+                             max_out=unmeasured - 1, asked=asked)
+        self.assertEqual(p.returncode, 4, p.stderr)
+        self.assertIn(f"{unmeasured - 1} output tokens left under the cap, the 4 turns still to ask need {unmeasured}",
+                      p.stderr)
+        self.assertEqual(asked, [])
+        self.assertFalse((self.dir / "tally-0.jsonl").exists())
+        self.assertFalse((self.dir / "out-0").exists())
+
+        measured = [("junk-plan", 300), ("junk-render-2026-11-16", 1000), ("junk-render-2026-11-17", 400),
+                    ("junk-questions", 300)]
+        spent = sum(out for _, out in measured)
+        need = 300 + 2 * 1000 + 300
+        for max_out, code in ((spent + need - 1, 4), (spent + need, 0)):
+            with self.subTest(max_out=max_out):
+                tally = self.dir / f"tally-{max_out}.jsonl"
+                tally.write_text("".join(json.dumps({"run_id": "junk-fixture", "attempt": 1, "seed": 7,
+                                                     "request_id": rid, "model": "synthetic-stub", "tokens_in": 1,
+                                                     "tokens_out": out}) + "\n" for rid, out in measured), "utf-8")
+                p = junk_stub.record(self.dir / f"out-{max_out}", self.dir / f"cassette-{max_out}.jsonl", tally,
+                                     max_out=max_out)
+                self.assertEqual(p.returncode, code, p.stderr)
+
+    def test_the_totals_of_a_run_id_carry_over_its_reruns(self):
+        total_in = sum(t[1] for t in self.turns)
+        cap = total_in + self.turns[0][1] + self.turns[1][1]
+        tally = self.dir / "tally.jsonl"
+        first = junk_stub.record(self.dir / "out-1", self.dir / "cassette-1.jsonl", tally, cap)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        for rid, tokens_in, tokens_out in self.turns:
+            self.assertIn(f"{rid} synthetic-stub: in {tokens_in} out {tokens_out}", first.stderr)
+        self.assertIn(f"run junk-fixture: in {total_in}/{cap}", first.stderr)
+
+        second = junk_stub.record(self.dir / "out-2", self.dir / "cassette-2.jsonl", tally, cap)
+        self.assertEqual(second.returncode, 4, second.stderr)
+        self.assertFalse((self.dir / "out-2").exists())
+        lines = [json.loads(x) for x in tally.read_text("utf-8").splitlines()]
+        self.assertEqual([(x["attempt"], x["request_id"]) for x in lines],
+                         [(1, t[0]) for t in self.turns] + [(2, t[0]) for t in self.turns[:3]])
+        for attempt, (rid, tokens_in, _) in [(1, t) for t in self.turns] + [(2, t) for t in self.turns[:3]]:
+            self.assertIn(f"attempt {attempt} seed 7 {rid} synthetic-stub: in {tokens_in}", second.stderr)
+
+        third = junk_stub.record(self.dir / "out-3", self.dir / "cassette-3.jsonl", tally, cap)
+        self.assertEqual(third.returncode, 4, third.stderr)
+        self.assertIn("already exceed a cap", third.stderr)
+        self.assertFalse((self.dir / "cassette-3.jsonl").exists())
+
+    def test_another_run_id_in_the_same_tally_starts_from_zero(self):
+        tally = self.dir / "tally.jsonl"
+        tally.write_text(json.dumps({"run_id": "other", "attempt": 1, "seed": 1, "request_id": "junk-plan",
+                                     "model": "synthetic-stub", "tokens_in": junk_stub.CAP,
+                                     "tokens_out": 0}) + "\n", "utf-8")
+        p = junk_stub.record(self.dir / "out", self.dir / "cassette.jsonl", tally)
+        self.assertEqual(p.returncode, 0, p.stderr)
+
+
+def lines(path: Path) -> list[str]:
+    return path.read_text("utf-8").splitlines()
+
+
+class Resume(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp(prefix="junk-test-"))
+        self.addCleanup(shutil.rmtree, self.dir)
+
+    def test_a_resume_serves_every_recorded_accepted_turn_without_the_gateway_or_a_tally_line(self):
+        tally = self.dir / "tally.jsonl"
+        first = junk_stub.record(self.dir / "out-1", self.dir / "cassette-1.jsonl", tally)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        tallied = lines(tally)
+        asked = []
+        second = junk_stub.record(self.dir / "out-2", self.dir / "cassette-2.jsonl", tally,
+                                  resume=self.dir / "cassette-1.jsonl", asked=asked)
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(asked, [])
+        self.assertEqual(lines(tally), tallied)
+        self.assertEqual((self.dir / "cassette-2.jsonl").read_bytes(), junk_stub.CASSETTE.read_bytes())
+        self.assertEqual(tree(self.dir / "out-2"), tree(OUT))
+
+    def test_a_request_that_differs_from_the_recorded_one_goes_to_the_gateway_and_the_tally(self):
+        prompts = self.dir / "prompts"
+        shutil.copytree(junk.PROMPTS, prompts)
+        with open(prompts / "render.md", "a") as f:
+            f.write("Write more spam.\n")
+        tally, asked = self.dir / "tally.jsonl", []
+        p = junk_stub.record(self.dir / "out", self.dir / "cassette.jsonl", tally, resume=junk_stub.CASSETTE,
+                             prompts=prompts, asked=asked)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        live = ["junk-render-2026-11-16", "junk-render-2026-11-17"]
+        self.assertEqual(asked, live)
+        self.assertEqual([json.loads(x)["request_id"] for x in lines(tally)], live)
+        served = [lines(junk_stub.CASSETTE)[i] for i in (0, 3)]
+        self.assertEqual([lines(self.dir / "cassette.jsonl")[i] for i in (0, 3)], served)
+
+    def test_an_answer_a_check_refused_is_not_served_on_the_next_resume(self):
+        bad = copy.deepcopy(ANSWERS)
+        bad["render"]["2026-11-17"]["telegram"][0]["from"] = "Борис Бритва"
+        tally, asked = self.dir / "tally.jsonl", []
+        failed = junk_stub.record(self.dir / "out-1", self.dir / "cassette-1.jsonl", tally, answers=bad, asked=asked)
+        self.assertEqual(failed.returncode, 2, failed.stderr)
+        self.assertIn("neither in the world nor in names", failed.stderr)
+        self.assertEqual(asked, ["junk-plan", "junk-render-2026-11-16", "junk-render-2026-11-17"])
+        self.assertEqual(lines(self.dir / "cassette-1.jsonl"), lines(junk_stub.CASSETTE)[:2])
+
+        refused = json.loads(lines(junk_stub.CASSETTE)[2])
+        for event in refused["answer"]["events"]:
+            if event["type"] == "text_delta":
+                event["text"] = json.dumps(bad["render"]["2026-11-17"], ensure_ascii=False)
+        resume = self.dir / "resume.jsonl"
+        resume.write_text("".join(x + "\n" for x in lines(self.dir / "cassette-1.jsonl"))
+                          + json.dumps(refused, ensure_ascii=False) + "\n", "utf-8")
+        asked.clear()
+        p = junk_stub.record(self.dir / "out-2", self.dir / "cassette-2.jsonl", tally, resume=resume, asked=asked)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(asked, ["junk-render-2026-11-17", "junk-questions"])
+        self.assertEqual((self.dir / "cassette-2.jsonl").read_bytes(), junk_stub.CASSETTE.read_bytes())
+        self.assertEqual(slice_files(self.dir / "out-2"), slice_files(OUT))
+
+
+WEEK = REPO / "synth" / "junk" / "junk-week-2026-10-30"
+
+
+class CommittedWeek(unittest.TestCase):
+    def test_a_replay_of_the_committed_cassette_writes_the_committed_slice_byte_for_byte(self):
+        meta = json.loads((WEEK / "meta.json").read_text("utf-8"))
+        out = Path(tempfile.mkdtemp(prefix="junk-test-")) / "out"
+        self.addCleanup(shutil.rmtree, out.parent)
+        argv = [sys.executable, "-I", str(junk_stub.JUNK), "--world", str(REPO / "synth" / meta["world"]["file"]),
+                "--start", meta["window"]["start"], "--days", str(meta["window"]["days"]),
+                "--seed", str(meta["seed"]), "--out", str(out), "--cassette", str(WEEK / "cassette.jsonl"),
+                "--replay", "--prices", str(WEEK / "prices.json"), "--run-id", meta["run"]["id"],
+                "--run-at", meta["run"]["at"], "--min-noise", str(meta["min_noise"]),
+                "--questions-per-type", str(meta["questions_per_type"])]
+        argv += [x for stage, route in meta["routes"].items() for x in (f"--{stage}-route", route)]
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        committed = {k: v for k, v in tree(WEEK).items() if k.startswith("slice/")
+                     or k in ("ledger.jsonl", "carries.jsonl", "questions.jsonl")}
+        self.assertEqual({k: v for k, v in tree(out).items() if k in committed or k.startswith("slice/")}, committed)
 
 
 class SliceParsers(unittest.TestCase):
@@ -147,7 +322,8 @@ class LedgerCheck(unittest.TestCase):
 class RenderCheck(unittest.TestCase):
     def add(self, **over) -> None:
         answer = {"names": [], "chats": {"family": {"name": "Семья", "type": "private_group"}},
-                  "telegram": [{"chat": "family", "time": "08:00", "from": "Артём Ковалёв", "text": "привет", "facts": []}]}
+                  "telegram": [{"chat": "family", "id": 1, "time": "08:00", "from": "Артём Ковалёв", "text": "привет",
+                                "facts": []}]}
         answer["telegram"][0].update(over)
         answer["telegram"][0] = {k: v for k, v in answer["telegram"][0].items() if v is not None}
         junk.Slice(WORLD, junk.check_ledger(WORLD, START, 1, {"facts": [fact()]})).add_day("2026-11-16", answer)
@@ -161,6 +337,11 @@ class RenderCheck(unittest.TestCase):
                 with self.assertRaisesRegex(junk.CheckError, error):
                     self.add(**over)
 
+    def test_a_name_from_a_world_event_or_place_note_passes(self):
+        for name in ("Raiffeisen Srbija", "Агентство «Уют»"):
+            with self.subTest(name=name):
+                self.add(**{"from": name})
+
     def test_a_name_neither_in_the_world_nor_declared_is_refused(self):
         with self.assertRaisesRegex(junk.CheckError, "neither in the world nor in names"):
             self.add(**{"from": "Борис Бритва"})
@@ -168,6 +349,48 @@ class RenderCheck(unittest.TestCase):
     def test_a_link_outside_the_reserved_domains_is_refused(self):
         with self.assertRaisesRegex(junk.CheckError, "not on a .example or .test domain"):
             self.add(text="смотри https://shop.com/sale")
+
+
+def telegram_day(*messages: dict) -> dict:
+    """A render answer of the family chat: each of `messages` over a text message from Artem."""
+    base = {"chat": "family", "from": "Артём Ковалёв", "text": "привет", "facts": []}
+    return {"names": [], "chats": {"family": {"name": "Семья", "type": "private_group"}},
+            "telegram": [{**base, **m} for m in messages]}
+
+
+def first_day() -> junk.Slice:
+    """A slice whose first day holds family messages 1 at 08:00 and 2 at 09:00."""
+    s = junk.Slice(WORLD, junk.check_ledger(WORLD, START, 2, {"facts": [fact()]}))
+    s.add_day("2026-11-16", telegram_day({"id": 1, "time": "08:00"}, {"id": 2, "time": "09:00"}))
+    return s
+
+
+class TelegramIds(unittest.TestCase):
+    def setUp(self):
+        self.slice = first_day()
+
+    def test_a_reply_to_an_earlier_days_message_is_exported_with_that_message_id(self):
+        self.assertEqual(self.slice.context()["chats"]["family"]["last_id"], 2)
+        self.slice.add_day("2026-11-17", telegram_day({"id": 4, "time": "07:00", "reply_to": 3},
+                                                      {"id": 3, "time": "06:00", "reply_to": 1}))
+        export = json.loads(self.slice.files()["telegram/family/result.json"])
+        self.assertEqual([(m["id"], m.get("reply_to_message_id")) for m in export["messages"]],
+                         [(1, None), (2, None), (3, 1), (4, 3)])
+        self.assertEqual(self.slice.context()["chats"]["family"]["last_id"], 4)
+
+    def test_an_id_not_a_new_positive_integer_of_its_chat_is_refused(self):
+        for bad in (2, 0, "3", None):
+            with self.subTest(id=bad):
+                with self.assertRaisesRegex(junk.CheckError, "is not a positive integer new in chat family"):
+                    self.slice.add_day("2026-11-17", telegram_day({"id": bad, "time": "07:00"}))
+
+    def test_a_reply_to_an_id_of_no_earlier_message_of_the_chat_is_refused(self):
+        later = {"id": 4, "time": "07:30"}
+        for reply_to in (5, 0, True, 4):
+            with self.subTest(reply_to=reply_to):
+                with self.assertRaisesRegex(junk.CheckError, f"reply_to {reply_to!r} is not the id of an earlier"):
+                    first_day().add_day("2026-11-17", telegram_day({"id": 3, "time": "07:00", "reply_to": reply_to},
+                                                                   later))
 
 
 def fixture_slice(render: dict) -> junk.Slice:
@@ -242,6 +465,26 @@ class QuestionsCheck(unittest.TestCase):
 
     def test_a_paraphrase_sharing_only_stop_words_and_short_words_passes(self):
         self.check(("q003", {"question": "What will we pay for the apartment from now on?"}))
+
+    def test_a_paraphrase_sharing_a_word_of_a_telling_notes_name_is_refused(self):
+        render = copy.deepcopy(ANSWERS["render"])
+        render["2026-11-16"]["notes"].append({"name": "landlady-apartment", "time": "21:00:00",
+                                              "text": "1300 с января", "facts": ["f002"]})
+        with self.assertRaisesRegex(junk.CheckError, "q003: the paraphrase shares apartment, landlady with"):
+            self.check(render=render)
+
+    def test_every_told_word_the_questions_turn_carries_is_one_the_check_refuses(self):
+        users = [json.loads(json.loads(x)["request"]["body"]["messages"][0]["content"][0]["text"])
+                 for x in junk_stub.CASSETTE.read_text("utf-8").splitlines()]
+        (questions,) = [u for u in users if "ledger" in u]
+        told = questions["told_words"]
+        self.assertEqual(sorted(told), ["f001", "f002", "f003", "f004"])
+        for fid, words in told.items():
+            self.assertTrue(words)
+            for word in words:
+                with self.subTest(fact=fid, word=word):
+                    with self.assertRaisesRegex(junk.CheckError, f"q003: the paraphrase shares {word} with"):
+                        self.check(("q003", {"facts": [fid], "question": f"{word.upper()}?"}))
 
 
 if __name__ == "__main__":

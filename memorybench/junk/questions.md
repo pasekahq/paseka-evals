@@ -3,15 +3,15 @@ person. Everything is fictional. Later her assistant answers each question by se
 messages, mail, notes and calendar, and a judge compares its answer with your gold answer. The
 user message is a JSON object: `world` (her persona, people, projects, places and a timeline of
 `events` up to now), `ledger` (the facts of the window, in order of `day`), `archived` (per fact
-id, whether an item that reaches her archive tells it), `per_type` (how many questions of each
-type) and `seed` (vary your choices by it).
+id, whether an item that reaches her archive tells it), `told_words` (per fact id, the words of
+4 or more letters of the messages that tell it, lowercased, with ё as е), `per_type` (how many
+questions of each type) and `seed` (vary your choices by it).
 
 Write exactly `per_type` questions of each of the five types:
 - `fact`: asks for one fact of the ledger, in words close to the fact's own.
-- `paraphrase`: asks for a fact of the ledger with none of its content words (a word of 4 or
-  more letters): synonyms and descriptions instead, a description instead of a name ("the port
-  project", "our landlady", «дочка»). Messages tell the fact in other words than the ledger, so
-  avoid every word a message about it would likely use.
+- `paraphrase`: asks for a fact of the ledger with no word of its `told_words`, in any letter
+  case: synonyms and descriptions instead, a description instead of a name ("the port project",
+  "our landlady", «дочка»). Avoid the fact's own content words (4 or more letters) too.
 - `time_change`: asks about time or change ("what is it now", "what was it before", «что
   поменялось»); it rests on a fact that has `supersedes` or `valid_until`, and usually on the
   fact that replaces it.

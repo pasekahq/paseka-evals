@@ -1,0 +1,30 @@
+From: Mark Feldman <mark@feldman-capital.example>
+To: Marina Kovaleva <marina@severnyveter.example>
+Subject: Q3 investor report
+Date: Wed, 04 Nov 2026 10:30:00 +0100
+Message-ID: <48fa30ff34f5a880@feldman-capital.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b-48fa30ff34f5a880"
+
+--b-48fa30ff34f5a880
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Hi Marina,
+
+Hope you're well. Could you send me the Q3 investor report by November 15? I'=
+d like to go through it before my next round of calls.
+
+Thanks,
+Mark
+
+--b-48fa30ff34f5a880
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<html><body><p>Hi Marina,</p><p>Hope you're well. Could you send me the Q3 in=
+vestor report by <b>November 15</b>? I'd like to go through it before my next=
+ round of calls.</p><p>Thanks,<br>Mark</p></body></html>
+
+--b-48fa30ff34f5a880--

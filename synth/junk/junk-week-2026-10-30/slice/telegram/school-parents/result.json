@@ -1,0 +1,460 @@
+{
+ "name": "Родители 3Б «Сунце»",
+ "type": "private_group",
+ "id": 1860226879,
+ "messages": [
+  {
+   "id": 1,
+   "type": "message",
+   "date": "2026-10-30T07:48:15",
+   "date_unixtime": "1793342895",
+   "from": "Милица Лукич",
+   "from_id": "user3293493617",
+   "text": "Доброе утро! Сегодня у третьих классов физкультура, форма обязательна."
+  },
+  {
+   "id": 2,
+   "type": "message",
+   "date": "2026-10-30T07:50:44",
+   "date_unixtime": "1793343044",
+   "from": "Ана Радич",
+   "from_id": "user1538302537",
+   "text": "+"
+  },
+  {
+   "id": 3,
+   "type": "message",
+   "date": "2026-10-30T07:51:30",
+   "date_unixtime": "1793343090",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "👍"
+  },
+  {
+   "id": 4,
+   "type": "message",
+   "date": "2026-10-30T14:20:00",
+   "date_unixtime": "1793366400",
+   "from": "Милица Лукич",
+   "from_id": "user3293493617",
+   "text": "Напоминаю: в понедельник сбор на экскурсию, 500 динаров, сдавать классному руководителю."
+  },
+  {
+   "id": 5,
+   "type": "message",
+   "date": "2026-10-30T14:25:31",
+   "date_unixtime": "1793366731",
+   "from": "Ана Радич",
+   "from_id": "user1538302537",
+   "text": "ок"
+  },
+  {
+   "id": 6,
+   "type": "message",
+   "date": "2026-10-30T14:26:02",
+   "date_unixtime": "1793366762",
+   "from": "Ана Радич",
+   "from_id": "user1538302537",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "👌",
+   "text": ""
+  },
+  {
+   "id": 7,
+   "type": "message",
+   "date": "2026-10-31T09:00:00",
+   "date_unixtime": "1793433600",
+   "from": "Милица Лукич",
+   "from_id": "user3293493617",
+   "text": "Напоминаю: сегодня в 17:00 хэллоуинская дискотека в спортзале. Костюмы приветствуются 🎃"
+  },
+  {
+   "id": 8,
+   "type": "message",
+   "date": "2026-10-31T09:02:00",
+   "date_unixtime": "1793433720",
+   "from": "Наталья Громова",
+   "from_id": "user3606585910",
+   "text": "+"
+  },
+  {
+   "id": 9,
+   "type": "message",
+   "date": "2026-10-31T09:05:00",
+   "date_unixtime": "1793433900",
+   "from": "Дарко Милошевич",
+   "from_id": "user3035707098",
+   "text": "+"
+  },
+  {
+   "id": 10,
+   "type": "message",
+   "date": "2026-10-31T09:10:00",
+   "date_unixtime": "1793434200",
+   "from": "Наталья Громова",
+   "from_id": "user3606585910",
+   "reply_to_message_id": 7,
+   "text": "Что принести?"
+  },
+  {
+   "id": 11,
+   "type": "message",
+   "date": "2026-10-31T09:14:00",
+   "date_unixtime": "1793434440",
+   "from": "Милица Лукич",
+   "from_id": "user3293493617",
+   "reply_to_message_id": 10,
+   "text": "Сладкое без орехов, пожалуйста! И сок"
+  },
+  {
+   "id": 12,
+   "type": "message",
+   "date": "2026-10-31T09:20:00",
+   "date_unixtime": "1793434800",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Принесём сок"
+  },
+  {
+   "id": 13,
+   "type": "message",
+   "date": "2026-10-31T16:55:00",
+   "date_unixtime": "1793462100",
+   "from": "Наталья Громова",
+   "from_id": "user3606585910",
+   "text": "Мы уже у входа"
+  },
+  {
+   "id": 14,
+   "type": "message",
+   "date": "2026-10-31T16:58:00",
+   "date_unixtime": "1793462280",
+   "from": "Милица Лукич",
+   "from_id": "user3293493617",
+   "text": "Куртку Ани никто не видел?"
+  },
+  {
+   "id": 15,
+   "type": "message",
+   "date": "2026-10-31T17:02:00",
+   "date_unixtime": "1793462520",
+   "from": "Дарко Милошевич",
+   "from_id": "user3035707098",
+   "reply_to_message_id": 14,
+   "text": "Видел, у охраны висит"
+  },
+  {
+   "id": 16,
+   "type": "message",
+   "date": "2026-10-31T17:03:00",
+   "date_unixtime": "1793462580",
+   "from": "Наталья Громова",
+   "from_id": "user3606585910",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "🎃",
+   "text": ""
+  },
+  {
+   "id": 17,
+   "type": "message",
+   "date": "2026-11-01T10:40:00",
+   "date_unixtime": "1793526000",
+   "from": "Ана Миличевич",
+   "from_id": "user1868156500",
+   "text": "Девочки, кто-нибудь нашёл синюю шапку с помпоном после дискотеки?"
+  },
+  {
+   "id": 18,
+   "type": "message",
+   "date": "2026-11-01T10:52:00",
+   "date_unixtime": "1793526720",
+   "from": "Ирина Соколова",
+   "from_id": "user2062702557",
+   "text": "Нет, у нас не она"
+  },
+  {
+   "id": 19,
+   "type": "message",
+   "date": "2026-11-01T11:03:00",
+   "date_unixtime": "1793527380",
+   "from": "Мила Станкович",
+   "from_id": "user2933851497",
+   "text": "Кажется, что-то синее лежит у охранника"
+  },
+  {
+   "id": 20,
+   "type": "message",
+   "date": "2026-11-01T11:05:00",
+   "date_unixtime": "1793527500",
+   "from": "Ана Миличевич",
+   "from_id": "user1868156500",
+   "text": "Спасибо!! Завтра заберём"
+  },
+  {
+   "id": 21,
+   "type": "message",
+   "date": "2026-11-01T11:06:00",
+   "date_unixtime": "1793527560",
+   "from": "Ирина Соколова",
+   "from_id": "user2062702557",
+   "text": "😂"
+  },
+  {
+   "id": 22,
+   "type": "message",
+   "date": "2026-11-01T11:10:00",
+   "date_unixtime": "1793527800",
+   "from": "Мила Станкович",
+   "from_id": "user2933851497",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "👍",
+   "text": ""
+  },
+  {
+   "id": 23,
+   "type": "message",
+   "date": "2026-11-02T08:22:00",
+   "date_unixtime": "1793604120",
+   "from": "Ана (мама Луки)",
+   "from_id": "user2270495753",
+   "text": "Доброе утро! Кто-нибудь видел синюю куртку в раздевалке? Кажется, Лука оставил"
+  },
+  {
+   "id": 24,
+   "type": "message",
+   "date": "2026-11-02T08:30:00",
+   "date_unixtime": "1793604600",
+   "from": "Борис (папа Нины)",
+   "from_id": "user1250658182",
+   "text": "Не видел, у нас нет"
+  },
+  {
+   "id": 25,
+   "type": "message",
+   "date": "2026-11-02T08:31:00",
+   "date_unixtime": "1793604660",
+   "from": "Ана (мама Луки)",
+   "from_id": "user2270495753",
+   "text": "Спасибо, спрошу у охраны"
+  },
+  {
+   "id": 26,
+   "type": "message",
+   "date": "2026-11-02T12:40:00",
+   "date_unixtime": "1793619600",
+   "from": "Борис (папа Нины)",
+   "from_id": "user1250658182",
+   "text": "Напоминаю про сбор на цветы учительнице, кто не сдал — пишите в личку"
+  },
+  {
+   "id": 27,
+   "type": "message",
+   "date": "2026-11-02T12:45:00",
+   "date_unixtime": "1793619900",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "+"
+  },
+  {
+   "id": 28,
+   "type": "message",
+   "date": "2026-11-02T12:50:00",
+   "date_unixtime": "1793620200",
+   "from": "Ана (мама Луки)",
+   "from_id": "user2270495753",
+   "text": "+"
+  },
+  {
+   "id": 29,
+   "type": "message",
+   "date": "2026-11-03T07:30:12",
+   "date_unixtime": "1793687412",
+   "from": "Светлана Дёмина",
+   "from_id": "user3981426196",
+   "text": "Всем доброе утро! Не находил ли кто синюю куртку после физры? Размер 128, на молнии шнурок с лисичкой"
+  },
+  {
+   "id": 30,
+   "type": "message",
+   "date": "2026-11-03T07:44:51",
+   "date_unixtime": "1793688291",
+   "from": "Татьяна Власова",
+   "from_id": "user1410691145",
+   "text": "у нас нет, к сожалению"
+  },
+  {
+   "id": 31,
+   "type": "message",
+   "date": "2026-11-03T08:02:30",
+   "date_unixtime": "1793689350",
+   "from": "Ана Лазич",
+   "from_id": "user2738784409",
+   "reply_to_message_id": 29,
+   "text": "Нашлась в раздевалке, забирайте у охраны!"
+  },
+  {
+   "id": 32,
+   "type": "message",
+   "date": "2026-11-03T08:03:05",
+   "date_unixtime": "1793689385",
+   "from": "Светлана Дёмина",
+   "from_id": "user3981426196",
+   "text": "Спасибо!! 🙏🙏"
+  },
+  {
+   "id": 33,
+   "type": "message",
+   "date": "2026-11-03T12:20:15",
+   "date_unixtime": "1793704815",
+   "from": "Татьяна Власова",
+   "from_id": "user1410691145",
+   "text": "Напоминаю про сбор на подарок учительнице — кто сдал, отпишитесь, чтобы не считать вручную"
+  },
+  {
+   "id": 34,
+   "type": "message",
+   "date": "2026-11-03T12:25:00",
+   "date_unixtime": "1793705100",
+   "from": "Ана Лазич",
+   "from_id": "user2738784409",
+   "text": "я сдала"
+  },
+  {
+   "id": 35,
+   "type": "message",
+   "date": "2026-11-03T12:26:41",
+   "date_unixtime": "1793705201",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "я тоже сдала на прошлой неделе"
+  },
+  {
+   "id": 36,
+   "type": "message",
+   "date": "2026-11-03T12:27:10",
+   "date_unixtime": "1793705230",
+   "from": "Татьяна Власова",
+   "from_id": "user1410691145",
+   "text": "👌 а ещё собрание в пятницу в 18:00, не забудьте"
+  },
+  {
+   "id": 37,
+   "type": "message",
+   "date": "2026-11-03T17:50:00",
+   "date_unixtime": "1793724600",
+   "from": "Светлана Дёмина",
+   "from_id": "user3981426196",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "👍",
+   "text": ""
+  },
+  {
+   "id": 38,
+   "type": "message",
+   "date": "2026-11-04T08:03:11",
+   "date_unixtime": "1793775791",
+   "from": "Ивана Ристич",
+   "from_id": "user853100064",
+   "text": "Доброе утро! Подскажите, у физры завтра нужна форма?"
+  },
+  {
+   "id": 39,
+   "type": "message",
+   "date": "2026-11-04T08:06:40",
+   "date_unixtime": "1793776000",
+   "from": "Мила Станкович",
+   "from_id": "user2933851497",
+   "reply_to_message_id": 38,
+   "text": "Нужна, как обычно"
+  },
+  {
+   "id": 40,
+   "type": "message",
+   "date": "2026-11-04T08:07:15",
+   "date_unixtime": "1793776035",
+   "from": "Тамара Миленкович",
+   "from_id": "user822512068",
+   "text": "+"
+  },
+  {
+   "id": 41,
+   "type": "message",
+   "date": "2026-11-04T14:30:00",
+   "date_unixtime": "1793799000",
+   "from": "Мила Станкович",
+   "from_id": "user2933851497",
+   "text": "Напоминаю про сбор на подарок учителю: 500 динаров, переводите, пожалуйста, до пятницы"
+  },
+  {
+   "id": 42,
+   "type": "message",
+   "date": "2026-11-04T14:32:00",
+   "date_unixtime": "1793799120",
+   "from": "Ивана Ристич",
+   "from_id": "user853100064",
+   "text": "перевела"
+  },
+  {
+   "id": 43,
+   "type": "message",
+   "date": "2026-11-04T14:33:00",
+   "date_unixtime": "1793799180",
+   "from": "Тамара Миленкович",
+   "from_id": "user822512068",
+   "text": "я тоже"
+  },
+  {
+   "id": 44,
+   "type": "message",
+   "date": "2026-11-05T07:35:10",
+   "date_unixtime": "1793860510",
+   "from": "Ана Милованович",
+   "from_id": "user3698337813",
+   "text": "Доброе утро! Подскажите, завтра физкультура в зале или на улице?"
+  },
+  {
+   "id": 45,
+   "type": "message",
+   "date": "2026-11-05T07:41:33",
+   "date_unixtime": "1793860893",
+   "from": "Игорь Лукич",
+   "from_id": "user3009653437",
+   "reply_to_message_id": 44,
+   "text": "В зале, на улице дождь обещали"
+  },
+  {
+   "id": 46,
+   "type": "message",
+   "date": "2026-11-05T07:42:01",
+   "date_unixtime": "1793860921",
+   "from": "Мария Ристич",
+   "from_id": "user2082181115",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "👍",
+   "text": ""
+  },
+  {
+   "id": 47,
+   "type": "message",
+   "date": "2026-11-05T15:40:20",
+   "date_unixtime": "1793889620",
+   "from": "Ана Милованович",
+   "from_id": "user3698337813",
+   "text": "В раздевалке 3Б нашлась синяя шапка, забирайте у Милицы"
+  },
+  {
+   "id": 48,
+   "type": "message",
+   "date": "2026-11-05T15:45:02",
+   "date_unixtime": "1793889902",
+   "from": "Игорь Лукич",
+   "from_id": "user3009653437",
+   "text": "не наша 😅"
+  }
+ ]
+}

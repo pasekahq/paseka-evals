@@ -1,0 +1,472 @@
+{
+ "name": "Соня",
+ "type": "personal_chat",
+ "id": 921293256,
+ "messages": [
+  {
+   "id": 1,
+   "type": "message",
+   "date": "2026-10-30T07:55:10",
+   "date_unixtime": "1793343310",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Соня, бутерброд взяла?"
+  },
+  {
+   "id": 2,
+   "type": "message",
+   "date": "2026-10-30T07:56:02",
+   "date_unixtime": "1793343362",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "да"
+  },
+  {
+   "id": 3,
+   "type": "message",
+   "date": "2026-10-30T07:56:09",
+   "date_unixtime": "1793343369",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "скрипку тоже"
+  },
+  {
+   "id": 4,
+   "type": "message",
+   "date": "2026-10-30T07:57:30",
+   "date_unixtime": "1793343450",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "умница ❤️"
+  },
+  {
+   "id": 5,
+   "type": "message",
+   "date": "2026-10-30T15:55:00",
+   "date_unixtime": "1793372100",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "мам, я на урок, телефон выключаю"
+  },
+  {
+   "id": 6,
+   "type": "message",
+   "date": "2026-10-30T17:42:00",
+   "date_unixtime": "1793378520",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "я у входа"
+  },
+  {
+   "id": 7,
+   "type": "message",
+   "date": "2026-10-30T17:43:10",
+   "date_unixtime": "1793378590",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "5 минут"
+  },
+  {
+   "id": 8,
+   "type": "message",
+   "date": "2026-10-30T17:43:30",
+   "date_unixtime": "1793378610",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "🎻",
+   "text": ""
+  },
+  {
+   "id": 9,
+   "type": "message",
+   "date": "2026-10-31T10:20:00",
+   "date_unixtime": "1793438400",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "мам я у Мии, можно останусь до 12?"
+  },
+  {
+   "id": 10,
+   "type": "message",
+   "date": "2026-10-31T10:21:00",
+   "date_unixtime": "1793438460",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "можно, в 12 заберу"
+  },
+  {
+   "id": 11,
+   "type": "message",
+   "date": "2026-10-31T10:22:00",
+   "date_unixtime": "1793438520",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "ок"
+  },
+  {
+   "id": 12,
+   "type": "message",
+   "date": "2026-10-31T10:22:00",
+   "date_unixtime": "1793438520",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "😄",
+   "text": ""
+  },
+  {
+   "id": 13,
+   "type": "message",
+   "date": "2026-10-31T17:20:00",
+   "date_unixtime": "1793463600",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "мам, костюм вампира где?"
+  },
+  {
+   "id": 14,
+   "type": "message",
+   "date": "2026-10-31T17:21:00",
+   "date_unixtime": "1793463660",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "в шкафу, на верхней полке"
+  },
+  {
+   "id": 15,
+   "type": "message",
+   "date": "2026-10-31T17:23:00",
+   "date_unixtime": "1793463780",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "нашла"
+  },
+  {
+   "id": 16,
+   "type": "message",
+   "date": "2026-10-31T17:23:00",
+   "date_unixtime": "1793463780",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "🧛",
+   "text": ""
+  },
+  {
+   "id": 17,
+   "type": "message",
+   "date": "2026-11-01T12:10:00",
+   "date_unixtime": "1793531400",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "мам, я у Миланы, можно до пяти?"
+  },
+  {
+   "id": 18,
+   "type": "message",
+   "date": "2026-11-01T12:12:00",
+   "date_unixtime": "1793531520",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Можно. К 17:00 дома, телефон держи при себе"
+  },
+  {
+   "id": 19,
+   "type": "message",
+   "date": "2026-11-01T12:13:00",
+   "date_unixtime": "1793531580",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "ок"
+  },
+  {
+   "id": 20,
+   "type": "message",
+   "date": "2026-11-01T16:48:00",
+   "date_unixtime": "1793548080",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "🎻",
+   "text": ""
+  },
+  {
+   "id": 21,
+   "type": "message",
+   "date": "2026-11-01T17:02:00",
+   "date_unixtime": "1793548920",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Ты где? Уже пять"
+  },
+  {
+   "id": 22,
+   "type": "message",
+   "date": "2026-11-01T17:03:00",
+   "date_unixtime": "1793548980",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "иду!"
+  },
+  {
+   "id": 23,
+   "type": "message",
+   "date": "2026-11-02T08:05:00",
+   "date_unixtime": "1793603100",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "мам я сменку забыла"
+  },
+  {
+   "id": 24,
+   "type": "message",
+   "date": "2026-11-02T08:06:00",
+   "date_unixtime": "1793603160",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "она в прихожей, папа заберёт"
+  },
+  {
+   "id": 25,
+   "type": "message",
+   "date": "2026-11-02T08:07:00",
+   "date_unixtime": "1793603220",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "ааа спасибо"
+  },
+  {
+   "id": 26,
+   "type": "message",
+   "date": "2026-11-02T15:20:00",
+   "date_unixtime": "1793629200",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "🎻",
+   "text": ""
+  },
+  {
+   "id": 27,
+   "type": "message",
+   "date": "2026-11-02T15:21:00",
+   "date_unixtime": "1793629260",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "дома позанимаешься минут 20, ок?"
+  },
+  {
+   "id": 28,
+   "type": "message",
+   "date": "2026-11-02T15:22:00",
+   "date_unixtime": "1793629320",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "ок"
+  },
+  {
+   "id": 29,
+   "type": "message",
+   "date": "2026-11-03T08:05:14",
+   "date_unixtime": "1793689514",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "мам, я забыла дневник"
+  },
+  {
+   "id": 30,
+   "type": "message",
+   "date": "2026-11-03T08:06:01",
+   "date_unixtime": "1793689561",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "в рюкзаке, в переднем кармане"
+  },
+  {
+   "id": 31,
+   "type": "message",
+   "date": "2026-11-03T08:07:33",
+   "date_unixtime": "1793689653",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "нашла 😅"
+  },
+  {
+   "id": 32,
+   "type": "message",
+   "date": "2026-11-03T14:10:30",
+   "date_unixtime": "1793711430",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "а на урок я как поеду?"
+  },
+  {
+   "id": 33,
+   "type": "message",
+   "date": "2026-11-03T14:12:01",
+   "date_unixtime": "1793711521",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 32,
+   "text": "папа заберёт тебя в 15:30 и отвезёт"
+  },
+  {
+   "id": 34,
+   "type": "message",
+   "date": "2026-11-03T14:12:20",
+   "date_unixtime": "1793711540",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "ок"
+  },
+  {
+   "id": 35,
+   "type": "message",
+   "date": "2026-11-03T16:55:12",
+   "date_unixtime": "1793721312",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "Весна меня похвалила!! 😁"
+  },
+  {
+   "id": 36,
+   "type": "message",
+   "date": "2026-11-03T16:56:00",
+   "date_unixtime": "1793721360",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "умничка! дома поговорим"
+  },
+  {
+   "id": 37,
+   "type": "message",
+   "date": "2026-11-04T07:12:00",
+   "date_unixtime": "1793772720",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Соня, пора вставать ☀️"
+  },
+  {
+   "id": 38,
+   "type": "message",
+   "date": "2026-11-04T07:14:20",
+   "date_unixtime": "1793772860",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "встаю"
+  },
+  {
+   "id": 39,
+   "type": "message",
+   "date": "2026-11-04T07:40:30",
+   "date_unixtime": "1793774430",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "мам, а где моя синяя папка?"
+  },
+  {
+   "id": 40,
+   "type": "message",
+   "date": "2026-11-04T07:42:05",
+   "date_unixtime": "1793774525",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 39,
+   "text": "в коридоре на полке, рядом с обувью"
+  },
+  {
+   "id": 41,
+   "type": "message",
+   "date": "2026-11-04T07:44:00",
+   "date_unixtime": "1793774640",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "👍",
+   "text": ""
+  },
+  {
+   "id": 42,
+   "type": "message",
+   "date": "2026-11-04T16:00:00",
+   "date_unixtime": "1793804400",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "мам я дома"
+  },
+  {
+   "id": 43,
+   "type": "message",
+   "date": "2026-11-04T16:02:00",
+   "date_unixtime": "1793804520",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 42,
+   "text": "хорошо, ужин в 19"
+  },
+  {
+   "id": 44,
+   "type": "message",
+   "date": "2026-11-04T16:03:00",
+   "date_unixtime": "1793804580",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "ок"
+  },
+  {
+   "id": 45,
+   "type": "message",
+   "date": "2026-11-05T07:50:12",
+   "date_unixtime": "1793861412",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "мам я сегодня после школы к Мие можно?"
+  },
+  {
+   "id": 46,
+   "type": "message",
+   "date": "2026-11-05T07:52:30",
+   "date_unixtime": "1793861550",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "можно, до 18:00. напиши когда дойдёшь"
+  },
+  {
+   "id": 47,
+   "type": "message",
+   "date": "2026-11-05T07:53:02",
+   "date_unixtime": "1793861582",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "😎",
+   "text": ""
+  },
+  {
+   "id": 48,
+   "type": "message",
+   "date": "2026-11-05T16:10:25",
+   "date_unixtime": "1793891425",
+   "from": "Соня",
+   "from_id": "user558059355",
+   "text": "дошла до Мии"
+  },
+  {
+   "id": 49,
+   "type": "message",
+   "date": "2026-11-05T16:11:10",
+   "date_unixtime": "1793891470",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "ок 👌"
+  }
+ ]
+}

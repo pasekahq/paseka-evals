@@ -1,0 +1,25 @@
+From: Nova Iskra Team <billing@novaiskra.example>
+To: Marina Kovaleva <marina@severnyveter.example>
+Subject: Your membership invoice for November
+Date: Fri, 30 Oct 2026 21:00:00 +0100
+Message-ID: <08619f9eab479e07@novaiskra.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b-08619f9eab479e07"
+
+--b-08619f9eab479e07
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Dear Marina, your invoice for the November membership (180 EUR) is attached. =
+Thank you!
+
+--b-08619f9eab479e07
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<html><body><p>Dear Marina,</p><p>your invoice for the November membership (<=
+b>180 EUR</b>) is attached.</p><p>Thank you!<br>Nova Iskra Team</p></body></h=
+tml>
+
+--b-08619f9eab479e07--

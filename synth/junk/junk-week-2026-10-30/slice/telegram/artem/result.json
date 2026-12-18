@@ -1,0 +1,703 @@
+{
+ "name": "Артём Ковалёв",
+ "type": "personal_chat",
+ "id": 4290126559,
+ "messages": [
+  {
+   "id": 1,
+   "type": "message",
+   "date": "2026-10-30T07:15:03",
+   "date_unixtime": "1793340903",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Ты встала? Я кофе сварил"
+  },
+  {
+   "id": 2,
+   "type": "message",
+   "date": "2026-10-30T07:16:20",
+   "date_unixtime": "1793340980",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "ага, иду"
+  },
+  {
+   "id": 3,
+   "type": "message",
+   "date": "2026-10-30T07:16:41",
+   "date_unixtime": "1793341001",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "☕",
+   "text": ""
+  },
+  {
+   "id": 4,
+   "type": "message",
+   "date": "2026-10-30T12:10:05",
+   "date_unixtime": "1793358605",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Ко мне сегодня гостья, буду писать в гостиной. Не звони с часу до трёх, ладно?"
+  },
+  {
+   "id": 5,
+   "type": "message",
+   "date": "2026-10-30T12:12:30",
+   "date_unixtime": "1793358750",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "ок, не буду 🤐"
+  },
+  {
+   "id": 6,
+   "type": "message",
+   "date": "2026-10-30T15:40:20",
+   "date_unixtime": "1793371220",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Записали выпуск «Тихого часа» с Мирой Залесской, виолончелисткой, у нас в гостиной. Получилось очень тепло"
+  },
+  {
+   "id": 7,
+   "type": "message",
+   "date": "2026-10-30T15:42:10",
+   "date_unixtime": "1793371330",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Ого, круто! 🎻 Послушаю в выходные"
+  },
+  {
+   "id": 8,
+   "type": "message",
+   "date": "2026-10-30T15:43:00",
+   "date_unixtime": "1793371380",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Монтаж за мной, там ещё шум холодильника слышно 😂"
+  },
+  {
+   "id": 9,
+   "type": "message",
+   "date": "2026-10-30T18:10:00",
+   "date_unixtime": "1793380200",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Что на ужин?"
+  },
+  {
+   "id": 10,
+   "type": "message",
+   "date": "2026-10-30T18:11:20",
+   "date_unixtime": "1793380280",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "паста, без орехов, не волнуйся"
+  },
+  {
+   "id": 11,
+   "type": "message",
+   "date": "2026-10-30T18:12:00",
+   "date_unixtime": "1793380320",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "👍"
+  },
+  {
+   "id": 12,
+   "type": "message",
+   "date": "2026-10-31T08:05:00",
+   "date_unixtime": "1793430300",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Кофе на плите, не остыл"
+  },
+  {
+   "id": 13,
+   "type": "message",
+   "date": "2026-10-31T08:07:00",
+   "date_unixtime": "1793430420",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "иду"
+  },
+  {
+   "id": 14,
+   "type": "message",
+   "date": "2026-10-31T10:30:00",
+   "date_unixtime": "1793439000",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Я в магазин, тебе что-нибудь?"
+  },
+  {
+   "id": 15,
+   "type": "message",
+   "date": "2026-10-31T10:31:00",
+   "date_unixtime": "1793439060",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Молоко и хлеб"
+  },
+  {
+   "id": 16,
+   "type": "message",
+   "date": "2026-10-31T10:31:00",
+   "date_unixtime": "1793439060",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "ок"
+  },
+  {
+   "id": 17,
+   "type": "message",
+   "date": "2026-10-31T11:50:00",
+   "date_unixtime": "1793443800",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Сижу монтирую, не отвлекай до обеда 🙈"
+  },
+  {
+   "id": 18,
+   "type": "message",
+   "date": "2026-10-31T13:15:00",
+   "date_unixtime": "1793448900",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Купили Соне новый комплект струн в «Гудало», 28 €. Теперь обедаем"
+  },
+  {
+   "id": 19,
+   "type": "message",
+   "date": "2026-10-31T13:16:00",
+   "date_unixtime": "1793448960",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "👍"
+  },
+  {
+   "id": 20,
+   "type": "message",
+   "date": "2026-10-31T15:40:00",
+   "date_unixtime": "1793457600",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Конфеты на Хэллоуин: проверяй составы, арахис!"
+  },
+  {
+   "id": 21,
+   "type": "message",
+   "date": "2026-10-31T15:41:00",
+   "date_unixtime": "1793457660",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "помню, смотрю на каждую"
+  },
+  {
+   "id": 22,
+   "type": "message",
+   "date": "2026-10-31T18:30:00",
+   "date_unixtime": "1793467800",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "🎃",
+   "text": ""
+  },
+  {
+   "id": 23,
+   "type": "message",
+   "date": "2026-10-31T21:10:00",
+   "date_unixtime": "1793477400",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Дети спят, наконец-то"
+  },
+  {
+   "id": 24,
+   "type": "message",
+   "date": "2026-10-31T21:12:00",
+   "date_unixtime": "1793477520",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Фильм?"
+  },
+  {
+   "id": 25,
+   "type": "message",
+   "date": "2026-10-31T21:13:00",
+   "date_unixtime": "1793477580",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "давай, только не про море"
+  },
+  {
+   "id": 26,
+   "type": "message",
+   "date": "2026-11-01T11:40:00",
+   "date_unixtime": "1793529600",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Пришёл гонорар от «Пыльного маяка»: 1 200 € за сведение альбома. Всё, закрыли их."
+  },
+  {
+   "id": 27,
+   "type": "message",
+   "date": "2026-11-01T11:41:00",
+   "date_unixtime": "1793529660",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Ура!! 🎉"
+  },
+  {
+   "id": 28,
+   "type": "message",
+   "date": "2026-11-01T11:43:00",
+   "date_unixtime": "1793529780",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Ужин сегодня — паста?"
+  },
+  {
+   "id": 29,
+   "type": "message",
+   "date": "2026-11-01T11:45:00",
+   "date_unixtime": "1793529900",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Давай. Лёва ночью почти не кашлял"
+  },
+  {
+   "id": 30,
+   "type": "message",
+   "date": "2026-11-01T11:46:00",
+   "date_unixtime": "1793529960",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Купи молоко, если будешь выходить"
+  },
+  {
+   "id": 31,
+   "type": "message",
+   "date": "2026-11-01T11:47:00",
+   "date_unixtime": "1793530020",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "ок"
+  },
+  {
+   "id": 32,
+   "type": "message",
+   "date": "2026-11-01T11:48:00",
+   "date_unixtime": "1793530080",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "👍",
+   "text": ""
+  },
+  {
+   "id": 33,
+   "type": "message",
+   "date": "2026-11-01T14:20:00",
+   "date_unixtime": "1793539200",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Я с Лёвой на площадку в 15:00"
+  },
+  {
+   "id": 34,
+   "type": "message",
+   "date": "2026-11-01T14:21:00",
+   "date_unixtime": "1793539260",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "ок, я пока поработаю"
+  },
+  {
+   "id": 35,
+   "type": "message",
+   "date": "2026-11-02T07:38:00",
+   "date_unixtime": "1793601480",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Я Соню в школу отведу, ты Лёву в садик?"
+  },
+  {
+   "id": 36,
+   "type": "message",
+   "date": "2026-11-02T07:39:00",
+   "date_unixtime": "1793601540",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "да, веду"
+  },
+  {
+   "id": 37,
+   "type": "message",
+   "date": "2026-11-02T07:40:00",
+   "date_unixtime": "1793601600",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "+"
+  },
+  {
+   "id": 38,
+   "type": "message",
+   "date": "2026-11-02T13:12:00",
+   "date_unixtime": "1793621520",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Купить что-нибудь на ужин?"
+  },
+  {
+   "id": 39,
+   "type": "message",
+   "date": "2026-11-02T13:15:00",
+   "date_unixtime": "1793621700",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "курицу и рис, молоко кончилось"
+  },
+  {
+   "id": 40,
+   "type": "message",
+   "date": "2026-11-02T13:16:00",
+   "date_unixtime": "1793621760",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "ок"
+  },
+  {
+   "id": 41,
+   "type": "message",
+   "date": "2026-11-02T18:50:00",
+   "date_unixtime": "1793641800",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "😂",
+   "text": ""
+  },
+  {
+   "id": 42,
+   "type": "message",
+   "date": "2026-11-03T07:48:20",
+   "date_unixtime": "1793688500",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Лёву в садик отведу я"
+  },
+  {
+   "id": 43,
+   "type": "message",
+   "date": "2026-11-03T07:49:02",
+   "date_unixtime": "1793688542",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "ок, спасибо ❤️"
+  },
+  {
+   "id": 44,
+   "type": "message",
+   "date": "2026-11-03T12:30:08",
+   "date_unixtime": "1793705408",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "что на ужин?"
+  },
+  {
+   "id": 45,
+   "type": "message",
+   "date": "2026-11-03T12:31:00",
+   "date_unixtime": "1793705460",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 44,
+   "text": "курица с рисом, арахиса нет, не переживай"
+  },
+  {
+   "id": 46,
+   "type": "message",
+   "date": "2026-11-03T12:31:40",
+   "date_unixtime": "1793705500",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "👍",
+   "text": ""
+  },
+  {
+   "id": 47,
+   "type": "message",
+   "date": "2026-11-03T14:20:44",
+   "date_unixtime": "1793712044",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "в 15:30 заберёшь Соню и отвезёшь к Весне? Я с Лёвой из садика сразу к доктору"
+  },
+  {
+   "id": 48,
+   "type": "message",
+   "date": "2026-11-03T14:25:10",
+   "date_unixtime": "1793712310",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "reply_to_message_id": 47,
+   "text": "да, заберу"
+  },
+  {
+   "id": 49,
+   "type": "message",
+   "date": "2026-11-03T14:25:30",
+   "date_unixtime": "1793712330",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "👌",
+   "text": ""
+  },
+  {
+   "id": 50,
+   "type": "message",
+   "date": "2026-11-03T18:25:30",
+   "date_unixtime": "1793726730",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "Были у Илича. Бронхи ок, но он на две недели увеличил Лёве Фликсотид: по 100 мкг утром и вечером, потом снова 50. Рецепт у меня, заеду в аптеку."
+  },
+  {
+   "id": 51,
+   "type": "message",
+   "date": "2026-11-03T18:27:00",
+   "date_unixtime": "1793726820",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "понял. как Лёва?"
+  },
+  {
+   "id": 52,
+   "type": "message",
+   "date": "2026-11-03T18:28:12",
+   "date_unixtime": "1793726892",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "бодрый, мультики требует"
+  },
+  {
+   "id": 53,
+   "type": "message",
+   "date": "2026-11-03T21:10:40",
+   "date_unixtime": "1793736640",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "досвожу и приду, ложитесь без меня"
+  },
+  {
+   "id": 54,
+   "type": "message",
+   "date": "2026-11-04T07:20:10",
+   "date_unixtime": "1793773210",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Кофе сварил, налить тебе?"
+  },
+  {
+   "id": 55,
+   "type": "message",
+   "date": "2026-11-04T07:21:00",
+   "date_unixtime": "1793773260",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "да, спасибо )"
+  },
+  {
+   "id": 56,
+   "type": "message",
+   "date": "2026-11-04T12:30:00",
+   "date_unixtime": "1793791800",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Купить хлеб по дороге?"
+  },
+  {
+   "id": 57,
+   "type": "message",
+   "date": "2026-11-04T12:31:00",
+   "date_unixtime": "1793791860",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 56,
+   "text": "да, и молоко"
+  },
+  {
+   "id": 58,
+   "type": "message",
+   "date": "2026-11-04T12:32:00",
+   "date_unixtime": "1793791920",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "ок"
+  },
+  {
+   "id": 59,
+   "type": "message",
+   "date": "2026-11-04T15:50:00",
+   "date_unixtime": "1793803800",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "forwarded_from": "Звукарь на связи",
+   "text": "Когда клиент говорит «сделайте погромче» 😅"
+  },
+  {
+   "id": 60,
+   "type": "message",
+   "date": "2026-11-04T17:00:00",
+   "date_unixtime": "1793808000",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Я забрал Лёву из школы, идём домой"
+  },
+  {
+   "id": 61,
+   "type": "message",
+   "date": "2026-11-04T17:01:00",
+   "date_unixtime": "1793808060",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 60,
+   "text": "спасибо ❤️"
+  },
+  {
+   "id": 62,
+   "type": "message",
+   "date": "2026-11-04T22:30:00",
+   "date_unixtime": "1793827800",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Спокойной ночи"
+  },
+  {
+   "id": 63,
+   "type": "message",
+   "date": "2026-11-04T22:31:00",
+   "date_unixtime": "1793827860",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "🌙",
+   "text": ""
+  },
+  {
+   "id": 64,
+   "type": "message",
+   "date": "2026-11-05T08:10:05",
+   "date_unixtime": "1793862605",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Лёву отвёл. шапку опять потерял, купил новую по дороге"
+  },
+  {
+   "id": 65,
+   "type": "message",
+   "date": "2026-11-05T08:12:19",
+   "date_unixtime": "1793862739",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "😂 которая по счёту"
+  },
+  {
+   "id": 66,
+   "type": "message",
+   "date": "2026-11-05T08:13:00",
+   "date_unixtime": "1793862780",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "четвёртая. рекорд"
+  },
+  {
+   "id": 67,
+   "type": "message",
+   "date": "2026-11-05T08:15:41",
+   "date_unixtime": "1793862941",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "ты сегодня в студии?"
+  },
+  {
+   "id": 68,
+   "type": "message",
+   "date": "2026-11-05T08:17:08",
+   "date_unixtime": "1793863028",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "да, мастеринг до вечера. пирог в холодильнике, доешь"
+  },
+  {
+   "id": 69,
+   "type": "message",
+   "date": "2026-11-05T16:20:00",
+   "date_unixtime": "1793892000",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "забрал Лёву, мы в парке"
+  },
+  {
+   "id": 70,
+   "type": "message",
+   "date": "2026-11-05T16:22:14",
+   "date_unixtime": "1793892134",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "text": "ок, не давай ему мороженое, холодно"
+  },
+  {
+   "id": 71,
+   "type": "message",
+   "date": "2026-11-05T16:23:00",
+   "date_unixtime": "1793892180",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "🍦",
+   "text": ""
+  },
+  {
+   "id": 72,
+   "type": "message",
+   "date": "2026-11-05T17:40:18",
+   "date_unixtime": "1793896818",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "Кстати, купил наконец новые EpiPen. Старые в декабре истекают. Взял два, отдал 9 800 динаров."
+  },
+  {
+   "id": 73,
+   "type": "message",
+   "date": "2026-11-05T17:44:30",
+   "date_unixtime": "1793897070",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 72,
+   "text": "Недёшево, но тут не экономят. Главное, чтобы всегда был с тобой"
+  },
+  {
+   "id": 74,
+   "type": "message",
+   "date": "2026-11-05T17:46:02",
+   "date_unixtime": "1793897162",
+   "from": "Артём Ковалёв",
+   "from_id": "user2866133917",
+   "text": "всегда с собой, обещаю"
+  }
+ ]
+}

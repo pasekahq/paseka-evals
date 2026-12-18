@@ -1,0 +1,29 @@
+From: Nova Iskra Team <hello@novaiskra.example>
+To: Marina Kovaleva <marina@severnyveter.example>
+Subject: Membership update from December
+Date: Mon, 02 Nov 2026 10:20:00 +0100
+Message-ID: <ef2b701d4ca0ebc8@novaiskra.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b-ef2b701d4ca0ebc8"
+
+--b-ef2b701d4ca0ebc8
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Dear members,
+
+Starting December, the monthly membership rises from 180 =E2=82=AC to 200 =E2=
+=82=AC. Thank you for being part of our community.
+
+Nova Iskra Team
+
+--b-ef2b701d4ca0ebc8
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<p>Dear members,</p><p>Starting December, the monthly membership rises from <=
+b>180 =E2=82=AC</b> to <b>200 =E2=82=AC</b>. Thank you for being part of our =
+community.</p><p>Nova Iskra Team</p>
+
+--b-ef2b701d4ca0ebc8--

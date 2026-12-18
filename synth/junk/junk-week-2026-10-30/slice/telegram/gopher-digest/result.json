@@ -1,0 +1,124 @@
+{
+ "name": "Gopher Дайджест",
+ "type": "public_channel",
+ "id": 1219201615,
+ "messages": [
+  {
+   "id": 1,
+   "type": "message",
+   "date": "2026-10-30T10:00:00",
+   "date_unixtime": "1793350800",
+   "from": "Gopher Дайджест",
+   "from_id": "user3637469597",
+   "text": "Новый разбор: как не терять контекст в горутинах. https://articles.example/go-context"
+  },
+  {
+   "id": 2,
+   "type": "message",
+   "date": "2026-10-30T16:30:00",
+   "date_unixtime": "1793374200",
+   "from": "Gopher Дайджест",
+   "from_id": "user3637469597",
+   "text": "Подборка недели: пять приёмов для тестов на Go. https://articles.example/go-tests"
+  },
+  {
+   "id": 3,
+   "type": "message",
+   "date": "2026-10-31T10:00:00",
+   "date_unixtime": "1793437200",
+   "from": "Gopher Дайджест",
+   "from_id": "user3637469597",
+   "text": "Gopher Дайджест #212: разбор context.WithCancelCause, как не сломать пул соединений, 5 приёмов профилирования в проде."
+  },
+  {
+   "id": 4,
+   "type": "message",
+   "date": "2026-10-31T12:00:00",
+   "date_unixtime": "1793444400",
+   "from": "Gopher Дайджест",
+   "from_id": "user3637469597",
+   "text": "Вакансии недели: Go-разработчик (удалённо), тимлид платформенной команды, SRE."
+  },
+  {
+   "id": 5,
+   "type": "message",
+   "date": "2026-11-01T15:00:00",
+   "date_unixtime": "1793541600",
+   "from": "Gopher Дайджест",
+   "from_id": "user3637469597",
+   "text": "Новая статья недели: как читать профили горутин и не сойти с ума. Ссылка в закрепе."
+  },
+  {
+   "id": 6,
+   "type": "message",
+   "date": "2026-11-01T15:01:00",
+   "date_unixtime": "1793541660",
+   "from": "Gopher Дайджест",
+   "from_id": "user3637469597",
+   "text": "Подборка: 5 ошибок при работе с контекстом в Go-сервисах."
+  },
+  {
+   "id": 7,
+   "type": "message",
+   "date": "2026-11-02T10:00:00",
+   "date_unixtime": "1793610000",
+   "from": "Gopher Дайджест",
+   "from_id": "user3637469597",
+   "text": "Выпуск недели: graceful shutdown без боли, context в горутинах, 5 библиотек для тестов. Читать 👇 https://gopher-digest.example/issue/112"
+  },
+  {
+   "id": 8,
+   "type": "message",
+   "date": "2026-11-02T15:00:00",
+   "date_unixtime": "1793628000",
+   "from": "Gopher Дайджест",
+   "from_id": "user3637469597",
+   "text": "Вакансии недели: backend на Go, удалёнка, Европа. Подборка здесь: https://gopher-digest.example/jobs"
+  },
+  {
+   "id": 9,
+   "type": "message",
+   "date": "2026-11-03T10:00:00",
+   "date_unixtime": "1793696400",
+   "from": "Gopher Дайджест",
+   "from_id": "user3637469597",
+   "text": "Разбор недели: как не поймать гонку в sync.Map и когда хватит обычного мьютекса. https://gopher.example/digest/143"
+  },
+  {
+   "id": 10,
+   "type": "message",
+   "date": "2026-11-03T16:30:00",
+   "date_unixtime": "1793719800",
+   "from": "Gopher Дайджест",
+   "from_id": "user3637469597",
+   "text": "Подборка: 5 статей про контексты и errgroup, которые стоит прочитать до конца года."
+  },
+  {
+   "id": 11,
+   "type": "message",
+   "date": "2026-11-04T09:00:00",
+   "date_unixtime": "1793779200",
+   "from": "Gopher Дайджест",
+   "from_id": "user3637469597",
+   "text": "Свежий выпуск: 5 статей про context, pprof и работу с генериками. Читаем за кофе ☕"
+  },
+  {
+   "id": 12,
+   "type": "message",
+   "date": "2026-11-04T15:00:00",
+   "date_unixtime": "1793800800",
+   "from": "Gopher Дайджест",
+   "from_id": "user3637469597",
+   "text": "Разбор недели: как не утечь горутинами в проде и почему стоит смотреть на профиль памяти."
+  },
+  {
+   "id": 13,
+   "type": "message",
+   "date": "2026-11-05T08:30:00",
+   "date_unixtime": "1793863800",
+   "from": "Gopher Дайджест",
+   "from_id": "user3637469597",
+   "text": "Выпуск #214: утечки горутин и как их ловить, разбор нового планировщика, pprof на практике. Читать: https://gopher-digest.example/214"
+  }
+ ]
+}

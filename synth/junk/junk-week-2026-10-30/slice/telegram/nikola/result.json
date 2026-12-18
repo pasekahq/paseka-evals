@@ -1,0 +1,69 @@
+{
+ "name": "Никола Стојановић",
+ "type": "personal_chat",
+ "id": 2701711059,
+ "messages": [
+  {
+   "id": 1,
+   "type": "message",
+   "date": "2026-11-04T10:50:00",
+   "date_unixtime": "1793785800",
+   "from": "Никола Стојановић",
+   "from_id": "user3180553885",
+   "text": "Hi Marina! I booked your Octavia for the winter tyre change on November 7. It will cost 60 €. Does that work for you?"
+  },
+  {
+   "id": 2,
+   "type": "message",
+   "date": "2026-11-04T10:52:00",
+   "date_unixtime": "1793785920",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 1,
+   "text": "Perfect, thanks Nikola"
+  },
+  {
+   "id": 3,
+   "type": "message",
+   "date": "2026-11-04T10:55:00",
+   "date_unixtime": "1793786100",
+   "from": "Никола Стојановић",
+   "from_id": "user3180553885",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "👍",
+   "text": ""
+  },
+  {
+   "id": 4,
+   "type": "message",
+   "date": "2026-11-05T13:05:30",
+   "date_unixtime": "1793880330",
+   "from": "Никола Стојановић",
+   "from_id": "user3180553885",
+   "text": "Hi Marina, small correction: the winter tyre change is 75 € including balancing, not 60 as I said before. Sorry for the confusion."
+  },
+  {
+   "id": 5,
+   "type": "message",
+   "date": "2026-11-05T13:12:10",
+   "date_unixtime": "1793880730",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "reply_to_message_id": 4,
+   "text": "No problem, thank you for letting me know."
+  },
+  {
+   "id": 6,
+   "type": "message",
+   "date": "2026-11-05T13:14:00",
+   "date_unixtime": "1793880840",
+   "from": "Никола Стојановић",
+   "from_id": "user3180553885",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "👍",
+   "text": ""
+  }
+ ]
+}

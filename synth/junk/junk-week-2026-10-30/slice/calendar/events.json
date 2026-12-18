@@ -1,0 +1,409 @@
+[
+ {
+  "kind": "calendar#event",
+  "id": "violin1030",
+  "status": "confirmed",
+  "created": "2026-10-30T06:30:00.000Z",
+  "updated": "2026-10-30T06:30:00.000Z",
+  "summary": "Урок скрипки Сони",
+  "location": "студия Весны Петрович",
+  "organizer": {
+   "email": "marina.kovaleva@example.test",
+   "displayName": "Марина Ковалёва",
+   "self": true
+  },
+  "start": {
+   "dateTime": "2026-10-30T16:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "end": {
+   "dateTime": "2026-10-30T16:45:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "sequence": 0
+ },
+ {
+  "kind": "calendar#event",
+  "id": "weeklysync",
+  "status": "confirmed",
+  "created": "2026-10-30T08:00:00.000Z",
+  "updated": "2026-10-30T08:00:00.000Z",
+  "summary": "Ветрогон: еженедельный синк",
+  "organizer": {
+   "email": "marina.kovaleva@example.test",
+   "displayName": "Марина Ковалёва",
+   "self": true
+  },
+  "start": {
+   "dateTime": "2026-10-30T14:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "end": {
+   "dateTime": "2026-10-30T14:30:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "sequence": 0
+ },
+ {
+  "kind": "calendar#event",
+  "id": "plumber1104",
+  "status": "confirmed",
+  "created": "2026-10-30T10:40:00.000Z",
+  "updated": "2026-10-30T10:40:00.000Z",
+  "summary": "Plumber: boiler replacement",
+  "description": "Jelena confirmed the plumber will replace the boiler in the morning. Someone must be at home.",
+  "location": "Његошева 41, кв. 7",
+  "organizer": {
+   "email": "marina.kovaleva@example.test",
+   "displayName": "Марина Ковалёва",
+   "self": true
+  },
+  "start": {
+   "dateTime": "2026-11-04T08:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "end": {
+   "dateTime": "2026-11-04T12:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "sequence": 0
+ },
+ {
+  "kind": "calendar#event",
+  "id": "parentmeet1106",
+  "status": "confirmed",
+  "created": "2026-10-30T13:30:00.000Z",
+  "updated": "2026-10-30T13:30:00.000Z",
+  "summary": "Родительское собрание",
+  "location": "школа «Сунце»",
+  "organizer": {
+   "email": "marina.kovaleva@example.test",
+   "displayName": "Марина Ковалёва",
+   "self": true
+  },
+  "start": {
+   "dateTime": "2026-11-06T18:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "end": {
+   "dateTime": "2026-11-06T19:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "sequence": 0
+ },
+ {
+  "kind": "calendar#event",
+  "id": "ilic1103",
+  "status": "confirmed",
+  "created": "2026-10-31T08:16:00.000Z",
+  "updated": "2026-10-31T08:16:00.000Z",
+  "summary": "Доктор Илич: Лёва",
+  "description": "Лёва ночью сильно кашлял, приём у педиатра",
+  "location": "Medigroup Vračar",
+  "organizer": {
+   "email": "marina.kovaleva@example.test",
+   "displayName": "Марина Ковалёва",
+   "self": true
+  },
+  "start": {
+   "dateTime": "2026-11-03T17:30:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "end": {
+   "dateTime": "2026-11-03T18:15:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "sequence": 0
+ },
+ {
+  "kind": "calendar#event",
+  "id": "halloweendisco",
+  "status": "confirmed",
+  "created": "2026-10-31T08:18:00.000Z",
+  "updated": "2026-10-31T08:18:00.000Z",
+  "summary": "Хэллоуинская дискотека в «Сунце»",
+  "location": "Школа «Сунце», спортзал",
+  "organizer": {
+   "email": "marina.kovaleva@example.test",
+   "displayName": "Марина Ковалёва",
+   "self": true
+  },
+  "start": {
+   "dateTime": "2026-10-31T17:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "end": {
+   "dateTime": "2026-10-31T18:30:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "sequence": 0
+ },
+ {
+  "kind": "calendar#event",
+  "id": "violin1103",
+  "status": "confirmed",
+  "created": "2026-10-31T13:25:00.000Z",
+  "updated": "2026-10-31T13:25:00.000Z",
+  "summary": "Урок скрипки Сони",
+  "organizer": {
+   "email": "marina.kovaleva@example.test",
+   "displayName": "Марина Ковалёва",
+   "self": true
+  },
+  "start": {
+   "dateTime": "2026-11-03T16:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "end": {
+   "dateTime": "2026-11-03T16:45:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "sequence": 0
+ },
+ {
+  "kind": "calendar#event",
+  "id": "weeklysync1106",
+  "status": "confirmed",
+  "created": "2026-11-01T09:05:00.000Z",
+  "updated": "2026-11-01T09:05:00.000Z",
+  "summary": "Ветрогон: еженедельный синк",
+  "organizer": {
+   "email": "marina.kovaleva@example.test",
+   "displayName": "Марина Ковалёва",
+   "self": true
+  },
+  "start": {
+   "dateTime": "2026-11-06T14:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "end": {
+   "dateTime": "2026-11-06T14:30:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "sequence": 0
+ },
+ {
+  "kind": "calendar#event",
+  "id": "dockside0411",
+  "status": "confirmed",
+  "created": "2026-11-02T08:25:00.000Z",
+  "updated": "2026-11-02T08:25:00.000Z",
+  "summary": "Звонок с James: Dockside v2",
+  "description": "Call with James Whitaker (Harbor Freight Labs) about Dockside v2",
+  "location": "Video call",
+  "organizer": {
+   "email": "marina.kovaleva@example.test",
+   "displayName": "Марина Ковалёва",
+   "self": true
+  },
+  "start": {
+   "dateTime": "2026-11-04T15:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "end": {
+   "dateTime": "2026-11-04T15:45:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "sequence": 0
+ },
+ {
+  "kind": "calendar#event",
+  "id": "dina1105",
+  "status": "confirmed",
+  "created": "2026-11-02T10:14:00.000Z",
+  "updated": "2026-11-02T10:14:00.000Z",
+  "summary": "Созвон с Диной",
+  "organizer": {
+   "email": "marina.kovaleva@example.test",
+   "displayName": "Марина Ковалёва",
+   "self": true
+  },
+  "start": {
+   "dateTime": "2026-11-05T20:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "end": {
+   "dateTime": "2026-11-05T20:30:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "sequence": 0
+ },
+ {
+  "kind": "calendar#event",
+  "id": "plumber1104",
+  "status": "confirmed",
+  "created": "2026-10-30T10:40:00.000Z",
+  "updated": "2026-11-03T07:50:00.000Z",
+  "summary": "Plumber: boiler replacement",
+  "description": "Moved from November 4: the plumber is ill. Jelena confirmed.",
+  "location": "Njegoševa 41, apt 7",
+  "organizer": {
+   "email": "marina.kovaleva@example.test",
+   "displayName": "Марина Ковалёва",
+   "self": true
+  },
+  "start": {
+   "dateTime": "2026-11-06T08:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "end": {
+   "dateTime": "2026-11-06T12:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "sequence": 1
+ },
+ {
+  "kind": "calendar#event",
+  "id": "dockside0411",
+  "status": "confirmed",
+  "created": "2026-11-02T08:25:00.000Z",
+  "updated": "2026-11-03T12:10:00.000Z",
+  "summary": "Звонок с James: Dockside v2",
+  "description": "Перенесено с 4 ноября по просьбе James.",
+  "organizer": {
+   "email": "marina.kovaleva@example.test",
+   "displayName": "Марина Ковалёва",
+   "self": true
+  },
+  "start": {
+   "dateTime": "2026-11-05T10:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "end": {
+   "dateTime": "2026-11-05T10:45:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "sequence": 1
+ },
+ {
+  "kind": "calendar#event",
+  "id": "signact1104",
+  "status": "confirmed",
+  "created": "2026-11-03T15:00:00.000Z",
+  "updated": "2026-11-03T15:00:00.000Z",
+  "summary": "Подписать акт сверки",
+  "organizer": {
+   "email": "marina.kovaleva@example.test",
+   "displayName": "Марина Ковалёва",
+   "self": true
+  },
+  "start": {
+   "dateTime": "2026-11-04T11:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "end": {
+   "dateTime": "2026-11-04T11:30:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "sequence": 0
+ },
+ {
+  "kind": "calendar#event",
+  "id": "signact1104",
+  "status": "confirmed",
+  "created": "2026-11-03T15:00:00.000Z",
+  "updated": "2026-11-04T08:30:00.000Z",
+  "summary": "Подписать акт сверки",
+  "organizer": {
+   "email": "marina.kovaleva@example.test",
+   "displayName": "Марина Ковалёва",
+   "self": true
+  },
+  "start": {
+   "dateTime": "2026-11-04T11:30:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "end": {
+   "dateTime": "2026-11-04T12:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "sequence": 1
+ },
+ {
+  "kind": "calendar#event",
+  "id": "mamacall0411",
+  "status": "confirmed",
+  "created": "2026-11-04T17:45:00.000Z",
+  "updated": "2026-11-04T17:45:00.000Z",
+  "summary": "Созвон с мамой",
+  "organizer": {
+   "email": "marina.kovaleva@example.test",
+   "displayName": "Марина Ковалёва",
+   "self": true
+  },
+  "start": {
+   "dateTime": "2026-11-04T21:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "end": {
+   "dateTime": "2026-11-04T21:30:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "sequence": 0
+ },
+ {
+  "kind": "calendar#event",
+  "id": "dsestimate1112",
+  "status": "confirmed",
+  "created": "2026-11-05T10:24:00.000Z",
+  "updated": "2026-11-05T10:24:00.000Z",
+  "summary": "Дедлайн: оценка бэкенда и инфры Dockside v2",
+  "description": "Тимур — бэкенд, Павел — инфраструктура.",
+  "organizer": {
+   "email": "marina.kovaleva@example.test",
+   "displayName": "Марина Ковалёва",
+   "self": true
+  },
+  "start": {
+   "date": "2026-11-12"
+  },
+  "end": {
+   "date": "2026-11-13"
+  },
+  "sequence": 0
+ },
+ {
+  "kind": "calendar#event",
+  "id": "dina1105",
+  "status": "confirmed",
+  "created": "2026-11-02T10:14:00.000Z",
+  "updated": "2026-11-05T14:10:00.000Z",
+  "summary": "Созвон с Диной",
+  "organizer": {
+   "email": "marina.kovaleva@example.test",
+   "displayName": "Марина Ковалёва",
+   "self": true
+  },
+  "start": {
+   "dateTime": "2026-11-05T20:30:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "end": {
+   "dateTime": "2026-11-05T21:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "sequence": 1
+ },
+ {
+  "kind": "calendar#event",
+  "id": "haircut1107",
+  "status": "confirmed",
+  "created": "2026-11-05T16:50:00.000Z",
+  "updated": "2026-11-05T16:50:00.000Z",
+  "summary": "Стрижка",
+  "organizer": {
+   "email": "marina.kovaleva@example.test",
+   "displayName": "Марина Ковалёва",
+   "self": true
+  },
+  "start": {
+   "dateTime": "2026-11-07T12:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "end": {
+   "dateTime": "2026-11-07T13:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "sequence": 0
+ }
+]
