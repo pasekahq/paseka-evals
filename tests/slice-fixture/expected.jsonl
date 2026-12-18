@@ -1,0 +1,10 @@
+{"source": "slice-telegram", "external_id": "family/101", "who": "Марина Ковалёва", "at": 1772439245, "text": "Артём, заберёшь Лёву из садика сегодня? У меня созвон с Harbor Freight до шести."}
+{"source": "slice-telegram", "external_id": "family/102", "who": "Артём Ковалёв", "at": 1772439641, "text": "Заберу. Только напомни код от калитки в Bubamara, я опять забыл."}
+{"source": "slice-telegram", "external_id": "family/103", "who": "Артём Ковалёв", "at": 1772439663, "text": "[sticker 👍]"}
+{"source": "slice-telegram", "external_id": "gleb/2001", "who": "Глеб Орлов", "at": 1772442300, "text": "James confirmed: the Dockside demo moves to March 12, 15:00 CET."}
+{"source": "slice-telegram", "external_id": "gleb/2002", "who": "Марина Ковалёва", "at": 1772442450, "text": "Ок, тогда ретро по Dockside сдвигаю на 13-е."}
+{"source": "slice-telegram", "external_id": "family/105", "who": "Марина Ковалёва", "at": 1772449337, "text": "[forwarded from Дина Хайруллина] Напоминаю: у Сони прививка в четверг в 16:30, Medigroup Vračar."}
+{"source": "slice-voice", "external_id": "v-20260302-1840", "who": null, "at": 1772473212, "text": "напомнить себе купить ингалятор беродуал для лёвы и записать соню к доктору илечу на пятницу"}
+{"source": "slice-voice", "external_id": "v-20260303-0815", "who": null, "at": 1772522100, "text": "note for the dockside retro the deploy pipeline broke twice last week ask pavel about the cash invalidation"}
+{"source": "slice-notes", "external_id": "shopping", "who": null, "at": 1772483400, "text": "- молоко\n- ингалятор Беродуал\n- струны для скрипки Сони (ре, ля)"}
+{"source": "slice-notes", "external_id": "dockside-retro", "who": null, "at": 1772532000, "text": "# Dockside retro\n\nWent well: the demo date is fixed with James.\nTo fix: the deploy pipeline broke twice; Pavel looks at cache invalidation."}

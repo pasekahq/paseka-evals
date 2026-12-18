@@ -1,0 +1,63 @@
+{
+ "name": "Семья",
+ "type": "private_group",
+ "id": 4400001,
+ "messages": [
+  {
+   "id": 101,
+   "type": "message",
+   "date": "2026-03-02T09:14:05",
+   "date_unixtime": "1772439245",
+   "from": "Марина Ковалёва",
+   "from_id": "user100001",
+   "text": "Артём, заберёшь Лёву из садика сегодня? У меня созвон с Harbor Freight до шести."
+  },
+  {
+   "id": 102,
+   "type": "message",
+   "date": "2026-03-02T09:20:41",
+   "date_unixtime": "1772439641",
+   "from": "Артём Ковалёв",
+   "from_id": "user100002",
+   "reply_to_message_id": 101,
+   "text": [
+    "Заберу. Только напомни код от калитки в ",
+    {"type": "bold", "text": "Bubamara"},
+    ", я опять забыл."
+   ]
+  },
+  {
+   "id": 103,
+   "type": "message",
+   "date": "2026-03-02T09:21:03",
+   "date_unixtime": "1772439663",
+   "from": "Артём Ковалёв",
+   "from_id": "user100002",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "👍",
+   "text": ""
+  },
+  {
+   "id": 104,
+   "type": "service",
+   "date": "2026-03-02T09:22:00",
+   "date_unixtime": "1772439720",
+   "actor": "Марина Ковалёва",
+   "actor_id": "user100001",
+   "action": "pin_message",
+   "message_id": 101,
+   "text": ""
+  },
+  {
+   "id": 105,
+   "type": "message",
+   "date": "2026-03-02T12:02:17",
+   "date_unixtime": "1772449337",
+   "from": "Марина Ковалёва",
+   "from_id": "user100001",
+   "forwarded_from": "Дина Хайруллина",
+   "text": "Напоминаю: у Сони прививка в четверг в 16:30, Medigroup Vračar."
+  }
+ ]
+}

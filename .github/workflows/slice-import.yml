@@ -1,0 +1,119 @@
+# Stages S0 and S1 of the hand-written fixture slice through Paseka's real connector path: the
+# runner paseka-connectors runs paseka-connector-custom --kind cli with the recipes of
+# memorybench/slice/recipes in its transient units under the runner user's manager, into an
+# isolated paseka-memory archive, twice. All three binaries are built from the one paseka commit of
+# memorybench/slice/paseka.commit and cached by it. memorybench/slice_import.py fails the job when an
+# item is missing, its text, time or author differs from tests/slice-fixture/expected.jsonl, or the
+# second run stores anything.
+name: slice-import
+
+on:
+  pull_request:
+    paths:
+      - 'memorybench/slice_export.py'
+      - 'memorybench/slice_import.py'
+      - 'memorybench/slice/**'
+      - 'memorybench/pstack.py'
+      - 'memorybench/night_replay.py'
+      - 'memorybench/synthetic.py'
+      - 'memorybench/snapshots.py'
+      - 'tests/slice-fixture/**'
+      - '.github/workflows/slice-import.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'memorybench/slice_export.py'
+      - 'memorybench/slice_import.py'
+      - 'memorybench/slice/**'
+      - 'memorybench/pstack.py'
+      - 'memorybench/night_replay.py'
+      - 'memorybench/synthetic.py'
+      - 'memorybench/snapshots.py'
+      - 'tests/slice-fixture/**'
+      - '.github/workflows/slice-import.yml'
+  workflow_dispatch:
+
+permissions: {}
+
+# A newer push to a pull request cancels the run for its older head. A push to main or a manual run
+# gets a group of its own, so it is never cancelled or replaced by a newer run (a cancelled main
+# run loses its artifacts).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  slice-import:
+    name: slice-import
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read # check out paseka-evals and the public paseka source
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pinned paseka commit
+        id: pin
+        run: |
+          set -euo pipefail
+          commit="$(cat memorybench/slice/paseka.commit)"
+          if [[ ! "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error title=slice-import::memorybench/slice/paseka.commit holds '$commit', not a 40-character commit SHA"
+            exit 1
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - name: Cached binaries of that commit
+        id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: paseka-bin
+          key: slice-import-paseka-bin-${{ runner.os }}-${{ steps.pin.outputs.commit }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          repository: pasekahq/paseka
+          ref: ${{ steps.pin.outputs.commit }}
+          path: paseka-src
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          toolchain: stable
+      - name: Build paseka-connectors, paseka-connector-custom and paseka-memory
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: paseka-src
+        run: |
+          set -euo pipefail
+          cargo build --locked -p paseka-core -p paseka-connector-custom -p paseka-memory \
+            --bin paseka-connectors --bin paseka-connector-custom --bin paseka-memory
+          mkdir ../paseka-bin
+          cp target/debug/paseka-connectors target/debug/paseka-connector-custom target/debug/paseka-memory ../paseka-bin/
+      # dbus-user-session gives the user manager the bus that `systemd-run --user --wait` needs.
+      - run: sudo apt-get install -y --no-install-recommends dbus-user-session || { sudo apt-get update && sudo apt-get install -y --no-install-recommends dbus-user-session; }
+      - name: Start the runner user's manager
+        run: |
+          sudo loginctl enable-linger "$(id -un)"
+          runtime="/run/user/$(id -u)"
+          echo "XDG_RUNTIME_DIR=$runtime" >> "$GITHUB_ENV"
+          for _ in $(seq 60); do
+            if [ -S "$runtime/systemd/private" ]; then break; fi
+            sleep 1
+          done
+          XDG_RUNTIME_DIR="$runtime" systemctl --user is-system-running --wait || true
+      - name: Import the fixture slice twice, check the archive, write S0 and S1
+        env:
+          PASEKA_COMMIT: ${{ steps.pin.outputs.commit }}
+        run: |
+          set -euo pipefail
+          sha256sum paseka-bin/*
+          python3 -I memorybench/slice_import.py --slice tests/slice-fixture/slice \
+            --expected tests/slice-fixture/expected.jsonl --bin paseka-bin \
+            --work "$(mktemp -d -p "$XDG_RUNTIME_DIR" slice.XXXXXX)" --out slice-set \
+            --paseka-commit "$PASEKA_COMMIT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: slice-import-set
+          path: slice-set/
+          retention-days: 7
+          if-no-files-found: error
