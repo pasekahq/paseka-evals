@@ -1,0 +1,4 @@
+{"id": "f001", "day": "2026-11-16", "valid_from": "2026-11-16", "valid_until": "2026-11-17", "people": ["sonya", "artem"], "places": ["school"], "projects": [], "lang": "ru", "text": "Концерт Сони в школе «Сунце» 28 ноября в 18:00"}
+{"id": "f002", "day": "2026-11-16", "valid_from": "2027-01-01", "people": ["jelena"], "places": ["flat_bg"], "projects": [], "lang": "en", "text": "The rent of the Belgrade flat rises from 1100 € to 1200 € a month from 1 January 2027"}
+{"id": "f003", "day": "2026-11-17", "valid_from": "2026-11-17", "people": ["james"], "places": [], "projects": ["dockside"], "lang": "en", "text": "The Dockside v2 kickoff call with James is on Tuesday 24 November at 15:00"}
+{"id": "f004", "day": "2026-11-17", "valid_from": "2026-11-17", "supersedes": "f001", "people": ["sonya"], "places": ["school"], "projects": [], "lang": "ru", "text": "Концерт Сони перенесли на 29 ноября, 17:00"}

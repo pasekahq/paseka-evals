@@ -1,0 +1,394 @@
+{
+ "plan": {
+  "facts": [
+   {
+    "id": "f001",
+    "day": "2026-11-16",
+    "valid_from": "2026-11-16",
+    "valid_until": "2026-11-17",
+    "people": [
+     "sonya",
+     "artem"
+    ],
+    "places": [
+     "school"
+    ],
+    "projects": [],
+    "lang": "ru",
+    "text": "Концерт Сони в школе «Сунце» 28 ноября в 18:00"
+   },
+   {
+    "id": "f002",
+    "day": "2026-11-16",
+    "valid_from": "2027-01-01",
+    "people": [
+     "jelena"
+    ],
+    "places": [
+     "flat_bg"
+    ],
+    "projects": [],
+    "lang": "en",
+    "text": "The rent of the Belgrade flat rises from 1100 € to 1200 € a month from 1 January 2027"
+   },
+   {
+    "id": "f003",
+    "day": "2026-11-17",
+    "valid_from": "2026-11-17",
+    "people": [
+     "james"
+    ],
+    "places": [],
+    "projects": [
+     "dockside"
+    ],
+    "lang": "en",
+    "text": "The Dockside v2 kickoff call with James is on Tuesday 24 November at 15:00"
+   },
+   {
+    "id": "f004",
+    "day": "2026-11-17",
+    "valid_from": "2026-11-17",
+    "supersedes": "f001",
+    "people": [
+     "sonya"
+    ],
+    "places": [
+     "school"
+    ],
+    "projects": [],
+    "lang": "ru",
+    "text": "Концерт Сони перенесли на 29 ноября, 17:00"
+   }
+  ]
+ },
+ "render": {
+  "2026-11-16": {
+   "names": [
+    "Скидки Белграда",
+    "Košnica Market",
+    "Кошница Маркет"
+   ],
+   "chats": {
+    "family": {
+     "name": "Семья",
+     "type": "private_group"
+    },
+    "dina": {
+     "name": "Дина Хайруллина",
+     "type": "personal_chat"
+    },
+    "team": {
+     "name": "Северный ветер, команда",
+     "type": "private_supergroup"
+    },
+    "deals": {
+     "name": "Скидки Белграда",
+     "type": "public_channel"
+    }
+   },
+   "telegram": [
+    {
+     "chat": "family",
+     "time": "08:05:12",
+     "from": "Артём Ковалёв",
+     "text": "Соня сказала, концерт в «Сунце» 28-го в 18:00, я записал",
+     "facts": [
+      "f001"
+     ]
+    },
+    {
+     "chat": "family",
+     "time": "08:06:40",
+     "from": "Марина Ковалёва",
+     "sticker": "👍",
+     "facts": []
+    },
+    {
+     "chat": "family",
+     "time": "08:20:00",
+     "from": "Марина Ковалёва",
+     "text": "купи хлеб по дороге",
+     "facts": []
+    },
+    {
+     "chat": "dina",
+     "time": "08:30:02",
+     "from": "Марина Ковалёва",
+     "forwarded_from": "Артём Ковалёв",
+     "text": "Соня сказала, концерт в «Сунце» 28-го в 18:00, я записал",
+     "facts": [
+      "f001"
+     ]
+    },
+    {
+     "chat": "dina",
+     "time": "08:41:19",
+     "from": "Дина Хайруллина",
+     "text": "ооо, пришли видео потом!!",
+     "reply_to": 3,
+     "facts": []
+    },
+    {
+     "chat": "team",
+     "time": "10:02:33",
+     "from": "Глеб Орлов",
+     "text": "кто брал ключ от переговорки в Nova Iskra?",
+     "facts": []
+    },
+    {
+     "chat": "team",
+     "time": "10:03:05",
+     "from": "Тимур Сафин",
+     "text": "не я",
+     "facts": []
+    },
+    {
+     "chat": "team",
+     "time": "10:03:51",
+     "from": "Катя Мельник",
+     "sticker": "🙃",
+     "facts": []
+    },
+    {
+     "chat": "deals",
+     "time": "12:00:00",
+     "from": "Скидки Белграда",
+     "text": "Чёрная пятница в «Кошница Маркет»: всё по −40%, только до воскресенья! https://kosnica.example/sale",
+     "facts": []
+    }
+   ],
+   "voice": [
+    {
+     "time": "19:12:44",
+     "lang": "ru",
+     "duration_s": 9.6,
+     "text": "купить струны для сони и позвонить маме про дачу кажется в суботу",
+     "facts": []
+    }
+   ],
+   "notes": [
+    {
+     "name": "groceries-1116",
+     "time": "21:00:00",
+     "text": "- хлеб\n- яйца\n- арахис НЕ брать (Артём)",
+     "facts": []
+    }
+   ],
+   "mail": [
+    {
+     "time": "09:15:27",
+     "lang": "en",
+     "from": {
+      "name": "Jelena Jovanovic",
+      "email": "jelena.jovanovic@mail.example"
+     },
+     "to": [
+      {
+       "name": "Marina Kovaleva",
+       "email": "marina.kovaleva@example.test"
+      }
+     ],
+     "subject": "Rent from January",
+     "text": "Dear Marina,\n\nfrom 1 January 2027 the rent of the flat at Njegoševa 41 will be 1200 € a month instead of 1100 €. Everything else in the contract stays as it is.\n\nKind regards,\nJelena",
+     "facts": [
+      "f002"
+     ]
+    },
+    {
+     "time": "11:00:00",
+     "lang": "en",
+     "from": {
+      "name": "Košnica Market",
+      "email": "news@kosnica.example"
+     },
+     "to": [
+      {
+       "name": "Marina Kovaleva",
+       "email": "marina.kovaleva@example.test"
+      }
+     ],
+     "subject": "Black Friday starts now",
+     "text": "Black Friday at Košnica Market: 40% off until Sunday. Unsubscribe: https://kosnica.example/u",
+     "html": "<html><body><h1>Black Friday</h1><p>40% off at Košnica Market until Sunday.</p><p><a href=\"https://kosnica.example/u\">Unsubscribe</a></p></body></html>",
+     "facts": []
+    }
+   ],
+   "calendar": [
+    {
+     "event": "sonyaconcert",
+     "time": "08:10:00",
+     "summary": "Концерт Сони, школа «Сунце»",
+     "location": "школа «Сунце»",
+     "start": "2026-11-28T18:00",
+     "end": "2026-11-28T19:30",
+     "status": "confirmed",
+     "facts": [
+      "f001"
+     ]
+    }
+   ]
+  },
+  "2026-11-17": {
+   "names": [
+    "Кошница Маркет"
+   ],
+   "chats": {
+    "family": {
+     "name": "Семья",
+     "type": "private_group"
+    },
+    "dina": {
+     "name": "Дина Хайруллина",
+     "type": "personal_chat"
+    },
+    "team": {
+     "name": "Северный ветер, команда",
+     "type": "private_supergroup"
+    },
+    "deals": {
+     "name": "Скидки Белграда",
+     "type": "public_channel"
+    }
+   },
+   "telegram": [
+    {
+     "chat": "family",
+     "time": "07:50:10",
+     "from": "Артём Ковалёв",
+     "text": "концерт Сони перенесли на 30-е",
+     "facts": [],
+     "mistakes": [
+      "f004"
+     ]
+    },
+    {
+     "chat": "family",
+     "time": "07:58:31",
+     "from": "Марина Ковалёва",
+     "text": "нет, на 29-е в 17:00, Весна написала в группу",
+     "reply_to": 0,
+     "facts": [
+      "f004"
+     ]
+    },
+    {
+     "chat": "family",
+     "time": "08:00:02",
+     "from": "Артём Ковалёв",
+     "sticker": "🙈",
+     "facts": []
+    },
+    {
+     "chat": "team",
+     "time": "09:30:00",
+     "from": "Настя Белова",
+     "text": "доброе! стендап через 5 минут",
+     "facts": []
+    },
+    {
+     "chat": "team",
+     "time": "09:31:12",
+     "from": "Павел Греков",
+     "text": "+",
+     "facts": []
+    },
+    {
+     "chat": "team",
+     "time": "09:31:20",
+     "from": "Тимур Сафин",
+     "text": "+",
+     "facts": []
+    },
+    {
+     "chat": "team",
+     "time": "09:32:00",
+     "from": "Катя Мельник",
+     "sticker": "🔥",
+     "facts": []
+    },
+    {
+     "chat": "deals",
+     "time": "12:00:00",
+     "from": "Скидки Белграда",
+     "text": "Только сегодня: кофе в «Кошница Маркет» −30%",
+     "facts": []
+    },
+    {
+     "chat": "dina",
+     "time": "20:15:48",
+     "from": "Дина Хайруллина",
+     "text": "как Лёва, кашель прошёл?",
+     "facts": []
+    },
+    {
+     "chat": "dina",
+     "time": "20:30:05",
+     "from": "Марина Ковалёва",
+     "sticker": "🙏",
+     "facts": []
+    }
+   ],
+   "voice": [
+    {
+     "time": "18:40:05",
+     "lang": "ru",
+     "duration_s": 14.2,
+     "text": "забрать посылку на почте до пятницы код восем три два и напомнить глебу про счёт для люмен",
+     "facts": []
+    }
+   ],
+   "notes": [
+    {
+     "name": "podcast-ideas",
+     "time": "22:00:00",
+     "text": "Идеи для «Тихого часа»:\n- выпуск про релокацию\n- гость: Рома",
+     "facts": []
+    }
+   ],
+   "mail": [
+    {
+     "time": "10:20:13",
+     "lang": "en",
+     "from": {
+      "name": "James Whitaker",
+      "email": "james.whitaker@harborfreightlabs.example"
+     },
+     "to": [
+      {
+       "name": "Marina Kovaleva",
+       "email": "marina.kovaleva@example.test"
+      }
+     ],
+     "subject": "Re: Dockside v2 kickoff",
+     "text": "Hi Marina,\n\nthe 20th does not work for us. Let's do the Dockside v2 kickoff on Tuesday 24 November at 15:00 CET.\n\nBest,\nJames",
+     "quote": {
+      "from": {
+       "name": "Marina Kovaleva",
+       "email": "marina.kovaleva@example.test"
+      },
+      "at": "2026-11-13T10:00",
+      "text": "James, could we do the kickoff on the 20th?"
+     },
+     "facts": [
+      "f003"
+     ]
+    }
+   ],
+   "calendar": [
+    {
+     "event": "sonyaconcert",
+     "time": "08:05:00",
+     "summary": "Концерт Сони, школа «Сунце»",
+     "location": "школа «Сунце»",
+     "start": "2026-11-29T17:00",
+     "end": "2026-11-29T18:30",
+     "status": "confirmed",
+     "facts": [
+      "f004"
+     ]
+    }
+   ]
+  }
+ }
+}

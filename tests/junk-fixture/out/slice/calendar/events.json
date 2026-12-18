@@ -1,0 +1,48 @@
+[
+ {
+  "kind": "calendar#event",
+  "id": "sonyaconcert",
+  "status": "confirmed",
+  "created": "2026-11-16T07:10:00.000Z",
+  "updated": "2026-11-16T07:10:00.000Z",
+  "summary": "Концерт Сони, школа «Сунце»",
+  "location": "школа «Сунце»",
+  "organizer": {
+   "email": "marina.kovaleva@example.test",
+   "displayName": "Марина Ковалёва",
+   "self": true
+  },
+  "start": {
+   "dateTime": "2026-11-28T18:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "end": {
+   "dateTime": "2026-11-28T19:30:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "sequence": 0
+ },
+ {
+  "kind": "calendar#event",
+  "id": "sonyaconcert",
+  "status": "confirmed",
+  "created": "2026-11-16T07:10:00.000Z",
+  "updated": "2026-11-17T07:05:00.000Z",
+  "summary": "Концерт Сони, школа «Сунце»",
+  "location": "школа «Сунце»",
+  "organizer": {
+   "email": "marina.kovaleva@example.test",
+   "displayName": "Марина Ковалёва",
+   "self": true
+  },
+  "start": {
+   "dateTime": "2026-11-29T17:00:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "end": {
+   "dateTime": "2026-11-29T18:30:00+01:00",
+   "timeZone": "Europe/Belgrade"
+  },
+  "sequence": 1
+ }
+]

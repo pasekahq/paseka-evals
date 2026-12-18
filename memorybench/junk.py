@@ -1,0 +1,710 @@
+#!/usr/bin/env python3
+"""A model-written "junk" slice of the fictional life of `synth/world.json`: a ledger of facts
+over a window of days, then each day's raw exports in the layout `slice_export.py` and
+`slice_google.py` read, every model turn through `evals/c4g_proxy.py`.
+
+  junk.py --world FILE --start YYYY-MM-DD --days N --seed N --out DIR --cassette FILE
+          (--record --gateway SOCK | --replay) --prices FILE --run-id ID --run-at UTC
+          [--route ROUTE] [--prompts DIR] [--min-noise SHARE]
+
+Stage `plan` asks the model once for the window's ledger, stage `render` once per day for that
+day's items. A turn's request depends only on the seed, the window, the world file and the
+prompts, so a replay of the cassette writes the same `slice/`, `ledger.jsonl` and
+`carries.jsonl`. DIR also gets `meta.json` and the `cost` records `metrics.jsonl`. Exit 0 done,
+1 the gateway answered a turn with an error, 2 a usage or input error or a model answer that
+breaks a check, 3 a turn missed in replay or left unrecorded.
+"""
+import argparse
+import email.policy
+import email.utils
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+from datetime import date, datetime, time, timedelta, timezone
+from email.headerregistry import Address
+from email.message import EmailMessage
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+HERE = Path(__file__).resolve().parent
+# `python3 -I` leaves the script's own directory off sys.path
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent))
+from evals import records  # noqa: E402
+from pstack import C4GProxy, UnixHTTP  # noqa: E402
+from snapshots import sha256_bytes  # noqa: E402
+
+PROMPTS = HERE / "junk"
+STAGES = ("plan", "render")
+ROUTE = "small"
+MAX_TOKENS = 32000
+TURN_TIMEOUT_S = 1800
+MIN_NOISE = 0.85
+TZ = ZoneInfo("Europe/Belgrade")
+OWNER_EMAIL = "marina.kovaleva@example.test"
+DATASET = "paseka-synthetic-junk"
+PRODUCER = {"name": "paseka-evals memorybench/junk.py", "commit": None}
+LANGS = ("ru", "en")
+CHAT_TYPES = ("personal_chat", "private_group", "private_supergroup", "public_channel", "saved_messages")
+STATUSES = ("confirmed", "cancelled")
+PRICE_KEYS = ("input", "output", "cache_read", "cache_write")
+DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+CLOCK = re.compile(r"(\d{2}):(\d{2})(?::(\d{2}))?")
+FACT_ID = re.compile(r"f\d{3,}")
+SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
+EVENT_ID = re.compile(r"[a-z0-9]{1,64}")
+EMAIL = re.compile(r"[\w.+-]+@([\w-]+(?:\.[\w-]+)+)")
+LINK = re.compile(r"(?:https?://|www\.)([\w-]+(?:\.[\w-]+)+)", re.I)
+RESERVED = (".example", ".test", ".invalid")
+WORD = re.compile(r"[^\W\d_]+")
+EXIT_GATEWAY, EXIT_CHECK = 1, 2
+
+
+class CheckError(Exception):
+    """A model answer or an input that breaks a rule of the ledger or the slice."""
+
+
+class GatewayError(Exception):
+    """A turn the gateway, or the proxy in its name, answered with an error or cut short."""
+
+
+# --- the ledger ---
+
+def parse_day(value, where: str) -> date:
+    if not isinstance(value, str) or not DAY.fullmatch(value):
+        raise CheckError(f"{where}: {value!r} is not YYYY-MM-DD")
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise CheckError(f"{where}: {value!r} is not a date") from None
+
+
+def window_dates(start: date, days: int) -> list[str]:
+    return [(start + timedelta(n)).isoformat() for n in range(days)]
+
+
+def check_ledger(world: dict, start: date, days: int, answer) -> list[dict]:
+    """The facts of a plan answer in (day, id) order; raises `CheckError` for a fact whose day is
+    outside the window, whose person, place or project id is not in `world`, or that is malformed."""
+    if not isinstance(answer, dict) or not isinstance(answer.get("facts"), list) or not answer["facts"]:
+        raise CheckError("plan: no facts list")
+    known = {kind: {x["id"] for x in world[kind]} for kind in ("people", "places", "projects")}
+    end = start + timedelta(days - 1)
+    facts, seen = [], {}
+    for n, f in enumerate(answer["facts"]):
+        if not isinstance(f, dict) or not isinstance(f.get("id"), str) or not FACT_ID.fullmatch(f["id"]):
+            raise CheckError(f"plan: fact {n} has no id f<digits>")
+        where = f"plan: fact {f['id']}"
+        if f["id"] in seen:
+            raise CheckError(f"{where}: id used twice")
+        day = parse_day(f.get("day"), f"{where} day")
+        if not start <= day <= end:
+            raise CheckError(f"{where}: day {day} is outside the window {start}..{end}")
+        valid_from = parse_day(f.get("valid_from"), f"{where} valid_from")
+        fact = {"id": f["id"], "day": f["day"], "valid_from": f["valid_from"]}
+        if f.get("valid_until") is not None:
+            if parse_day(f["valid_until"], f"{where} valid_until") < valid_from:
+                raise CheckError(f"{where}: valid_until is before valid_from")
+            fact["valid_until"] = f["valid_until"]
+        if f.get("supersedes") is not None:
+            fact["supersedes"] = f["supersedes"]
+        for kind in ("people", "places", "projects"):
+            ids = f.get(kind)
+            if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+                raise CheckError(f"{where}: {kind} is not a list of ids")
+            unknown = sorted(set(ids) - known[kind])
+            if unknown:
+                raise CheckError(f"{where}: {kind} {', '.join(unknown)} not in the world")
+            fact[kind] = ids
+        if f.get("lang") not in LANGS:
+            raise CheckError(f"{where}: lang {f.get('lang')!r} is neither ru nor en")
+        if not isinstance(f.get("text"), str) or not f["text"].strip():
+            raise CheckError(f"{where}: no text")
+        fact["lang"], fact["text"] = f["lang"], f["text"]
+        facts.append(fact)
+        seen[fact["id"]] = fact
+    for fact in facts:
+        earlier = seen.get(fact.get("supersedes"))
+        if "supersedes" in fact and (earlier is None or earlier is fact or earlier["day"] > fact["day"]):
+            raise CheckError(f"plan: fact {fact['id']}: supersedes {fact['supersedes']!r}, not an earlier fact of the ledger")
+    return sorted(facts, key=lambda x: (x["day"], x["id"]))
+
+
+# --- the slice ---
+
+def at_of(day: str, clock, where: str) -> datetime:
+    m = CLOCK.fullmatch(clock) if isinstance(clock, str) else None
+    if m is None:
+        raise CheckError(f"{where}: time {clock!r} is not HH:MM[:SS]")
+    try:
+        t = time(int(m.group(1)), int(m.group(2)), int(m.group(3) or 0))
+    except ValueError:
+        raise CheckError(f"{where}: time {clock!r} is not a time of day") from None
+    return datetime.combine(date.fromisoformat(day), t, TZ)
+
+
+def text_of(item: dict, key: str, where: str) -> str:
+    value = item.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise CheckError(f"{where}: no {key}")
+    return value
+
+
+def reserved_domains(text: str, where: str) -> None:
+    for pattern in (EMAIL, LINK):
+        for m in pattern.finditer(text):
+            if not m.group(1).lower().endswith(RESERVED):
+                raise CheckError(f"{where}: {m.group(0)!r} is not on a .example or .test domain")
+
+
+def words(name: str) -> set[str]:
+    return {w.casefold().replace("ё", "е") for w in WORD.findall(name)}
+
+
+def iso_utc(t: datetime) -> str:
+    return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
+def number(seed: str) -> int:
+    return int(sha256_bytes(seed.encode())[:8], 16)
+
+
+class Slice:
+    """The items of the days rendered so far over one ledger, checked as they are added."""
+
+    def __init__(self, world: dict, ledger: list[dict]):
+        self.facts = {f["id"]: f for f in ledger}
+        p = world["persona"]
+        self.owner = p["name"]
+        names = [p["name"], p["name_en"]] + [x[k] for x in world["people"] for k in ("name", "en")]
+        names += [x["name"] for x in world["projects"] + world["places"]]
+        self.known_words = set().union(*map(words, names))
+        self.names: set[str] = set()
+        self.chats: dict[str, dict] = {}
+        self.items: list[dict] = []
+
+    def of(self, source: str) -> list[dict]:
+        return [i for i in self.items if i["source"] == source]
+
+    def context(self) -> dict:
+        """What the render prompt of the next day needs of the days before it."""
+        events = {}
+        for e in self.of("calendar"):
+            events[e["event"]] = {k: e[k] for k in ("summary", "start", "end", "status")}
+        return {"chats": self.chats, "events": events, "notes": sorted(i["name"] for i in self.of("notes"))}
+
+    def name(self, value, where: str) -> str:
+        if not isinstance(value, str) or not value.strip():
+            raise CheckError(f"{where}: no name")
+        unknown = words(value) - self.known_words
+        if unknown:
+            raise CheckError(f"{where}: {value!r} is neither in the world nor in names")
+        return value
+
+    def address(self, value, where: str) -> dict:
+        if not isinstance(value, dict) or not isinstance(value.get("email"), str) \
+                or EMAIL.fullmatch(value["email"]) is None:
+            raise CheckError(f"{where}: not {{name, email}}")
+        reserved_domains(value["email"], where)
+        return {"name": self.name(value.get("name"), where), "email": value["email"]}
+
+    def common(self, source: str, day: str, item, where: str) -> dict:
+        if not isinstance(item, dict):
+            raise CheckError(f"{where}: not an object")
+        out = {"source": source, "day": day, "at": at_of(day, item.get("time"), where), "seq": len(self.items)}
+        for key, ids in (("facts", item.get("facts")), ("mistakes", item.get("mistakes", []))):
+            if not isinstance(ids, list):
+                raise CheckError(f"{where}: {key} is not a list")
+            for fid in ids:
+                if fid not in self.facts or self.facts[fid]["day"] > day:
+                    raise CheckError(f"{where}: {key} names {fid!r}, not a ledger fact of this day or before")
+            out[key] = sorted(set(ids))
+        for value in item.values():
+            for text in value if isinstance(value, list) else [value]:
+                if isinstance(text, str):
+                    reserved_domains(text, where)
+        return out
+
+    def add_day(self, day: str, answer) -> None:
+        """Checks the render answer of `day` and adds its items."""
+        where = f"render {day}"
+        if not isinstance(answer, dict):
+            raise CheckError(f"{where}: not an object")
+        names = answer.get("names", [])
+        if not isinstance(names, list) or not all(isinstance(n, str) and n.strip() for n in names):
+            raise CheckError(f"{where}: names is not a list of names")
+        self.names |= set(names)
+        self.known_words |= set().union(*map(words, names))
+        chats = answer.get("chats", {})
+        if not isinstance(chats, dict):
+            raise CheckError(f"{where}: chats is not an object")
+        for slug, chat in chats.items():
+            w = f"{where} chat {slug}"
+            if not SLUG.fullmatch(slug) or not isinstance(chat, dict) or chat.get("type") not in CHAT_TYPES:
+                raise CheckError(f"{w}: not a slug with a name and a type of {', '.join(CHAT_TYPES)}")
+            title = text_of(chat, "name", w)
+            if chat["type"] == "public_channel":
+                self.name(title, w)
+            if slug in self.chats and self.chats[slug] != {"name": title, "type": chat["type"]}:
+                raise CheckError(f"{w}: name or type differ from an earlier day")
+            self.chats[slug] = {"name": title, "type": chat["type"]}
+        for key in ("telegram", "voice", "notes", "mail", "calendar"):
+            if not isinstance(answer.get(key, []), list):
+                raise CheckError(f"{where}: {key} is not a list")
+        today = []
+        for n, m in enumerate(answer.get("telegram", [])):
+            w = f"{where} telegram {n}"
+            item = self.common("telegram", day, m, w)
+            if m.get("chat") not in self.chats:
+                raise CheckError(f"{w}: chat {m.get('chat')!r} is not in chats")
+            item.update(chat=m["chat"], sender=self.name(m.get("from"), f"{w} from"))
+            if m.get("sticker") is not None:
+                item["sticker"] = text_of(m, "sticker", w)
+            else:
+                item["text"] = text_of(m, "text", w)
+            if m.get("forwarded_from") is not None:
+                item["forwarded_from"] = self.name(m["forwarded_from"], f"{w} forwarded_from")
+            if m.get("reply_to") is not None:
+                r = m["reply_to"]
+                target = today[r] if isinstance(r, int) and not isinstance(r, bool) and 0 <= r < n else None
+                if target is None or target["chat"] != item["chat"] or target["at"] > item["at"]:
+                    raise CheckError(f"{w}: reply_to {r!r} is not an earlier message of this chat")
+                item["reply"] = target
+            today.append(item)
+            self.items.append(item)
+        for n, v in enumerate(answer.get("voice", [])):
+            w = f"{where} voice {n}"
+            item = self.common("voice", day, v, w)
+            item["id"] = "v-" + item["at"].strftime("%Y%m%d-%H%M%S")
+            if any(i["id"] == item["id"] for i in self.of("voice")):
+                raise CheckError(f"{w}: a second transcript at {item['at']}")
+            if v.get("lang") not in LANGS:
+                raise CheckError(f"{w}: lang {v.get('lang')!r} is neither ru nor en")
+            d = v.get("duration_s")
+            if not isinstance(d, (int, float)) or isinstance(d, bool) or d <= 0:
+                raise CheckError(f"{w}: duration_s is not a positive number")
+            item.update(lang=v["lang"], duration_s=d, text=text_of(v, "text", w))
+            self.items.append(item)
+        for n, note in enumerate(answer.get("notes", [])):
+            w = f"{where} note {n}"
+            item = self.common("notes", day, note, w)
+            name = note.get("name")
+            if not isinstance(name, str) or not SLUG.fullmatch(name) or any(i["name"] == name for i in self.of("notes")):
+                raise CheckError(f"{w}: name {name!r} is not a new slug")
+            item.update(name=name, text=text_of(note, "text", w))
+            self.items.append(item)
+        for n, mail in enumerate(answer.get("mail", [])):
+            w = f"{where} mail {n}"
+            item = self.common("mail", day, mail, w)
+            if mail.get("lang") not in LANGS:
+                raise CheckError(f"{w}: lang {mail.get('lang')!r} is neither ru nor en")
+            to = mail.get("to")
+            if not isinstance(to, list) or not to:
+                raise CheckError(f"{w}: no to")
+            item.update(id=sha256_bytes(f"{day}/{n}".encode())[:16], lang=mail["lang"],
+                        sender=self.address(mail.get("from"), f"{w} from"),
+                        to=[self.address(a, f"{w} to") for a in to],
+                        subject=text_of(mail, "subject", w), text=text_of(mail, "text", w))
+            if mail.get("html") is not None:
+                item["html"] = text_of(mail, "html", w)
+            if mail.get("quote") is not None:
+                q = mail["quote"]
+                if not isinstance(q, dict) or not isinstance(q.get("at"), str):
+                    raise CheckError(f"{w}: quote is not {{from, at, text}}")
+                qday, _, qclock = q["at"].partition("T")
+                parse_day(qday, f"{w} quote at")
+                quote = {"sender": self.address(q.get("from"), f"{w} quote from"),
+                         "at": at_of(qday, qclock, f"{w} quote"), "text": text_of(q, "text", f"{w} quote")}
+                reserved_domains(quote["text"], f"{w} quote")
+                if quote["at"] >= item["at"]:
+                    raise CheckError(f"{w}: the quoted mail is not earlier")
+                item["quote"] = quote
+            self.items.append(item)
+        for n, e in enumerate(answer.get("calendar", [])):
+            w = f"{where} calendar {n}"
+            item = self.common("calendar", day, e, w)
+            if not isinstance(e.get("event"), str) or not EVENT_ID.fullmatch(e["event"]):
+                raise CheckError(f"{w}: event {e.get('event')!r} is not an id of a-z and 0-9")
+            if e.get("status") not in STATUSES:
+                raise CheckError(f"{w}: status {e.get('status')!r} is not one of {', '.join(STATUSES)}")
+            versions = [i for i in self.of("calendar") if i["event"] == e["event"]]
+            if versions and versions[-1]["at"] >= item["at"]:
+                raise CheckError(f"{w}: event {e['event']} changed at {item['at']}, not after its last version")
+            start, end = (self.when(e.get(k), f"{w} {k}") for k in ("start", "end"))
+            if ("date" in start) != ("date" in end) or end["at"] <= start["at"]:
+                raise CheckError(f"{w}: end is not after start in the same form")
+            item.update(event=e["event"], status=e["status"], summary=text_of(e, "summary", w),
+                        start=start["value"], end=end["value"], version=len(versions))
+            for key in ("description", "location"):
+                if e.get(key) is not None:
+                    item[key] = text_of(e, key, w)
+            self.items.append(item)
+
+    def when(self, value, where: str) -> dict:
+        """An event's start or end: an all-day `date`, else a local `dateTime`."""
+        if isinstance(value, str) and DAY.fullmatch(value):
+            d = parse_day(value, where)
+            return {"date": True, "at": datetime.combine(d, time(), TZ), "value": {"date": value}}
+        if not isinstance(value, str) or "T" not in value:
+            raise CheckError(f"{where}: {value!r} is neither YYYY-MM-DD nor YYYY-MM-DDTHH:MM")
+        d, _, clock = value.partition("T")
+        parse_day(d, where)
+        at = at_of(d, clock, where)
+        return {"at": at, "value": {"dateTime": at.isoformat(), "timeZone": TZ.key}}
+
+    def archived(self, item: dict) -> bool:
+        """Whether the item reaches the archive: every item but a calendar version a later one replaces."""
+        return item["source"] != "calendar" or not any(
+            i["event"] == item["event"] and i["version"] > item["version"] for i in self.of("calendar"))
+
+    def check(self, min_noise: float) -> None:
+        """The rules of the whole window; raises `CheckError` for the first one broken."""
+        for source in ("telegram", "voice", "notes", "mail", "calendar"):
+            if not self.of(source):
+                raise CheckError(f"slice: no {source} item")
+        carried = {}
+        for i in self.items:
+            for fid in i["facts"]:
+                carried.setdefault(fid, []).append(i)
+        for fid in self.facts:
+            if not any(self.archived(i) for i in carried.get(fid, [])):
+                raise CheckError(f"slice: no item that reaches the archive carries {fid}")
+        if not any(len(items) > 1 for items in carried.values()):
+            raise CheckError("slice: no fact is told twice")
+        mistaken = [(i, fid) for i in self.items for fid in i["mistakes"]]
+        if not mistaken:
+            raise CheckError("slice: no mistaken figure")
+        for i, fid in mistaken:
+            if not any(c["at"] > i["at"] for c in carried.get(fid, [])):
+                raise CheckError(f"slice: the mistake about {fid} at {i['at']} is not corrected later")
+        mail = self.of("mail")
+        if not any("html" in m for m in mail) or not any("quote" in m for m in mail):
+            raise CheckError("slice: no HTML mail or no mail quoting another")
+        share = self.noise_share()
+        if share < min_noise:
+            raise CheckError(f"slice: {share:.3f} of the items carry no fact, below {min_noise}")
+
+    def noise_share(self) -> float:
+        return sum(1 for i in self.items if not i["facts"] and not i["mistakes"]) / len(self.items)
+
+    # --- files ---
+
+    def files(self) -> dict[str, bytes]:
+        """The slice's files by path, and per item its `external_id` and `file`."""
+        out = {}
+        for slug, chat in sorted(self.chats.items()):
+            messages = sorted((i for i in self.of("telegram") if i["chat"] == slug), key=lambda i: (i["at"], i["seq"]))
+            if not messages:
+                continue
+            for n, i in enumerate(messages, 1):
+                i["message"] = n
+            exported = []
+            for i in messages:
+                m = {"id": i["message"], "type": "message", "date": i["at"].replace(tzinfo=None).isoformat(),
+                     "date_unixtime": str(int(i["at"].timestamp())), "from": i["sender"],
+                     "from_id": f"user{number(i['sender'])}"}
+                if "forwarded_from" in i:
+                    m["forwarded_from"] = i["forwarded_from"]
+                if "reply" in i:
+                    m["reply_to_message_id"] = i["reply"]["message"]
+                if "sticker" in i:
+                    m.update(file="(File not included. Change data exporting settings to download.)",
+                             media_type="sticker", sticker_emoji=i["sticker"], text="")
+                else:
+                    m["text"] = i["text"]
+                exported.append(m)
+                i.update(external_id=f"{slug}/{i['message']}", file=f"telegram/{slug}/result.json")
+            out[f"telegram/{slug}/result.json"] = dumps({"name": chat["name"], "type": chat["type"],
+                                                          "id": number(slug), "messages": exported})
+        for i in self.of("voice"):
+            i.update(external_id=i["id"], file=f"voice/{i['id']}.json")
+            out[i["file"]] = (json.dumps({"id": i["id"], "at": i["at"].isoformat(), "lang": i["lang"],
+                                          "duration_s": i["duration_s"], "text": i["text"]},
+                                         ensure_ascii=False) + "\n").encode()
+        for i in self.of("notes"):
+            i.update(external_id=i["name"], file=f"notes/{i['name']}.md")
+            out[i["file"]] = f"<!-- at: {i['at'].isoformat()} -->\n{i['text'].strip()}\n".encode()
+        for i in self.of("mail"):
+            i.update(external_id=i["id"], file=f"mail/{i['id']}.eml")
+            out[i["file"]] = eml(i)
+        events, created = [], {}
+        for i in sorted(self.of("calendar"), key=lambda i: (i["at"], i["seq"])):
+            created.setdefault(i["event"], iso_utc(i["at"]))
+            e = {"kind": "calendar#event", "id": i["event"], "status": i["status"], "created": created[i["event"]],
+                 "updated": iso_utc(i["at"]), "summary": i["summary"]}
+            e.update({k: i[k] for k in ("description", "location") if k in i})
+            e.update(organizer={"email": OWNER_EMAIL, "displayName": self.owner, "self": True},
+                     start=i["start"], end=i["end"], sequence=i["version"])
+            events.append(e)
+            i.update(external_id=i["event"], updated=e["updated"], file="calendar/events.json")
+        out["calendar/events.json"] = dumps(events)
+        return dict(sorted(out.items()))
+
+    def carries(self) -> list[dict]:
+        """One side-file line per item, after `files`: where it is and the facts it carries."""
+        lines = []
+        for i in self.items:
+            line = {"source": i["source"], "external_id": i["external_id"]}
+            if "updated" in i:
+                line["updated"] = i["updated"]
+            line.update(file=i["file"], facts=i["facts"], mistakes=i["mistakes"])
+            lines.append(line)
+        return sorted(lines, key=lambda x: (x["source"], x["file"], x["external_id"], x.get("updated", "")))
+
+
+def dumps(obj) -> bytes:
+    return (json.dumps(obj, ensure_ascii=False, indent=1) + "\n").encode()
+
+
+def jsonl(lines: list[dict]) -> bytes:
+    return "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in lines).encode()
+
+
+def mailbox(a: dict) -> Address:
+    user, _, domain = a["email"].rpartition("@")
+    return Address(display_name=a["name"], username=user, domain=domain)
+
+
+def eml(i: dict) -> bytes:
+    """One RFC 5322 message with CRLF line ends; its boundary is fixed by the item's id."""
+    msg = EmailMessage(policy=email.policy.SMTP)
+    msg["From"] = mailbox(i["sender"])
+    msg["To"] = [mailbox(a) for a in i["to"]]
+    msg["Subject"] = i["subject"]
+    msg["Date"] = email.utils.format_datetime(i["at"])
+    msg["Message-ID"] = f"<{i['id']}@{i['sender']['email'].rpartition('@')[2]}>"
+    text = i["text"].strip()
+    if "quote" in i:
+        q = i["quote"]
+        ref = f"<{sha256_bytes(q['at'].isoformat().encode() + q['sender']['email'].encode())[:16]}" \
+              f"@{q['sender']['email'].rpartition('@')[2]}>"
+        msg["In-Reply-To"] = ref
+        msg["References"] = ref
+        who = f"{q['sender']['name']} <{q['sender']['email']}>"
+        if i["lang"] == "ru":
+            head = f"{q['at']:%d.%m.%Y}, {q['at']:%H:%M}, {who}:"
+        else:
+            head = f"On {email.utils.format_datetime(q['at'])[:16]} at {q['at']:%H:%M}, {who} wrote:"
+        quoted = "\n".join("> " + line if line else ">" for line in q["text"].strip().split("\n"))
+        text = f"{text}\n\n{head}\n{quoted}"
+    msg.set_content(text + "\n")
+    if "html" in i:
+        msg.add_alternative(i["html"], subtype="html")
+        msg.set_boundary(f"b-{i['id']}")
+    return msg.as_bytes()
+
+
+# --- the model ---
+
+def turn(sock: str, body: dict) -> dict:
+    """One C4G turn: its `text`, last `usage` and route `model`."""
+    c = UnixHTTP(sock, TURN_TIMEOUT_S)
+    try:
+        c.request("POST", "/v1/model/turn", json.dumps(body, ensure_ascii=False).encode(),
+                  {"Content-Type": "application/json"})
+        r = c.getresponse()
+        data = r.read()
+    finally:
+        c.close()
+    if r.status != 200:
+        raise GatewayError(f"{body['request_id']}: {r.status} {data[:500].decode(errors='replace')}")
+    out = {"text": "", "usage": None, "model": None}
+    for line in data.splitlines():
+        if not line.strip():
+            continue
+        ev = json.loads(line)
+        if ev["type"] == "text_delta":
+            out["text"] += ev["text"]
+        elif ev["type"] == "usage":
+            out["usage"] = ev["usage"]
+        elif ev["type"] == "route":
+            out["model"] = ev["route"]["model"]
+        elif ev["type"] == "error":
+            raise GatewayError(f"{body['request_id']}: {json.dumps(ev.get('error'))[:500]}")
+        elif ev["type"] == "stop":
+            if out["usage"] is None or out["model"] is None:
+                raise GatewayError(f"{body['request_id']}: the turn has no usage or no route")
+            return out
+    raise GatewayError(f"{body['request_id']}: the stream ended before its stop event")
+
+
+def answer_of(text: str, where: str):
+    """The JSON value of a model answer, a fenced code block unwrapped."""
+    text = text.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[1] if "\n" in text else ""
+        text = text.rsplit("```", 1)[0]
+    try:
+        return json.loads(text)
+    except ValueError as e:
+        raise CheckError(f"{where}: the answer is not JSON: {e}") from None
+
+
+def request(route: str, system: str, request_id: str, user: dict) -> dict:
+    text = json.dumps(user, ensure_ascii=False, sort_keys=True, indent=1)
+    return {"route": route, "system": system, "max_tokens": MAX_TOKENS, "request_id": request_id,
+            "messages": [{"role": "user", "content": [{"type": "text", "text": text}]}]}
+
+
+class Cost:
+    """The usage of one stage's turns priced at `prices` (USD per million tokens)."""
+
+    def __init__(self, prices: dict):
+        self.prices = prices
+        self.turns = self.tokens_in = self.tokens_out = 0
+        self.usd = 0.0
+        self.models: set[str] = set()
+
+    def add(self, t: dict) -> None:
+        u, model = t["usage"], t["model"]
+        if model not in self.prices:
+            raise CheckError(f"--prices has no price of model {model}")
+        self.turns += 1
+        self.tokens_in += u["input"] + u["cache_read"] + u["cache_write"]
+        self.tokens_out += u["output"]
+        self.usd += sum(u[k] * self.prices[model][k] for k in PRICE_KEYS) / 1e6
+        self.models.add(model)
+
+    def model(self) -> str:
+        return "+".join(sorted(self.models))
+
+
+def generate(sock: str, world_bytes: bytes, start: date, days: int, seed: int, prompts: dict, route: str,
+             min_noise: float, prices: dict):
+    """The ledger, the slice and the cost per stage of one window; the turns go to `sock`."""
+    world = json.loads(world_bytes)
+    dates = window_dates(start, days)
+    costs = {s: Cost(prices) for s in STAGES}
+    plan = turn(sock, request(route, prompts["plan"], "junk-plan",
+                              {"seed": seed, "window": {"start": dates[0], "days": days, "dates": dates},
+                               "world": world}))
+    costs["plan"].add(plan)
+    ledger = check_ledger(world, start, days, answer_of(plan["text"], "plan"))
+    junk = Slice(world, ledger)
+    for day in dates:
+        user = {"seed": seed, "day": day, "world": world, **junk.context(),
+                "facts": [f for f in ledger if f["day"] == day],
+                "earlier": [f for f in ledger if f["day"] < day]}
+        t = turn(sock, request(route, prompts["render"], f"junk-render-{day}", user))
+        costs["render"].add(t)
+        junk.add_day(day, answer_of(t["text"], f"render {day}"))
+    junk.check(min_noise)
+    return ledger, junk, costs
+
+
+def cost_records(costs: dict, dataset: dict, run: dict, route: str, seed: int, status: str) -> list[dict]:
+    out = []
+    for stage, c in costs.items():
+        for metric, value, unit in (("cost.tokens_in", c.tokens_in, "tokens"), ("cost.tokens_out", c.tokens_out, "tokens"),
+                                    ("cost.usd_api_equiv", round(c.usd, 6), "usd")):
+            out.append(records.record(metric, value, unit=unit, n=c.turns, dataset=dataset, stage="sources", run=run,
+                                      producer=PRODUCER, slice_={"stage": "sources", "part": stage},
+                                      setting={"route": route, "seed": seed}, models={stage: c.model()},
+                                      status=status))
+    return out
+
+
+def read_prices(path: Path) -> dict:
+    prices = json.loads(path.read_text("utf-8"))
+    ok = isinstance(prices, dict) and all(
+        isinstance(p, dict) and set(p) == set(PRICE_KEYS)
+        and all(isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 for v in p.values())
+        for p in prices.values())
+    if not ok:
+        raise CheckError(f"{path}: not {{model: {{{', '.join(PRICE_KEYS)}: USD per million tokens}}}}")
+    return prices
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="junk.py", description=__doc__.split("\n\n")[0])
+    ap.add_argument("--world", required=True, type=Path)
+    ap.add_argument("--start", required=True, type=date.fromisoformat)
+    ap.add_argument("--days", required=True, type=int)
+    ap.add_argument("--seed", required=True, type=int)
+    ap.add_argument("--out", required=True, type=Path, help="a new directory")
+    ap.add_argument("--cassette", required=True, type=Path)
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--record", action="store_true", help="append the turns to the cassette")
+    mode.add_argument("--replay", action="store_true", help="serve the turns from the cassette alone")
+    ap.add_argument("--gateway", help="the C4G gateway socket --record forwards to")
+    ap.add_argument("--prices", required=True, type=Path, help="JSON: USD per million tokens per model")
+    ap.add_argument("--run-id", required=True)
+    ap.add_argument("--run-at", required=True, help="UTC YYYY-MM-DDTHH:MM:SSZ")
+    ap.add_argument("--route", default=ROUTE)
+    ap.add_argument("--prompts", type=Path, default=PROMPTS, help="the directory of plan.md and render.md")
+    ap.add_argument("--min-noise", type=float, default=MIN_NOISE, help="least share of items carrying no fact")
+    a = ap.parse_args(argv)
+    if a.days < 1:
+        ap.error("--days is not positive")
+    if a.record != bool(a.gateway):
+        ap.error("--gateway goes with --record and only with it")
+    if not records.UTC.fullmatch(a.run_at):
+        ap.error("--run-at is not UTC YYYY-MM-DDTHH:MM:SSZ")
+    if a.out.exists():
+        ap.error(f"--out exists: {a.out}")
+    if a.replay and not a.cassette.is_file():
+        ap.error(f"--cassette is not a file: {a.cassette}")
+    try:
+        prices = read_prices(a.prices)
+    except (OSError, ValueError, CheckError) as e:
+        print(f"junk.py: {e}", file=sys.stderr)
+        return EXIT_CHECK
+    world_bytes = a.world.read_bytes()
+    prompts = {s: (a.prompts / f"{s}.md").read_text("utf-8") for s in STAGES}
+    work = Path(tempfile.mkdtemp(prefix="junk-", dir=os.environ.get("XDG_RUNTIME_DIR") or "/tmp"))
+    kind = "record" if a.record else "replay"
+    failed, log = work / f"c4g-{'unrecorded' if a.record else 'misses'}.jsonl", work / "c4g-proxy.log"
+    try:
+        proxy = C4GProxy(kind, a.cassette, str(work / "c4g.sock"), str(failed), str(log), a.gateway)
+        code, error = 0, None
+        try:
+            result = generate(proxy.sock, world_bytes, a.start, a.days, a.seed, prompts, a.route, a.min_noise, prices)
+        except GatewayError as e:
+            code, error = EXIT_GATEWAY, e
+        except CheckError as e:
+            code, error = EXIT_CHECK, e
+        finally:
+            proxy_code = proxy.stop()
+        if proxy_code:
+            sys.stderr.write(log.read_text("utf-8", errors="replace"))
+            print(f"junk.py: c4g_proxy {kind} exited {proxy_code}: a turn missed or left unrecorded", file=sys.stderr)
+            return proxy_code
+        if error is not None:
+            print(f"junk.py: {error}", file=sys.stderr)
+            return code
+    finally:
+        shutil.rmtree(work)
+    ledger, junk, costs = result
+    files = junk.files()
+    world_sha = sha256_bytes(world_bytes)
+    run = {"id": a.run_id, "at": a.run_at, "class": "model-stage" if a.record else "replay",
+           "source": "memorybench/junk.py", "url": None}
+    dataset = {"id": DATASET, "sha256": world_sha, "subset": f"{a.start}+{a.days}d", "origin": "synthetic"}
+    metrics = cost_records(costs, dataset, run, a.route, a.seed, "measured" if a.record else "harness-only")
+    registry = records.load_registry()
+    errors = [e for r in metrics for e in records.validate(r, registry)]
+    if errors:
+        print(f"junk.py: a cost record is invalid: {errors[0]}", file=sys.stderr)
+        return EXIT_CHECK
+    meta = {"run": run, "world": {"file": a.world.name, "sha256": world_sha},
+            "window": {"start": a.start.isoformat(), "days": a.days}, "seed": a.seed, "route": a.route,
+            "prompts": {s: sha256_bytes(prompts[s].encode()) for s in STAGES},
+            "models": {s: c.model() for s, c in costs.items()}, "turns": {s: c.turns for s, c in costs.items()},
+            "items": len(junk.items), "noise_share": round(junk.noise_share(), 3), "min_noise": a.min_noise,
+            "names": sorted(junk.names)}
+    for rel, data in files.items():
+        (a.out / "slice" / rel).parent.mkdir(parents=True, exist_ok=True)
+        (a.out / "slice" / rel).write_bytes(data)
+    (a.out / "ledger.jsonl").write_bytes(jsonl(ledger))
+    (a.out / "carries.jsonl").write_bytes(jsonl(junk.carries()))
+    (a.out / "meta.json").write_bytes(dumps(meta))
+    (a.out / "metrics.jsonl").write_text(records.dumps(metrics), "utf-8")
+    print(f"junk.py: {len(ledger)} facts, {len(junk.items)} items, {len(files)} files in {a.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

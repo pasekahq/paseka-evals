@@ -1,0 +1,76 @@
+{
+ "name": "Северный ветер, команда",
+ "type": "private_supergroup",
+ "id": 3398116048,
+ "messages": [
+  {
+   "id": 1,
+   "type": "message",
+   "date": "2026-11-16T10:02:33",
+   "date_unixtime": "1794819753",
+   "from": "Глеб Орлов",
+   "from_id": "user3131177860",
+   "text": "кто брал ключ от переговорки в Nova Iskra?"
+  },
+  {
+   "id": 2,
+   "type": "message",
+   "date": "2026-11-16T10:03:05",
+   "date_unixtime": "1794819785",
+   "from": "Тимур Сафин",
+   "from_id": "user1593573168",
+   "text": "не я"
+  },
+  {
+   "id": 3,
+   "type": "message",
+   "date": "2026-11-16T10:03:51",
+   "date_unixtime": "1794819831",
+   "from": "Катя Мельник",
+   "from_id": "user3140707144",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "🙃",
+   "text": ""
+  },
+  {
+   "id": 4,
+   "type": "message",
+   "date": "2026-11-17T09:30:00",
+   "date_unixtime": "1794904200",
+   "from": "Настя Белова",
+   "from_id": "user2534235635",
+   "text": "доброе! стендап через 5 минут"
+  },
+  {
+   "id": 5,
+   "type": "message",
+   "date": "2026-11-17T09:31:12",
+   "date_unixtime": "1794904272",
+   "from": "Павел Греков",
+   "from_id": "user632538584",
+   "text": "+"
+  },
+  {
+   "id": 6,
+   "type": "message",
+   "date": "2026-11-17T09:31:20",
+   "date_unixtime": "1794904280",
+   "from": "Тимур Сафин",
+   "from_id": "user1593573168",
+   "text": "+"
+  },
+  {
+   "id": 7,
+   "type": "message",
+   "date": "2026-11-17T09:32:00",
+   "date_unixtime": "1794904320",
+   "from": "Катя Мельник",
+   "from_id": "user3140707144",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "🔥",
+   "text": ""
+  }
+ ]
+}

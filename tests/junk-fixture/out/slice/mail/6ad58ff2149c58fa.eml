@@ -1,0 +1,25 @@
+From: =?utf-8?q?Ko=C5=A1nica?= Market <news@kosnica.example>
+To: Marina Kovaleva <marina.kovaleva@example.test>
+Subject: Black Friday starts now
+Date: Mon, 16 Nov 2026 11:00:00 +0100
+Message-ID: <6ad58ff2149c58fa@kosnica.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b-6ad58ff2149c58fa"
+
+--b-6ad58ff2149c58fa
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Black Friday at Ko=C5=A1nica Market: 40% off until Sunday. Unsubscribe: https=
+://kosnica.example/u
+
+--b-6ad58ff2149c58fa
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<html><body><h1>Black Friday</h1><p>40% off at Ko=C5=A1nica Market until Sund=
+ay.</p><p><a href=3D"https://kosnica.example/u">Unsubscribe</a></p></body></h=
+tml>
+
+--b-6ad58ff2149c58fa--

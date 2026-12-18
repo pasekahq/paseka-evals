@@ -1,0 +1,28 @@
+{"source": "calendar", "external_id": "sonyaconcert", "updated": "2026-11-16T07:10:00.000Z", "file": "calendar/events.json", "facts": ["f001"], "mistakes": []}
+{"source": "calendar", "external_id": "sonyaconcert", "updated": "2026-11-17T07:05:00.000Z", "file": "calendar/events.json", "facts": ["f004"], "mistakes": []}
+{"source": "mail", "external_id": "2c98db151bb8614d", "file": "mail/2c98db151bb8614d.eml", "facts": ["f002"], "mistakes": []}
+{"source": "mail", "external_id": "5d0452b4224a822e", "file": "mail/5d0452b4224a822e.eml", "facts": ["f003"], "mistakes": []}
+{"source": "mail", "external_id": "6ad58ff2149c58fa", "file": "mail/6ad58ff2149c58fa.eml", "facts": [], "mistakes": []}
+{"source": "notes", "external_id": "groceries-1116", "file": "notes/groceries-1116.md", "facts": [], "mistakes": []}
+{"source": "notes", "external_id": "podcast-ideas", "file": "notes/podcast-ideas.md", "facts": [], "mistakes": []}
+{"source": "telegram", "external_id": "deals/1", "file": "telegram/deals/result.json", "facts": [], "mistakes": []}
+{"source": "telegram", "external_id": "deals/2", "file": "telegram/deals/result.json", "facts": [], "mistakes": []}
+{"source": "telegram", "external_id": "dina/1", "file": "telegram/dina/result.json", "facts": ["f001"], "mistakes": []}
+{"source": "telegram", "external_id": "dina/2", "file": "telegram/dina/result.json", "facts": [], "mistakes": []}
+{"source": "telegram", "external_id": "dina/3", "file": "telegram/dina/result.json", "facts": [], "mistakes": []}
+{"source": "telegram", "external_id": "dina/4", "file": "telegram/dina/result.json", "facts": [], "mistakes": []}
+{"source": "telegram", "external_id": "family/1", "file": "telegram/family/result.json", "facts": ["f001"], "mistakes": []}
+{"source": "telegram", "external_id": "family/2", "file": "telegram/family/result.json", "facts": [], "mistakes": []}
+{"source": "telegram", "external_id": "family/3", "file": "telegram/family/result.json", "facts": [], "mistakes": []}
+{"source": "telegram", "external_id": "family/4", "file": "telegram/family/result.json", "facts": [], "mistakes": ["f004"]}
+{"source": "telegram", "external_id": "family/5", "file": "telegram/family/result.json", "facts": ["f004"], "mistakes": []}
+{"source": "telegram", "external_id": "family/6", "file": "telegram/family/result.json", "facts": [], "mistakes": []}
+{"source": "telegram", "external_id": "team/1", "file": "telegram/team/result.json", "facts": [], "mistakes": []}
+{"source": "telegram", "external_id": "team/2", "file": "telegram/team/result.json", "facts": [], "mistakes": []}
+{"source": "telegram", "external_id": "team/3", "file": "telegram/team/result.json", "facts": [], "mistakes": []}
+{"source": "telegram", "external_id": "team/4", "file": "telegram/team/result.json", "facts": [], "mistakes": []}
+{"source": "telegram", "external_id": "team/5", "file": "telegram/team/result.json", "facts": [], "mistakes": []}
+{"source": "telegram", "external_id": "team/6", "file": "telegram/team/result.json", "facts": [], "mistakes": []}
+{"source": "telegram", "external_id": "team/7", "file": "telegram/team/result.json", "facts": [], "mistakes": []}
+{"source": "voice", "external_id": "v-20261116-191244", "file": "voice/v-20261116-191244.json", "facts": [], "mistakes": []}
+{"source": "voice", "external_id": "v-20261117-184005", "file": "voice/v-20261117-184005.json", "facts": [], "mistakes": []}

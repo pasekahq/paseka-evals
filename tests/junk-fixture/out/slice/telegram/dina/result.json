@@ -1,0 +1,48 @@
+{
+ "name": "Дина Хайруллина",
+ "type": "personal_chat",
+ "id": 2158235799,
+ "messages": [
+  {
+   "id": 1,
+   "type": "message",
+   "date": "2026-11-16T08:30:02",
+   "date_unixtime": "1794814202",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "forwarded_from": "Артём Ковалёв",
+   "text": "Соня сказала, концерт в «Сунце» 28-го в 18:00, я записал"
+  },
+  {
+   "id": 2,
+   "type": "message",
+   "date": "2026-11-16T08:41:19",
+   "date_unixtime": "1794814879",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "reply_to_message_id": 1,
+   "text": "ооо, пришли видео потом!!"
+  },
+  {
+   "id": 3,
+   "type": "message",
+   "date": "2026-11-17T20:15:48",
+   "date_unixtime": "1794942948",
+   "from": "Дина Хайруллина",
+   "from_id": "user4143828184",
+   "text": "как Лёва, кашель прошёл?"
+  },
+  {
+   "id": 4,
+   "type": "message",
+   "date": "2026-11-17T20:30:05",
+   "date_unixtime": "1794943805",
+   "from": "Марина Ковалёва",
+   "from_id": "user3552391255",
+   "file": "(File not included. Change data exporting settings to download.)",
+   "media_type": "sticker",
+   "sticker_emoji": "🙏",
+   "text": ""
+  }
+ ]
+}
