@@ -45,6 +45,7 @@ night state and sockets (`pstack.py`). Models: the night calls the qb gateway so
 | `slice_export.py`, `slice_google.py`, `stash_seal.py`, `slice_import.py`, `slice/` | A raw export slice of a fictional life into S0 and S1 through Paseka's connector runner: the `--kind cli` program, its recipes, the loopback fake Google, the stash writer, the pinned paseka commit, the import; see Raw export slices |
 | `junk.py`, `junk/` | A model-written junk slice of `synth/world.json`: the ledger, the slice and its side file, the eval questions, the plan, render and questions prompts; see Junk slice generator |
 | `junk_chain.py` | Stages S1 and S2 of a junk slice, one connector import and one night per day, each night recorded or replayed from its own cassette; see Junk nights |
+| `junk_answers.py`, `junk/answer.md`, `junk/judge.md` | Stages S3 to S5 of a junk slice on the set of `junk_chain.py`: C7 search, an answer turn and a judge turn per question, with their prompts; see Junk answers |
 | `selection.py` | Writes a selection file from a dataset file |
 | `selection/` | The selection files of the minimal useful run (paseka ADR-0180 section 4) |
 | `runs/<run>.json` | A run's metadata for the records and snapshots: run id and class, the paseka release, models, embedder, datasets with sha256 and licence, the runs' subsets |
@@ -551,13 +552,73 @@ stub gateway of `tests/junk_nights_stub.py` with the binaries of the pinned comm
 label for every group, per numbered message (its line and the unnumbered lines after it) the facts
 of `junk-fixture/night-answers.json` whose `anchor` its text holds (each day has two), their judge
 verdict, `unsure` for an entity pair and nothing for a seedbed record. `python3 -I
-tests/junk_nights_stub.py --bin DIR --model FILE --paseka-commit SHA --out DIR` records them anew.
+tests/junk_nights_stub.py nights --bin DIR --model FILE --paseka-commit SHA --out DIR` records them
+anew.
+
+## Junk answers
+
+`junk_answers.py` runs stages S3 to S5 of paseka ADR-0180 on the set `junk_chain.py nights` left in
+`WORK/set/`, adding each stage's snapshot and its entry in `index.json` (parent the stage before):
+
+```sh
+python3 -I memorybench/junk_answers.py search --set WORK/set --questions DIR/questions.jsonl \
+    --bin paseka-bin --model paseka-garden-e5-small.paseka-infer [--k 30]
+python3 -I memorybench/junk_answers.py answers --set WORK/set --cassettes WORK/answers \
+    --answer-route ROUTE --judge-route ROUTE \
+    --record --gateway GATEWAY_SOCK --tally TALLY --run-id ID --max-tokens-in 600000 --max-tokens-out 100000
+python3 -I memorybench/junk_answers.py answers ...the same... --replay  # no --gateway, --tally, --run-id or caps
+```
+
+`search` needs S2 as the set's last snapshot. One `paseka-garden serve` of `paseka-bin` (as
+`search_rerun.py` runs it) on a 0600 copy of S2's garden answers, for every question of
+`--questions` in file order, the C7 search `{q, k: --k, private: true, no_miss: true}`. A reply
+without facts or with `lexical_only`, or a garden that does not start, exits 2.
+
+`answers` needs S3 last. Per question of S3, in order, it asks one answer turn on
+`--answer-route` (system prompt `junk/answer.md`; the user message holds the question, `today`,
+the day after the window, and every S3 fact as the engine's recall renders it, `- <text> [<fact
+id>, from <date>]` with `(unprocessed)` or `(disputed)` after it), then per answered question one
+judge turn on `--judge-route` (system prompt `junk/judge.md`, its rubric per question type; the
+user message holds the question, its type, `today`, the gold and the answer). A judge reply that
+is not the JSON `{"label": "correct" | "incorrect", "explanation"}`, or an empty answer, exits 1.
+Request ids are `answer-<id>` and `judge-<id>`.
+
+Each turn is served by its request key (`evals/c4g_proxy.py`) from `--cassettes`:
+`answers.jsonl` for the answer turns, `verdicts.jsonl` for the judge turns, one line per accepted
+turn: `key`, `request_id`, `request`, `answer` and the turn's `duration_ms`. A turn they lack:
+
+- `--replay`: the run asks no gateway and exits 3 at the end, naming every request id missed (a
+  missed answer's judge turn is not asked);
+- `--record`: asked through the guard of Junk nights in front of `--gateway` and appended once
+  accepted, so a rerun after a stop replays the turns accepted so far and asks only the others.
+  The guard tallies the turns into `TALLY` under `--run-id` as `bench-answer-<id>-<n>` and
+  `bench-verdict-<id>-<n>`, so one tally file and one cap can carry a run's nights, answers and
+  verdicts. A cap stop exits 4, a refused or failed turn exits 1.
+
+S4 and S5 are written only when every turn of both stages is accepted:
+
+| Stage | Kind | Holds |
+|---|---|---|
+| S3 | `bench-search` | `questions.jsonl` and per question `results/junk-nights/<id>.json`: the search's facts, each with `_item` (the external id of the archive item it cites) and `_latency_ms`; inputs: S2's name, `k`, the questions' sha256 and the garden's `--version` line; the window and the garden's health |
+| S4 | `bench-answers` | `answers.jsonl`: per question `questionId`, `status`, `answer`, `tokens` in and out, `durationMs` (as recorded), `model`, `route` and `prompt`, the file `prompts/<id>.answer.json` with the exact C4G request; `cassette/answers.jsonl`; `snapshot.json` with `mode` (`replay` or `record`), `turns` replayed and recorded, `today`, the models and the summed tokens as `cost` |
+| S5 | `bench-verdicts` | `verdicts.jsonl`: per question `questionId`, `status`, `label`, `score` (1 correct, 0 incorrect), `explanation`, `tokens`, `durationMs`, `model`, `route` and `prompt` (`prompts/<id>.judge.json`); `cassette/verdicts.jsonl`; `snapshot.json` as S4's |
+
+`tests/junk-fixture/answers/` holds the fixture's two cassettes, recorded against the stub gateway
+of `tests/junk_nights_stub.py`, which answers each turn from `junk-fixture/bench-answers.json` by
+its request id. `python3 -I tests/junk_nights_stub.py answers --set DIR --out DIR` records them
+anew on a copy of a set with S3 last, both routes `main`.
+
+## The junk-nights workflow
 
 `.github/workflows/junk-nights.yml` runs on pull requests and pushes to main touching these files.
 It builds the nine binaries from the pinned commit (`paseka-garden-embed` in release mode with its
 `native` encoder), cached as slice-import does, downloads the embedder model of paseka
 `v0.1.1-nightly.20261213` (sha256 checked), records the nights against the stub (artifact
-`junk-nights-recorded`; when they differ from the committed cassettes a warning and the job log
-carry them as a base64 tar.gz), then replays the committed cassettes on
+`junk-nights-recorded`; when a cassette's lines, in any order, differ from the committed ones a
+warning and the job log carry them as a base64 tar.gz), then replays the committed cassettes on
 `tests/junk-fixture/out/slice` and fails on any exit but 0, a night not replayed, or a night whose
-`cited` is 0. It uploads `WORK/set/` and `nights.jsonl` as artifact `junk-nights-set`.
+`cited` is 0. On that set it runs `junk_answers.py search` for `junk-fixture/out/questions.jsonl`,
+records S4 and S5 against the stub (artifact `junk-answers-recorded`, compared and printed in the
+same way), then replays `tests/junk-fixture/answers/` and fails on any exit but 0, an `index.json`
+that does not name S0 to S5, a question without an S3 result, an answer or a verdict, or an S4 or
+S5 not in `replay` mode. It uploads `WORK/set/` and `nights.jsonl` as artifact `junk-nights-set`.

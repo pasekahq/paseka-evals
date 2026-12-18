@@ -1,20 +1,26 @@
-# Stages S1 and S2 of the junk fixture, one night per day, through memorybench/junk_chain.py: each
+# Stages S1 to S5 of the junk fixture through memorybench/junk_chain.py and junk_answers.py: each
 # day's items reach an isolated paseka-memory archive through Paseka's connector runner (the
 # custom cli connectors and paseka-connector-gmail and paseka-connector-calendar against the
-# loopback fake Google), then paseka-engine runs one night on it. Every binary is built from the
-# one paseka commit of memorybench/slice/paseka.commit, paseka-connectors-https with its
-# connectors-loopback-http test switch, paseka-garden-embed with its native encoder in release
-# mode, and cached by that commit, the rustc version and the build arguments; only a push to main
-# saves the cache. The embedder model is a paseka release asset checked by sha256. No model call:
-# the first step records the nights against the stub gateway of tests/junk_nights_stub.py and
-# uploads its cassettes, the second replays the committed tests/junk-fixture/nights/ with no
-# gateway and fails on a miss, a failed night or a day none of whose archive items a fact cites.
+# loopback fake Google), then paseka-engine runs one night on it; on the last night's garden
+# paseka-garden answers one C7 search per fixture question, then one answer and one judge turn per
+# question follow. Every binary is built from the one paseka commit of
+# memorybench/slice/paseka.commit, paseka-connectors-https with its connectors-loopback-http test
+# switch, paseka-garden-embed with its native encoder in release mode, and cached by that commit,
+# the rustc version and the build arguments; only a push to main saves the cache. The embedder
+# model is a paseka release asset checked by sha256. No model call: the nights and the answer and
+# judge turns are recorded against the stub gateway of tests/junk_nights_stub.py and uploaded,
+# then the committed tests/junk-fixture/nights/ and tests/junk-fixture/answers/ are replayed with
+# no gateway, failing on a miss, a failed night, a day none of whose archive items a fact cites, or
+# a question without an S3 result, an answer or a verdict.
 name: junk-nights
 
 on:
   pull_request:
     paths:
       - 'memorybench/junk_chain.py'
+      - 'memorybench/junk_answers.py'
+      - 'memorybench/junk/answer.md'
+      - 'memorybench/junk/judge.md'
       - 'memorybench/junk.py'
       - 'memorybench/slice_export.py'
       - 'memorybench/slice_import.py'
@@ -35,6 +41,9 @@ on:
     branches: [main]
     paths:
       - 'memorybench/junk_chain.py'
+      - 'memorybench/junk_answers.py'
+      - 'memorybench/junk/answer.md'
+      - 'memorybench/junk/judge.md'
       - 'memorybench/junk.py'
       - 'memorybench/slice_export.py'
       - 'memorybench/slice_import.py'
@@ -158,15 +167,24 @@ jobs:
           echo "$MODEL_SHA256  $RUNNER_TEMP/model/embedder.paseka-infer" | sha256sum --check --strict -
           sha256sum paseka-bin/*
       # The stub's record of the nights: the cassettes to commit as tests/junk-fixture/nights/ when
-      # the pinned commit or the fixture changes. Printed as a base64 tar.gz when they differ.
+      # the pinned commit or the fixture changes. Printed as a base64 tar.gz when they differ. The
+      # nights run their turns concurrently, so a correct record may hold its lines in another order.
       - name: Record the fixture's nights against the stub gateway
         env:
           PASEKA_COMMIT: ${{ steps.pin.outputs.commit }}
         run: |
           set -euo pipefail
-          python3 -I tests/junk_nights_stub.py --bin paseka-bin --model "$RUNNER_TEMP/model/embedder.paseka-infer" \
-            --paseka-commit "$PASEKA_COMMIT" --out recorded-nights
-          if diff -r recorded-nights tests/junk-fixture/nights > /dev/null 2>&1; then
+          python3 -I tests/junk_nights_stub.py nights --bin paseka-bin \
+            --model "$RUNNER_TEMP/model/embedder.paseka-infer" --paseka-commit "$PASEKA_COMMIT" --out recorded-nights
+          # the same files, each with the same lines in any order
+          same_lines() {
+            [ -d "$2" ] && [ "$(cd "$1" && find . -type f | sort)" = "$(cd "$2" && find . -type f | sort)" ] || return 1
+            local f
+            while IFS= read -r f; do
+              cmp -s <(LC_ALL=C sort "$1/$f") <(LC_ALL=C sort "$2/$f") || return 1
+            done < <(cd "$1" && find . -type f)
+          }
+          if same_lines recorded-nights tests/junk-fixture/nights; then
             echo "::notice title=junk-nights::the committed night cassettes are the stub's record"
           else
             echo "::warning title=junk-nights::the stub's record differs from tests/junk-fixture/nights; artifact junk-nights-recorded holds it"
@@ -182,6 +200,7 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
       - name: Replay the committed nights, write S0 to S2, check each day's facts
+        id: nights
         if: ${{ !cancelled() }}
         env:
           PASEKA_COMMIT: ${{ steps.pin.outputs.commit }}
@@ -209,10 +228,98 @@ jobs:
               print(f"::error title=junk-nights::nights {bad} of {len(nights)} not replayed or no fact cites the day's items")
               sys.exit(1)
           EOF
-          mkdir junk-nights-set
-          cp -r "$work/set/." junk-nights-set/
-          cp "$work/nights.jsonl" junk-nights-set/
+          echo "work=$work" >> "$GITHUB_OUTPUT"
+      - name: S3, one C7 search per fixture question on the replayed S2
+        id: search
+        if: ${{ !cancelled() && steps.nights.outcome == 'success' }}
+        env:
+          WORK: ${{ steps.nights.outputs.work }}
+        run: |
+          set -euo pipefail
+          python3 -I memorybench/junk_answers.py search --set "$WORK/set" \
+            --questions tests/junk-fixture/out/questions.jsonl --bin paseka-bin \
+            --model "$RUNNER_TEMP/model/embedder.paseka-infer"
+      # The stub's record of S4 and S5: the cassettes to commit as tests/junk-fixture/answers/ when
+      # S3, the prompts or the stub's answers change. Printed as a base64 tar.gz when they differ.
+      - name: Record S4 and S5 against the stub gateway
+        if: ${{ !cancelled() && steps.search.outcome == 'success' }}
+        env:
+          WORK: ${{ steps.nights.outputs.work }}
+        run: |
+          set -euo pipefail
+          python3 -I tests/junk_nights_stub.py answers --set "$WORK/set" --out recorded-answers
+          # the same files, each with the same lines in any order
+          same_lines() {
+            [ -d "$2" ] && [ "$(cd "$1" && find . -type f | sort)" = "$(cd "$2" && find . -type f | sort)" ] || return 1
+            local f
+            while IFS= read -r f; do
+              cmp -s <(LC_ALL=C sort "$1/$f") <(LC_ALL=C sort "$2/$f") || return 1
+            done < <(cd "$1" && find . -type f)
+          }
+          if same_lines recorded-answers tests/junk-fixture/answers; then
+            echo "::notice title=junk-nights::the committed answer and verdict cassettes are the stub's record"
+          else
+            echo "::warning title=junk-nights::the stub's record differs from tests/junk-fixture/answers; artifact junk-answers-recorded holds it"
+            echo "::group::recorded-answers.tar.gz (base64)"
+            tar -C recorded-answers -czf - . | base64 -w 76
+            echo "::endgroup::"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: junk-answers-recorded
+          path: recorded-answers/
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Replay the committed S4 and S5, check S3 to S5 of every question
+        id: answers
+        if: ${{ !cancelled() && steps.search.outcome == 'success' }}
+        env:
+          WORK: ${{ steps.nights.outputs.work }}
+        run: |
+          set -euo pipefail
+          for f in answers verdicts; do
+            if [ ! -f "tests/junk-fixture/answers/$f.jsonl" ]; then
+              echo "::error title=junk-nights::tests/junk-fixture/answers/$f.jsonl is missing; commit it from artifact junk-answers-recorded"
+              exit 1
+            fi
+          done
+          python3 -I memorybench/junk_answers.py answers --set "$WORK/set" --cassettes tests/junk-fixture/answers \
+            --answer-route main --judge-route main --replay
+          python3 -I - "$WORK/set" tests/junk-fixture/out/questions.jsonl <<'EOF'
+          import json, sys, tarfile
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          ids = sorted(json.loads(x)["id"] for x in open(sys.argv[2]) if x.strip())
+          index = json.loads((root / "index.json").read_text())
+          stages = {s["stage"]: s for s in index["snapshots"]}
+          wrong = [] if list(stages) == ["S0", "S1", "S2", "S3", "S4", "S5"] else [f"index.json names {list(stages)}"]
+          def files(stage):
+              with tarfile.open(root / stages[stage]["asset"]) as tar:
+                  return {m.name: tar.extractfile(m).read().decode() for m in tar.getmembers()}
+          if not wrong:
+              s3 = sorted(n.rsplit("/", 1)[1][:-5] for n in files("S3") if n.startswith("results/"))
+              if s3 != ids:
+                  wrong.append(f"S3 results for {s3}, not {ids}")
+              for stage, rows in (("S4", "answers.jsonl"), ("S5", "verdicts.jsonl")):
+                  f = files(stage)
+                  info = json.loads(f["snapshot.json"])
+                  got = sorted(json.loads(x)["questionId"] for x in f[rows].splitlines())
+                  print(stage, info["name"], info["mode"], info["turns"], info["cost"])
+                  if info["mode"] != "replay" or info["turns"]["recorded"] or got != ids:
+                      wrong.append(f"{stage}: mode {info['mode']}, turns {info['turns']}, questions {got}")
+              for x in files("S5")["verdicts.jsonl"].splitlines():
+                  v = json.loads(x)
+                  print(v["questionId"], v["label"], v["explanation"])
+          if wrong:
+              print(f"::error title=junk-nights::{'; '.join(wrong)}")
+              sys.exit(1)
+          EOF
+          mkdir junk-nights-set
+          cp -r "$WORK/set/." junk-nights-set/
+          cp "$WORK/nights.jsonl" junk-nights-set/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.answers.outcome == 'success' }}
         with:
           name: junk-nights-set
           path: junk-nights-set/

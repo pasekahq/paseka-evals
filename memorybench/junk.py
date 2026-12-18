@@ -663,9 +663,9 @@ def answer_of(text: str, where: str):
         raise CheckError(f"{where}: the answer is not JSON: {e}") from None
 
 
-def request(route: str, system: str, request_id: str, user: dict) -> dict:
+def request(route: str, system: str, request_id: str, user: dict, max_tokens: int = MAX_TOKENS) -> dict:
     text = json.dumps(user, ensure_ascii=False, sort_keys=True, indent=1)
-    return {"route": route, "system": system, "max_tokens": MAX_TOKENS, "request_id": request_id,
+    return {"route": route, "system": system, "max_tokens": max_tokens, "request_id": request_id,
             "messages": [{"role": "user", "content": [{"type": "text", "text": text}]}]}
 
 
