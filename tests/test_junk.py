@@ -101,7 +101,8 @@ class CostRecords(unittest.TestCase):
         usage = {"plan": [0, 0], "render": [0, 0], "questions": [0, 0]}
         for line in junk_stub.CASSETTE.read_text("utf-8").splitlines():
             entry = json.loads(line)
-            stage = entry["request"]["body"]["request_id"].split("-")[1]
+            user = json.loads(entry["request"]["body"]["messages"][0]["content"][0]["text"])
+            stage = "questions" if "ledger" in user else "render" if "day" in user else "plan"
             (u,) = [e["usage"] for e in entry["answer"]["events"] if e["type"] == "usage"]
             usage[stage][0] += u["input"] + u["cache_read"] + u["cache_write"]
             usage[stage][1] += u["output"]
