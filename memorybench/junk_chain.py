@@ -13,7 +13,8 @@ Every night runs with one stage-c call in flight. Night d replays its accepted c
 tally's pre-turn guard, each turn `--resume`'s `<d>.jsonl` answers served from it, or stops a
 `--replay` with exit 3. A connector run whose archive put was interrupted runs once more. Only a
 night whose runs all succeed with nothing missed, unrecorded or refused becomes accepted.
-`WORK/nights.jsonl` gets one line per night. After the last night `WORK/set/` holds S0, S1 and
+`WORK/nights.jsonl` gets one line per night, its `served` the turns of its cassette not asked live
+(all of a replayed night's). After the last night `WORK/set/` holds S0, S1 and
 S2 named and described as `snapshots.py` does, with `index.json`. Exit 0 done, 1 a connector run,
 the archive's check or a night failed, 2 a usage or input error, 3 a night needs the model (no
 cassette in `--replay`, a miss, or fewer turns asked than recorded), 4 the run id's tokens over a
@@ -321,13 +322,14 @@ def import_day(bin_dir: Path, config: Path, log: Path, names: list[str], view: P
 def night(stack: Stack, guard: Guard | None, day: str, mode: str, cassette: Path, keep: Path,
           resume: Path | None) -> dict:
     """Runs night `day` in `stack` with one stage-c call in flight, a record serving `resume`'s
-    answers by key; its runs, reports and model calls. A miss or turns left unasked raise
+    answers by key; its runs, reports, model calls and the turns its guard asked live. A miss or turns left unasked raise
     `ModelStage` with the misses copied to `keep`; a failed run, an unrecorded turn or a stopped
     guard raise `NightFailed` or the guard's `CapError`."""
     runs_dir = stack.cdir(TAG) / "night" / "runs"
     seen = set(runs_dir.glob("*.jsonl"))
     if guard is not None:
         guard.day = day
+    asked = guard.turns if guard is not None else 0
     t0 = time.monotonic()
     args = ["night", TAG, f"--{mode}", str(cassette)] + (["--resume", str(resume)] if resume else [])
     code, out = stack.pstack(args, gateway=str(guard.server_address) if mode == "record" else None, env=SERIAL)
@@ -352,7 +354,7 @@ def night(stack: Stack, guard: Guard | None, day: str, mode: str, cassette: Path
     if failed:
         raise NightFailed(f"night {day}: a run exited {failed[0]['exit']}: {failed[0]['stderr'][-500:]}")
     return {"runs": len(out["runs"]), "calls": calls, "wall_s": wall, "reports": [p.name for p in reports],
-            "totals": night_totals(lines)}
+            "totals": night_totals(lines), "live": (guard.turns if guard is not None else 0) - asked}
 
 
 def nights(slice_dir: Path, start: date, days: int, work: Path, bin_dir: Path, model: Path, commit: str,
@@ -398,7 +400,8 @@ def nights(slice_dir: Path, start: date, days: int, work: Path, bin_dir: Path, m
             line = {"day": day, "mode": mode, "items": len(new), "runs": result["runs"],
                     "sessions": result["totals"]["sessions"], "accepted": result["totals"]["accepted"],
                     "stalled": result["totals"]["stalled"], "tokens_in": tokens_in, "tokens_out": tokens_out,
-                    "wall_s": result["wall_s"], "cited": cited(garden, {i["id"] for i in new}),
+                    "wall_s": result["wall_s"],
+                    "served": len(cassette.read_text().splitlines()) - result["live"], "cited": cited(garden, {i["id"] for i in new}),
                     "reports": result["reports"], "cassette_sha256": sha256_file(cassette)}
             with open(lines_file, "a") as f:
                 f.write(json.dumps(line) + "\n")

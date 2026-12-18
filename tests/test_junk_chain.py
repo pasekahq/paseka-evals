@@ -171,25 +171,37 @@ class Night(unittest.TestCase):
             self.run_night("replay", 0, [{"exit": 0}], {"misses": 0}, total={**self.total, "calls": 1})
 
     def test_a_recorded_night_goes_through_the_guard_and_fails_on_a_failed_run(self):
-        guard = SimpleNamespace(day=None, stopped=None, server_address="/run/guard.sock")
+        guard = SimpleNamespace(day=None, stopped=None, server_address="/run/guard.sock", turns=0)
         with self.assertRaisesRegex(junk_chain.NightFailed, "a run exited 1: boom"):
             self.run_night("record", 0, [{"exit": 1, "stderr": "boom"}], {"unrecorded": 0}, guard)
         self.assertEqual(guard.day, DAYS[0])
 
     def test_a_recorded_night_serves_its_earlier_cassette_through_the_guard_one_call_at_a_time(self):
-        guard = SimpleNamespace(day=None, stopped=None, server_address="/run/guard.sock")
+        guard = SimpleNamespace(day=None, stopped=None, server_address="/run/guard.sock", turns=0)
         earlier = self.dir / "earlier.jsonl"
         stack, _ = self.run_night("record", 0, [{"exit": 0}], {"unrecorded": 0}, guard, resume=earlier)
         self.assertEqual(stack.asked, [(["night", junk_chain.TAG, "--record", str(self.cassette), "--resume",
                                          str(earlier)], "/run/guard.sock", {"PASEKA_NIGHT_CONCURRENCY": "1"})])
 
+    def test_a_recorded_night_reports_the_turns_its_guard_asked_live(self):
+        guard = SimpleNamespace(day=None, stopped=None, server_address="/run/guard.sock", turns=5)
+        stack = FakeStack(self.dir / "stack", 0, {"runs": [{"exit": 0}], "proxy": {"unrecorded": 0}}, self.total)
+        ask = stack.pstack
+
+        def asked_once_live(*args, **kwargs):
+            guard.turns += 1
+            return ask(*args, **kwargs)
+        stack.pstack = asked_once_live
+        result = junk_chain.night(stack, guard, DAYS[0], "record", self.cassette, self.dir / "misses.jsonl", None)
+        self.assertEqual(result["live"], 1)
+
     def test_a_recorded_night_the_guard_stopped_at_the_cap_raises_its_cap_error(self):
-        guard = SimpleNamespace(day=None, stopped=CapError("over"), server_address="/run/guard.sock")
+        guard = SimpleNamespace(day=None, stopped=CapError("over"), server_address="/run/guard.sock", turns=0)
         with self.assertRaisesRegex(CapError, "over"):
             self.run_night("record", 0, [{"exit": 0}], {"unrecorded": 0}, guard)
 
     def test_a_recorded_night_with_an_unrecorded_turn_fails(self):
-        guard = SimpleNamespace(day=None, stopped=None, server_address="/run/guard.sock")
+        guard = SimpleNamespace(day=None, stopped=None, server_address="/run/guard.sock", turns=0)
         with self.assertRaisesRegex(junk_chain.NightFailed, "1 turn\\(s\\) unrecorded"):
             self.run_night("record", 3, [{"exit": 0}], {"unrecorded": 1}, guard)
 

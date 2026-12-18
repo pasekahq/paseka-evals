@@ -274,7 +274,7 @@ def metrics(s: JunkSet, questions: list[dict], evidence: dict, run: dict) -> tup
     # tokens and time
     route2 = {"route": s.info["bench-garden"]["inputs"]["route"]}
     raw = {d: len(items) for d, items in partition(slice_items(s.dir["bench-sources"] / "slice"), s.dates).items()}
-    nights = {n["day"]: n for n in read_jsonl(s.garden / "nights.jsonl", ("day", "mode", "wall_s"))}
+    nights = {n["day"]: n for n in read_jsonl(s.garden / "nights.jsonl", ("day", "wall_s", "served"))}
     used = {}
     for d in s.dates:
         if d not in nights:
@@ -290,9 +290,9 @@ def metrics(s: JunkSet, questions: list[dict], evidence: dict, run: dict) -> tup
                 {"day": d}, route2)
             add("cost.tokens_out_per_100_items", used[d][1] * 100 / raw[d], raw[d], "bench-garden", night,
                 {"day": d}, route2)
-        # a replayed night's wall time is the replay's, not the model's
+        # a night with a turn served from a cassette did not wait on the model for that turn
         add("speed.night_wall_ms", round(nights[d]["wall_s"] * 1000), None, "bench-garden", night, {"day": d}, route2,
-            "harness-only" if nights[d]["mode"] == "replay" else None)
+            "harness-only" if nights[d]["served"] else None)
     for stage, kind, rs, models in (("answer", "bench-answers", answers, answer), ("judge", "bench-verdicts", verdicts, judge)):
         rs = [rs[q["id"]] for q in questions]
         st = {"route": s.info[kind]["inputs"]["route"]}

@@ -40,8 +40,8 @@
    "kind": "bench-garden",
    "name": "bench-garden-paseka-0770ab2a-0fc50ef9ffa8-s1",
    "asset": "bench-garden-paseka-0770ab2a-0fc50ef9ffa8-s1.tar.gz",
-   "sha256": "f28c6f22003645629aa0dd86f88f0761bf1d0b84892ddc9b69b219a7e6da2723",
-   "bytes": 356596,
+   "sha256": "f28106db74abb75474beb6bca5329c18081e25865a57d7bb05d547685ae7bc78",
+   "bytes": 356608,
    "parent": "bench-archive-paseka-0770ab2a-29dac1702a83-s1",
    "inputs_sha256": "0fc50ef9ffa8ce7acc0e78240200412805af570462130d1560adba3e4b2cabbd"
   },
@@ -58,22 +58,22 @@
   {
    "stage": "S4",
    "kind": "bench-answers",
-   "name": "bench-answers-paseka-0770ab2a-0d16d3e79a52-s1",
-   "asset": "bench-answers-paseka-0770ab2a-0d16d3e79a52-s1.tar.gz",
-   "sha256": "c66ea55f671a0bceac83a5359548ac5d491670a0f9249cacfe2332e4bd2e01fa",
-   "bytes": 54427,
+   "name": "bench-answers-paseka-0770ab2a-10b01186f9b9-s1",
+   "asset": "bench-answers-paseka-0770ab2a-10b01186f9b9-s1.tar.gz",
+   "sha256": "a9061739af682456ceb42272a3d0c25237abc25f1f0495c87fd4a50a90433541",
+   "bytes": 54424,
    "parent": "bench-search-paseka-0770ab2a-baf4a285cae4-s1",
-   "inputs_sha256": "0d16d3e79a52535dec088d3df4bbe01709bb3ef13dd1a7e8dfa0a9cb470ee802"
+   "inputs_sha256": "10b01186f9b96ae0369ce1b0abe922327bb3e05cc3208f8f1968e9f7da3fe066"
   },
   {
    "stage": "S5",
    "kind": "bench-verdicts",
-   "name": "bench-verdicts-paseka-0770ab2a-678b1d8cdaba-s1",
-   "asset": "bench-verdicts-paseka-0770ab2a-678b1d8cdaba-s1.tar.gz",
-   "sha256": "130ce65b99b2ec3d74d2a788bdabb513b19845cca8b1a0f18d20d9cad8d1b393",
-   "bytes": 26377,
-   "parent": "bench-answers-paseka-0770ab2a-0d16d3e79a52-s1",
-   "inputs_sha256": "678b1d8cdaba3a33abfcd6a807e14f4626d956983cdb14ce9269d07e991202cf"
+   "name": "bench-verdicts-paseka-0770ab2a-5493297c8656-s1",
+   "asset": "bench-verdicts-paseka-0770ab2a-5493297c8656-s1.tar.gz",
+   "sha256": "807e8a4e4c96f4e21cead5dc8ba42ac4a6d8b6afd75d42041331a1ff2fba6191",
+   "bytes": 26378,
+   "parent": "bench-answers-paseka-0770ab2a-10b01186f9b9-s1",
+   "inputs_sha256": "5493297c865629336ab8352a4dc39763d13fabc874123a2385bbee5baecf8df0"
   }
  ]
 }

@@ -42,14 +42,14 @@ RECALL = [[fact("x" * 301, "long"), fact("Dockside v2 kickoff  call\nwith James"
           []]
 
 
-def fake_set(root: Path) -> Path:
-    """A set whose last snapshot is an S3 of `QUESTIONS`, each found and recalled with its `RECALL`."""
+def fake_set(root: Path, recall: list = RECALL) -> Path:
+    """A set whose last snapshot is an S3 of `QUESTIONS`, each found and recalled with its `recall`."""
     set_dir, stage = root / "set", root / "S3"
     set_dir.mkdir()
     (stage / "results" / junk_answers.SET).mkdir(parents=True)
     (stage / "recall").mkdir()
     (stage / "questions.jsonl").write_text("".join(json.dumps(q, ensure_ascii=False) + "\n" for q in QUESTIONS))
-    for q, found in zip(QUESTIONS, RECALL):
+    for q, found in zip(QUESTIONS, recall):
         for path in (stage / "results" / junk_answers.SET / f"{q['id']}.json", stage / "recall" / f"{q['id']}.json"):
             path.write_text(json.dumps({"questionId": q["id"], "question": q["question"], "results": found},
                                        ensure_ascii=False))
@@ -83,11 +83,11 @@ class Answers(unittest.TestCase):
         self.tally = self.dir / "tally.jsonl"
         self.n = 0
 
-    def fresh_set(self) -> Path:
+    def fresh_set(self, recall: list = RECALL) -> Path:
         self.n += 1
         root = self.dir / f"s{self.n}"
         root.mkdir()
-        return fake_set(root)
+        return fake_set(root, recall)
 
     def run_cli(self, set_dir: Path, *mode: str) -> tuple[int, str]:
         err = io.StringIO()
@@ -146,6 +146,16 @@ class Answers(unittest.TestCase):
         judge = json.loads(member(set_dir, "S5", f"prompts/{q['id']}.judge.json")["messages"][0]["content"][0]["text"])
         self.assertEqual(judge, {"question": q["question"], "type": q["type"], "today": "2026-11-18", "gold": q["gold"],
                                  "answer": BENCH[q["id"]]["answer"]})
+
+    def test_an_answer_turn_is_served_whatever_the_version_of_a_revised_fact_id_in_its_recall(self):
+        def recall(text="Lev goes to kindergarten", fact_id="f42~1797620808", at=DOCKSIDE_AT):
+            return [[fact(text, fact_id, valid_from=at)], *RECALL[1:]]
+        self.assertEqual(self.record(self.fresh_set(recall()))[0], 0)
+        self.assertEqual(self.run_cli(self.fresh_set(recall(fact_id="f42~1797699999")), "--replay"), (0, ""))
+        for changed in (recall(text="Lev goes to school"), recall(fact_id="f43~1797620808"), recall(at=CONCERT_AT)):
+            code, err = self.run_cli(self.fresh_set(changed), "--replay")
+            self.assertEqual(code, 3)
+            self.assertIn(f"1 turn(s) not in the cassettes: answer-{QUESTIONS[0]['id']}", err)
 
     def test_a_replay_that_misses_a_turn_exits_3_names_it_and_writes_no_snapshot(self):
         self.assertEqual(self.record(self.fresh_set())[0], 0)

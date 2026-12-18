@@ -136,14 +136,14 @@ def headers_of(lines: list[str]) -> dict:
     return {k.strip().lower(): v.strip() for k, _, v in (h.partition(":") for h in lines[1:])}
 
 
-def read_cassette(path: str) -> list[dict]:
-    """The entries of a cassette; exits when a key is not the sha256 of its request."""
+def read_cassette(path: str, key=key_of) -> list[dict]:
+    """The entries of a cassette; exits when an entry's key is not `key` of its request."""
     entries = []
     with open(path) as f:
         for n, line in enumerate(f, 1):
             entry = json.loads(line)
-            if key_of(entry["request"]) != entry["key"]:
-                raise SystemExit(f"{path}:{n}: key is not the sha256 of its request")
+            if key(entry["request"]) != entry["key"]:
+                raise SystemExit(f"{path}:{n}: the key does not match its request")
             entries.append(entry)
     return entries
 

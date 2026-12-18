@@ -549,7 +549,8 @@ night and records again from that night on.
 `accepted` and `stalled` (given up in a run or still waiting after the last) summed over the
 night's run reports, `tokens_in` (input, cache read and cache write) and `tokens_out` from the
 last usage event of every answered turn of the night's cassette, `wall_s` (the night's wall
-time), `cited` (facts of the garden after the night whose `source_ref` cites an archive item new
+time), `served` (turns of the night's cassette not asked live: all of a replayed night's, those a
+record served from `--resume`), `cited` (facts of the garden after the night whose `source_ref` cites an archive item new
 that day), `reports` (the night's run report files) and `cassette_sha256`.
 
 After the last night `WORK/set/` holds the set, named and described as `snapshots.py` does, with
@@ -607,7 +608,11 @@ Request ids are `answer-<id>` and `judge-<id>`.
 
 Each turn is served by its request key (`evals/c4g_proxy.py`) from `--cassettes`:
 `answers.jsonl` for the answer turns, `verdicts.jsonl` for the judge turns, one line per accepted
-turn: `key`, `request_id`, `request`, `answer` and the turn's `duration_ms`. A turn they lack:
+turn: `key`, `request_id`, `request`, `answer` and the turn's `duration_ms`. The key of an answer
+turn reads every `[f<digits>~<digits>,` of its messages as `[f<digits>~*,`, in record and replay
+alike, while its stored request keeps the real id: the engine stamps a revised fact's id with the
+wall-clock second of the night that revised it, so the same night gives another id on every run.
+No other key is normalised. A turn they lack:
 
 - `--replay`: the run asks no gateway and exits 3 at the end, naming every request id missed (a
   missed answer's judge turn is not asked);
@@ -685,8 +690,9 @@ Records, each with the snapshot name of the stage it reads, dataset `paseka-synt
 | `speed.turn_ms`, slice `{"turn": "answer"}` (median) and with `"percentile": 95` | S4's recorded `durationMs` | S4 |
 
 The models come from `model` of S2's, S4's and S5's `snapshot.json`. Every record is
-`harness-only` when one of them is the stub's `synthetic-stub`, else `measured`; a night replayed
-in S2 (`mode` `replay` in `nights.jsonl`) gives a `harness-only` wall time, the replay's own.
+`harness-only` when one of them is the stub's `synthetic-stub`, else `measured`; a night with a
+turn served from a cassette (`served` above 0 in `nights.jsonl`: replayed, or resumed in a record)
+gives a `harness-only` wall time; only a night whose turns were all asked live is `measured`.
 A share over nothing (no recalled fact, a day without raw items) has no record.
 
 An attribution row: `run`, `questionId`, `type`, `link` (the `e2e_errors` figure of a wrong
