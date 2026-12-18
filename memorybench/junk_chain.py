@@ -209,10 +209,10 @@ class GuardHandler(socketserver.StreamRequestHandler):
                 up.connect(self.server.upstream)
                 up.sendall(b"POST /v1/model/turn HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n"
                            b"Content-Length: %d\r\nConnection: close\r\n\r\n" % len(body) + body)
-                rfile = up.makefile("rb", buffering=0)
-                head, lines = c4g_proxy.read_head(rfile)
-                while chunk := rfile.read(64 * 1024):
-                    raw += chunk
+                with up.makefile("rb", buffering=0) as rfile:
+                    head, lines = c4g_proxy.read_head(rfile)
+                    while chunk := rfile.read(64 * 1024):
+                        raw += chunk
             status = c4g_proxy.status_of(lines[0])
             chunked = "chunked" in c4g_proxy.headers_of(lines).get("transfer-encoding", "").lower()
             # an answer other than 200 spent no model output; a 200 that cannot be read stops the guard
