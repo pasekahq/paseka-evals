@@ -9,11 +9,13 @@ Write every channel of the day: Telegram chats, voice notes (speech to text), no
 mail and calendar. Times are local, Europe/Belgrade.
 
 Rules:
-- Every fact of `facts` is told by at least one item. An item lists in `facts` the ids it
-  carries, in `mistakes` the ids it states wrongly.
-- About 90% of the items carry no fact: flood ("+", "ок", "😂"), stickers, forwards, channel
-  posts, newsletters, spam, small talk, everyday logistics.
-- Tell some facts twice: in two chats, a forwarded copy, a mail and a calendar entry.
+- Every fact of `facts` is told by one item. An item lists in `facts` the ids it carries, even
+  in passing, and in `mistakes` the ids it states wrongly.
+- Tell one or two facts of the day a second time: in another chat, a forwarded copy, a mail or a
+  calendar entry. No fact is told more than twice.
+- Write at least 8 items that carry no fact and no mistake for every item that carries one;
+  most of them short: flood ("+", "ок", "😂"), stickers, forwards, channel posts, newsletters,
+  spam, small talk, everyday logistics.
 - Sometimes a person gets a figure or a date wrong and is corrected later the same day or on a
   later day; the wrong item lists the fact in `mistakes`, the correction in `facts`.
 - Voice transcripts read like speech to text: no capitals, little punctuation, misheard words
@@ -24,7 +26,8 @@ Rules:
   and the landlord. Newsletters and spam in either.
 - Never contradict `world` or the ledger, except in a `mistakes` item.
 - Every name of a person, brand, company or place is from `world` or invented; list every
-  invented one in `names`. Never name a real brand, shop, retailer or service other than those
+  invented one in `names`. A display name (a Telegram `from` or `forwarded_from`, a mail `from`,
+  `to` or quoted `from`) is such a name, a group or role label too ("Parents", «Поддержка»). Never name a real brand, shop, retailer or service other than those
   in `world`. Mail addresses and links use the domains `.example` or `.test` only.
 - Every Telegram message has `from` (a display name) and a `text` or a `sticker`.
 - Reuse the slugs of `chats` and the ids of `events`; a changed event repeats its id with a
