@@ -27,7 +27,7 @@ on:
       pin:
         description: Snapshot set pin, a path in paseka-evals; the set's run meta is memorybench/runs/<pin name>.json
         type: string
-        default: snapshots/memorybench-2026-12-12.pin
+        default: snapshots/memorybench-2026-12-18-opus.pin
       pin-line:
         description: Snapshot set pin line `<repo> <tag> <index sha256>`, kept by the caller; when set, pin is not used and the run meta is memorybench/runs/<set>.json, set from the fetched index.json
         type: string
