@@ -571,13 +571,21 @@ python3 -I memorybench/junk_answers.py answers ...the same... --replay  # no --g
 
 `search` needs S2 as the set's last snapshot. One `paseka-garden serve` of `paseka-bin` (as
 `search_rerun.py` runs it) on a 0600 copy of S2's garden answers, for every question of
-`--questions` in file order, the C7 search `{q, k: --k, private: true, no_miss: true}`. A reply
-without facts or with `lexical_only`, or a garden that does not start, exits 2.
+`--questions` in file order, the C7 search `{q, k: --k, private: true, no_miss: true}`, then
+the owner turn's recall search of the engine (`crates/engine/src/prompt/garden.rs` `recall` at the
+pinned commit): the same flags with `k` 8 on the question as asked. A reply without facts or with
+`lexical_only`, or a garden that does not start, exits 2.
 
 `answers` needs S3 last. Per question of S3, in order, it asks one answer turn on
-`--answer-route` (system prompt `junk/answer.md`; the user message holds the question, `today`,
-the day after the window, and every S3 fact as the engine's recall renders it, `- <text> [<fact
-id>, from <date>]` with `(unprocessed)` or `(disputed)` after it), then per answered question one
+`--answer-route`: the system prompt `junk/answer.md` with `{today}` made the day after the window,
+the question as the first user message, and the recall block as a second user message, where the
+engine's `Agent::open` (`crates/engine/src/agent.rs`) puts an owner turn's context. The block is
+the question's recall search rendered as the engine's `render_recall` does: at most 8 lines `-
+<text> [<fact id>, from <date>]`, with `(unprocessed)` or `(disputed)` after it, of the facts in
+search order whose text, whitespace collapsed, is not empty, at most 300 characters and not shown
+yet, stopping before 1500 characters of fact text, under the engine's header and inside its
+`<memory-context>` fence. When no fact fits, the turn has no second message. Then per answered
+question one
 judge turn on `--judge-route` (system prompt `junk/judge.md`, its rubric per question type; the
 user message holds the question, its type, `today`, the gold and the answer). A judge reply that
 is not the JSON `{"label": "correct" | "incorrect", "explanation"}`, or an empty answer, exits 1.
@@ -599,8 +607,8 @@ S4 and S5 are written only when every turn of both stages is accepted:
 
 | Stage | Kind | Holds |
 |---|---|---|
-| S3 | `bench-search` | `questions.jsonl` and per question `results/junk-nights/<id>.json`: the search's facts, each with `_item` (the external id of the archive item it cites) and `_latency_ms`; inputs: S2's name, `k`, the questions' sha256 and the garden's `--version` line; the window and the garden's health |
-| S4 | `bench-answers` | `answers.jsonl`: per question `questionId`, `status`, `answer`, `tokens` in and out, `durationMs` (as recorded), `model`, `route` and `prompt`, the file `prompts/<id>.answer.json` with the exact C4G request; `cassette/answers.jsonl`; `snapshot.json` with `mode` (`replay` or `record`), `turns` replayed and recorded, `today`, the models and the summed tokens as `cost` |
+| S3 | `bench-search` | `questions.jsonl`; per question `results/junk-nights/<id>.json` (the search at `k`) and `recall/<id>.json` (the recall search at `recall_k` 8): the facts, each with `_item` (the external id of the archive item it cites) and `_latency_ms`; inputs: S2's name, `k`, `recall_k`, the questions' sha256 and the garden's `--version` line; the window and the garden's health |
+| S4 | `bench-answers` | `answers.jsonl`: per question `questionId`, `status`, `answer`, `recalled` (the fact ids of the recall block's lines, null for a fact without one), `tokens` in and out, `durationMs` (as recorded), `model`, `route` and `prompt`, the file `prompts/<id>.answer.json` with the exact C4G request; `cassette/answers.jsonl`; `snapshot.json` with `mode` (`replay` or `record`), `turns` replayed and recorded, `today`, the models and the summed tokens as `cost` |
 | S5 | `bench-verdicts` | `verdicts.jsonl`: per question `questionId`, `status`, `label`, `score` (1 correct, 0 incorrect), `explanation`, `tokens`, `durationMs`, `model`, `route` and `prompt` (`prompts/<id>.judge.json`); `cassette/verdicts.jsonl`; `snapshot.json` as S4's |
 
 `tests/junk-fixture/answers/` holds the fixture's two cassettes, recorded against the stub gateway
@@ -614,11 +622,14 @@ anew on a copy of a set with S3 last, both routes `main`.
 It builds the nine binaries from the pinned commit (`paseka-garden-embed` in release mode with its
 `native` encoder), cached as slice-import does, downloads the embedder model of paseka
 `v0.1.1-nightly.20261213` (sha256 checked), records the nights against the stub (artifact
-`junk-nights-recorded`; when a cassette's lines, in any order, differ from the committed ones a
-warning and the job log carry them as a base64 tar.gz), then replays the committed cassettes on
+`junk-nights-recorded`; when `tests/same_lines.py` finds that a cassette's lines, in any order,
+differ from the committed ones, a warning and the job log carry them as a base64 tar.gz), then
+replays the committed cassettes on
 `tests/junk-fixture/out/slice` and fails on any exit but 0, a night not replayed, or a night whose
 `cited` is 0. On that set it runs `junk_answers.py search` for `junk-fixture/out/questions.jsonl`,
-records S4 and S5 against the stub (artifact `junk-answers-recorded`, compared and printed in the
-same way), then replays `tests/junk-fixture/answers/` and fails on any exit but 0, an `index.json`
-that does not name S0 to S5, a question without an S3 result, an answer or a verdict, or an S4 or
-S5 not in `replay` mode. It uploads `WORK/set/` and `nights.jsonl` as artifact `junk-nights-set`.
+records S4 and S5 against the stub (artifact `junk-answers-recorded`, compared in the same way
+without each line's `duration_ms` and printed), then replays `tests/junk-fixture/answers/` and
+fails on any exit but 0, an `index.json` that does not name S0 to S5, a question without an S3
+result, a recall search, an answer or a verdict, or an S4 or S5 not in `replay` mode. Once the
+nights replayed, it uploads `WORK/set/` as far as the stages got, with `nights.jsonl`, as artifact
+`junk-nights-set`.

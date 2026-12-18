@@ -36,6 +36,7 @@ on:
       - 'evals/c4g_proxy.py'
       - 'tests/junk-fixture/**'
       - 'tests/junk_nights_stub.py'
+      - 'tests/same_lines.py'
       - '.github/workflows/junk-nights.yml'
   push:
     branches: [main]
@@ -59,6 +60,7 @@ on:
       - 'evals/c4g_proxy.py'
       - 'tests/junk-fixture/**'
       - 'tests/junk_nights_stub.py'
+      - 'tests/same_lines.py'
       - '.github/workflows/junk-nights.yml'
 
 permissions: {}
@@ -176,15 +178,7 @@ jobs:
           set -euo pipefail
           python3 -I tests/junk_nights_stub.py nights --bin paseka-bin \
             --model "$RUNNER_TEMP/model/embedder.paseka-infer" --paseka-commit "$PASEKA_COMMIT" --out recorded-nights
-          # the same files, each with the same lines in any order
-          same_lines() {
-            [ -d "$2" ] && [ "$(cd "$1" && find . -type f | sort)" = "$(cd "$2" && find . -type f | sort)" ] || return 1
-            local f
-            while IFS= read -r f; do
-              cmp -s <(LC_ALL=C sort "$1/$f") <(LC_ALL=C sort "$2/$f") || return 1
-            done < <(cd "$1" && find . -type f)
-          }
-          if same_lines recorded-nights tests/junk-fixture/nights; then
+          if python3 -I tests/same_lines.py recorded-nights tests/junk-fixture/nights; then
             echo "::notice title=junk-nights::the committed night cassettes are the stub's record"
           else
             echo "::warning title=junk-nights::the stub's record differs from tests/junk-fixture/nights; artifact junk-nights-recorded holds it"
@@ -240,7 +234,8 @@ jobs:
             --questions tests/junk-fixture/out/questions.jsonl --bin paseka-bin \
             --model "$RUNNER_TEMP/model/embedder.paseka-infer"
       # The stub's record of S4 and S5: the cassettes to commit as tests/junk-fixture/answers/ when
-      # S3, the prompts or the stub's answers change. Printed as a base64 tar.gz when they differ.
+      # S3, the prompts or the stub's answers change. Printed as a base64 tar.gz when they differ in
+      # more than each turn's wall-clock duration_ms.
       - name: Record S4 and S5 against the stub gateway
         if: ${{ !cancelled() && steps.search.outcome == 'success' }}
         env:
@@ -248,15 +243,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -I tests/junk_nights_stub.py answers --set "$WORK/set" --out recorded-answers
-          # the same files, each with the same lines in any order
-          same_lines() {
-            [ -d "$2" ] && [ "$(cd "$1" && find . -type f | sort)" = "$(cd "$2" && find . -type f | sort)" ] || return 1
-            local f
-            while IFS= read -r f; do
-              cmp -s <(LC_ALL=C sort "$1/$f") <(LC_ALL=C sort "$2/$f") || return 1
-            done < <(cd "$1" && find . -type f)
-          }
-          if same_lines recorded-answers tests/junk-fixture/answers; then
+          if python3 -I tests/same_lines.py recorded-answers tests/junk-fixture/answers --without duration_ms; then
             echo "::notice title=junk-nights::the committed answer and verdict cassettes are the stub's record"
           else
             echo "::warning title=junk-nights::the stub's record differs from tests/junk-fixture/answers; artifact junk-answers-recorded holds it"
@@ -272,7 +259,6 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
       - name: Replay the committed S4 and S5, check S3 to S5 of every question
-        id: answers
         if: ${{ !cancelled() && steps.search.outcome == 'success' }}
         env:
           WORK: ${{ steps.nights.outputs.work }}
@@ -301,6 +287,9 @@ jobs:
               s3 = sorted(n.rsplit("/", 1)[1][:-5] for n in files("S3") if n.startswith("results/"))
               if s3 != ids:
                   wrong.append(f"S3 results for {s3}, not {ids}")
+              recall = sorted(n.rsplit("/", 1)[1][:-5] for n in files("S3") if n.startswith("recall/"))
+              if recall != ids:
+                  wrong.append(f"S3 recall for {recall}, not {ids}")
               for stage, rows in (("S4", "answers.jsonl"), ("S5", "verdicts.jsonl")):
                   f = files(stage)
                   info = json.loads(f["snapshot.json"])
@@ -315,11 +304,18 @@ jobs:
               print(f"::error title=junk-nights::{'; '.join(wrong)}")
               sys.exit(1)
           EOF
+      # The set as far as it got: S0 to S2 after the nights, and S3 to S5 when their steps wrote them.
+      - name: Collect the set
+        if: ${{ !cancelled() && steps.nights.outcome == 'success' }}
+        env:
+          WORK: ${{ steps.nights.outputs.work }}
+        run: |
+          set -euo pipefail
           mkdir junk-nights-set
           cp -r "$WORK/set/." junk-nights-set/
           cp "$WORK/nights.jsonl" junk-nights-set/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() && steps.answers.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.nights.outcome == 'success' }}
         with:
           name: junk-nights-set
           path: junk-nights-set/

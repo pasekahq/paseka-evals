@@ -23,22 +23,36 @@ from snapshots import SET_KIND, finish  # noqa: E402
 
 QUESTIONS = [json.loads(x) for x in (junk_nights_stub.FIXTURE / "out" / "questions.jsonl").read_text("utf-8").splitlines()][:3]
 BENCH = json.loads(junk_nights_stub.BENCH.read_text("utf-8"))
-# 2026-11-24T14:00:00Z and 2026-11-28T17:00:00Z
-FACTS = [{"fact": "Dockside v2 kickoff  call\nwith James", "fact_id": "dockside-v2#1", "valid_from": 1795528800.0,
-          "source_ref": "archive:3", "entity": "Dockside v2", "score": 0.9, "_item": "team/4"},
-         {"fact": "Sonya's concert", "valid_from": 1795885200.5, "source_ref": "archive:5", "entity": "Sonya",
-          "score": 0.5, "unprocessed": True, "disputed": True, "_item": "family/2"}]
+DOCKSIDE_AT, CONCERT_AT = 1795528800.0, 1795885200.5  # 2026-11-24T14:00:00Z, 2026-11-28T17:00:00.5Z
+
+
+def fact(text: str, fact_id: str | None, **more) -> dict:
+    f = {"fact": text, "valid_from": DOCKSIDE_AT, "source_ref": "archive:3", "entity": "Dockside v2", "score": 0.5,
+         "_item": "team/4", **more}
+    return f if fact_id is None else {**f, "fact_id": fact_id}
+
+
+# Per question its recall search: one over the line cap with a long and a repeated fact, one over the
+# character budget, one empty.
+RECALL = [[fact("x" * 301, "long"), fact("Dockside v2 kickoff  call\nwith James", "dockside-v2#1"),
+           fact("Dockside v2 kickoff call with James", "dup"),
+           fact("Sonya's concert", None, valid_from=CONCERT_AT, unprocessed=True, disputed=True),
+           *(fact(f"short fact {n}", f"s{n}") for n in range(1, 9))],
+          [*(fact(f"p{n} " + "y" * 287, f"p{n}") for n in range(1, 7)), fact("tiny", "t")],
+          []]
 
 
 def fake_set(root: Path) -> Path:
-    """A set whose last snapshot is an S3 of `QUESTIONS`, each found with `FACTS`."""
+    """A set whose last snapshot is an S3 of `QUESTIONS`, each found and recalled with its `RECALL`."""
     set_dir, stage = root / "set", root / "S3"
     set_dir.mkdir()
     (stage / "results" / junk_answers.SET).mkdir(parents=True)
+    (stage / "recall").mkdir()
     (stage / "questions.jsonl").write_text("".join(json.dumps(q, ensure_ascii=False) + "\n" for q in QUESTIONS))
-    for q in QUESTIONS:
-        (stage / "results" / junk_answers.SET / f"{q['id']}.json").write_text(json.dumps(
-            {"questionId": q["id"], "question": q["question"], "results": FACTS}, ensure_ascii=False))
+    for q, found in zip(QUESTIONS, RECALL):
+        for path in (stage / "results" / junk_answers.SET / f"{q['id']}.json", stage / "recall" / f"{q['id']}.json"):
+            path.write_text(json.dumps({"questionId": q["id"], "question": q["question"], "results": found},
+                                       ensure_ascii=False))
     subject = {"release": None, "commit": "0" * 40}
     info = {"identity": "paseka-00000000", "subject": subject, "stage": "S3", "parent": "bench-garden-x",
             "inputs": {"parent": "bench-garden-x"}, "window": {"start": "2026-11-16", "days": 2}}
@@ -111,16 +125,24 @@ class Answers(unittest.TestCase):
         self.assertEqual([(r["label"], r["score"]) for r in member(replayed, "S5", "verdicts.jsonl")],
                          [(BENCH[q["id"]]["label"], int(BENCH[q["id"]]["label"] == "correct")) for q in QUESTIONS])
 
-    def test_the_answer_prompt_holds_the_question_the_day_after_the_window_and_each_fact_as_the_engine_renders_it(self):
+    def test_the_answer_turn_is_the_question_then_the_recall_block_as_the_engine_renders_it_within_its_caps(self):
         set_dir = self.fresh_set()
         self.assertEqual(self.record(set_dir)[0], 0)
+        bodies = [member(set_dir, "S4", f"prompts/{q['id']}.answer.json") for q in QUESTIONS]
+        texts = [[m["content"][0]["text"] for m in b["messages"]] for b in bodies]
+        lines = ["- Dockside v2 kickoff call with James [dockside-v2#1, from 2026-11-24]",
+                 "- Sonya's concert [from 2026-11-28] (unprocessed) (disputed)",
+                 *(f"- short fact {n} [s{n}, from 2026-11-24]" for n in range(1, 7))]
+        block = junk_answers.MEMORY_CONTEXT_OPEN + junk_answers.RECALL_HEADER + "".join("\n" + x for x in lines) \
+            + junk_answers.MEMORY_CONTEXT_CLOSE
+        self.assertEqual(texts[0], [QUESTIONS[0]["question"], block])
+        self.assertEqual(texts[1][1].count("\n- "), 5)
+        self.assertEqual(texts[2], [QUESTIONS[2]["question"]])
+        self.assertEqual((bodies[0]["request_id"], bodies[0]["route"]), (f"answer-{QUESTIONS[0]['id']}", "main"))
+        self.assertIn("2026-11-18", bodies[0]["system"])
+        self.assertEqual([r["recalled"] for r in member(set_dir, "S4", "answers.jsonl")],
+                         [["dockside-v2#1", None, *(f"s{n}" for n in range(1, 7))], [f"p{n}" for n in range(1, 6)], []])
         q = QUESTIONS[0]
-        body = member(set_dir, "S4", f"prompts/{q['id']}.answer.json")
-        self.assertEqual((body["request_id"], body["route"]), (f"answer-{q['id']}", "main"))
-        self.assertEqual(json.loads(body["messages"][0]["content"][0]["text"]), {
-            "question": q["question"], "today": "2026-11-18",
-            "facts": ["- Dockside v2 kickoff call with James [dockside-v2#1, from 2026-11-24]",
-                      "- Sonya's concert [from 2026-11-28] (unprocessed) (disputed)"]})
         judge = json.loads(member(set_dir, "S5", f"prompts/{q['id']}.judge.json")["messages"][0]["content"][0]["text"])
         self.assertEqual(judge, {"question": q["question"], "type": q["type"], "today": "2026-11-18", "gold": q["gold"],
                                  "answer": BENCH[q["id"]]["answer"]})

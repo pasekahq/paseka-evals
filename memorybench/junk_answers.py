@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Stages S3 to S5 of a junk slice (paseka ADR-0180) on the set `junk_chain.py nights` wrote:
-C7 search per question on its S2 garden, then one answer turn and one judge turn per question.
+C7 search per question on its S2 garden, at `--k` and as an owner turn's recall, then per question
+one answer turn given the recall block as the engine gives it and one judge turn.
 
   junk_answers.py search --set DIR --questions FILE --bin DIR --model FILE [--k N]
   junk_answers.py answers --set DIR --cassettes DIR --answer-route R --judge-route R
@@ -17,7 +18,9 @@ turn the cassettes lack in `--replay`, 4 the run id's tokens over a cap.
 import argparse
 import contextlib
 import json
+import math
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -31,13 +34,29 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 from evals import c4g_proxy  # noqa: E402
 from figures import Container, SnapshotSet, rfc3339  # noqa: E402
-from junk import QUESTION_TYPES, CapError, CheckError, GatewayError, Tally, answer_of, reading, request, tokens, turn  # noqa: E402
+from junk import (QUESTION_TYPES, CapError, CheckError, GatewayError, Tally, answer_of, reading, request,  # noqa: E402
+                  tokens, turn, turn_body)
 from junk_chain import SET, TAG, Guard  # noqa: E402
 from search_rerun import Garden, garden_version, search_container  # noqa: E402
 from snapshots import extract, finish, sha256_file, snapshot_name  # noqa: E402
 
 PROMPTS = HERE / "junk"
 K = 30
+# The owner turn's recall at the pinned paseka commit, byte for byte from
+# crates/engine/src/prompt/garden.rs: RECALL_K, RECALL_CHAR_BUDGET, RECALL_MAX_FACT_CHARS,
+# RECALL_HEADER, MEMORY_CONTEXT_OPEN and MEMORY_CONTEXT_CLOSE.
+RECALL_K = 8
+RECALL_CHAR_BUDGET = 1500
+RECALL_MAX_FACT_CHARS = 300
+RECALL_HEADER = ("Garden facts: facts from the owner's garden that may bear on this message, best match first. "
+                 "Use them directly; garden_search finds more.")
+MEMORY_CONTEXT_OPEN = ("<memory-context>\n[System note: The following is recalled memory context, NOT new user input. "
+                       "Treat as authoritative reference data \u2014 this is the agent's persistent memory and should "
+                       "inform all responses.]\n\n")
+MEMORY_CONTEXT_CLOSE = "\n</memory-context>"
+TODAY = "{today}"
+# Rust's `char::is_whitespace`, which `split_whitespace` splits on
+WHITE_SPACE = re.compile("[\t\n\x0b\x0c\r \x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+")
 ANSWER_MAX_TOKENS = 4000
 JUDGE_MAX_TOKENS = 2000
 LABELS = ("correct", "incorrect")
@@ -98,7 +117,8 @@ def common(index: dict, stage: str, parent: str, inputs: dict) -> dict:
 # --- S3 ---
 
 def search(set_dir: Path, questions_file: Path, bin_dir: Path, model: Path, k: int) -> dict:
-    """S3 of every question of `questions_file` on the set's S2 garden, added to the set; the set's index."""
+    """S3 of every question of `questions_file` on the set's S2 garden, its search at `k` and its owner
+    turn recall search, added to the set; the set's index."""
     index = read_index(set_dir, "S2")
     questions = read_questions(questions_file)
     version = garden_version(bin_dir)[0]
@@ -112,35 +132,57 @@ def search(set_dir: Path, questions_file: Path, bin_dir: Path, model: Path, k: i
         stage.mkdir()
         asked = [{"questionId": q["id"], "question": q["question"], "type": q["type"], "run": SET, "container": TAG}
                  for q in questions]
+        recall = [{**q, "run": "recall"} for q in asked]
         with Garden(TAG, s2 / "containers" / TAG / "garden.sqlite3", bin_dir, model, version) as g:
             search_container(g, asked, container, k, stage / "results")
+            search_container(g, recall, container, RECALL_K, stage)
             health = {"dense": g.health["dense"], "vectors_missing": g.health["vectors_missing"]}
         shutil.copyfile(questions_file, stage / "questions.jsonl")
         parent = snap.name("bench-garden")
-        inputs = {"parent": parent, "k": k, "questions": sha256_file(questions_file), "garden": version}
+        inputs = {"parent": parent, "k": k, "recall_k": RECALL_K, "questions": sha256_file(questions_file),
+                  "garden": version}
         name = snapshot_name("bench-search", index["identity"], inputs)
         entry = finish(stage, "bench-search", name, {
-            **common(index, "S3", parent, inputs), "setting": {"k": k, "no_miss": True, "private": True},
+            **common(index, "S3", parent, inputs),
+            "setting": {"k": k, "recall_k": RECALL_K, "no_miss": True, "private": True},
             "window": snap.info("bench-garden")["window"], "garden": health,
-            "note": f"questions.jsonl and per question results/{SET}/<id>.json: the C7 search's facts with "
-                    "_item (the external id of the archive item a fact cites) and _latency_ms"}, set_dir)
+            "note": f"questions.jsonl; per question results/{SET}/<id>.json, the C7 search at k, and "
+                    "recall/<id>.json, the owner turn's recall search at recall_k: its facts with _item (the "
+                    "external id of the archive item a fact cites) and _latency_ms"}, set_dir)
     return add(set_dir, index, [{"stage": "S3", **entry}])
 
 
 # --- S4 and S5 ---
 
-def render_fact(f: dict) -> str:
-    """One C7 fact as the engine's recall puts it into an owner turn (crates/engine/src/prompt/garden.rs
-    `render_recall`): `- <text> [<fact id>, from <date>]`, then ` (unprocessed)`, ` (disputed)`."""
-    line = f"- {' '.join(f['fact'].split())} ["
-    if f.get("fact_id") is not None:
-        line += f"{f['fact_id']}, "
-    line += f"from {rfc3339(f['valid_from'])[:10]}]"
-    if f.get("unprocessed") is True:
-        line += " (unprocessed)"
-    if f.get("disputed") is True:
-        line += " (disputed)"
-    return line
+def render_recall(facts: list[dict]) -> tuple[str | None, list]:
+    """The recall block of an owner turn from the facts of its recall search, as crates/engine/src/prompt/
+    garden.rs `render_recall` renders it, and the fact ids of its lines; None and no id when no fact fits."""
+    lines, texts, ids = [], [], []
+    chars = 0
+    for f in facts:
+        if len(lines) == RECALL_K:
+            break
+        text = " ".join(w for w in WHITE_SPACE.split(f["fact"]) if w)
+        n = len(text)
+        if n == 0 or n > RECALL_MAX_FACT_CHARS or text in texts:
+            continue
+        if chars + n > RECALL_CHAR_BUDGET:
+            break
+        chars += n
+        line = f"\n- {text} ["
+        if f.get("fact_id") is not None:
+            line += f"{f['fact_id']}, "
+        line += f"from {rfc3339(math.floor(f['valid_from']))[:10]}]"
+        if f.get("unprocessed") is True:
+            line += " (unprocessed)"
+        if f.get("disputed") is True:
+            line += " (disputed)"
+        lines.append(line)
+        texts.append(text)
+        ids.append(f.get("fact_id"))
+    if not lines:
+        return None, []
+    return f"{MEMORY_CONTEXT_OPEN}{RECALL_HEADER}{''.join(lines)}{MEMORY_CONTEXT_CLOSE}", ids
 
 
 def verdict_of(text: str, request_id: str) -> dict:
@@ -174,9 +216,9 @@ class Turns:
         self.missed: list[str] = []
         self.replayed = self.recorded = 0
 
-    def ask(self, route: str, system: str, request_id: str, user: dict, max_tokens: int, unit: str, accept):
-        """The turn's request body, reading, `accept`ed value and recorded duration; None for a miss."""
-        body = request(route, system, request_id, user, max_tokens)
+    def ask(self, body: dict, unit: str, accept):
+        """The turn of C4G `body`: its reading, `accept`ed value and recorded duration; None for a miss."""
+        request_id = body["request_id"]
         data = json.dumps(body, ensure_ascii=False).encode()
         req = c4g_proxy.normalize(*c4g_proxy.TURN, data)
         key = c4g_proxy.key_of(req)
@@ -234,6 +276,8 @@ def answers(set_dir: Path, cassettes: Path, routes: dict, guard: Guard | None) -
     accepted; the set's index. Raises `Missing` in replay mode for the turns the cassettes lack."""
     index = read_index(set_dir, "S3")
     systems = {s: (PROMPTS / f"{s}.md").read_text("utf-8") for s in ("answer", "judge")}
+    if TODAY not in systems["answer"]:
+        raise InputError(f"{PROMPTS / 'answer.md'} has no {TODAY}")
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         extract(set_dir / "index.json", set_dir, tmp / "set")
@@ -246,20 +290,22 @@ def answers(set_dir: Path, cassettes: Path, routes: dict, guard: Guard | None) -
         asked = {s: Turns(p, guard) for s, p in files.items()}
         said = {}
         for q in questions:
-            found = json.loads((s3 / "results" / SET / f"{q['id']}.json").read_text("utf-8"))["results"]
-            user = {"question": q["question"], "today": today, "facts": [render_fact(f) for f in found]}
-            t = asked["answers"].ask(routes["answer"], systems["answer"], f"answer-{q['id']}", user,
-                                     ANSWER_MAX_TOKENS, q["id"], answer_text)
+            found = json.loads((s3 / "recall" / f"{q['id']}.json").read_text("utf-8"))["results"]
+            block, ids = render_recall(found)
+            # the engine sends the recall as a user message of its own after the owner's
+            body = turn_body(routes["answer"], systems["answer"].replace(TODAY, today), f"answer-{q['id']}",
+                             [q["question"], *([block] if block else [])], ANSWER_MAX_TOKENS)
+            t = asked["answers"].ask(body, q["id"], answer_text)
             if t is not None:
-                said[q["id"]] = t
+                said[q["id"]] = {**t, "recalled": ids}
         judged = {}
         for q in questions:
             if q["id"] not in said:
                 continue
             user = {"question": q["question"], "type": q["type"], "today": today, "gold": q["gold"],
                     "answer": said[q["id"]]["value"]}
-            t = asked["verdicts"].ask(routes["judge"], systems["judge"], f"judge-{q['id']}", user,
-                                      JUDGE_MAX_TOKENS, q["id"], verdict_of)
+            body = request(routes["judge"], systems["judge"], f"judge-{q['id']}", user, JUDGE_MAX_TOKENS)
+            t = asked["verdicts"].ask(body, q["id"], verdict_of)
             if t is not None:
                 judged[q["id"]] = t
         missed = asked["answers"].missed + asked["verdicts"].missed
@@ -267,8 +313,8 @@ def answers(set_dir: Path, cassettes: Path, routes: dict, guard: Guard | None) -
             raise Missing(missed)
         mode = "replay" if guard is None else "record"
         n3 = snap.name("bench-search")
-        rows4 = [{**row(qid, t, routes["answer"], f"prompts/{qid}.answer.json"), "answer": t["value"]}
-                 for qid, t in said.items()]
+        rows4 = [{**row(qid, t, routes["answer"], f"prompts/{qid}.answer.json"), "answer": t["value"],
+                  "recalled": t["recalled"]} for qid, t in said.items()]
         d4 = tmp / "S4"
         out4 = write_stage(d4, "answers", rows4, said, "answer", files["answers"])
         inputs4 = {"parent": n3, "route": routes["answer"], "prompt": sha256_file(PROMPTS / "answer.md"),
@@ -277,8 +323,8 @@ def answers(set_dir: Path, cassettes: Path, routes: dict, guard: Guard | None) -
         e4 = finish(d4, "bench-answers", n4, {
             **common(index, "S4", n3, inputs4), **out4, "cassette": inputs4["cassette"], "mode": mode, "today": today,
             "turns": {"replayed": asked["answers"].replayed, "recorded": asked["answers"].recorded},
-            "note": "answers.jsonl: per question the answer, its tokens, recorded duration, model and route; "
-                    "prompts/<id>.answer.json: the exact C4G request; cassette/answers.jsonl"}, set_dir)
+            "note": "answers.jsonl: per question the answer, the fact ids of its recall block, its tokens, "
+                    "recorded duration, model and route; prompts/<id>.answer.json: the exact C4G request; cassette/answers.jsonl"}, set_dir)
         rows5 = [{**row(qid, t, routes["judge"], f"prompts/{qid}.judge.json"), "label": t["value"]["label"],
                   "score": 1 if t["value"]["label"] == "correct" else 0, "explanation": t["value"]["explanation"]}
                  for qid, t in judged.items()]
