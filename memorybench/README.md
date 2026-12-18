@@ -46,6 +46,7 @@ night state and sockets (`pstack.py`). Models: the night calls the qb gateway so
 | `junk.py`, `junk/` | A model-written junk slice of `synth/world.json`: the ledger, the slice and its side file, the eval questions, the plan, render and questions prompts; see Junk slice generator |
 | `junk_chain.py` | Stages S1 and S2 of a junk slice, one connector import and one night per day, each night recorded or replayed from its own cassette; see Junk nights |
 | `junk_answers.py`, `junk/answer.md`, `junk/judge.md` | Stages S3 to S5 of a junk slice on the set of `junk_chain.py`: C7 search, an answer turn and a judge turn per question, with their prompts; see Junk answers |
+| `junk_metrics.py` | Per-layer metric records of a junk run's S0 to S5 against the slice's gold, and where each question's gold was lost; see Junk metrics |
 | `selection.py` | Writes a selection file from a dataset file |
 | `selection/` | The selection files of the minimal useful run (paseka ADR-0180 section 4) |
 | `runs/<run>.json` | A run's metadata for the records and snapshots: run id and class, the paseka release, models, embedder, datasets with sha256 and licence, the runs' subsets |
@@ -616,6 +617,73 @@ of `tests/junk_nights_stub.py`, which answers each turn from `junk-fixture/bench
 its request id. `python3 -I tests/junk_nights_stub.py answers --set DIR --out DIR` records them
 anew on a copy of a set with S3 last, both routes `main`.
 
+## Junk metrics
+
+`junk_metrics.py` turns the S0 to S5 set of a junk run (`junk_chain.py nights`, then
+`junk_answers.py search` and `answers`) and the slice's gold of `junk.py` into `paseka-metric` v1
+records, with no model call:
+
+```sh
+python3 -I memorybench/junk_metrics.py --set WORK/set --gold DIR --run-id ID \
+    --run-class replay|model-stage|model-chain|full|ci --run-at 2026-12-18T00:00:00Z --out RUN.jsonl
+```
+
+`DIR` holds `ledger.jsonl`, `carries.jsonl` and `questions.jsonl`. `RUN.jsonl` gets the records,
+`RUN.attribution.jsonl` beside it one row per question, and stdout a per-layer table. Exit 2 for a
+missing snapshot, file or field, a question of the gold without an S3 search, an answer or a
+verdict, or a recalled fact without an id in its recall search; nothing is written then. Exit 1
+for a record the registry refuses.
+
+The gold chain. A question's gold facts are its `facts` (ledger ids); a fact's evidence items are
+the lines of `carries.jsonl` that list it in `facts`, keyed by source, external id and, for a
+calendar event version, `updated`. A question without gold facts (type `null`, or a
+`false_premise` with none) has no chain. Per question with gold, in order:
+
+1. `in_archive`: an evidence item is an S1 entry: an `items.jsonl` line of the item's archive
+   source (`telegram`, `voice`, `notes` as `slice-<kind>`, `mail` as `gmail`, `calendar`) and
+   external id, and for a calendar item the same `record.updated`;
+2. `extracted`: a current fact of S2's garden cites (`source_ref`) one of those archive entries;
+3. `found@k` (k 1, 5, 8, 30): an S3 result among the first k of `results/junk-nights/<id>.json`
+   cites one; `found@30` is the chain's link;
+4. `recalled`: a fact id of the S4 row's `recalled`, looked up in S3's `recall/<id>.json`, cites one;
+5. `correct`: the S5 label is `correct`.
+
+The first link that fails is the question's attribution. A wrong answer counts in one
+`e2e_errors` figure: `no_evidence` without gold, `archive_lost` when no evidence item is in S1,
+`gardener_lost` when no current fact cites one, `model_ignored` when the recall block held one,
+`not_found` when none is in the top 30, else `not_recalled` (in the top 30, not in the recall
+block).
+
+Records, each with the snapshot name of the stage it reads, dataset `paseka-synthetic-junk`
+(sha256 S0's slice hash, subset `<start>+<days>d`, origin `synthetic`) and the run of the flags:
+
+| Metric | Over | Stage read |
+|---|---|---|
+| `archive.evidence_share` | gold evidence items present in S1 | S1 |
+| `gardener.evidence_coverage`, `gardener.lost_share` | gold evidence items cited by a current fact; gold facts none of whose evidence items a current fact cites | S2 |
+| `retrieval.n`, `retrieval.hit@<k>`, `retrieval.recall@<k>` (k 1, 5, 8, 30), `retrieval.mrr` | questions with gold, S3's `results/` | S3 |
+| `preload.fact_before_turn_share`, `preload.junk_share` | questions with gold whose recall block held a gold-citing fact; recalled facts of those questions citing no evidence item of theirs | S4 |
+| `answer.accuracy` (overall and per `{"category": <type>}`), `false_premise.honest_share` | every question | S5 |
+| `e2e_errors.total`, `.archive_lost`, `.gardener_lost`, `.not_found`, `.not_recalled`, `.model_ignored`, `.no_evidence` | wrong answers, as above | S5 |
+| `cost.tokens_in`, `cost.tokens_out` with `slice.stage` `night` (and per `slice.day`), `answer`, `judge` | S2's night cassettes' usage; S4 and S5 rows | S2, S4, S5 |
+| `cost.tokens_in_per_100_items`, `cost.tokens_out_per_100_items` per `slice.day` | a night's tokens per 100 raw items of its day (S0's slice by `junk_chain.py`'s day partition) | S2 |
+| `speed.night_wall_ms` per `slice.day` | `wall_s` of S2's `nights.jsonl` (the night reports carry no duration) | S2 |
+| `speed.turn_ms`, slice `{"turn": "answer"}` (median) and with `"percentile": 95` | S4's recorded `durationMs` | S4 |
+
+The models come from `model` of S2's, S4's and S5's `snapshot.json`. Every record is
+`harness-only` when one of them is the stub's `synthetic-stub`, else `measured`; a night replayed
+in S2 (`mode` `replay` in `nights.jsonl`) gives a `harness-only` wall time, the replay's own.
+A share over nothing (no recalled fact, a day without raw items) has no record.
+
+An attribution row: `run`, `questionId`, `type`, `link` (the `e2e_errors` figure of a wrong
+answer, else `null`), `first_failing` (the first failing link of the chain, `correct` for a wrong
+answer without gold, `null` when none fails), `links` (`in_archive`, `extracted`, `found@1`,
+`found@5`, `found@8`, `found@30`, `recalled`: booleans, `null` without gold; `correct`),
+`evidence` (`<source>:<external id>[@<updated>]` of the gold evidence items) and `archive_ids`
+(their S1 entries).
+
+`results/metrics/` holds the records of real runs only, never the fixture's.
+
 ## The junk-nights workflow
 
 `.github/workflows/junk-nights.yml` runs on pull requests and pushes to main touching these files.
@@ -630,6 +698,9 @@ replays the committed cassettes on
 records S4 and S5 against the stub (artifact `junk-answers-recorded`, compared in the same way
 without each line's `duration_ms` and printed), then replays `tests/junk-fixture/answers/` and
 fails on any exit but 0, an `index.json` that does not name S0 to S5, a question without an S3
-result, a recall search, an answer or a verdict, or an S4 or S5 not in `replay` mode. Once the
-nights replayed, it uploads `WORK/set/` as far as the stages got, with `nights.jsonl`, as artifact
-`junk-nights-set`.
+result, a recall search, an answer or a verdict, or an S4 or S5 not in `replay` mode. On the
+replayed set it runs `junk_metrics.py` with the fixture's gold and fails on any exit but 0, records
+that `paseka-evals records validate` refuses, a `retrieval.n` other than the fixture's questions
+with gold, an `answer.accuracy` whose `n` is not 10, or a record that is not `harness-only`. Once
+the nights replayed, it uploads `WORK/set/` as far as the stages got, with `nights.jsonl` and the
+metric records and their attribution when written, as artifact `junk-nights-set`.
