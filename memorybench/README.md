@@ -363,10 +363,10 @@ stack starts `paseka-memory` alone. Each kind is a custom connector `slice-<kind
 `connector_custom_add` registers one: its own copy of the wrapper, the recipe, `connector.json`
 running `/usr/bin/python3 -I bin/slice_export.py SLICE KIND` under the wrapper, the marker
 `custom`, and the owner's `read` grant on SLICE alone. Mail and calendar go through Paseka's
-native connectors `gmail` and `calendar` (paseka ADR-0191): their manifests with `key` `google`,
-a stash written by `stash_seal.py` holding the synthetic grant of `slice_google.SECRETS`, and
-`[connectors.<name>] secrets` naming it. Every run gets `PASEKA_CONNECTORS_HTTPS_LOOPBACK`, so
-the holder sends the token refresh and every Gmail and Calendar call to `slice_google.py`, one
+native connectors `gmail` and `calendar` (paseka ADR-0191), listed in `connectors.enabled`: their
+manifests with `key` `google`, a stash written by `stash_seal.py` holding the synthetic grant of
+`slice_google.SECRETS`, and `[connectors.<name>] secrets` naming it. Every run gets
+`PASEKA_CONNECTORS_HTTPS_LOOPBACK`, so the holder sends the token refresh and every Gmail and Calendar call to `slice_google.py`, one
 loopback fake serving SLICE: the token endpoint answers the stash's grant, `messages.list` pages
 newest first and honours `after:`, `messages.get` answers `format=raw` with the `.eml` bytes and
 `snippet`, and `events.list` gives the last version of each event over pages, then the sync

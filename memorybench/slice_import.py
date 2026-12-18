@@ -91,9 +91,10 @@ def register_google(connectors: Path, name: str, program: Path) -> None:
 def runner_config(memory_socket: Path, work: Path, run_dir: Path, slice_dir: Path) -> str:
     owner = "".join(f'\n[connectors.{name}]\nread = "{slice_dir}"\n' for name in CONNECTORS.values())
     owner += "".join(f'\n[connectors.{name}]\nsecrets = "{",".join(slice_google.SECRETS)}"\n' for name in GOOGLE)
+    # A registered custom connector runs without `enabled`; a native one only when it is listed.
     return (f'[memory]\nsocket = "{memory_socket}"\n\n[stash]\ndir = "{work / "stash"}"\n\n'
             f'[connectors]\ndir = "{work / "connectors"}"\nstate = "{work / "state"}"\n'
-            f'log = "{work / "connectors.log"}"\nrun_dir = "{run_dir}"\n' + owner)
+            f'log = "{work / "connectors.log"}"\nrun_dir = "{run_dir}"\nenabled = "{",".join(GOOGLE)}"\n' + owner)
 
 
 def run(bin_dir: Path, config: Path, log: Path, name: str, google_port: int) -> dict:
