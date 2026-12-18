@@ -29,7 +29,7 @@ night state and sockets (`pstack.py`). Models: the night calls the qb gateway so
 | `provider/paseka/index.ts` | The provider: copy to `src/providers/paseka/index.ts` of MemoryBench |
 | `harness.patch` | Changes to MemoryBench 5d50af45 (`git apply`): registers the provider, adds `sonnet-5.5`, `LONGMEMEVAL_FILE` (e.g. `longmemeval_oracle.json`), `MEMORYBENCH_QUESTION_IDS_FILE` (explicit selection), `MEMORYBENCH_SKIP_LLM_RETRIEVAL=1` (skips the LLM relevance pass, which doubles judge calls; retrieval is scored against evidence by `analyze.py` instead) |
 | `scripts/dump-prompts.ts` | Rebuilds the exact answer and judge prompts of a run (MemoryBench does not store them) |
-| `pstack.py` | The isolated stack: `up`, `down`, `put`, `night [--record CASSETTE \| --replay CASSETTE]`, `search` |
+| `pstack.py` | The isolated stack: `up [--services memory]`, `down`, `put`, `night [--record CASSETTE \| --replay CASSETTE]`, `search` |
 | `run.sh` | One MemoryBench run on the provider with the gateway's credentials |
 | `pipeline.py` | The card's sequence: quota watchdog, projection after the first dialogue, the remaining runs, prompts, metrics, latency, snapshots |
 | `analyze.py` | No-LLM metrics: accuracy by type, hit@N / recall@N against LoCoMo `evidence` and LongMemEval `has_answer` turns, search latency, context tokens, night tokens |
@@ -41,6 +41,7 @@ night state and sockets (`pstack.py`). Models: the night calls the qb gateway so
 | `search_rerun.py` | Stage S3 rerun from a set's S2 with any paseka build's binaries, on the whole set or a selection file |
 | `night_replay.py` | Stage S2 replayed from a set's S1 and the night cassettes of its S2 with any paseka build's binaries, no model call |
 | `synthetic.py`, `synthetic/` | The synthetic set for the night replay: corpus, run meta and the committed night cassettes |
+| `slice_export.py`, `slice_import.py`, `slice/` | A raw export slice of a fictional life into S0 and S1 through Paseka's connector runner: the `--kind cli` program, its recipes, the pinned paseka commit, the import; see Raw export slices |
 | `selection.py` | Writes a selection file from a dataset file |
 | `selection/` | The selection files of the minimal useful run (paseka ADR-0180 section 4) |
 | `runs/<run>.json` | A run's metadata for the records and snapshots: run id and class, the paseka release, models, embedder, datasets with sha256 and licence, the runs' subsets |
@@ -322,3 +323,52 @@ the same containers in both.
 
 Caveats of any comparison with published numbers: MemoryBench's published runs judge with GPT-4o;
 a Claude judge makes the comparison conditional. LoCoMo's headline excludes `adversarial`.
+
+## Raw export slices
+
+A slice is the raw exports of a fictional life over some days, the input of stage S0 of the
+synthetic end-to-end eval (paseka ADR-0180). One directory `<slice>/` holds:
+
+| Path | What |
+|---|---|
+| `telegram/<chat>/result.json` | a Telegram Desktop machine-readable JSON chat export: `name`, `type`, `id`, `messages[]` with `id`, `type`, `date`, `date_unixtime`, `from`, `from_id`, `text` (a string or an entity list), optionally `forwarded_from`, `reply_to_message_id`, `media_type: "sticker"` with `sticker_emoji` |
+| `voice/<id>.json` | one speech-to-text transcript `{"id", "at", "lang", "duration_s", "text"}`, `at` RFC 3339 with an offset, `id` the file name; the text may carry recognition errors |
+| `notes/<name>.md` | one note, its first line `<!-- at: RFC 3339 -->` |
+| `mail/<id>.eml` | reserved: one RFC 5322 message per file |
+| `calendar/events.json` | reserved: Google Calendar API v3 Event resources |
+
+`slice_export.py SLICE KIND [--after CURSOR] [--limit N]` prints the items of `telegram`, `voice`
+or `notes` as `{"entries": [...]}`, the one JSON document a `--kind cli` recipe maps (paseka
+ADR-0193). An entry is one item: `id` the external id (`<chat>/<message id>`, the transcript id,
+the note's file name without `.md`), `text`, `at` the Unix time it was said or written
+(`date_unixtime`, the transcript's or note's `at`), `who` (Telegram's `from` only), `kind` (a
+media type), `bytes` (base64 of the source record: `{"chat", "message"}`, the transcript, the
+note's file), `cursor` (the UTC time and the id, ordered as strings) and `record` (the file, and
+the message id for Telegram). Entries come in cursor order, after `--after` and at most
+`--limit`. A sticker's text is `[sticker <emoji>]`, a forward's text starts `[forwarded from
+<origin>]`, an entity list is joined; service messages are left out. A file that breaks the
+layout exits 2 with a message naming it. `slice/recipes/<kind>.json` maps the entries.
+
+```sh
+python3 -I memorybench/slice_import.py --slice SLICE --expected EXPECTED.jsonl --bin paseka-bin \
+    --work "$(mktemp -d -p "$XDG_RUNTIME_DIR")" --out set --paseka-commit "$(cat memorybench/slice/paseka.commit)"
+```
+
+`paseka-bin` holds `paseka-connectors`, `paseka-connector-custom` and `paseka-memory`, built from
+the commit of `slice/paseka.commit`; the runs need a user manager for `systemd-run --user` and
+Landlock ABI 3 or later. A `pstack.py` stack starts `paseka-memory` alone. Each kind is a custom
+connector `slice-<kind>` laid out as `connector_custom_add` registers one: its own copy of the
+wrapper, the recipe, `connector.json` running `/usr/bin/python3 -I bin/slice_export.py SLICE
+KIND` under the wrapper, the marker `custom`, and the owner's `read` grant on SLICE alone.
+`paseka-connectors run` runs each twice. The command exits 1 when a run is not `ok`, the second
+run stores anything, or the archive's items differ from EXPECTED (one line per item: `source`,
+`external_id`, `who`, `at`, `text`). Otherwise `set` gets S0 `bench-sources` (the slice's files
+under `slice/`), S1 `bench-archive` (`containers/slice/memory.archive` with `put_at` set to `at`,
+and `items.jsonl`: per entry `source`, `external_id`, archive `id` and `record`), both named and
+described as `snapshots.py` does, `index.json` and `NOTICE.md`.
+
+`tests/slice-fixture/` is a hand-written slice (two chats with a reply, a sticker, a service
+message and a forward; a Russian and an English transcript; two notes) and its expected items.
+`.github/workflows/slice-import.yml` imports it on pull requests and pushes to main touching these
+files, builds the three binaries from the pinned commit on a cache miss, caches them by the
+commit, and uploads the set as artifact `slice-import-set`.

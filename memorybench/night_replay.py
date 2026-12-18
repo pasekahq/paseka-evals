@@ -41,11 +41,13 @@ MAX_NIGHTS = 6
 
 
 class Stack:
-    """`pstack.py` stacks with the caller's binaries and embedder: data under `root`, sockets in a
-    short temporary directory; every stack is stopped and both are removed on exit."""
+    """`pstack.py` stacks with the caller's binaries and embedder (none for stacks that start only
+    paseka-memory): data under `root`, sockets in a short temporary directory; every stack is
+    stopped and both are removed on exit."""
 
-    def __init__(self, root: Path, bin_dir: Path, model: Path):
-        self.root, self.bin_dir, self.model = root, bin_dir.resolve(), model.resolve()
+    def __init__(self, root: Path, bin_dir: Path, model: Path | None):
+        self.root, self.bin_dir = root, bin_dir.resolve()
+        self.model = model.resolve() if model is not None else None
         self.up_tags: list[str] = []
         self.run = None
 
@@ -53,7 +55,8 @@ class Stack:
         self.root.mkdir(parents=True)
         (self.root / "bin").symlink_to(self.bin_dir)
         (self.root / "model").mkdir()
-        (self.root / "model" / "model.paseka-infer").symlink_to(self.model)
+        if self.model is not None:
+            (self.root / "model" / "model.paseka-infer").symlink_to(self.model)
         # a Unix socket path is at most 107 bytes
         self.run = Path(tempfile.mkdtemp(prefix="pst-", dir=os.environ.get("XDG_RUNTIME_DIR") or "/tmp"))
         return self

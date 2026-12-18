@@ -5,7 +5,9 @@ Each container gets its own paseka.toml, archive, garden store, night state and 
 owner's live garden, archive and inbox are never touched. LLM calls of the night go through the
 qb gateway socket of this account.
 
-  pstack.py up TAG [--roles a,b]    start paseka-memory and paseka-garden for TAG
+  pstack.py up TAG [--roles a,b] [--services memory]
+                                    start paseka-memory and paseka-garden for TAG, or only
+                                    the services named
   pstack.py down TAG                stop them
   pstack.py put TAG FILE.jsonl      put C10 items (lines: {source, external_id, who, at, text})
   pstack.py night TAG [--record CASSETTE | --replay CASSETTE]
@@ -27,6 +29,7 @@ ORT = os.environ.get("PSTACK_ORT", os.path.expanduser("~/.local/share/paseka/gar
 C4G_PROXY = os.environ.get("PSTACK_C4G_PROXY", os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "evals", "c4g_proxy.py"))
 SOURCE = "bench"
+SERVICES = ("memory", "garden")
 SETTLE_TIMEOUT_S = 120.0
 
 
@@ -119,7 +122,7 @@ def alive(pidfile):
         return None
 
 
-def up(tag, roles):
+def up(tag, roles, services=SERVICES):
     d, r = cdir(tag), rdir(tag)
     os.makedirs(os.path.join(d, "night"), exist_ok=True)
     os.chmod(d, 0o700)
@@ -134,7 +137,8 @@ def up(tag, roles):
         fd = os.open(key, os.O_WRONLY | os.O_CREAT, 0o600)
         os.write(fd, os.urandom(32))
         os.close(fd)
-    for name, sock in (("memory", "memory.sock"), ("garden", "garden.sock")):
+    for name in services:
+        sock = name + ".sock"
         pidfile = os.path.join(d, name + ".pid")
         if alive(pidfile) and os.path.exists(os.path.join(r, sock)):
             continue
@@ -151,6 +155,8 @@ def up(tag, roles):
             time.sleep(0.1)
         else:
             raise RuntimeError(f"paseka-{name} not ready")
+    if "garden" not in services:
+        return {"services": list(services)}
     # wait for the dense side
     for _ in range(300):
         try:
@@ -327,7 +333,10 @@ def main(argv):
     cmd, tag = argv[0], argv[1]
     if cmd == "up":
         roles = argv[argv.index("--roles") + 1] if "--roles" in argv else None
-        r = up(tag, roles)
+        services = argv[argv.index("--services") + 1].split(",") if "--services" in argv else SERVICES
+        if set(services) - set(SERVICES):
+            raise SystemExit(f"--services {','.join(services)}: only {', '.join(SERVICES)}")
+        r = up(tag, roles, services)
     elif cmd == "down":
         r = down(tag)
     elif cmd == "put":
