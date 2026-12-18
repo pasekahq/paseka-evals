@@ -25,7 +25,7 @@ OUT = FIXTURE / "out"
 
 
 class JunkStub(socketserver.ThreadingUnixStreamServer):
-    """The plan answer for the plan turn, the render answer of its `day` for a render turn."""
+    """The canned answer of a turn by its request id: the plan, a day's render or the questions."""
 
     daemon_threads = True
 
@@ -42,8 +42,8 @@ class JunkStub(socketserver.ThreadingUnixStreamServer):
         self.server_close()
 
     def answer(self, body: dict) -> dict | None:
-        user = json.loads(body["messages"][0]["content"][0]["text"])
-        return self.answers["render"].get(user["day"]) if "day" in user else self.answers["plan"]
+        stage, _, day = body["request_id"].removeprefix("junk-").partition("-")
+        return self.answers[stage].get(day) if day else self.answers[stage]
 
 
 def short_dir() -> Path:
@@ -56,7 +56,7 @@ def run(out: Path, cassette: Path, *mode: str, prompts: Path | None = None) -> s
     argv = [sys.executable, "-I", str(JUNK), "--world", str(REPO / "synth" / "world.json"), "--start", "2026-11-16",
             "--days", "2", "--seed", "7", "--out", str(out), "--cassette", str(cassette), *mode,
             "--prices", str(FIXTURE / "prices.json"), "--run-id", "junk-fixture", "--run-at", "2026-12-18T00:00:00Z",
-            "--min-noise", "0.7"]
+            "--min-noise", "0.7", "--questions-per-type", "2"]
     if prompts is not None:
         argv += ["--prompts", str(prompts)]
     return subprocess.run(argv, capture_output=True, text=True, timeout=30)

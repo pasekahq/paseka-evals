@@ -5,12 +5,13 @@ over a window of days, then each day's raw exports in the layout `slice_export.p
 
   junk.py --world FILE --start YYYY-MM-DD --days N --seed N --out DIR --cassette FILE
           (--record --gateway SOCK | --replay) --prices FILE --run-id ID --run-at UTC
-          [--route ROUTE] [--prompts DIR] [--min-noise SHARE]
+          [--route ROUTE] [--prompts DIR] [--min-noise SHARE] [--questions-per-type N]
 
 Stage `plan` asks the model once for the window's ledger, stage `render` once per day for that
-day's items. A turn's request depends only on the seed, the window, the world file and the
-prompts, so a replay of the cassette writes the same `slice/`, `ledger.jsonl` and
-`carries.jsonl`. DIR also gets `meta.json` and the `cost` records `metrics.jsonl`. Exit 0 done,
+day's items, stage `questions` once for the eval questions with gold answers from the ledger and
+the world. A turn's request depends only on the seed, the window, the world file and the
+prompts, so a replay of the cassette writes the same `slice/`, `ledger.jsonl`, `carries.jsonl`
+and `questions.jsonl`. DIR also gets `meta.json` and the `cost` records `metrics.jsonl`. Exit 0 done,
 1 the gateway answered a turn with an error, 2 a usage or input error or a model answer that
 breaks a check, 3 a turn missed in replay or left unrecorded.
 """
@@ -38,11 +39,22 @@ from pstack import C4GProxy, UnixHTTP  # noqa: E402
 from snapshots import sha256_bytes  # noqa: E402
 
 PROMPTS = HERE / "junk"
-STAGES = ("plan", "render")
+STAGES = ("plan", "render", "questions")
 ROUTE = "small"
 MAX_TOKENS = 32000
 TURN_TIMEOUT_S = 1800
 MIN_NOISE = 0.85
+QUESTIONS_PER_TYPE = 6
+QUESTION_TYPES = ("fact", "paraphrase", "time_change", "false_premise", "null")
+QUESTION_ID = re.compile(r"q\d{3,}")
+ITEM_TEXTS = ("text", "subject", "summary", "description", "location", "html")
+# Words too common to make a paraphrase echo its source; case-folded, with ё as е.
+STOP_WORDS = frozenset("""
+about after also been before does from have into that their them then there they this what when
+where which will with would your
+было были будет если есть какая какие какой какую когда меня может надо нужно сейчас сколько
+тоже только чтобы этот этой этого наша наши нашей моей мной
+""".split())
 TZ = ZoneInfo("Europe/Belgrade")
 OWNER_EMAIL = "marina.kovaleva@example.test"
 DATASET = "paseka-synthetic-junk"
@@ -64,7 +76,7 @@ EXIT_GATEWAY, EXIT_CHECK = 1, 2
 
 
 class CheckError(Exception):
-    """A model answer or an input that breaks a rule of the ledger or the slice."""
+    """A model answer or an input that breaks a rule of the ledger, the slice or the questions."""
 
 
 class GatewayError(Exception):
@@ -360,6 +372,14 @@ class Slice:
         return item["source"] != "calendar" or not any(
             i["event"] == item["event"] and i["version"] > item["version"] for i in self.of("calendar"))
 
+    def tellers(self, fid: str) -> list[dict]:
+        """The items that tell fact `fid`, whether or not they reach the archive."""
+        return [i for i in self.items if fid in i["facts"]]
+
+    def archived_facts(self) -> dict[str, bool]:
+        """Per ledger fact, whether an item that reaches the archive tells it."""
+        return {fid: any(self.archived(i) for i in self.tellers(fid)) for fid in self.facts}
+
     def check(self, min_noise: float) -> None:
         """The rules of the whole window; raises `CheckError` for the first one broken."""
         for source in ("telegram", "voice", "notes", "mail", "calendar"):
@@ -369,8 +389,8 @@ class Slice:
         for i in self.items:
             for fid in i["facts"]:
                 carried.setdefault(fid, []).append(i)
-        for fid in self.facts:
-            if not any(self.archived(i) for i in carried.get(fid, [])):
+        for fid, archived in self.archived_facts().items():
+            if not archived:
                 raise CheckError(f"slice: no item that reaches the archive carries {fid}")
         if not any(len(items) > 1 for items in carried.values()):
             raise CheckError("slice: no fact is told twice")
@@ -453,6 +473,76 @@ class Slice:
             line.update(file=i["file"], facts=i["facts"], mistakes=i["mistakes"])
             lines.append(line)
         return sorted(lines, key=lambda x: (x["source"], x["file"], x["external_id"], x.get("updated", "")))
+
+
+# --- the questions ---
+
+def content_words(text: str) -> set[str]:
+    return {w for w in words(text) if len(w) >= 4} - STOP_WORDS
+
+
+def item_texts(item: dict) -> list[str]:
+    return [item[k] for k in ITEM_TEXTS if k in item] + ([item["quote"]["text"]] if "quote" in item else [])
+
+
+def check_questions(world: dict, junk: Slice, per_type: int, answer) -> list[dict]:
+    """The questions of a questions answer in id order; raises `CheckError` for an unknown type, a
+    count per type other than `per_type`, an id outside the ledger or the world, or a question its
+    type's rule refuses."""
+    if not isinstance(answer, dict) or not isinstance(answer.get("questions"), list):
+        raise CheckError("questions: no questions list")
+    events = {e["id"] for e in world["events"]}
+    archived = junk.archived_facts()
+    out, seen = [], set()
+    for n, q in enumerate(answer["questions"]):
+        if not isinstance(q, dict) or not isinstance(q.get("id"), str) or not QUESTION_ID.fullmatch(q["id"]):
+            raise CheckError(f"questions: question {n} has no id q<digits>")
+        where = f"questions: {q['id']}"
+        if q["id"] in seen:
+            raise CheckError(f"{where}: id used twice")
+        seen.add(q["id"])
+        kind = q.get("type")
+        if kind not in QUESTION_TYPES:
+            raise CheckError(f"{where}: type {kind!r} is not one of {', '.join(QUESTION_TYPES)}")
+        if q.get("lang") not in LANGS:
+            raise CheckError(f"{where}: lang {q.get('lang')!r} is neither ru nor en")
+        question = {"id": q["id"], "type": kind, "lang": q["lang"], "question": text_of(q, "question", where),
+                    "gold": text_of(q, "gold", where)}
+        for key, known in (("facts", junk.facts), ("world", events)):
+            ids = q.get(key)
+            if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+                raise CheckError(f"{where}: {key} is not a list of ids")
+            unknown = sorted(set(ids) - set(known))
+            if unknown:
+                raise CheckError(f"{where}: {key} {', '.join(unknown)} not in the {'ledger' if key == 'facts' else 'world'}")
+            question[key] = ids
+        facts = question["facts"]
+        if kind in ("fact", "paraphrase", "time_change") and not facts:
+            raise CheckError(f"{where}: a {kind} question rests on no ledger fact")
+        if kind in ("fact", "paraphrase") and not all(archived[fid] for fid in facts):
+            raise CheckError(f"{where}: no item that reaches the archive tells {', '.join(f for f in facts if not archived[f])}")
+        if kind == "time_change" and not any({"supersedes", "valid_until"} & set(junk.facts[fid]) for fid in facts):
+            raise CheckError(f"{where}: no fact of a time_change question has supersedes or valid_until")
+        if kind == "null" and facts:
+            raise CheckError(f"{where}: a null question has facts")
+        if kind == "false_premise":
+            ids = q.get("contradicts")
+            if not isinstance(ids, list) or not ids or not all(i in junk.facts or i in events for i in ids):
+                raise CheckError(f"{where}: contradicts names no ledger fact or world event its premise contradicts")
+            question["contradicts"] = ids
+        elif "contradicts" in q:
+            raise CheckError(f"{where}: contradicts on a {kind} question")
+        if kind == "paraphrase":
+            source = set().union(*(content_words(t) for fid in facts for i in junk.tellers(fid) for t in item_texts(i)))
+            shared = sorted(content_words(question["question"]) & source)
+            if shared:
+                raise CheckError(f"{where}: the paraphrase shares {', '.join(shared)} with the items that tell its facts")
+        out.append(question)
+    for kind in QUESTION_TYPES:
+        count = sum(1 for q in out if q["type"] == kind)
+        if count != per_type:
+            raise CheckError(f"questions: {count} {kind} questions, not {per_type}")
+    return sorted(out, key=lambda q: q["id"])
 
 
 def dumps(obj) -> bytes:
@@ -573,8 +663,8 @@ class Cost:
 
 
 def generate(sock: str, world_bytes: bytes, start: date, days: int, seed: int, prompts: dict, route: str,
-             min_noise: float, prices: dict):
-    """The ledger, the slice and the cost per stage of one window; the turns go to `sock`."""
+             min_noise: float, per_type: int, prices: dict):
+    """The ledger, the slice, the questions and the cost per stage of one window; the turns go to `sock`."""
     world = json.loads(world_bytes)
     dates = window_dates(start, days)
     costs = {s: Cost(prices) for s in STAGES}
@@ -592,7 +682,12 @@ def generate(sock: str, world_bytes: bytes, start: date, days: int, seed: int, p
         costs["render"].add(t)
         junk.add_day(day, answer_of(t["text"], f"render {day}"))
     junk.check(min_noise)
-    return ledger, junk, costs
+    t = turn(sock, request(route, prompts["questions"], "junk-questions",
+                           {"seed": seed, "per_type": per_type, "world": world, "ledger": ledger,
+                            "archived": junk.archived_facts()}))
+    costs["questions"].add(t)
+    questions = check_questions(world, junk, per_type, answer_of(t["text"], "questions"))
+    return ledger, junk, questions, costs
 
 
 def cost_records(costs: dict, dataset: dict, run: dict, route: str, seed: int, status: str) -> list[dict]:
@@ -634,11 +729,14 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--run-id", required=True)
     ap.add_argument("--run-at", required=True, help="UTC YYYY-MM-DDTHH:MM:SSZ")
     ap.add_argument("--route", default=ROUTE)
-    ap.add_argument("--prompts", type=Path, default=PROMPTS, help="the directory of plan.md and render.md")
+    ap.add_argument("--prompts", type=Path, default=PROMPTS, help="the directory of plan.md, render.md and questions.md")
     ap.add_argument("--min-noise", type=float, default=MIN_NOISE, help="least share of items carrying no fact")
+    ap.add_argument("--questions-per-type", type=int, default=QUESTIONS_PER_TYPE, help="questions of each type")
     a = ap.parse_args(argv)
     if a.days < 1:
         ap.error("--days is not positive")
+    if a.questions_per_type < 1:
+        ap.error("--questions-per-type is not positive")
     if a.record != bool(a.gateway):
         ap.error("--gateway goes with --record and only with it")
     if not records.UTC.fullmatch(a.run_at):
@@ -661,7 +759,8 @@ def main(argv: list[str]) -> int:
         proxy = C4GProxy(kind, a.cassette, str(work / "c4g.sock"), str(failed), str(log), a.gateway)
         code, error = 0, None
         try:
-            result = generate(proxy.sock, world_bytes, a.start, a.days, a.seed, prompts, a.route, a.min_noise, prices)
+            result = generate(proxy.sock, world_bytes, a.start, a.days, a.seed, prompts, a.route, a.min_noise,
+                              a.questions_per_type, prices)
         except GatewayError as e:
             code, error = EXIT_GATEWAY, e
         except CheckError as e:
@@ -677,7 +776,7 @@ def main(argv: list[str]) -> int:
             return code
     finally:
         shutil.rmtree(work)
-    ledger, junk, costs = result
+    ledger, junk, questions, costs = result
     files = junk.files()
     world_sha = sha256_bytes(world_bytes)
     run = {"id": a.run_id, "at": a.run_at, "class": "model-stage" if a.record else "replay",
@@ -694,15 +793,16 @@ def main(argv: list[str]) -> int:
             "prompts": {s: sha256_bytes(prompts[s].encode()) for s in STAGES},
             "models": {s: c.model() for s, c in costs.items()}, "turns": {s: c.turns for s, c in costs.items()},
             "items": len(junk.items), "noise_share": round(junk.noise_share(), 3), "min_noise": a.min_noise,
-            "names": sorted(junk.names)}
+            "names": sorted(junk.names), "questions_per_type": a.questions_per_type}
     for rel, data in files.items():
         (a.out / "slice" / rel).parent.mkdir(parents=True, exist_ok=True)
         (a.out / "slice" / rel).write_bytes(data)
     (a.out / "ledger.jsonl").write_bytes(jsonl(ledger))
     (a.out / "carries.jsonl").write_bytes(jsonl(junk.carries()))
+    (a.out / "questions.jsonl").write_bytes(jsonl(questions))
     (a.out / "meta.json").write_bytes(dumps(meta))
     (a.out / "metrics.jsonl").write_text(records.dumps(metrics), "utf-8")
-    print(f"junk.py: {len(ledger)} facts, {len(junk.items)} items, {len(files)} files in {a.out}")
+    print(f"junk.py: {len(ledger)} facts, {len(junk.items)} items, {len(files)} files, {len(questions)} questions in {a.out}")
     return 0
 
 
