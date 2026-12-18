@@ -228,6 +228,11 @@ class RenderCheck(unittest.TestCase):
                 with self.assertRaisesRegex(junk.CheckError, error):
                     self.add(**over)
 
+    def test_a_name_from_a_world_event_or_place_note_passes(self):
+        for name in ("Raiffeisen Srbija", "Агентство «Уют»"):
+            with self.subTest(name=name):
+                self.add(**{"from": name})
+
     def test_a_name_neither_in_the_world_nor_declared_is_refused(self):
         with self.assertRaisesRegex(junk.CheckError, "neither in the world nor in names"):
             self.add(**{"from": "Борис Бритва"})

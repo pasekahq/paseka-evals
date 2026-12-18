@@ -182,6 +182,15 @@ def words(name: str) -> set[str]:
     return {w.casefold().replace("ё", "е") for w in WORD.findall(name)}
 
 
+def strings(value):
+    """Every string inside a JSON value."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict | list):
+        for v in value.values() if isinstance(value, dict) else value:
+            yield from strings(v)
+
+
 def iso_utc(t: datetime) -> str:
     return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
@@ -195,11 +204,8 @@ class Slice:
 
     def __init__(self, world: dict, ledger: list[dict]):
         self.facts = {f["id"]: f for f in ledger}
-        p = world["persona"]
-        self.owner = p["name"]
-        names = [p["name"], p["name_en"]] + [x[k] for x in world["people"] for k in ("name", "en")]
-        names += [x["name"] for x in world["projects"] + world["places"]]
-        self.known_words = set().union(*map(words, names))
+        self.owner = world["persona"]["name"]
+        self.known_words = set().union(*map(words, strings(world)))
         self.names: set[str] = set()
         self.chats: dict[str, dict] = {}
         self.items: list[dict] = []
