@@ -1,5 +1,6 @@
-"""Whether the metric records of a replayed run give the committed run's: the same records by metric
-and slice, each compared without the fields of `--without`, records of a `--skip` metric prefix left out.
+"""Whether the metric records of a replayed run give the committed run's: the same records by
+comparison key and stage, each compared without the fields of `--without`, records of a `--skip`
+metric prefix left out.
 
   python3 -I tests/same_records.py REPLAYED COMMITTED [--without FIELD ...] [--skip PREFIX ...]
 
@@ -10,6 +11,10 @@ import json
 import sys
 from pathlib import Path
 
+# `python3 -I` leaves the script's own directory off sys.path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from evals.records import comparison_key  # noqa: E402
+
 
 def records(path: Path, without: list[str], skip: list[str]) -> dict[str, dict]:
     out = {}
@@ -17,7 +22,7 @@ def records(path: Path, without: list[str], skip: list[str]) -> dict[str, dict]:
         rec = json.loads(line)
         if rec["metric"].startswith(tuple(skip)):
             continue
-        key = f"{rec['metric']} {json.dumps(rec['slice'], sort_keys=True)}"
+        key = f"{comparison_key(rec)} {rec['stage']}"
         if key in out:
             raise ValueError(f"{path}: two records of {key}")
         for field in without:

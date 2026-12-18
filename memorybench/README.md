@@ -709,12 +709,16 @@ with gold, an `answer.accuracy` whose `n` is not 10, or a record that is not `ha
 the nights replayed, it uploads `WORK/set/` as far as the stages got, with `nights.jsonl` and the
 metric records and their attribution when written, as artifact `junk-nights-set`.
 
-When `synth/junk/junk-week-2026-10-30/nights/` holds cassettes, the job replays the committed week
-the same way, with no gateway: its 7 nights on route `sonnet` from those cassettes, S3 for its
-`questions.jsonl`, and S4 and S5 from its `answers/` on routes `opus` and `sonnet`. It fails on any
+The committed week `synth/junk/junk-week-2026-10-30/` holds the record of its model chain, run id
+`junk-week-2026-10-30-chain`: `nights/<day>.jsonl` (7 nights, route `sonnet`), `answers/answers.jsonl`
+(route `opus`) and `answers/verdicts.jsonl` (route `sonnet`), and `tally.jsonl`, every turn's tokens
+over all attempts. Its records are `results/metrics/junk-week-2026-10-30-chain.jsonl`, its
+attribution `results/attribution/junk-week-2026-10-30-chain.jsonl`, and its set's `index.json`
+`snapshots/junk-week-2026-10-30-chain.json`; the tarballs are not published, the cassettes and the
+replay below rebuild them. The job replays the week the same way, with no gateway: its 7 nights from
+those cassettes, S3 for its `questions.jsonl`, and S4 and S5 from its `answers/`. It fails on any
 exit but 0 (a miss included), a night not replayed, an S4 or S5 not in `replay` mode, with a recorded
 turn or without every question, or when `tests/same_records.py` finds that `junk_metrics.py` on the
-replayed set, with the week's gold, gives other records than
-`results/metrics/junk-week-2026-10-30-chain.jsonl`: each record keyed by metric and slice, compared
-without `run`, `producer`, `status` and `snapshot` (a snapshot's name hashes the binaries), the
-`speed.*` timings left out.
+replayed set, with the week's gold, gives other records than the committed ones: each record keyed
+by `evals.records.comparison_key` and `stage`, compared without `run`, `producer`, `status` and
+`snapshot` (a snapshot's name hashes the binaries), the `speed.*` timings left out.

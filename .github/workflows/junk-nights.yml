@@ -14,9 +14,9 @@
 # a question without an S3 result, an answer or a verdict. memorybench/junk_metrics.py then writes
 # the replayed set's metric records, which must validate, score every fixture question with gold for
 # retrieval, judge all 10 and be harness-only. The binaries go up as artifact junk-paseka-bin for a
-# live run on another host. When the committed week synth/junk/junk-week-2026-10-30 has its night
-# cassettes, its 7 nights, S3 and S4/S5 are replayed the same way and its metric records must give
-# the committed run's values.
+# live run on another host. The committed week synth/junk/junk-week-2026-10-30 is replayed the
+# same way from its night, answer and verdict cassettes, and its metric records must give the
+# committed run's values.
 name: junk-nights
 
 on:
@@ -387,21 +387,9 @@ jobs:
           path: junk-nights-set/
           retention-days: 7
           if-no-files-found: error
-      # The one conditional step of this workflow: the week replays once its cassettes are committed.
-      - name: Whether the week's night cassettes are committed
-        id: week
-        if: ${{ !cancelled() }}
-        run: |
-          set -euo pipefail
-          if compgen -G "synth/junk/junk-week-2026-10-30/nights/*.jsonl" > /dev/null; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice title=junk-nights::synth/junk/junk-week-2026-10-30/nights holds no cassette; the week replay is skipped"
-            echo "present=false" >> "$GITHUB_OUTPUT"
-          fi
       - name: Replay the week's 7 committed nights
         id: week-nights
-        if: ${{ !cancelled() && steps.week.outputs.present == 'true' }}
+        if: ${{ !cancelled() }}
         env:
           PASEKA_COMMIT: ${{ steps.pin.outputs.commit }}
           WEEK: synth/junk/junk-week-2026-10-30
