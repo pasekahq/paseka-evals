@@ -27,13 +27,14 @@ ANSWERS = FIXTURE / "night-answers.json"
 SLICE = FIXTURE / "out" / "slice"
 START, DAYS = "2026-11-16", 2
 CAP = 10**7
-LINE = re.compile(r"^\[(\d+)\](.*)$", re.M)
+# a numbered message runs on over its unnumbered lines, as a mail body does, up to the next message or unit
+MESSAGE = re.compile(r"^\[(\d+)\](.*?)(?=^\[\d+\]|^Unit: |\Z)", re.M | re.S)
 CARD = re.compile(r"^#(\d+) ", re.M)
 
 
 class JunkNightStub(StubGateway):
-    """The night's answers over the fixture: a label for every group card, per numbered line the
-    canned facts whose anchor it holds, the canned judge verdicts, `unsure` for an entity pair and
+    """The night's answers over the fixture: a label for every group card, per numbered message the
+    canned facts whose anchor its text holds, the canned judge verdicts, `unsure` for an entity pair and
     nothing for a seedbed record. A prompt it does not know is answered 400."""
 
     def __init__(self, path: str, answers: dict):
@@ -48,7 +49,7 @@ class JunkNightStub(StubGateway):
                                 "primary": 3, "owner": 2, "lasting": 3} for n in CARD.findall(prompt)]}
         if system.startswith(("You sort a personal archive", "You sort the history")):
             candidates = [{**{k: v for k, v in f.items() if k != "anchor"}, "message": int(n)}
-                          for n, line in LINE.findall(prompt) for f in self.facts if f["anchor"] in line]
+                          for n, text in MESSAGE.findall(prompt) for f in self.facts if f["anchor"] in text]
             return {"summary": "A part of the fixture slice.", "candidates": candidates}
         return super().answer(body)
 

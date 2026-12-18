@@ -548,10 +548,10 @@ After the last night `WORK/set/` holds the set, named and described as `snapshot
 
 `tests/junk-fixture/nights/` holds the cassettes of the fixture's two nights, recorded against the
 stub gateway of `tests/junk_nights_stub.py` with the binaries of the pinned commit: it answers a
-label for every group, per numbered line the facts of `junk-fixture/night-answers.json` whose
-`anchor` it holds (each day has one), their judge verdict, `unsure` for an entity pair and nothing
-for a seedbed record. `python3 -I tests/junk_nights_stub.py --bin DIR --model FILE --paseka-commit
-SHA --out DIR` records them anew.
+label for every group, per numbered message (its line and the unnumbered lines after it) the facts
+of `junk-fixture/night-answers.json` whose `anchor` its text holds (each day has two), their judge
+verdict, `unsure` for an entity pair and nothing for a seedbed record. `python3 -I
+tests/junk_nights_stub.py --bin DIR --model FILE --paseka-commit SHA --out DIR` records them anew.
 
 `.github/workflows/junk-nights.yml` runs on pull requests and pushes to main touching these files.
 It builds the nine binaries from the pinned commit (`paseka-garden-embed` in release mode with its
