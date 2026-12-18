@@ -309,7 +309,7 @@ def night(stack: Stack, guard: Guard | None, day: str, mode: str, cassette: Path
         if code == EXIT_MODEL_STAGE:
             shutil.copyfile(out["proxy"]["misses_file"], keep)
             raise ModelStage(f"night {day}: {out['proxy']['misses']} turn(s) missed, see {keep}")
-        recorded = sum(1 for _ in open(cassette))
+        recorded = len(cassette.read_text().splitlines())
         if calls < recorded:
             raise ModelStage(f"night {day}: {recorded - calls} recorded turn(s) left unasked")
     elif guard.stopped is not None:
