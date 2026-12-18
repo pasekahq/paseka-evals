@@ -4,16 +4,18 @@ over a window of days, then each day's raw exports in the layout `slice_export.p
 `slice_google.py` read, every model turn through `evals/c4g_proxy.py`.
 
   junk.py --world FILE --start YYYY-MM-DD --days N --seed N --out DIR --cassette FILE
-          (--record --gateway SOCK | --replay) --prices FILE --run-id ID --run-at UTC
-          [--route ROUTE] [--prompts DIR] [--min-noise SHARE] [--questions-per-type N]
+          (--record --gateway SOCK --tally FILE --max-tokens-in N --max-tokens-out N | --replay)
+          --prices FILE --run-id ID --run-at UTC [--plan-route R] [--render-route R]
+          [--questions-route R] [--prompts DIR] [--min-noise SHARE] [--questions-per-type N]
 
 Stage `plan` asks the model once for the window's ledger, stage `render` once per day for that
 day's items, stage `questions` once for the eval questions with gold answers from the ledger and
 the world. A turn's request depends only on the seed, the window, the world file and the
 prompts, so a replay of the cassette writes the same `slice/`, `ledger.jsonl`, `carries.jsonl`
-and `questions.jsonl`. DIR also gets `meta.json` and the `cost` records `metrics.jsonl`. Exit 0 done,
+and `questions.jsonl`. DIR also gets `meta.json` and the `cost` records `metrics.jsonl`. A record
+adds every turn's tokens to the run id's totals in `--tally`, over every attempt. Exit 0 done,
 1 the gateway answered a turn with an error, 2 a usage or input error or a model answer that
-breaks a check, 3 a turn missed in replay or left unrecorded.
+breaks a check, 3 a turn missed in replay or left unrecorded, 4 the run id's tokens over a cap.
 """
 import argparse
 import email.policy
@@ -40,14 +42,14 @@ from snapshots import sha256_bytes  # noqa: E402
 
 PROMPTS = HERE / "junk"
 STAGES = ("plan", "render", "questions")
-ROUTE = "small"
+ROUTES = {"plan": "main", "render": "small", "questions": "main"}
 MAX_TOKENS = 32000
 TURN_TIMEOUT_S = 1800
 MIN_NOISE = 0.85
 QUESTIONS_PER_TYPE = 6
 QUESTION_TYPES = ("fact", "paraphrase", "time_change", "false_premise", "null")
 QUESTION_ID = re.compile(r"q\d{3,}")
-ITEM_TEXTS = ("text", "subject", "summary", "description", "location", "html")
+ITEM_TEXTS = ("text", "name", "subject", "summary", "description", "location", "html")
 # Words too common to make a paraphrase echo its source; case-folded, with ё as е.
 STOP_WORDS = frozenset("""
 about after also been before does from have into that their them then there they this what when
@@ -72,7 +74,7 @@ EMAIL = re.compile(r"[\w.+-]+@([\w-]+(?:\.[\w-]+)+)")
 LINK = re.compile(r"(?:https?://|www\.)([\w-]+(?:\.[\w-]+)+)", re.I)
 RESERVED = (".example", ".test", ".invalid")
 WORD = re.compile(r"[^\W\d_]+")
-EXIT_GATEWAY, EXIT_CHECK = 1, 2
+EXIT_GATEWAY, EXIT_CHECK, EXIT_CAP = 1, 2, 4
 
 
 class CheckError(Exception):
@@ -81,6 +83,10 @@ class CheckError(Exception):
 
 class GatewayError(Exception):
     """A turn the gateway, or the proxy in its name, answered with an error or cut short."""
+
+
+class CapError(Exception):
+    """The tokens of a run id's turns, over every attempt, exceed a cap."""
 
 
 # --- the ledger ---
@@ -376,6 +382,10 @@ class Slice:
         """The items that tell fact `fid`, whether or not they reach the archive."""
         return [i for i in self.items if fid in i["facts"]]
 
+    def told_words(self, fid: str) -> list[str]:
+        """The content words of the items that tell fact `fid`, which a paraphrase of it avoids."""
+        return sorted(set().union(*(content_words(t) for i in self.tellers(fid) for t in item_texts(i))))
+
     def archived_facts(self) -> dict[str, bool]:
         """Per ledger fact, whether an item that reaches the archive tells it."""
         return {fid: any(self.archived(i) for i in self.tellers(fid)) for fid in self.facts}
@@ -533,7 +543,7 @@ def check_questions(world: dict, junk: Slice, per_type: int, answer) -> list[dic
         elif "contradicts" in q:
             raise CheckError(f"{where}: contradicts on a {kind} question")
         if kind == "paraphrase":
-            source = set().union(*(content_words(t) for fid in facts for i in junk.tellers(fid) for t in item_texts(i)))
+            source = set().union(*(junk.told_words(fid) for fid in facts))
             shared = sorted(content_words(question["question"]) & source)
             if shared:
                 raise CheckError(f"{where}: the paraphrase shares {', '.join(shared)} with the items that tell its facts")
@@ -639,6 +649,11 @@ def request(route: str, system: str, request_id: str, user: dict) -> dict:
             "messages": [{"role": "user", "content": [{"type": "text", "text": text}]}]}
 
 
+def tokens(usage: dict) -> tuple[int, int]:
+    """The input tokens (with cache reads and writes) and the output tokens of a turn's usage."""
+    return usage["input"] + usage["cache_read"] + usage["cache_write"], usage["output"]
+
+
 class Cost:
     """The usage of one stage's turns priced at `prices` (USD per million tokens)."""
 
@@ -653,8 +668,9 @@ class Cost:
         if model not in self.prices:
             raise CheckError(f"--prices has no price of model {model}")
         self.turns += 1
-        self.tokens_in += u["input"] + u["cache_read"] + u["cache_write"]
-        self.tokens_out += u["output"]
+        tokens_in, tokens_out = tokens(u)
+        self.tokens_in += tokens_in
+        self.tokens_out += tokens_out
         self.usd += sum(u[k] * self.prices[model][k] for k in PRICE_KEYS) / 1e6
         self.models.add(model)
 
@@ -662,42 +678,86 @@ class Cost:
         return "+".join(sorted(self.models))
 
 
-def generate(sock: str, world_bytes: bytes, start: date, days: int, seed: int, prompts: dict, route: str,
-             min_noise: float, per_type: int, prices: dict):
-    """The ledger, the slice, the questions and the cost per stage of one window; the turns go to `sock`."""
+class Tally:
+    """The turns of every attempt of one run id in a JSON Lines file, one line per turn, and the
+    caps on their summed input and output tokens."""
+
+    def __init__(self, path: Path, run_id: str, seed: int, max_in: int, max_out: int):
+        self.path, self.run_id, self.seed, self.max_in, self.max_out = path, run_id, seed, max_in, max_out
+        lines = [json.loads(x) for x in path.read_text("utf-8").splitlines()] if path.exists() else []
+        self.turns = [x for x in lines if x["run_id"] == run_id]
+        self.attempt = 1 + max((x["attempt"] for x in self.turns), default=0)
+
+    def totals(self) -> tuple[int, int]:
+        return sum(x["tokens_in"] for x in self.turns), sum(x["tokens_out"] for x in self.turns)
+
+    def over(self) -> bool:
+        tokens_in, tokens_out = self.totals()
+        return tokens_in > self.max_in or tokens_out > self.max_out
+
+    def report(self) -> str:
+        """Per turn of the run id its tokens, then the totals against the caps."""
+        rows = [f"attempt {x['attempt']} seed {x['seed']} {x['request_id']} {x['model']}: "
+                f"in {x['tokens_in']} out {x['tokens_out']}" for x in self.turns]
+        tokens_in, tokens_out = self.totals()
+        return "\n".join(rows + [f"run {self.run_id}: in {tokens_in}/{self.max_in} out {tokens_out}/{self.max_out}"])
+
+    def add(self, request_id: str, t: dict) -> None:
+        """Appends the turn `t`; raises `CapError` once a total exceeds its cap."""
+        tokens_in, tokens_out = tokens(t["usage"])
+        line = {"run_id": self.run_id, "attempt": self.attempt, "seed": self.seed, "request_id": request_id,
+                "model": t["model"], "tokens_in": tokens_in, "tokens_out": tokens_out}
+        with open(self.path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(line, ensure_ascii=False) + "\n")
+        self.turns.append(line)
+        total_in, total_out = self.totals()
+        print(f"junk.py: {request_id} {t['model']}: in {tokens_in} out {tokens_out}; "
+              f"run {self.run_id}: in {total_in}/{self.max_in} out {total_out}/{self.max_out}", file=sys.stderr)
+        if self.over():
+            raise CapError(f"the tokens of run {self.run_id} exceed a cap\n{self.report()}")
+
+
+def generate(sock: str, world_bytes: bytes, start: date, days: int, seed: int, prompts: dict, routes: dict,
+             min_noise: float, per_type: int, prices: dict, tally: Tally | None):
+    """The ledger, the slice, the questions and the cost per stage of one window; the turns go to
+    `sock`, and to `tally` when one is given."""
     world = json.loads(world_bytes)
     dates = window_dates(start, days)
     costs = {s: Cost(prices) for s in STAGES}
-    plan = turn(sock, request(route, prompts["plan"], "junk-plan",
-                              {"seed": seed, "window": {"start": dates[0], "days": days, "dates": dates},
-                               "world": world}))
-    costs["plan"].add(plan)
+
+    def ask(stage: str, request_id: str, user: dict) -> dict:
+        t = turn(sock, request(routes[stage], prompts[stage], request_id, user))
+        if tally is not None:
+            tally.add(request_id, t)
+        costs[stage].add(t)
+        return t
+
+    plan = ask("plan", "junk-plan", {"seed": seed, "window": {"start": dates[0], "days": days, "dates": dates},
+                                     "world": world})
     ledger = check_ledger(world, start, days, answer_of(plan["text"], "plan"))
     junk = Slice(world, ledger)
     for day in dates:
         user = {"seed": seed, "day": day, "world": world, **junk.context(),
                 "facts": [f for f in ledger if f["day"] == day],
                 "earlier": [f for f in ledger if f["day"] < day]}
-        t = turn(sock, request(route, prompts["render"], f"junk-render-{day}", user))
-        costs["render"].add(t)
+        t = ask("render", f"junk-render-{day}", user)
         junk.add_day(day, answer_of(t["text"], f"render {day}"))
     junk.check(min_noise)
-    t = turn(sock, request(route, prompts["questions"], "junk-questions",
-                           {"seed": seed, "per_type": per_type, "world": world, "ledger": ledger,
-                            "archived": junk.archived_facts()}))
-    costs["questions"].add(t)
+    t = ask("questions", "junk-questions",
+            {"seed": seed, "per_type": per_type, "world": world, "ledger": ledger,
+             "archived": junk.archived_facts(), "told_words": {f["id"]: junk.told_words(f["id"]) for f in ledger}})
     questions = check_questions(world, junk, per_type, answer_of(t["text"], "questions"))
     return ledger, junk, questions, costs
 
 
-def cost_records(costs: dict, dataset: dict, run: dict, route: str, seed: int, status: str) -> list[dict]:
+def cost_records(costs: dict, dataset: dict, run: dict, routes: dict, seed: int, status: str) -> list[dict]:
     out = []
     for stage, c in costs.items():
         for metric, value, unit in (("cost.tokens_in", c.tokens_in, "tokens"), ("cost.tokens_out", c.tokens_out, "tokens"),
                                     ("cost.usd_api_equiv", round(c.usd, 6), "usd")):
             out.append(records.record(metric, value, unit=unit, n=c.turns, dataset=dataset, stage="sources", run=run,
                                       producer=PRODUCER, slice_={"stage": "sources", "part": stage},
-                                      setting={"route": route, "seed": seed}, models={stage: c.model()},
+                                      setting={"route": routes[stage], "seed": seed}, models={stage: c.model()},
                                       status=status))
     return out
 
@@ -728,7 +788,12 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--prices", required=True, type=Path, help="JSON: USD per million tokens per model")
     ap.add_argument("--run-id", required=True)
     ap.add_argument("--run-at", required=True, help="UTC YYYY-MM-DDTHH:MM:SSZ")
-    ap.add_argument("--route", default=ROUTE)
+    for stage in STAGES:
+        ap.add_argument(f"--{stage}-route", default=ROUTES[stage], help=f"the route of the {stage} turns")
+    ap.add_argument("--tally", type=Path, help="JSON Lines of the tokens of every recorded turn per run id, "
+                                               "kept across attempts; outside --out")
+    ap.add_argument("--max-tokens-in", type=int, help="cap on the run id's input tokens over every attempt")
+    ap.add_argument("--max-tokens-out", type=int, help="cap on the run id's output tokens over every attempt")
     ap.add_argument("--prompts", type=Path, default=PROMPTS, help="the directory of plan.md, render.md and questions.md")
     ap.add_argument("--min-noise", type=float, default=MIN_NOISE, help="least share of items carrying no fact")
     ap.add_argument("--questions-per-type", type=int, default=QUESTIONS_PER_TYPE, help="questions of each type")
@@ -737,8 +802,13 @@ def main(argv: list[str]) -> int:
         ap.error("--days is not positive")
     if a.questions_per_type < 1:
         ap.error("--questions-per-type is not positive")
-    if a.record != bool(a.gateway):
-        ap.error("--gateway goes with --record and only with it")
+    for flag in ("gateway", "tally", "max_tokens_in", "max_tokens_out"):
+        if a.record != (getattr(a, flag) is not None):
+            ap.error(f"--{flag.replace('_', '-')} goes with --record and only with it")
+    if a.record and (a.max_tokens_in < 0 or a.max_tokens_out < 0):
+        ap.error("a --max-tokens cap is negative")
+    if a.record and a.out.resolve() in a.tally.resolve().parents:
+        ap.error("--tally is inside --out")
     if not records.UTC.fullmatch(a.run_at):
         ap.error("--run-at is not UTC YYYY-MM-DDTHH:MM:SSZ")
     if a.out.exists():
@@ -750,6 +820,11 @@ def main(argv: list[str]) -> int:
     except (OSError, ValueError, CheckError) as e:
         print(f"junk.py: {e}", file=sys.stderr)
         return EXIT_CHECK
+    routes = {s: getattr(a, f"{s}_route") for s in STAGES}
+    tally = Tally(a.tally, a.run_id, a.seed, a.max_tokens_in, a.max_tokens_out) if a.record else None
+    if tally is not None and tally.over():
+        print(f"junk.py: the tokens of run {a.run_id} already exceed a cap\n{tally.report()}", file=sys.stderr)
+        return EXIT_CAP
     world_bytes = a.world.read_bytes()
     prompts = {s: (a.prompts / f"{s}.md").read_text("utf-8") for s in STAGES}
     work = Path(tempfile.mkdtemp(prefix="junk-", dir=os.environ.get("XDG_RUNTIME_DIR") or "/tmp"))
@@ -759,12 +834,14 @@ def main(argv: list[str]) -> int:
         proxy = C4GProxy(kind, a.cassette, str(work / "c4g.sock"), str(failed), str(log), a.gateway)
         code, error = 0, None
         try:
-            result = generate(proxy.sock, world_bytes, a.start, a.days, a.seed, prompts, a.route, a.min_noise,
-                              a.questions_per_type, prices)
+            result = generate(proxy.sock, world_bytes, a.start, a.days, a.seed, prompts, routes, a.min_noise,
+                              a.questions_per_type, prices, tally)
         except GatewayError as e:
             code, error = EXIT_GATEWAY, e
         except CheckError as e:
             code, error = EXIT_CHECK, e
+        except CapError as e:
+            code, error = EXIT_CAP, e
         finally:
             proxy_code = proxy.stop()
         if proxy_code:
@@ -782,14 +859,14 @@ def main(argv: list[str]) -> int:
     run = {"id": a.run_id, "at": a.run_at, "class": "model-stage" if a.record else "replay",
            "source": "memorybench/junk.py", "url": None}
     dataset = {"id": DATASET, "sha256": world_sha, "subset": f"{a.start}+{a.days}d", "origin": "synthetic"}
-    metrics = cost_records(costs, dataset, run, a.route, a.seed, "measured" if a.record else "harness-only")
+    metrics = cost_records(costs, dataset, run, routes, a.seed, "measured" if a.record else "harness-only")
     registry = records.load_registry()
     errors = [e for r in metrics for e in records.validate(r, registry)]
     if errors:
         print(f"junk.py: a cost record is invalid: {errors[0]}", file=sys.stderr)
         return EXIT_CHECK
     meta = {"run": run, "world": {"file": a.world.name, "sha256": world_sha},
-            "window": {"start": a.start.isoformat(), "days": a.days}, "seed": a.seed, "route": a.route,
+            "window": {"start": a.start.isoformat(), "days": a.days}, "seed": a.seed, "routes": routes,
             "prompts": {s: sha256_bytes(prompts[s].encode()) for s in STAGES},
             "models": {s: c.model() for s, c in costs.items()}, "turns": {s: c.turns for s, c in costs.items()},
             "items": len(junk.items), "noise_share": round(junk.noise_share(), 3), "min_noise": a.min_noise,

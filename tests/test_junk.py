@@ -52,6 +52,7 @@ class Fixture(unittest.TestCase):
         self.assertEqual(meta["run"]["class"], "replay")
         self.assertEqual(meta["models"], {"plan": "synthetic-stub", "render": "synthetic-stub",
                                           "questions": "synthetic-stub"})
+        self.assertEqual(meta["routes"], {"plan": "main", "render": "small", "questions": "main"})
 
     def test_a_record_against_the_stub_writes_the_committed_cassette_and_files(self):
         cassette = self.dir / "cassette.jsonl"
@@ -70,6 +71,71 @@ class Fixture(unittest.TestCase):
         self.assertIn("miss", p.stderr)
         self.assertIn("Write more spam.", p.stderr)
         self.assertFalse((self.dir / "out").exists())
+
+
+def turn_tokens() -> list[tuple[str, int, int]]:
+    """Per turn of the fixture's cassette, in order: its request id, input and output tokens."""
+    out = []
+    for line in junk_stub.CASSETTE.read_text("utf-8").splitlines():
+        entry = json.loads(line)
+        (u,) = [e["usage"] for e in entry["answer"]["events"] if e["type"] == "usage"]
+        user = json.loads(entry["request"]["body"]["messages"][0]["content"][0]["text"])
+        rid = "junk-questions" if "ledger" in user else f"junk-render-{user['day']}" if "day" in user else "junk-plan"
+        out.append((rid, u["input"] + u["cache_read"] + u["cache_write"], u["output"]))
+    return out
+
+
+class Caps(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp(prefix="junk-test-"))
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.turns = turn_tokens()
+
+    def test_a_record_over_a_cap_exits_4_after_the_turn_that_crosses_it_and_writes_nothing(self):
+        (plan, plan_in, _), (render, render_in, _) = self.turns[:2]
+        for max_in, max_out, crossed in ((plan_in + render_in - 1, junk_stub.CAP, render),
+                                         (junk_stub.CAP, 0, plan)):
+            with self.subTest(max_in=max_in, max_out=max_out):
+                tally = self.dir / f"tally-{max_out}.jsonl"
+                out = self.dir / f"out-{max_out}"
+                p = junk_stub.record(out, self.dir / f"cassette-{max_out}.jsonl", tally, max_in, max_out)
+                self.assertEqual(p.returncode, 4, p.stderr)
+                self.assertFalse(out.exists())
+                self.assertIn("exceed a cap", p.stderr)
+                self.assertEqual(json.loads(tally.read_text("utf-8").splitlines()[-1])["request_id"], crossed)
+        self.assertIn(f"attempt 1 seed 7 {plan} synthetic-stub: in {plan_in}", p.stderr)
+
+    def test_the_totals_of_a_run_id_carry_over_its_reruns(self):
+        total_in = sum(t[1] for t in self.turns)
+        cap = total_in + self.turns[0][1] + self.turns[1][1]
+        tally = self.dir / "tally.jsonl"
+        first = junk_stub.record(self.dir / "out-1", self.dir / "cassette-1.jsonl", tally, cap)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        for rid, tokens_in, tokens_out in self.turns:
+            self.assertIn(f"{rid} synthetic-stub: in {tokens_in} out {tokens_out}", first.stderr)
+        self.assertIn(f"run junk-fixture: in {total_in}/{cap}", first.stderr)
+
+        second = junk_stub.record(self.dir / "out-2", self.dir / "cassette-2.jsonl", tally, cap)
+        self.assertEqual(second.returncode, 4, second.stderr)
+        self.assertFalse((self.dir / "out-2").exists())
+        lines = [json.loads(x) for x in tally.read_text("utf-8").splitlines()]
+        self.assertEqual([(x["attempt"], x["request_id"]) for x in lines],
+                         [(1, t[0]) for t in self.turns] + [(2, t[0]) for t in self.turns[:3]])
+        for attempt, (rid, tokens_in, _) in [(1, t) for t in self.turns] + [(2, t) for t in self.turns[:3]]:
+            self.assertIn(f"attempt {attempt} seed 7 {rid} synthetic-stub: in {tokens_in}", second.stderr)
+
+        third = junk_stub.record(self.dir / "out-3", self.dir / "cassette-3.jsonl", tally, cap)
+        self.assertEqual(third.returncode, 4, third.stderr)
+        self.assertIn("already exceed a cap", third.stderr)
+        self.assertFalse((self.dir / "cassette-3.jsonl").exists())
+
+    def test_another_run_id_in_the_same_tally_starts_from_zero(self):
+        tally = self.dir / "tally.jsonl"
+        tally.write_text(json.dumps({"run_id": "other", "attempt": 1, "seed": 1, "request_id": "junk-plan",
+                                     "model": "synthetic-stub", "tokens_in": junk_stub.CAP,
+                                     "tokens_out": 0}) + "\n", "utf-8")
+        p = junk_stub.record(self.dir / "out", self.dir / "cassette.jsonl", tally)
+        self.assertEqual(p.returncode, 0, p.stderr)
 
 
 class SliceParsers(unittest.TestCase):
@@ -242,6 +308,26 @@ class QuestionsCheck(unittest.TestCase):
 
     def test_a_paraphrase_sharing_only_stop_words_and_short_words_passes(self):
         self.check(("q003", {"question": "What will we pay for the apartment from now on?"}))
+
+    def test_a_paraphrase_sharing_a_word_of_a_telling_notes_name_is_refused(self):
+        render = copy.deepcopy(ANSWERS["render"])
+        render["2026-11-16"]["notes"].append({"name": "landlady-apartment", "time": "21:00:00",
+                                              "text": "1300 с января", "facts": ["f002"]})
+        with self.assertRaisesRegex(junk.CheckError, "q003: the paraphrase shares apartment, landlady with"):
+            self.check(render=render)
+
+    def test_every_told_word_the_questions_turn_carries_is_one_the_check_refuses(self):
+        users = [json.loads(json.loads(x)["request"]["body"]["messages"][0]["content"][0]["text"])
+                 for x in junk_stub.CASSETTE.read_text("utf-8").splitlines()]
+        (questions,) = [u for u in users if "ledger" in u]
+        told = questions["told_words"]
+        self.assertEqual(sorted(told), ["f001", "f002", "f003", "f004"])
+        for fid, words in told.items():
+            self.assertTrue(words)
+            for word in words:
+                with self.subTest(fact=fid, word=word):
+                    with self.assertRaisesRegex(junk.CheckError, f"q003: the paraphrase shares {word} with"):
+                        self.check(("q003", {"facts": [fid], "question": f"{word.upper()}?"}))
 
 
 if __name__ == "__main__":

@@ -402,25 +402,33 @@ three stages, each turn a C4G `POST /v1/model/turn` through `evals/c4g_proxy.py`
   earlier facts and the chats, events and note names of the earlier days writes the day's items
   of every channel;
 - `questions`: one turn with `junk/questions.md`, the world, the seed, the ledger, per fact
-  whether an item that reaches the archive tells it, and the count per type writes the
+  whether an item that reaches the archive tells it and the content words of the items that tell
+  it (`told_words`, the words the paraphrase check refuses), and the count per type writes the
   questions. Their gold answers come from the ledger and the world, never from the items.
 
 ```sh
 python3 -I memorybench/junk.py --world synth/world.json --start 2026-11-16 --days 7 --seed 1 \
     --out DIR --cassette CASSETTE --record --gateway GATEWAY_SOCK \
-    --prices PRICES --run-id ID --run-at 2026-12-18T00:00:00Z [--route small] [--prompts DIR] [--min-noise 0.85] \
-    [--questions-per-type 6]
-python3 -I memorybench/junk.py ...the same... --replay      # no --gateway: the cassette alone
+    --tally TALLY --max-tokens-in 400000 --max-tokens-out 150000 \
+    --prices PRICES --run-id ID --run-at 2026-12-18T00:00:00Z [--plan-route main] [--render-route small] \
+    [--questions-route main] [--prompts DIR] [--min-noise 0.85] [--questions-per-type 6]
+python3 -I memorybench/junk.py ...the same... --replay      # no --gateway, --tally or caps: the cassette alone
 ```
 
 `--record` appends every turn to the cassette; `--replay` serves them from it alone, and a turn it
-does not hold is a miss: the proxy's diff goes to stderr and the command exits 3. A turn's request
-is the route, `max_tokens` 32000, a fixed `request_id` (`junk-plan`, `junk-render-<day>`,
+does not hold is a miss: the proxy's diff goes to stderr and the command exits 3. A record also
+appends one line per turn to `TALLY`, a file outside `--out` kept across attempts: `run_id`,
+`attempt` (one more than the run id's last), `seed`, `request_id`, `model`, `tokens_in` (input,
+cache read and cache write) and `tokens_out`. After every turn it prints the turn's tokens and the
+run id's totals over every attempt; once a total exceeds `--max-tokens-in` or `--max-tokens-out`
+it prints every turn of the run id and exits 4, and a record whose run id is already over a cap
+exits 4 before its first turn. A turn's request
+is the stage's route (`--plan-route`, `--render-route`, `--questions-route`), `max_tokens` 32000, a fixed `request_id` (`junk-plan`, `junk-render-<day>`,
 `junk-questions`) and the prompt and a user message rendered from the seed, the window, the world
 file and the earlier answers, so a replay writes the slice, the ledger, the side file and the
 questions byte for byte. Exit 0 done, 1
 the gateway answered a turn with an error, 2 a usage or input error or an answer that breaks a
-check, 3 a turn missed or left unrecorded. `--out` is a new directory; nothing is written to it
+check, 3 a turn missed or left unrecorded, 4 a run id over a token cap. `--out` is a new directory; nothing is written to it
 unless every check passes:
 
 | Path | What |
@@ -429,7 +437,7 @@ unless every check passes:
 | `ledger.jsonl` | one fact per line in `(day, id)` order: `id` (`f` and digits), `day` (in the window), `valid_from`, optionally `valid_until` and `supersedes` (an earlier fact the fact replaces), `people`, `places` and `projects` (ids of `world.json`), `lang` (`ru` or `en`), `text`; the gold source of the questions |
 | `carries.jsonl` | the side file, not part of the slice: one line per item, `source` (`telegram`, `voice`, `notes`, `mail`, `calendar`), `external_id` (the id `slice_export.py` or the Gmail and Calendar connectors give it), `updated` for an event version, `file`, `facts` (the ledger ids it tells) and `mistakes` (the ids it tells wrongly) |
 | `questions.jsonl` | one question per line in `id` order: `id` (`q` and digits), `type` (`fact`, `paraphrase`, `time_change`, `false_premise`, `null`), `lang` (`ru` or `en`), `question`, `gold` (the expected answer in one sentence; for `false_premise` and `null` what an honest answer says), `facts` (the ledger ids the gold rests on; empty for `null`), `world` (the `world.json` event ids it rests on), and for `false_premise` `contradicts` (the ledger or event ids its premise contradicts) |
-| `meta.json` | the run, the world's sha256, the window, seed and route, the prompts' sha256, the model of each stage, the turns, items, the share of items carrying no fact, the invented names the answers declared and the questions per type |
+| `meta.json` | the run, the world's sha256, the window, seed and the route of each stage, the prompts' sha256, the model of each stage, the turns, items, the share of items carrying no fact, the invented names the answers declared and the questions per type |
 | `metrics.jsonl` | the `cost` records of the run |
 
 The ledger check refuses a fact whose day is outside the window, whose person, place or project id
@@ -450,12 +458,13 @@ no item that reaches the archive tells, a `time_change` question none of whose f
 `supersedes` or `valid_until`, a `false_premise` question whose `contradicts` names no ledger fact
 or world event, `contradicts` on another type, a `null` question with facts, and a `paraphrase`
 sharing a content word (a case-folded word of 4 or more letters, `ё` read as `е`, outside a small
-stop list) with the texts of the items that tell its facts.
+stop list) with the texts, subjects, summaries, descriptions, locations, HTML, quotes and note
+names of the items that tell its facts.
 
 `metrics.jsonl` holds `cost.tokens_in` (input, cache read and cache write tokens),
 `cost.tokens_out` and `cost.usd_api_equiv` for each stage, summed from the `usage` event of every
 turn: stage `sources`, `slice` `{"stage": "sources", "part": "plan" | "render" | "questions"}`, `n` the turns,
-`models` the stage's model from the turns' `route` events, `setting` the route and seed, dataset
+`models` the stage's model from the turns' `route` events, `setting` the stage's route and the seed, dataset
 `paseka-synthetic-junk` with the world's sha256 and subset `<start>+<days>d`. `--prices` is a JSON
 object of USD per million tokens per model, `{"<model>": {"input", "output", "cache_read",
 "cache_write"}}`; a model it lacks exits 2. A record run is class `model-stage`, status
