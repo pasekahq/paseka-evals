@@ -417,7 +417,7 @@ class RecordFailures(unittest.TestCase):
         self.assertEqual(proxy.stop()[0], 0)
         self.assertEqual(got, [(200, events_for("kept")), (200, events_for("live new")), (200, events_for("kept")),
                                (200, events_for("live kept")), (200, events_for("live refuse me"))])
-        self.assertEqual([x["body"]["messages"][0]["content"][0]["text"] for x in self.stub.seen[3:]],
+        self.assertEqual([x["messages"][0]["content"][0]["text"] for x in self.stub.seen[3:]],
                          ["new", "kept", "refuse me"])
         self.assertEqual([x["answer"]["events"] for x in self.lines(self.cassette)], [e for _, e in got])
 
