@@ -25,7 +25,7 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `thresholds.toml` | Thresholds the runner checks every report against |
 | `metrics.toml` | Registry of the `paseka-metric` records (paseka ADR-0180 section 6): every metric id, its unit, direction, chain stage and site check; see Metric records below |
 | `results/metrics/` | Metric records, one JSON Lines file per run (`<run id>.jsonl`) |
-| `results/attribution/` | Per-question attribution of a run's wrong answers (`memorybench/figures.py --per-question`) |
+| `results/attribution/` | Per-question attribution of a run's wrong answers, one JSON Lines file per run (`memorybench/figures.py --per-question`, `memorybench/junk_metrics.py --attribution`) |
 | `snapshots/` | Indexes of published snapshot sets (names, sha256, sizes, parents; the blobs are release assets) |
 | `gardener-schema/` | The night gardener's stage c against answers out of the schema (ummanu issue `d96e37a0200050bbe270`): 418 synthetic sessions, the runner on the qb gateway, a port of the strict reader and its variants, effort and prompt comparison; see `gardener-schema/README.md` |
 | `memorybench/` | Provider for [MemoryBench](https://github.com/supermemoryai/memorybench) (MIT): end-to-end memory metrics (LoCoMo, LongMemEval) of the garden through the stock night gardener; isolated stacks, no owner data; see `memorybench/README.md` |

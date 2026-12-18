@@ -3,11 +3,12 @@
 from the S0 to S5 set of `junk_chain.py nights` and `junk_answers.py` and the junk slice's gold, with
 no model call.
 
-  junk_metrics.py --set DIR --gold DIR --run-id ID --run-class CLASS --run-at UTC --out FILE
+  junk_metrics.py --set DIR --gold DIR --run-id ID --run-class CLASS --run-at UTC --out FILE \
+      --attribution FILE
 
-GOLD holds `ledger.jsonl`, `carries.jsonl` and `questions.jsonl` of `junk.py`. FILE gets the
-records, `<FILE stem>.attribution.jsonl` beside it one row per question with each link of its gold
-chain, and stdout a per-layer table. Exit 0 written, 1 a record the registry refuses, 2 a missing
+GOLD holds `ledger.jsonl`, `carries.jsonl` and `questions.jsonl` of `junk.py`. `--out` gets the
+records, `--attribution` one row per question with each link of its gold chain, and stdout a
+per-layer table. Exit 0 written, 1 a record the registry refuses, 2 a missing
 snapshot, file or field, or gold the set does not match.
 """
 import argparse
@@ -323,7 +324,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--run-id", required=True)
     ap.add_argument("--run-class", required=True, choices=records.CLASSES)
     ap.add_argument("--run-at", required=True, help="UTC YYYY-MM-DDTHH:MM:SSZ")
-    ap.add_argument("--out", required=True, type=Path)
+    ap.add_argument("--out", required=True, type=Path, help="the metric records")
+    ap.add_argument("--attribution", required=True, type=Path, help="one attribution row per question")
     a = ap.parse_args(argv)
     if not records.UTC.fullmatch(a.run_at):
         ap.error("--run-at is not UTC YYYY-MM-DDTHH:MM:SSZ")
@@ -341,11 +343,10 @@ def main(argv: list[str]) -> int:
     if bad:
         print(f"junk_metrics.py: a record is invalid: {bad[0]}", file=sys.stderr)
         return EXIT_INVALID
-    attribution = a.out.with_name(f"{a.out.stem}.attribution.jsonl")
     a.out.write_text(records.dumps(recs), "utf-8")
-    attribution.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), "utf-8")
+    a.attribution.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), "utf-8")
     print("\n".join(table))
-    print(f"{len(recs)} records to {a.out}, {len(rows)} attribution rows to {attribution}")
+    print(f"{len(recs)} records to {a.out}, {len(rows)} attribution rows to {a.attribution}")
     return 0
 
 

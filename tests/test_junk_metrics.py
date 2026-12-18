@@ -145,6 +145,7 @@ class JunkMetrics(unittest.TestCase):
         self.dir = Path(tempfile.mkdtemp(prefix="jm-"))
         self.addCleanup(shutil.rmtree, self.dir)
         self.out = self.dir / "run.jsonl"
+        self.attribution = self.dir / "rows.jsonl"
 
     def run_cli(self, **build_args) -> tuple[int, str]:
         set_dir, gold = build(self.dir, **build_args)
@@ -152,7 +153,7 @@ class JunkMetrics(unittest.TestCase):
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
             code = junk_metrics.main(["--set", str(set_dir), "--gold", str(gold), "--run-id", "jm-test",
                                       "--run-class", "model-chain", "--run-at", "2026-12-18T00:00:00Z",
-                                      "--out", str(self.out)])
+                                      "--out", str(self.out), "--attribution", str(self.attribution)])
         return code, err.getvalue()
 
     def records(self) -> list[dict]:
@@ -164,7 +165,7 @@ class JunkMetrics(unittest.TestCase):
 
     def test_each_question_is_attributed_to_its_first_failing_link(self):
         self.assertEqual(self.run_cli(), (0, ""))
-        rows = {r["questionId"]: r for r in map(json.loads, (self.dir / "run.attribution.jsonl").read_text().splitlines())}
+        rows = {r["questionId"]: r for r in map(json.loads, self.attribution.read_text().splitlines())}
         self.assertEqual({q: (r["link"], r["first_failing"]) for q, r in rows.items()}, {
             "q001": ("archive_lost", "in_archive"), "q002": ("gardener_lost", "extracted"),
             "q003": ("not_found", "found@30"), "q004": ("model_ignored", "correct"), "q005": (None, None),
@@ -230,6 +231,7 @@ class JunkMetrics(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("answers.jsonl is missing", err)
         self.assertFalse(self.out.exists())
+        self.assertFalse(self.attribution.exists())
 
 
 if __name__ == "__main__":

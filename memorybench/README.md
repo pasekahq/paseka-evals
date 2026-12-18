@@ -625,11 +625,12 @@ records, with no model call:
 
 ```sh
 python3 -I memorybench/junk_metrics.py --set WORK/set --gold DIR --run-id ID \
-    --run-class replay|model-stage|model-chain|full|ci --run-at 2026-12-18T00:00:00Z --out RUN.jsonl
+    --run-class replay|model-stage|model-chain|full|ci --run-at 2026-12-18T00:00:00Z \
+    --out results/metrics/RUN.jsonl --attribution results/attribution/RUN.jsonl
 ```
 
-`DIR` holds `ledger.jsonl`, `carries.jsonl` and `questions.jsonl`. `RUN.jsonl` gets the records,
-`RUN.attribution.jsonl` beside it one row per question, and stdout a per-layer table. Exit 2 for a
+`DIR` holds `ledger.jsonl`, `carries.jsonl` and `questions.jsonl`. `--out` gets the records,
+`--attribution` one row per question, and stdout a per-layer table. Exit 2 for a
 missing snapshot, file or field, a question of the gold without an S3 search, an answer or a
 verdict, or a recalled fact without an id in its recall search; nothing is written then. Exit 1
 for a record the registry refuses.
@@ -688,7 +689,10 @@ answer without gold, `null` when none fails), `links` (`in_archive`, `extracted`
 
 `.github/workflows/junk-nights.yml` runs on pull requests and pushes to main touching these files.
 It builds the nine binaries from the pinned commit (`paseka-garden-embed` in release mode with its
-`native` encoder), cached as slice-import does, downloads the embedder model of paseka
+`native` encoder), cached as slice-import does, and uploads them as artifact `junk-paseka-bin` (7
+days) with their `SHA256SUMS` and `paseka.commit`, the commit they were built from; an artifact keeps
+no file mode, so a host running them checks `sha256sum --check SHA256SUMS` and the commit against
+`memorybench/slice/paseka.commit`, then makes them executable. It downloads the embedder model of paseka
 `v0.1.1-nightly.20261213` (sha256 checked), records the nights against the stub (artifact
 `junk-nights-recorded`; when `tests/same_lines.py` finds that a cassette's lines, in any order,
 differ from the committed ones, a warning and the job log carry them as a base64 tar.gz), then
@@ -704,3 +708,13 @@ that `paseka-evals records validate` refuses, a `retrieval.n` other than the fix
 with gold, an `answer.accuracy` whose `n` is not 10, or a record that is not `harness-only`. Once
 the nights replayed, it uploads `WORK/set/` as far as the stages got, with `nights.jsonl` and the
 metric records and their attribution when written, as artifact `junk-nights-set`.
+
+When `synth/junk/junk-week-2026-10-30/nights/` holds cassettes, the job replays the committed week
+the same way, with no gateway: its 7 nights on route `sonnet` from those cassettes, S3 for its
+`questions.jsonl`, and S4 and S5 from its `answers/` on routes `opus` and `sonnet`. It fails on any
+exit but 0 (a miss included), a night not replayed, an S4 or S5 not in `replay` mode, with a recorded
+turn or without every question, or when `tests/same_records.py` finds that `junk_metrics.py` on the
+replayed set, with the week's gold, gives other records than
+`results/metrics/junk-week-2026-10-30-chain.jsonl`: each record keyed by metric and slice, compared
+without `run`, `producer`, `status` and `snapshot` (a snapshot's name hashes the binaries), the
+`speed.*` timings left out.
