@@ -18,6 +18,15 @@
 #   epochs         runs of every case per run
 #   placement      runner (a GitHub runner) | bitlaunch (the rented host)
 #   cost_estimate  model tokens of one run, in and out; absent when not estimated, 0 only without a live model
+#
+# A `paseka-metric` v1.1 record names its sub-eval; a v1 record gets the sub-eval of the one [[mapping]]
+# entry matching it, or none. An entry matches a record when every match field it has lists the record's
+# value; no record may match two entries. Fields of every [[mapping]]:
+#   subeval    a sub-eval id of this file
+#   dataset    dataset.id values of the records
+#   run_class  run.class values
+#   stage      stage values
+# A match field left out matches any value; at least one is given.
 
 [[eval]]
 id = "memorybench"
@@ -176,3 +185,44 @@ id = "aims"
 scenarios = ["s18"]
 cadence = "pr"
 visibility = "public"
+
+# --- v1 records -> sub-evals ---
+
+# the evals-snapshot workflow: S3 rerun from a published set, with the set's S2 figures beside it
+[[mapping]]
+subeval = "memorybench.search-rerun"
+dataset = ["locomo", "longmemeval"]
+run_class = ["ci"]
+
+[[mapping]]
+subeval = "memorybench.night-replay"
+dataset = ["locomo", "longmemeval", "paseka-synthetic-people"]
+run_class = ["replay"]
+
+# the stages of a full MemoryBench chain run, and an answer rerun from S3
+[[mapping]]
+subeval = "memorybench.search-rerun"
+dataset = ["locomo", "longmemeval"]
+run_class = ["model-chain"]
+stage = ["search"]
+
+[[mapping]]
+subeval = "memorybench.night-replay"
+dataset = ["locomo", "longmemeval"]
+run_class = ["model-chain"]
+stage = ["night"]
+
+[[mapping]]
+subeval = "memorybench.answer"
+dataset = ["locomo", "longmemeval"]
+run_class = ["model-chain", "model-stage"]
+stage = ["answer", "judge"]
+
+[[mapping]]
+subeval = "junk-week.chain"
+dataset = ["paseka-synthetic-junk"]
+run_class = ["model-chain"]
+
+[[mapping]]
+subeval = "judge-eval.merge"
+dataset = ["reconcile-eval"]

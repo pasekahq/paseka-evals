@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -93,11 +94,16 @@ def _parser() -> argparse.ArgumentParser:
     reg = commands.add_parser("registry", help="the scenario and eval registries")
     reg_commands = reg.add_subparsers(dest="registry_command", required=True)
     check = reg_commands.add_parser(
-        "check", help="check scenarios.toml and evals.toml against each other and metrics.toml",
+        "check", help="check scenarios.toml and evals.toml against each other and metrics.toml, "
+                      "and count the records of each sub-eval",
     )
     check.add_argument("--scenarios", default=str(registries.SCENARIOS), metavar="PATH")
-    check.add_argument("--evals", default=str(registries.EVALS), metavar="PATH")
+    check.add_argument("--evals", default=str(records.EVALS), metavar="PATH")
     check.add_argument("--metrics", default=str(records.REGISTRY), metavar="PATH")
+    check.add_argument(
+        "--records", action="append", metavar="FILE",
+        help="a record file to map to sub-evals; repeatable (default results/metrics/*.jsonl)",
+    )
     return parser
 
 
@@ -250,12 +256,22 @@ def run_cases(args: argparse.Namespace) -> int:
 
 
 def run_registry(args: argparse.Namespace) -> int:
-    regs = registries.load(args.scenarios, args.evals, records.load_registry(args.metrics))
+    metrics = records.load_registry(args.metrics, args.evals)
+    regs = registries.load(args.scenarios, args.evals, metrics)
     groups = {s["group"] for s in regs.scenarios}
     subevals = sum(len(e.get("subeval", [])) for e in regs.evals)
     print(f"{len(regs.scenarios)} scenario(s) in {len(groups)} group(s), {len(regs.evals)} eval(s), "
-          f"{subevals} sub-eval(s)")
-    return 0
+          f"{subevals} sub-eval(s), {len(regs.mappings)} mapping(s)")
+    files = args.records or [os.path.relpath(p) for p in sorted(registries.RECORDS.glob("*.jsonl"))]
+    errors = []
+    for path in files:
+        counts, errs = registries.map_records(path, regs, metrics)
+        errors += errs
+        named = sorted((k, v) for k, v in counts.items() if k != "none")
+        print(f"{path}: " + ", ".join(f"{k} {v}" for k, v in named + [("none", counts["none"])]))
+    for e in errors:
+        print(e, file=sys.stderr)
+    return 2 if errors else 0
 
 
 COMMANDS = {"profile": run_profile, "table": run_table, "records": run_records, "cases": run_cases,
