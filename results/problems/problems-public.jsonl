@@ -1,0 +1,17 @@
+{"id":"0805f029666004bc","scenario":"s03","failure_class":"conditional_stored","status":"no_case"}
+{"id":"09fa2e0429acc48e","scenario":"s03","failure_class":"list_frame_lost","status":"case"}
+{"id":"ec3ff9606fda8997","scenario":"s03","failure_class":"fact_date_wrong","status":"no_case"}
+{"id":"d60a9b75549f6757","scenario":"s04","failure_class":"near_duplicates","status":"no_case"}
+{"id":"ac4cad8a1502146e","scenario":"s08","failure_class":"image_doc_unread","status":"no_case"}
+{"id":"a4cb4193100fa627","scenario":"s11","failure_class":"unverified_raw_fact","status":"no_case"}
+{"id":"62b54bf4485bb336","scenario":"s12","failure_class":"catalog_match_miss","status":"case"}
+{"id":"519a4bad957e9231","scenario":"s18","failure_class":"done_goal_reopened","status":"no_case"}
+{"id":"5d7f18713d08e177","scenario":"s20","failure_class":"slow_reply","status":"no_case"}
+{"id":"4117e78545e5da71","scenario":"s21","failure_class":"turn_failed","status":"no_case"}
+{"id":"b90813d0a2a7b15a","scenario":"s21","failure_class":"tool_failed","status":"no_case"}
+{"id":"24b30139b7c40b40","scenario":"s22","failure_class":"quota_limit","status":"no_case"}
+{"id":"89a3372beab2bd62","scenario":"s22","failure_class":"gateway_down","status":"no_case"}
+{"id":"c4edb3b2cc004474","scenario":"s22","failure_class":"model_overloaded","status":"no_case"}
+{"id":"207fb6841b0b3c74","scenario":"s23","failure_class":"reset_after_reply","status":"no_case"}
+{"id":"219f2d85fac06bf8","scenario":"s23","failure_class":"owner_stopped","status":"no_case"}
+{"id":"7587b530ce175373","scenario":"s23","failure_class":"owner_rephrased","status":"no_case"}
