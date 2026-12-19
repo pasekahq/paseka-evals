@@ -20,7 +20,7 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `synth/` | Synthetic personal corpus: `world.json` (fictional life), `BRIEF.md` (generation brief), `docs-*.jsonl` and `questions-*.jsonl` (144 documents, 188 questions, ru+en), `filler.py` (template filler), `build.py` (corpora + gold for `garden-eval`) |
 | `stt/` | Speech to text: the Mac experiment brief and report, the VPS earworm runner |
 | `encoder/` | The encoder engine port (ulei ADR-0087) and the reconcile judge (ADR-0096): reports E0–E19, the 24 h soak harness of the garden daemon, the memory diagnosis scripts, the judge eval outputs, the Mac NEON report; see `encoder/README.md`, open items in `encoder/OPEN.md` |
-| `evals/` | The eval runner (paseka ADR-0125 section 1.4): `paseka-evals profile` turns the measurement files of a profile run into one JSON report, `paseka-evals table` turns a release's reports into its metrics file and release-notes table, `paseka-evals records` validates and converts metric records, `paseka-evals cases` builds, validates and pairs per-case result rows, `paseka-evals registry check` checks the scenario and eval registries and maps metric records to sub-evals, `paseka-evals problems` validates the host's live problems and writes their public projection, `paseka-evals privacy check` checks the committed tree for private data; see Runner, Metric records, Case rows, Scenario and eval registries and Live problems and privacy below. `evals/c4g_proxy.py` records and replays an eval stack's model turns; see C4G recording proxy below |
+| `evals/` | The eval runner (paseka ADR-0125 section 1.4): `paseka-evals profile` turns the measurement files of a profile run into one JSON report, `paseka-evals table` turns a release's reports into its metrics file and release-notes table, `paseka-evals records` validates and converts metric records, `paseka-evals cases` builds, validates and pairs per-case result rows, `paseka-evals registry check` checks the scenario and eval registries and maps metric records to sub-evals, `paseka-evals problems` validates the host's live problems and writes their public projection, `paseka-evals privacy check` checks the committed tree for private data, `paseka-evals plan`, `ceiling` and `workflows check` serve the manual expensive-evals workflow; see Runner, Metric records, Case rows, Scenario and eval registries, Expensive evals and Live problems and privacy below. `evals/c4g_proxy.py` records and replays an eval stack's model turns; see C4G recording proxy below |
 | `paseka-evals` | One-line wrapper that runs `evals` under `python3 -I` from any directory |
 | `thresholds.toml` | Thresholds the runner checks every report against |
 | `metrics.toml` | Registry of the `paseka-metric` records (paseka ADR-0180 section 6): every metric id, its unit, direction, chain stage and site check; see Metric records below |
@@ -335,8 +335,10 @@ the private overlay on the host.
 `registry check` (`evals/registries.py`, also a step of the `tests` workflow) exits 2 on the first
 violation, naming the file and the table's index:
 
-- a key missing or outside the closed set (`cost_estimate` and `subeval` may be absent); a value
-  outside its enum (`group`, `kind`, `cadence`, `visibility`, `model`, `placement`, `stage`);
+- a key missing or outside the closed set (`cost_estimate`, `command` and `subeval` may be absent); a
+  value outside its enum (`group`, `kind`, `cadence`, `visibility`, `model`, `placement`, `stage`);
+- a `command` on a sub-eval whose placement is not `runner`, or one that is empty or holds a newline
+  or a tab;
 - a source outside the three forms; a `primary` that is no sub-eval, or a sub-eval of an eval
   whose `scenarios` do not list the scenario; an eval `scenarios` entry that is no scenario;
 - a sub-eval metric not in `metrics.toml`; a duplicate scenario, eval or sub-eval id;
@@ -356,6 +358,45 @@ record.
 
 ```sh
 ./paseka-evals registry check [--scenarios PATH] [--evals PATH] [--metrics PATH] [--records FILE ...]
+```
+
+## Expensive evals
+
+The workflow `expensive-evals` (`.github/workflows/expensive-evals.yml`) runs runner sub-evals that call
+a model on the Claude subscription. Nothing starts it but a manual dispatch:
+
+1. Job `plan` runs `paseka-evals plan` for the sub-evals given and writes its table to the run
+   summary: model, placement, epochs and estimated tokens (`cost_estimate` × `epochs`, or "нет
+   оценки") per sub-eval, the total, and the weekly ceiling. It fails, and nothing runs, for an
+   unknown or repeated sub-eval, one placed on `bitlaunch`, or one without a `command`.
+2. Job `run` waits for the owner to approve the deployment to the environment `expensive-evals`, and
+   runs one at a time (concurrency group `expensive-evals`, never cancelled), for at most 90
+   minutes. It checks out pasekahq/paseka main, installs the Claude Code CLI pinned by paseka's
+   `ci/claude-cli` lockfile, and for each sub-eval in order runs `paseka-evals ceiling` and then the
+   sub-eval's `command` in that checkout, with `CLAUDE_BIN` the CLI and `OUT` the sub-eval's output
+   directory. The outputs are uploaded as the artifact `expensive-evals`.
+
+Only the step that runs the ceiling checks and the commands gets the secret `CLAUDE_CODE_OAUTH_TOKEN`,
+a `claude setup-token` token of the subscription kept as a secret of the environment.
+
+`paseka-evals ceiling --max PERCENT` reads the subscription's seven-day utilisation from
+`GET https://api.anthropic.com/api/oauth/usage`, the endpoint of Claude Code's `/usage`, with the
+token from `CLAUDE_CODE_OAUTH_TOKEN`. It exits 0 below the ceiling and 1 at or above it. It exits 2,
+so the run stops, when the token is missing or the usage cannot be read: an HTTP error (403 when the
+token lacks the `user:profile` scope, 404 without the endpoint), no answer, or an answer without a
+number in `seven_day.utilization`.
+
+`paseka-evals workflows check` (a step of the `tests` workflow and a job of `workflow-lint`) fails
+when a workflow that sets `environment` to `expensive-evals` or names `CLAUDE_CODE_OAUTH_TOKEN` has a
+trigger other than `workflow_dispatch`, or an `on:` it cannot read.
+
+To dispatch by hand: Actions, `expensive-evals`, Run workflow, give the sub-evals (space or comma
+separated, default `judge-eval.merge`) and the ceiling in percent (default 80); read the plan in the
+summary, then approve or reject the pending deployment. From a terminal:
+
+```sh
+gh workflow run expensive-evals.yml -R pasekahq/paseka-evals -f subevals=judge-eval.merge -f ceiling=80
+./paseka-evals plan --subeval judge-eval.merge [--commands PATH]   # the same table, locally
 ```
 
 ## Live problems and privacy

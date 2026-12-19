@@ -1,4 +1,5 @@
-# Lints this repository's workflows with the org's reusable workflow-lint (zizmor and actionlint).
+# Lints this repository's workflows with the org's reusable workflow-lint (zizmor and actionlint) and
+# checks that a workflow reaching the Claude token starts only by hand (`paseka-evals workflows check`).
 # Path-filtered to .github/**, so it is not a required status check.
 name: workflow-lint
 
@@ -26,3 +27,16 @@ jobs:
       contents: read # check out the repository
       security-events: write # upload the zizmor SARIF to code scanning
     uses: pasekahq/.github/.github/workflows/workflow-lint.yml@3b67271757617ee1f56ebf17a1881fcb37eb4909 # main
+
+  trigger-policy:
+    name: trigger-policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out the repository
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Trigger policy
+        run: ./paseka-evals workflows check

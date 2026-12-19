@@ -28,7 +28,7 @@ SCENARIO_KEYS = ("id", "group", "title", "kind", "primary", "adr_ids", "sources"
 EVAL_KEYS = ("id", "scenarios", "cadence", "visibility")
 EVAL_OPTIONAL = ("subeval",)
 SUBEVAL_KEYS = ("id", "stage", "input", "metrics", "model", "scorer", "epochs", "placement")
-SUBEVAL_OPTIONAL = ("cost_estimate",)
+SUBEVAL_OPTIONAL = ("cost_estimate", "command")
 SCORER_KEYS = ("id", "version")
 MAPPING_MATCH = ("dataset", "run_class", "stage")
 
@@ -137,6 +137,11 @@ def _subeval(u, where: str, metrics: records.Registry) -> None:
     _enum(u, "placement", PLACEMENTS, where)
     if "cost_estimate" in u and _count(u, "cost_estimate", where, 0) == 0 and u["model"] == "live":
         raise InputError(f"{where}: cost_estimate 0 with a live model; leave it out when not estimated")
+    if "command" in u:
+        if u["placement"] != "runner":
+            raise InputError(f"{where}: command with placement {u['placement']}; only a runner sub-eval has one")
+        if any(c in _text(u, "command", where) for c in "\n\r\t"):
+            raise InputError(f"{where}: command is one line without tabs")
 
 
 def _mapping(m, where: str, subeval_ids: dict) -> None:
