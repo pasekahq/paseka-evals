@@ -20,13 +20,14 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `synth/` | Synthetic personal corpus: `world.json` (fictional life), `BRIEF.md` (generation brief), `docs-*.jsonl` and `questions-*.jsonl` (144 documents, 188 questions, ru+en), `filler.py` (template filler), `build.py` (corpora + gold for `garden-eval`) |
 | `stt/` | Speech to text: the Mac experiment brief and report, the VPS earworm runner |
 | `encoder/` | The encoder engine port (ulei ADR-0087) and the reconcile judge (ADR-0096): reports E0–E19, the 24 h soak harness of the garden daemon, the memory diagnosis scripts, the judge eval outputs, the Mac NEON report; see `encoder/README.md`, open items in `encoder/OPEN.md` |
-| `evals/` | The eval runner (paseka ADR-0125 section 1.4): `paseka-evals profile` turns the measurement files of a profile run into one JSON report, `paseka-evals table` turns a release's reports into its metrics file and release-notes table, `paseka-evals records` validates and converts metric records, `paseka-evals cases` builds, validates and pairs per-case result rows, `paseka-evals registry check` checks the scenario and eval registries and maps metric records to sub-evals; see Runner, Metric records, Case rows and Scenario and eval registries below. `evals/c4g_proxy.py` records and replays an eval stack's model turns; see C4G recording proxy below |
+| `evals/` | The eval runner (paseka ADR-0125 section 1.4): `paseka-evals profile` turns the measurement files of a profile run into one JSON report, `paseka-evals table` turns a release's reports into its metrics file and release-notes table, `paseka-evals records` validates and converts metric records, `paseka-evals cases` builds, validates and pairs per-case result rows, `paseka-evals registry check` checks the scenario and eval registries and maps metric records to sub-evals, `paseka-evals problems` validates the host's live problems and writes their public projection, `paseka-evals privacy check` checks the committed tree for private data; see Runner, Metric records, Case rows, Scenario and eval registries and Live problems and privacy below. `evals/c4g_proxy.py` records and replays an eval stack's model turns; see C4G recording proxy below |
 | `paseka-evals` | One-line wrapper that runs `evals` under `python3 -I` from any directory |
 | `thresholds.toml` | Thresholds the runner checks every report against |
 | `metrics.toml` | Registry of the `paseka-metric` records (paseka ADR-0180 section 6): every metric id, its unit, direction, chain stage and site check; see Metric records below |
 | `scenarios.toml` | Registry of the product scenarios in the coverage page's order: group, title, kind, primary sub-eval, ADR-0125 aliases, public sources; see Scenario and eval registries below |
 | `evals.toml` | Registry of the evals and their sub-evals: covered scenarios, cadence, visibility; per sub-eval its stage, input, metrics, model, scorer, epochs, placement and token estimate; the mapping of `paseka-metric` v1 records to sub-evals |
 | `results/metrics/` | Metric records, one JSON Lines file per run (`<run id>.jsonl`) |
+| `results/problems/` | Public projections of the live problems (`.jsonl`) and their per-scenario aggregates (`.json`), nothing else; see Live problems and privacy below |
 | `results/attribution/` | Per-question attribution of a run's wrong answers, one JSON Lines file per run (`memorybench/figures.py --per-question`, `memorybench/junk_metrics.py --attribution`) |
 | `snapshots/` | Indexes of published snapshot sets (names, sha256, sizes, parents; the blobs are release assets) |
 | `gardener-schema/` | The night gardener's stage c against answers out of the schema (ummanu issue `d96e37a0200050bbe270`): 418 synthetic sessions, the runner on the qb gateway, a port of the strict reader and its variants, effort and prompt comparison; see `gardener-schema/README.md` |
@@ -355,6 +356,69 @@ record.
 
 ```sh
 ./paseka-evals registry check [--scenarios PATH] [--evals PATH] [--metrics PATH] [--records FILE ...]
+```
+
+## Live problems and privacy
+
+The live problems stay on the host in `problems.jsonl`, the machine copy of the eval bug log: one
+JSON object per line and per problem, one per feedback signal type with its number of occurrences.
+A synthetic example:
+
+```json
+{"id": "p-sample-frame", "scenario": "s03", "failure_class": "list_frame", "kind": "bug-log",
+ "decision": "new-subeval", "cases": ["frame-synth-1", "frame-synth-2"], "origin": "private",
+ "text": "host-only description"}
+{"id": "p-sample-slow", "scenario": "s20", "failure_class": "slow_reply", "kind": "feedback",
+ "occurrences": 7, "decision": null, "cases": [], "origin": "private"}
+```
+
+Required fields, checked by `problems validate` (`evals/problems.py`); any other field is the host's own:
+
+- `id` a private slug (lowercase letters, digits, hyphens), unique in the file;
+- `scenario` an id of `scenarios.toml`;
+- `failure_class` `[a-z][a-z0-9_]*`, at most 32 characters, neither equal to nor containing the `id`
+  (nor the `id` with hyphens as underscores);
+- `kind` `bug-log` or `feedback`; `occurrences` a positive integer, required for `feedback`, optional
+  for `bug-log` (counted as 1 when absent);
+- `decision` `case-in`, `new-subeval`, `new-scenario`, `wontfix` or null;
+- `cases` a list of case ids (the `case` of `paseka-case` rows), possibly empty, no repeats;
+- `origin` `private`.
+
+`problems project` writes the public projection, one line per problem sorted by scenario and id,
+with exactly these fields:
+
+- `id` opaque: the first 16 hex digits of HMAC-SHA256 of the private id keyed by the host salt
+  (the salt file's bytes without surrounding whitespace, at least 16), stable across runs;
+- `scenario`, `failure_class` as on the host;
+- `status` `no_case` (no `cases`), `case_fails` (the newest verdicts of a listed case hold a
+  `fail`), `case_passes` (every listed case has newest verdicts, all `pass`), else `case`. The
+  newest verdicts of a case are those of its rows in the run of its last row, the `--cases` files
+  read oldest first.
+
+The aggregates file maps every scenario of `scenarios.toml` to `problems`, `with_case` (problems
+with a case), `occurrences` (their sum) and `live_cases` (distinct case ids the problems list).
+Without a readable salt file, with an invalid problem or case row, the command exits 2 and writes
+nothing.
+
+`privacy check` (`evals/privacy.py`, also a step of the `tests` workflow) reads the files git tracks
+and exits 2 with one `path:line: message` per violation:
+
+- under `results/problems/`, only projections (`.jsonl`, every line exactly the four fields above,
+  `id` 16 hex digits, a known scenario, a valid failure class and status) and aggregates (`.json`,
+  known scenarios to exactly the four counts, non-negative integers);
+- in any other `.jsonl`, a line with top-level `origin` `private` (a host problem row);
+- a `paseka-metric` record of `dataset.origin` `private` that is not a valid version 1.1 record or
+  carries anything outside its whitelist: `dataset.subset` null, `slice` and `setting` `{}`,
+  `subject` both null, `snapshot`, `run.source` and `run.url` null; `dataset.id`, `run.id`,
+  `scorer.id`, `scorer.version` and every `models` value names of at most 64 letters, digits and
+  `._:-`, `models` keys `[a-z][a-z0-9_]*`, `producer.name` at most 80 letters, digits, spaces and
+  `._/-`. The other fields carry what version 1.1 allows.
+
+```sh
+./paseka-evals problems validate problems.jsonl        # exit 0 valid, 2 errors (one per line)
+./paseka-evals problems project problems.jsonl --salt-file SALT --public public.jsonl \
+    --aggregates aggregates.json [--cases ROWS.jsonl ...]
+./paseka-evals privacy check [--root DIR]
 ```
 
 ## C4G recording proxy
