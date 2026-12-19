@@ -20,7 +20,7 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `synth/` | Synthetic personal corpus: `world.json` (fictional life), `BRIEF.md` (generation brief), `docs-*.jsonl` and `questions-*.jsonl` (144 documents, 188 questions, ru+en), `filler.py` (template filler), `build.py` (corpora + gold for `garden-eval`) |
 | `stt/` | Speech to text: the Mac experiment brief and report, the VPS earworm runner |
 | `encoder/` | The encoder engine port (ulei ADR-0087) and the reconcile judge (ADR-0096): reports E0–E19, the 24 h soak harness of the garden daemon, the memory diagnosis scripts, the judge eval outputs, the Mac NEON report; see `encoder/README.md`, open items in `encoder/OPEN.md` |
-| `evals/` | The eval runner (paseka ADR-0125 section 1.4): `paseka-evals profile` turns the measurement files of a profile run into one JSON report, `paseka-evals table` turns a release's reports into its metrics file and release-notes table, `paseka-evals records` validates and converts metric records; see Runner and Metric records below. `evals/c4g_proxy.py` records and replays an eval stack's model turns; see C4G recording proxy below |
+| `evals/` | The eval runner (paseka ADR-0125 section 1.4): `paseka-evals profile` turns the measurement files of a profile run into one JSON report, `paseka-evals table` turns a release's reports into its metrics file and release-notes table, `paseka-evals records` validates and converts metric records, `paseka-evals cases` builds, validates and pairs per-case result rows; see Runner, Metric records and Case rows below. `evals/c4g_proxy.py` records and replays an eval stack's model turns; see C4G recording proxy below |
 | `paseka-evals` | One-line wrapper that runs `evals` under `python3 -I` from any directory |
 | `thresholds.toml` | Thresholds the runner checks every report against |
 | `metrics.toml` | Registry of the `paseka-metric` records (paseka ADR-0180 section 6): every metric id, its unit, direction, chain stage and site check; see Metric records below |
@@ -254,6 +254,53 @@ nothing changes. `records judge-eval` turns paseka's `ci/judge_eval.py --out` re
 run's `cost.*`; with `--run-class replay` they are `harness-only`. The MemoryBench adapter writes
 its records with `memorybench/analyze.py --records` and `memorybench/figures.py`, a junk run with
 `memorybench/junk_metrics.py`.
+
+## Case rows
+
+A `paseka-case` version 1 row is the result of one case in one epoch of a run, one JSON object per
+line (`evals/cases.py`):
+
+```json
+{"kind": "paseka-case", "version": 1, "run": "memorybench-2026-12-12", "subeval": "memorybench.answer",
+ "case": "locomo-conv26/conv-26-q105", "epoch": 0, "verdict": "fail", "answer": "...", "explanation": "...",
+ "usage": {"in": 4302, "out": null, "cache_r": null, "cache_w": null},
+ "judge_usage": {"in": null, "out": null, "cache_r": null, "cache_w": null}, "wall_s": 8.026,
+ "attribution": "gardener_lost", "transcript_ref": null, "model": "claude-sonnet-5-5",
+ "judge_model": "claude-sonnet-5-5"}
+```
+
+`cases build` reads a MemoryBench snapshot set, by its pin (downloaded and checked as `publish.py
+fetch` does) or by a local `index.json` and its assets (checked as `snapshots.py extract` does),
+and writes one row per question of S4 and S5:
+
+- `run` is the set's name, `subeval` the `--subeval` given, `case` `<bench run>/<questionId>`, stable
+  across runs, `epoch` 0;
+- `verdict` `pass` or `fail` from S5's `label` (`correct`, `incorrect`), `error` when the S4 or S5
+  status is not `completed`;
+- `answer` S4's, `explanation` S5's; `usage.in` S4's `promptTokens`, `judge_usage` S5's `tokens`;
+  `wall_s` S4's `durationMs` in seconds; `model` S4's, `judge_model` S5's;
+- `attribution` the `link` of the attribution file's line of a failed case, else null;
+  `transcript_ref` null.
+
+A value the source does not carry is null, never 0. Exit 2 and no rows for an asset or index
+whose sha256 differs, a question in S5 without an S4 row or the reverse, an attribution line
+naming no case of the set or a case that did not fail, or a label of a completed verdict that is
+neither `correct` nor `incorrect`.
+
+`cases validate` checks exactly these fields and their types, `attribution` only on a `fail`, and
+no two rows of one file with the same `(subeval, case, epoch)`. `cases diff A B` pairs two row
+files by `(subeval, case, epoch)` and prints JSON: per side its runs, row count, models and judge
+models; the counters `pass_to_fail`, `fail_to_pass`, `both_pass`, `both_fail`, `with_error` (a
+pair with an `error` verdict), `only_a` and `only_b`; `differs` (`model`, `judge_model`) and
+`comparable`, false when either differs.
+
+```sh
+./paseka-evals cases build --pin snapshots/memorybench-2026-12-12.pin \
+    --attribution results/attribution/memorybench-2026-12-12.jsonl --subeval memorybench.answer --out a.jsonl
+./paseka-evals cases build --index assets/index.json [--assets DIR] --attribution ATTR.jsonl --subeval ID --out b.jsonl
+./paseka-evals cases validate a.jsonl b.jsonl        # exit 0 valid, 2 errors (one per line)
+./paseka-evals cases diff a.jsonl b.jsonl
+```
 
 ## C4G recording proxy
 
