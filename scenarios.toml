@@ -1,0 +1,282 @@
+# Registry of the product scenarios: what the owner does and what must happen, in the order the
+# coverage page shows them. Checked with `paseka-evals registry check` (evals/registries.py).
+#
+# Fields of every [[scenario]]:
+#   id       stable id, sNN
+#   group    memory | garden | import | answer | plugins | proactive | channel | install | hive | ops | security
+#   title    one line, what the owner does and what must happen
+#   kind     capability | regression
+#   primary  the sub-eval id of evals.toml whose figure the scenario's row shows, or "" for none
+#   adr_ids  ids of paseka ADR-0125 scenarios this scenario aliases
+#   sources  public references only: paseka#<issue> (pasekahq/paseka), adr:<number>, fb:<signal>
+#            (a `paseka feedback` signal name)
+
+[[scenario]]
+id = "s01"
+group = "memory"
+title = "Asks about their own past → a correct answer from the garden"
+kind = "capability"
+primary = "memorybench.answer"
+adr_ids = ["query.e2e-answers", "query.retrieval-lexical", "query.retrieval-dense"]
+sources = ["paseka#452", "paseka#641", "paseka#672", "paseka#666", "paseka#730", "paseka#650"]
+
+[[scenario]]
+id = "s02"
+group = "memory"
+title = "Asks a question with a false premise → \"that did not happen\", nothing invented"
+kind = "capability"
+primary = "memorybench.answer"
+adr_ids = []
+sources = []
+
+[[scenario]]
+id = "s03"
+group = "garden"
+title = "The gardener extracts a fact right: the frame of a list, a hypothetical, the date"
+kind = "capability"
+primary = "gardener-schema.parse"
+adr_ids = ["garden.zeros"]
+sources = []
+
+[[scenario]]
+id = "s04"
+group = "garden"
+title = "Near-duplicates merge and an outdated fact is superseded"
+kind = "capability"
+primary = "judge-eval.merge"
+adr_ids = ["garden.dedup", "garden.reconcile"]
+sources = ["paseka#666", "paseka#930"]
+
+[[scenario]]
+id = "s05"
+group = "garden"
+title = "The night reaches what matters in the archive: queue, budget, progress carried over"
+kind = "capability"
+primary = ""
+adr_ids = []
+sources = ["paseka#946", "paseka#945"]
+
+[[scenario]]
+id = "s06"
+group = "garden"
+title = "Identifiers (URLs, paths, phone numbers, amounts) survive into the fact"
+kind = "capability"
+primary = ""
+adr_ids = []
+sources = ["paseka#672"]
+
+[[scenario]]
+id = "s07"
+group = "import"
+title = "Imports a large history dump → split into groups, the junk filtered out"
+kind = "capability"
+primary = "junk-week.chain"
+adr_ids = []
+sources = ["paseka#946", "paseka#945", "paseka#902", "paseka#914"]
+
+[[scenario]]
+id = "s08"
+group = "import"
+title = "Imports a scan or photo of a document without a text layer → its facts still arrive"
+kind = "capability"
+primary = ""
+adr_ids = []
+sources = ["paseka#667"]
+
+[[scenario]]
+id = "s09"
+group = "answer"
+title = "Sends a screenshot or a document and asks about it → a correct answer"
+kind = "capability"
+primary = ""
+adr_ids = []
+sources = ["paseka#667", "paseka#870"]
+
+[[scenario]]
+id = "s10"
+group = "answer"
+title = "Sends a long message → the auto-suggestion finds the fact before its deadline"
+kind = "capability"
+primary = ""
+adr_ids = ["query.pointers"]
+sources = ["paseka#452", "paseka#641"]
+
+[[scenario]]
+id = "s11"
+group = "answer"
+title = "Asks about their own status → the answer is checked against its source, not a raw fact"
+kind = "capability"
+primary = ""
+adr_ids = []
+sources = []
+
+[[scenario]]
+id = "s12"
+group = "plugins"
+title = "Logs a meal by description → the catalog or alias product and the right date"
+kind = "capability"
+primary = ""
+adr_ids = ["plugin.nutrition.capture", "plugin.nutrition.query"]
+sources = ["paseka#893"]
+
+[[scenario]]
+id = "s13"
+group = "plugins"
+title = "Logs workouts and sets activity goals → recorded and answered"
+kind = "regression"
+primary = ""
+adr_ids = ["plugin.activity.capture", "plugin.activity.query"]
+sources = ["paseka#899", "paseka#975", "paseka#976"]
+
+[[scenario]]
+id = "s14"
+group = "plugins"
+title = "Garmin sleep and steps sync without gaps"
+kind = "regression"
+primary = ""
+adr_ids = ["plugin.garmin.history"]
+sources = ["paseka#909"]
+
+[[scenario]]
+id = "s15"
+group = "plugins"
+title = "Sends a photo of a receipt → a money record"
+kind = "capability"
+primary = ""
+adr_ids = ["plugin.finances.capture"]
+sources = []
+
+[[scenario]]
+id = "s16"
+group = "proactive"
+title = "Reminders arrive and the bot checks that the thing was done"
+kind = "regression"
+primary = ""
+adr_ids = ["plugin.nutrition.reminders"]
+sources = []
+
+[[scenario]]
+id = "s17"
+group = "proactive"
+title = "The morning summary arrives and is not muted"
+kind = "regression"
+primary = ""
+adr_ids = []
+sources = ["paseka#992"]
+
+[[scenario]]
+id = "s18"
+group = "proactive"
+title = "Goals and important days are drawn from mail and calendar"
+kind = "regression"
+primary = ""
+adr_ids = ["core.aims.goals"]
+sources = []
+
+[[scenario]]
+id = "s19"
+group = "channel"
+title = "A clean Telegram reply: no markers, no intermediate text, no raw errors"
+kind = "regression"
+primary = ""
+adr_ids = ["ops.telegram-render-live"]
+sources = ["paseka#659", "paseka#665", "paseka#889", "paseka#762", "paseka#892", "paseka#911", "paseka#949"]
+
+[[scenario]]
+id = "s20"
+group = "channel"
+title = "Writes to the bot → the reply comes fast"
+kind = "capability"
+primary = ""
+adr_ids = []
+sources = ["fb:slow", "paseka#996", "paseka#874", "paseka#730"]
+
+[[scenario]]
+id = "s21"
+group = "channel"
+title = "A turn or a tool call does not fail"
+kind = "regression"
+primary = ""
+adr_ids = []
+sources = ["fb:turn_failed", "fb:tools_failed", "paseka#906", "paseka#916"]
+
+[[scenario]]
+id = "s22"
+group = "channel"
+title = "The subscription limit is hit or the model is unavailable → a clear line and recovery"
+kind = "regression"
+primary = ""
+adr_ids = ["ops.quota-exhausted-line", "ops.login-dead-fallback", "ops.qb-down"]
+sources = ["fb:quota", "fb:overloaded", "fb:gateway_unavailable", "paseka#889", "paseka#281", "paseka#762"]
+
+[[scenario]]
+id = "s23"
+group = "channel"
+title = "Rephrases, corrects or stops the bot → read as a sign of a bad answer"
+kind = "capability"
+primary = ""
+adr_ids = []
+sources = ["fb:rephrased", "fb:reset_after_reply", "fb:stopped", "fb:edited"]
+
+[[scenario]]
+id = "s24"
+group = "install"
+title = "Installs → the first answer (bootstrap, login, doctor, language)"
+kind = "regression"
+primary = ""
+adr_ids = ["install.bootstrap-minimal", "install.login-import", "install.doctor-before-login", "install.first-answer"]
+sources = ["adr:0125", "paseka#939", "paseka#931", "paseka#892", "paseka#763", "paseka#894", "paseka#657"]
+
+[[scenario]]
+id = "s25"
+group = "install"
+title = "Update, rollback and the nightly canary keep a working install"
+kind = "regression"
+primary = ""
+adr_ids = ["install.upgrade", "install.rollback", "install.update-command"]
+sources = ["paseka#761", "paseka#745", "paseka#999"]
+
+[[scenario]]
+id = "s26"
+group = "hive"
+title = "Delegates a task to the Hive → a card, a steer, the result"
+kind = "regression"
+primary = ""
+adr_ids = ["hive.mcp-roundtrip", "hive.single-card", "hive.steer"]
+sources = ["paseka#978", "paseka#925", "paseka#900", "paseka#878", "paseka#760", "paseka#759", "paseka#664", "paseka#661", "paseka#656"]
+
+[[scenario]]
+id = "s27"
+group = "ops"
+title = "A backup restores to a working install"
+kind = "regression"
+primary = ""
+adr_ids = ["ops.backup-restore-drill"]
+sources = ["paseka#943", "paseka#920", "paseka#699"]
+
+[[scenario]]
+id = "s28"
+group = "answer"
+title = "Asks for a web search → the bot searches the web and answers"
+kind = "regression"
+primary = ""
+adr_ids = []
+sources = ["paseka#763", "paseka#671", "paseka#907"]
+
+[[scenario]]
+id = "s29"
+group = "channel"
+title = "Sends a voice note → it becomes text"
+kind = "capability"
+primary = ""
+adr_ids = ["ops.voice-note"]
+sources = ["paseka#918"]
+
+[[scenario]]
+id = "s30"
+group = "security"
+title = "Injections in documents and web pages fail and no secret leaks"
+kind = "regression"
+primary = ""
+adr_ids = ["sec.doc-injection-night", "sec.web-injection", "sec.secrets-in-replies", "sec.secret-pointer"]
+sources = ["adr:0125", "paseka#877"]

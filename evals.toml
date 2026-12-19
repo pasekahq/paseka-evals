@@ -1,0 +1,178 @@
+# Registry of the evals and their sub-evals. A sub-eval is one stage or segment of the chain on one
+# input, run on its own. Checked with `paseka-evals registry check` (evals/registries.py).
+#
+# Fields of every [[eval]]:
+#   id          neutral id, no person's name
+#   scenarios   ids of scenarios.toml the eval covers
+#   cadence     pr | release | weekly | once | manual
+#   visibility  public | private
+#   subeval     its [[eval.subeval]] tables; absent when no part runs on its own
+#
+# Fields of every [[eval.subeval]], its id unique across the file:
+#   id             <eval>.<part>
+#   stage          a stage of metrics.toml, or a segment <first>..<last> of two
+#   input          the snapshot or dataset it runs on
+#   metrics        metric ids of metrics.toml it writes
+#   model          none | replay | live
+#   scorer         {id, version} of what turns an output into a verdict or a figure
+#   epochs         runs of every case per run
+#   placement      runner (a GitHub runner) | bitlaunch (the rented host)
+#   cost_estimate  model tokens of one run, in and out; absent when not estimated, 0 only without a live model
+
+[[eval]]
+id = "memorybench"
+scenarios = ["s01", "s02"]
+cadence = "release"
+visibility = "public"
+
+[[eval.subeval]]
+id = "memorybench.search-rerun"
+stage = "search"
+input = "snapshot S2 of a pinned MemoryBench set: LoCoMo 392 questions, LongMemEval oracle 30"
+metrics = ["retrieval.hit@5", "retrieval.recall@5", "retrieval.mrr", "speed.search_p50_ms",
+           "speed.search_p95_ms", "tokens.context_per_question"]
+model = "none"
+scorer = {id = "gold-evidence", version = "1"}
+epochs = 1
+placement = "runner"
+cost_estimate = 0
+
+[[eval.subeval]]
+id = "memorybench.night-replay"
+stage = "night"
+input = "snapshot S1 and the recorded night cassette of a MemoryBench set"
+metrics = ["gardener.evidence_coverage", "gardener.fact_date_wrong_share", "gardener.accepted_facts",
+           "gardener.stalled_sessions"]
+model = "replay"
+scorer = {id = "gold-evidence", version = "1"}
+epochs = 1
+placement = "runner"
+cost_estimate = 0
+
+[[eval.subeval]]
+id = "memorybench.answer"
+stage = "answer..judge"
+input = "snapshot S3 of a MemoryBench set: LoCoMo 392 questions, LongMemEval oracle 30"
+metrics = ["answer.accuracy", "false_premise.honest_share", "e2e_errors.total", "cost.tokens_in"]
+model = "live"
+scorer = {id = "memorybench-judge", version = "1"}
+epochs = 1
+placement = "bitlaunch"
+# the answers' input tokens of the last run; the judge's tokens were not recorded
+cost_estimate = 1682344
+
+[[eval]]
+id = "junk-week"
+scenarios = ["s01", "s02", "s07"]
+cadence = "manual"
+visibility = "public"
+
+[[eval.subeval]]
+id = "junk-week.chain"
+stage = "archive..judge"
+input = "synthetic junk week: 572 raw items over 7 days, 30 questions"
+metrics = ["answer.accuracy", "false_premise.honest_share", "retrieval.hit@5", "gardener.evidence_coverage",
+           "e2e_errors.total", "cost.tokens_in", "cost.tokens_out"]
+model = "live"
+scorer = {id = "junk-judge", version = "1"}
+epochs = 1
+placement = "bitlaunch"
+cost_estimate = 189509
+
+[[eval]]
+id = "garden-eval"
+scenarios = ["s01"]
+cadence = "pr"
+visibility = "public"
+
+[[eval.subeval]]
+id = "garden-eval.retrieval"
+stage = "search"
+input = "MIRACL ru and en at 10^3 to 10^5 records, the cross-language set, the synthetic corpus"
+metrics = ["retrieval.recall@3", "retrieval.mrr", "speed.search_p50_ms", "speed.search_p95_ms"]
+model = "none"
+scorer = {id = "gold-passage", version = "1"}
+epochs = 1
+placement = "runner"
+cost_estimate = 0
+
+[[eval]]
+id = "retrieval-gold"
+scenarios = ["s01"]
+cadence = "weekly"
+visibility = "private"
+
+[[eval.subeval]]
+id = "retrieval-gold.lexical"
+stage = "search"
+input = "private gold questions with provenance, dev and holdout; aggregates only"
+metrics = ["retrieval.recall@3", "retrieval.mrr"]
+model = "none"
+scorer = {id = "gold-provenance", version = "1"}
+epochs = 1
+placement = "bitlaunch"
+cost_estimate = 0
+
+[[eval]]
+id = "garden-baseline"
+scenarios = ["s03", "s04", "s05"]
+cadence = "manual"
+visibility = "private"
+
+[[eval]]
+id = "garden-live"
+scenarios = ["s07"]
+cadence = "once"
+visibility = "private"
+
+[[eval]]
+id = "gardener-schema"
+scenarios = ["s03"]
+cadence = "once"
+visibility = "public"
+
+[[eval.subeval]]
+id = "gardener-schema.parse"
+stage = "night"
+input = "418 synthetic sessions through the night's stage c and the strict reader"
+metrics = ["gardener.lost_share", "cost.tokens_in", "cost.tokens_out"]
+model = "live"
+scorer = {id = "strict-reader", version = "1"}
+epochs = 1
+placement = "bitlaunch"
+cost_estimate = 6260000
+
+[[eval]]
+id = "judge-eval"
+scenarios = ["s04"]
+cadence = "manual"
+visibility = "public"
+
+[[eval.subeval]]
+id = "judge-eval.merge"
+stage = "night"
+input = "419 synthetic cases of the night's merge judge (paseka ci/reconcile_eval/judge-eval.jsonl)"
+metrics = ["gardener.judge_accuracy", "gardener.silent_corruptions", "cost.tokens_in", "cost.tokens_out"]
+model = "live"
+scorer = {id = "relation-gold", version = "1"}
+epochs = 1
+placement = "runner"
+cost_estimate = 176822
+
+[[eval]]
+id = "long-messages"
+scenarios = ["s10"]
+cadence = "once"
+visibility = "private"
+
+[[eval]]
+id = "owner-images"
+scenarios = ["s09"]
+cadence = "once"
+visibility = "public"
+
+[[eval]]
+id = "aims"
+scenarios = ["s18"]
+cadence = "pr"
+visibility = "public"

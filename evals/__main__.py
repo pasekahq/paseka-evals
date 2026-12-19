@@ -7,7 +7,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from evals import REPORT_KIND, REPORT_VERSION, InputError, cases, collect, records, release, thresholds
+from evals import REPORT_KIND, REPORT_VERSION, InputError, cases, collect, records, registries, release, thresholds
 from evals.profiles import PROFILES
 
 
@@ -90,6 +90,14 @@ def _parser() -> argparse.ArgumentParser:
     )
     case_diff.add_argument("a", metavar="ROWS_A")
     case_diff.add_argument("b", metavar="ROWS_B")
+    reg = commands.add_parser("registry", help="the scenario and eval registries")
+    reg_commands = reg.add_subparsers(dest="registry_command", required=True)
+    check = reg_commands.add_parser(
+        "check", help="check scenarios.toml and evals.toml against each other and metrics.toml",
+    )
+    check.add_argument("--scenarios", default=str(registries.SCENARIOS), metavar="PATH")
+    check.add_argument("--evals", default=str(registries.EVALS), metavar="PATH")
+    check.add_argument("--metrics", default=str(records.REGISTRY), metavar="PATH")
     return parser
 
 
@@ -241,7 +249,17 @@ def run_cases(args: argparse.Namespace) -> int:
     return {"build": run_cases_build, "validate": run_cases_validate, "diff": run_cases_diff}[args.cases_command](args)
 
 
-COMMANDS = {"profile": run_profile, "table": run_table, "records": run_records, "cases": run_cases}
+def run_registry(args: argparse.Namespace) -> int:
+    regs = registries.load(args.scenarios, args.evals, records.load_registry(args.metrics))
+    groups = {s["group"] for s in regs.scenarios}
+    subevals = sum(len(e.get("subeval", [])) for e in regs.evals)
+    print(f"{len(regs.scenarios)} scenario(s) in {len(groups)} group(s), {len(regs.evals)} eval(s), "
+          f"{subevals} sub-eval(s)")
+    return 0
+
+
+COMMANDS = {"profile": run_profile, "table": run_table, "records": run_records, "cases": run_cases,
+            "registry": run_registry}
 
 
 def main(argv: list[str]) -> int:

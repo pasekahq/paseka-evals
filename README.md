@@ -20,10 +20,12 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `synth/` | Synthetic personal corpus: `world.json` (fictional life), `BRIEF.md` (generation brief), `docs-*.jsonl` and `questions-*.jsonl` (144 documents, 188 questions, ru+en), `filler.py` (template filler), `build.py` (corpora + gold for `garden-eval`) |
 | `stt/` | Speech to text: the Mac experiment brief and report, the VPS earworm runner |
 | `encoder/` | The encoder engine port (ulei ADR-0087) and the reconcile judge (ADR-0096): reports E0–E19, the 24 h soak harness of the garden daemon, the memory diagnosis scripts, the judge eval outputs, the Mac NEON report; see `encoder/README.md`, open items in `encoder/OPEN.md` |
-| `evals/` | The eval runner (paseka ADR-0125 section 1.4): `paseka-evals profile` turns the measurement files of a profile run into one JSON report, `paseka-evals table` turns a release's reports into its metrics file and release-notes table, `paseka-evals records` validates and converts metric records, `paseka-evals cases` builds, validates and pairs per-case result rows; see Runner, Metric records and Case rows below. `evals/c4g_proxy.py` records and replays an eval stack's model turns; see C4G recording proxy below |
+| `evals/` | The eval runner (paseka ADR-0125 section 1.4): `paseka-evals profile` turns the measurement files of a profile run into one JSON report, `paseka-evals table` turns a release's reports into its metrics file and release-notes table, `paseka-evals records` validates and converts metric records, `paseka-evals cases` builds, validates and pairs per-case result rows, `paseka-evals registry check` checks the scenario and eval registries; see Runner, Metric records, Case rows and Scenario and eval registries below. `evals/c4g_proxy.py` records and replays an eval stack's model turns; see C4G recording proxy below |
 | `paseka-evals` | One-line wrapper that runs `evals` under `python3 -I` from any directory |
 | `thresholds.toml` | Thresholds the runner checks every report against |
 | `metrics.toml` | Registry of the `paseka-metric` records (paseka ADR-0180 section 6): every metric id, its unit, direction, chain stage and site check; see Metric records below |
+| `scenarios.toml` | Registry of the product scenarios in the coverage page's order: group, title, kind, primary sub-eval, ADR-0125 aliases, public sources; see Scenario and eval registries below |
+| `evals.toml` | Registry of the evals and their sub-evals: covered scenarios, cadence, visibility; per sub-eval its stage, input, metrics, model, scorer, epochs, placement and token estimate |
 | `results/metrics/` | Metric records, one JSON Lines file per run (`<run id>.jsonl`) |
 | `results/attribution/` | Per-question attribution of a run's wrong answers, one JSON Lines file per run (`memorybench/figures.py --per-question`, `memorybench/junk_metrics.py --attribution`) |
 | `snapshots/` | Indexes of published snapshot sets (names, sha256, sizes, parents; the blobs are release assets) |
@@ -300,6 +302,33 @@ pair with an `error` verdict), `only_a` and `only_b`; `differs` (`model`, `judge
 ./paseka-evals cases build --index assets/index.json [--assets DIR] --attribution ATTR.jsonl --subeval ID --out b.jsonl
 ./paseka-evals cases validate a.jsonl b.jsonl        # exit 0 valid, 2 errors (one per line)
 ./paseka-evals cases diff a.jsonl b.jsonl
+```
+
+## Scenario and eval registries
+
+`scenarios.toml` lists what the owner does and what must happen, one `[[scenario]]` per row of the
+coverage page in its order; `evals.toml` lists the evals, one `[[eval]]` each, and the parts that
+run on their own as `[[eval.subeval]]`. Their fields are described at the top of each file.
+Coverage is not stored: the page derives it from these files, a scenario is covered by every eval
+whose `scenarios` lists it, and its row's figure comes from its `primary` sub-eval.
+
+The registries are public. A scenario's `sources` are only `paseka#<issue>` (pasekahq/paseka),
+`adr:<number>` or `fb:<signal>` (a `paseka feedback` signal name); every other reference stays in
+the private overlay on the host.
+
+`registry check` (`evals/registries.py`, also a step of the `tests` workflow) exits 2 on the first
+violation, naming the file and the table's index:
+
+- a key missing or outside the closed set (`cost_estimate` and `subeval` may be absent); a value
+  outside its enum (`group`, `kind`, `cadence`, `visibility`, `model`, `placement`, `stage`);
+- a source outside the three forms; a `primary` that is no sub-eval, or a sub-eval of an eval
+  whose `scenarios` do not list the scenario; an eval `scenarios` entry that is no scenario;
+- a sub-eval metric not in `metrics.toml`; a duplicate scenario, eval or sub-eval id;
+- `epochs` below 1, a negative `cost_estimate`, or a `cost_estimate` of 0 with a `live` model
+  (leave it out when the run's tokens were not measured).
+
+```sh
+./paseka-evals registry check [--scenarios PATH] [--evals PATH] [--metrics PATH]
 ```
 
 ## C4G recording proxy
