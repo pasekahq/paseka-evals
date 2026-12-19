@@ -1,5 +1,6 @@
-# Repository checks on every PR and push to main: shell syntax of the tracked scripts and the
-# stdlib-only unittest suite under tests/ (no third-party installs, nothing to pin).
+# Repository checks on every PR and push to main: shell syntax of the tracked scripts, the committed
+# scenario and eval registries, and the stdlib-only unittest suite under tests/ (no third-party
+# installs, nothing to pin).
 name: tests
 
 on:
@@ -29,5 +30,7 @@ jobs:
           persist-credentials: false
       - name: Shell syntax
         run: git ls-files -z '*.sh' | xargs -0 -n1 bash -n
+      - name: Registries
+        run: ./paseka-evals registry check
       - name: Unit tests
         run: python3 -I -m unittest discover -s tests -v
