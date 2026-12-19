@@ -101,7 +101,7 @@ class Load(unittest.TestCase):
                      evals=EVALS.replace(', version = "1"', ""))
 
     def test_source_outside_the_three_forms_is_rejected(self):
-        for source in ("bug-log:some-slug", "PQ 16.12", "ulei#5", "paseka#", "paseka#0", "adr:x", "fb:Slow",
+        for source in ("bug-log:some-slug", "note:x", "ulei#5", "paseka#", "paseka#0", "adr:x", "fb:Slow",
                        "GH#12"):
             with self.subTest(source=source):
                 self.rejects(r"scenario 1: source .* is not paseka#<issue>, adr:<number> or fb:<signal>",
