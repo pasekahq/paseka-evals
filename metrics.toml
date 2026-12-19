@@ -388,7 +388,7 @@ site_check = ""
 
 [[metric]]
 id = "aims.stale_done_written"
-title = "Reached goals proposed again as new goals and written"
+title = "Reached goals proposed again as new goals and written (the plug adapter of ummanu issue f9251ebac8f4c5a6e3f8)"
 unit = "count"
 direction = "zero"
 stage = "night"
@@ -396,7 +396,7 @@ site_check = ""
 
 [[metric]]
 id = "aims.step_as_goal_written"
-title = "Next steps of live goals written as goals of their own"
+title = "Next steps of live goals written as goals of their own (the bank application of ummanu issue f9251ebac8f4c5a6e3f8)"
 unit = "count"
 direction = "zero"
 stage = "night"
