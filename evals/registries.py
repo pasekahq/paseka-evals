@@ -3,6 +3,8 @@
 `load` reads both against `metrics.toml` and raises `InputError` naming the table of the first
 violation: closed key sets, the enums, source forms, ids that name nothing, duplicate ids, mapping
 entries that could both match one record. `subeval_of` gives the sub-eval of a record.
+`check_keys`, `check_text`, `check_enum` and `check_strings` validate the fields of one table or JSON
+object, for these registries and the live-case sets alike.
 """
 
 import itertools
@@ -54,7 +56,7 @@ def _read(path: Path, table: str, optional: str | None = None) -> tuple[list, li
     return data[table], data.get(optional, [])
 
 
-def _keys(t, where: str, required: tuple, optional: tuple = ()) -> None:
+def check_keys(t, where: str, required: tuple, optional: tuple = ()) -> None:
     if not isinstance(t, dict):
         raise InputError(f"{where}: not a table")
     missing = [k for k in required if k not in t]
@@ -65,19 +67,19 @@ def _keys(t, where: str, required: tuple, optional: tuple = ()) -> None:
         raise InputError(f"{where}: unknown keys {', '.join(unknown)}")
 
 
-def _text(t: dict, key: str, where: str, empty: bool = False) -> str:
+def check_text(t: dict, key: str, where: str, empty: bool = False) -> str:
     v = t[key]
     if not isinstance(v, str) or (not empty and not v):
         raise InputError(f"{where}: {key} is a {'' if empty else 'non-empty '}string")
     return v
 
 
-def _enum(t: dict, key: str, values: tuple, where: str) -> None:
+def check_enum(t: dict, key: str, values: tuple, where: str) -> None:
     if t[key] not in values:
         raise InputError(f"{where}: {key} {t[key]!r} is not one of {', '.join(values)}")
 
 
-def _strings(t: dict, key: str, where: str, pattern: re.Pattern | None = None) -> list[str]:
+def check_strings(t: dict, key: str, where: str, pattern: re.Pattern | None = None) -> list[str]:
     v = t[key]
     if not isinstance(v, list) or not all(isinstance(s, str) for s in v):
         raise InputError(f"{where}: {key} is a list of strings")
@@ -98,15 +100,15 @@ def _count(t: dict, key: str, where: str, least: int) -> int:
 
 
 def _scenario(s, where: str) -> None:
-    _keys(s, where, SCENARIO_KEYS)
-    if not ID.fullmatch(_text(s, "id", where)):
+    check_keys(s, where, SCENARIO_KEYS)
+    if not ID.fullmatch(check_text(s, "id", where)):
         raise InputError(f"{where}: id {s['id']!r} is not lowercase letters, digits and hyphens")
-    _enum(s, "group", GROUPS, where)
-    _text(s, "title", where)
-    _enum(s, "kind", KINDS, where)
-    _text(s, "primary", where, empty=True)
-    _strings(s, "adr_ids", where, ADR_ID)
-    for src in _strings(s, "sources", where):
+    check_enum(s, "group", GROUPS, where)
+    check_text(s, "title", where)
+    check_enum(s, "kind", KINDS, where)
+    check_text(s, "primary", where, empty=True)
+    check_strings(s, "adr_ids", where, ADR_ID)
+    for src in check_strings(s, "sources", where):
         if not SOURCE.fullmatch(src):
             raise InputError(f"{where}: source {src!r} is not paseka#<issue>, adr:<number> or fb:<signal>")
 
@@ -118,42 +120,42 @@ def _stage(v, where: str) -> None:
 
 
 def _subeval(u, where: str, metrics: records.Registry) -> None:
-    _keys(u, where, SUBEVAL_KEYS, SUBEVAL_OPTIONAL)
-    if not SUBEVAL_ID.fullmatch(_text(u, "id", where)):
+    check_keys(u, where, SUBEVAL_KEYS, SUBEVAL_OPTIONAL)
+    if not SUBEVAL_ID.fullmatch(check_text(u, "id", where)):
         raise InputError(f"{where}: id {u['id']!r} is not <eval>.<part>")
     _stage(u["stage"], where)
-    _text(u, "input", where)
-    names = _strings(u, "metrics", where)
+    check_text(u, "input", where)
+    names = check_strings(u, "metrics", where)
     if not names:
         raise InputError(f"{where}: metrics is empty")
     for m in names:
         if metrics.get(m) is None:
             raise InputError(f"{where}: metric {m!r} is not in metrics.toml")
-    _enum(u, "model", MODELS, where)
-    _keys(u["scorer"], f"{where} scorer", SCORER_KEYS)
+    check_enum(u, "model", MODELS, where)
+    check_keys(u["scorer"], f"{where} scorer", SCORER_KEYS)
     for k in SCORER_KEYS:
-        _text(u["scorer"], k, f"{where} scorer")
+        check_text(u["scorer"], k, f"{where} scorer")
     _count(u, "epochs", where, 1)
-    _enum(u, "placement", PLACEMENTS, where)
+    check_enum(u, "placement", PLACEMENTS, where)
     if "cost_estimate" in u and _count(u, "cost_estimate", where, 0) == 0 and u["model"] == "live":
         raise InputError(f"{where}: cost_estimate 0 with a live model; leave it out when not estimated")
     if "command" in u:
         if u["placement"] != "runner":
             raise InputError(f"{where}: command with placement {u['placement']}; only a runner sub-eval has one")
-        if any(c in _text(u, "command", where) for c in "\n\r\t"):
+        if any(c in check_text(u, "command", where) for c in "\n\r\t"):
             raise InputError(f"{where}: command is one line without tabs")
 
 
 def _mapping(m, where: str, subeval_ids: dict) -> None:
-    _keys(m, where, ("subeval",), MAPPING_MATCH)
-    if _text(m, "subeval", where) not in subeval_ids:
+    check_keys(m, where, ("subeval",), MAPPING_MATCH)
+    if check_text(m, "subeval", where) not in subeval_ids:
         raise InputError(f"{where}: subeval {m['subeval']!r} is not a sub-eval of the eval registry")
     keys = [k for k in MAPPING_MATCH if k in m]
     if not keys:
         raise InputError(f"{where}: names none of {', '.join(MAPPING_MATCH)}")
     allowed = {"run_class": records.CLASSES, "stage": records.STAGES}
     for k in keys:
-        values = _strings(m, k, where)
+        values = check_strings(m, k, where)
         if not values or "" in values:
             raise InputError(f"{where}: {k} is a non-empty list of non-empty strings")
         bad = [v for v in values if k in allowed and v not in allowed[k]]
@@ -232,17 +234,17 @@ def load(scenarios_path: str | Path = SCENARIOS, evals_path: str | Path = record
     eval_ids, subeval_ids = {}, {}
     for i, e in enumerate(evals, 1):
         where = f"registry {evals_path}: eval {i}"
-        _keys(e, where, EVAL_KEYS, EVAL_OPTIONAL)
-        if not ID.fullmatch(_text(e, "id", where)):
+        check_keys(e, where, EVAL_KEYS, EVAL_OPTIONAL)
+        if not ID.fullmatch(check_text(e, "id", where)):
             raise InputError(f"{where}: id {e['id']!r} is not lowercase letters, digits and hyphens")
         if e["id"] in eval_ids:
             raise InputError(f"{where}: duplicate id {e['id']} ({eval_ids[e['id']]})")
         eval_ids[e["id"]] = f"eval {i}"
-        for sid in _strings(e, "scenarios", where):
+        for sid in check_strings(e, "scenarios", where):
             if sid not in scenario_ids:
                 raise InputError(f"{where}: scenario {sid!r} is not in the scenario registry")
-        _enum(e, "cadence", CADENCES, where)
-        _enum(e, "visibility", VISIBILITIES, where)
+        check_enum(e, "cadence", CADENCES, where)
+        check_enum(e, "visibility", VISIBILITIES, where)
         subevals = e.get("subeval", [])
         if not isinstance(subevals, list):
             raise InputError(f"{where}: subeval is a list of [[eval.subeval]] tables")

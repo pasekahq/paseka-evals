@@ -4,11 +4,10 @@ A set is session rows (`.jsonl`, one extraction session per line) or an ADR-0125
 set names one known scenario and holds 3 to 5 cases; a case id is `<set file stem>-<part>`, unique across sets.
 """
 
-import json
-import re
 from pathlib import Path
 
-from evals import InputError, cases, records
+from evals import InputError, cases, collect, records
+from evals.registries import ID, check_enum, check_keys, check_strings, check_text
 
 DIR = records.ROOT / "live-cases"
 LIST_FRAME = DIR / "list-frame.jsonl"
@@ -16,47 +15,35 @@ LIST_FRAME_SUBEVAL = "gardener-schema.list-frame"
 MIN_CASES, MAX_CASES = 3, 5
 LANGS = ("ru", "en")
 WHO = ("user", "assistant")
-CASE_ID = re.compile(r"[a-z0-9][a-z0-9-]*")
 ROW_KEYS = ("id", "scenario", "lang", "turns", "gold")
 GOLD_KEYS = ("owner_facts", "list_items")
 ENTRY_KEYS = ("text", "match")
+TURN_KEYS = ("who", "text")
 SET_KEYS = ("persona", "scenario", "adr_id", "cases")
 CASE_KEYS = ("id", "input", "lang", "gold")
-
-
-def _text(v) -> bool:
-    return isinstance(v, str) and v.strip() != ""
-
-
-def _closed(obj, keys: tuple, what: str) -> None:
-    if not isinstance(obj, dict):
-        raise InputError(f"{what} is an object of exactly {', '.join(keys)}")
-    missing = [k for k in keys if k not in obj]
-    unknown = sorted(set(obj) - set(keys))
-    if missing or unknown:
-        raise InputError(f"{what} is an object of exactly {', '.join(keys)}; missing {missing}, unknown {unknown}")
+ITEM_KEYS = ("product", "grams")
 
 
 def _case_id(cid, stem: str, where: str) -> str:
-    if not isinstance(cid, str) or not CASE_ID.fullmatch(cid) or not cid.startswith(f"{stem}-"):
+    if not isinstance(cid, str) or not ID.fullmatch(cid) or not cid.startswith(f"{stem}-"):
         raise InputError(f"{where}: id {cid!r} is not {stem}-<part> of lowercase letters, digits and hyphens")
     return cid
 
 
-def _lang(case: dict, where: str) -> None:
-    if case["lang"] not in LANGS:
-        raise InputError(f"{where}: lang {case['lang']!r} is not one of {', '.join(LANGS)}")
+def _list(t: dict, key: str, where: str, empty: bool = False) -> list:
+    v = t[key]
+    if not isinstance(v, list) or (not empty and not v):
+        raise InputError(f"{where}: {key} is a {'' if empty else 'non-empty '}list")
+    return v
 
 
 def _entries(gold: dict, key: str, where: str, empty: bool) -> None:
-    v = gold[key]
-    if not isinstance(v, list) or (not empty and not v):
-        raise InputError(f"{where}: gold {key} is a {'' if empty else 'non-empty '}list")
-    for e in v:
-        _closed(e, ENTRY_KEYS, f"{where}: gold {key} entry")
-        if not _text(e["text"]) or not isinstance(e["match"], list) or not e["match"] \
-                or not all(_text(m) for m in e["match"]):
-            raise InputError(f"{where}: gold {key} entry has a text and a non-empty match list of strings")
+    for i, e in enumerate(_list(gold, key, f"{where}: gold", empty), 1):
+        entry = f"{where}: gold {key} entry {i}"
+        check_keys(e, entry, ENTRY_KEYS)
+        check_text(e, "text", entry)
+        if not check_strings(e, "match", entry) or "" in e["match"]:
+            raise InputError(f"{entry}: match is a non-empty list of non-empty strings")
 
 
 def _session(row, stem: str, where: str) -> dict:
@@ -64,14 +51,14 @@ def _session(row, stem: str, where: str) -> dict:
     if not isinstance(row, dict) or "id" not in row:
         raise InputError(f"{where}: a case is an object with an id")
     where = f"{where}: case {_case_id(row['id'], stem, where)}"
-    _closed(row, ROW_KEYS, where)
-    _lang(row, where)
-    turns = row["turns"]
-    if not isinstance(turns, list) or not turns or not all(
-            isinstance(t, dict) and set(t) == {"who", "text"} and t["who"] in WHO and _text(t["text"])
-            for t in turns):
-        raise InputError(f"{where}: turns is a non-empty list of {{who: {' | '.join(WHO)}, text}}")
-    _closed(row["gold"], GOLD_KEYS, f"{where}: gold")
+    check_keys(row, where, ROW_KEYS)
+    check_enum(row, "lang", LANGS, where)
+    for i, t in enumerate(_list(row, "turns", where), 1):
+        turn = f"{where}: turn {i}"
+        check_keys(t, turn, TURN_KEYS)
+        check_enum(t, "who", WHO, turn)
+        check_text(t, "text", turn)
+    check_keys(row["gold"], f"{where}: gold", GOLD_KEYS)
     _entries(row["gold"], "owner_facts", where, empty=True)
     _entries(row["gold"], "list_items", where, empty=False)
     return row
@@ -82,16 +69,18 @@ def _gold_case(case, stem: str, path: str, index: int) -> dict:
     if not isinstance(case, dict) or "id" not in case:
         raise InputError(f"{path}: case {index}: a case is an object with an id")
     where = f"{path}: case {_case_id(case['id'], stem, f'{path}: case {index}')}"
-    _closed(case, CASE_KEYS, where)
-    _lang(case, where)
-    if not _text(case["input"]):
-        raise InputError(f"{where}: input is a non-empty string")
+    check_keys(case, where, CASE_KEYS)
+    check_enum(case, "lang", LANGS, where)
+    check_text(case, "input", where)
     gold = case["gold"]
-    items = gold.get("items") if isinstance(gold, dict) else None
-    if not isinstance(items, list) or not items or not all(
-            isinstance(i, dict) and set(i) == {"product", "grams"} and _text(i["product"])
-            and records.is_number(i["grams"]) and i["grams"] > 0 for i in items):
-        raise InputError(f"{where}: gold items is a non-empty list of {{product, grams > 0}}")
+    if not isinstance(gold, dict) or "items" not in gold:
+        raise InputError(f"{where}: gold is an object with items")
+    for i, item in enumerate(_list(gold, "items", f"{where}: gold"), 1):
+        at = f"{where}: gold item {i}"
+        check_keys(item, at, ITEM_KEYS)
+        check_text(item, "product", at)
+        if not records.is_number(item["grams"]) or item["grams"] <= 0:
+            raise InputError(f"{at}: grams is a number above 0")
     return case
 
 
@@ -117,19 +106,14 @@ def read_set(path: Path, scenarios: dict) -> tuple[str, list[dict]]:
         if sid is not None:
             _scenario(sid, scenarios, where)
     elif path.suffix == ".json":
-        try:
-            data = json.loads(path.read_text("utf-8"))
-        except (OSError, UnicodeDecodeError, ValueError) as e:
-            raise InputError(f"cannot read {where}: {e}") from e
-        _closed(data, SET_KEYS, where)
+        _, data = collect.read_json(where, "live cases")
+        check_keys(data, where, SET_KEYS)
         if data["persona"] != "fictional":
             raise InputError(f"{where}: persona is fictional")
         sid = data["scenario"]
         if data["adr_id"] not in _scenario(sid, scenarios, where)["adr_ids"]:
             raise InputError(f"{where}: adr_id {data['adr_id']!r} is not an ADR-0125 alias of scenario {sid}")
-        if not isinstance(data["cases"], list):
-            raise InputError(f"{where}: cases is a list")
-        found = [_gold_case(c, stem, where, i) for i, c in enumerate(data["cases"], 1)]
+        found = [_gold_case(c, stem, where, i) for i, c in enumerate(_list(data, "cases", where, empty=True), 1)]
     else:
         raise InputError(f"{where}: a case set is a .jsonl of sessions or a .json of ADR-0125 gold")
     if not MIN_CASES <= len(found) <= MAX_CASES:
@@ -164,10 +148,7 @@ def _matches(entry: dict, fact: str) -> bool:
 
 
 def _facts(path: str) -> dict[str, list[str]]:
-    try:
-        data = json.loads(Path(path).read_text("utf-8"))
-    except (OSError, UnicodeDecodeError, ValueError) as e:
-        raise InputError(f"cannot read {path}: {e}") from e
+    _, data = collect.read_json(path, "extracted facts")
     if not isinstance(data, dict) or not all(
             isinstance(v, list) and all(isinstance(f, str) for f in v) for v in data.values()):
         raise InputError(f"{path}: an object of case id to a list of extracted fact strings")

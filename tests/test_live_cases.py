@@ -97,8 +97,8 @@ class Sets(unittest.TestCase):
             return rows
 
         session_cases = [
-            (without("gold"), "case list-frame-jobs-en is an object of exactly"),
-            (without("gold", "list_items"), "case list-frame-jobs-en: gold is an object of exactly"),
+            (without("gold"), "case list-frame-jobs-en: missing keys gold"),
+            (without("gold", "list_items"), "case list-frame-jobs-en: gold: missing keys list_items"),
             ([dict(s, lang="de") if i == 1 else s for i, s in enumerate(sessions())],
              "case list-frame-jobs-en: lang 'de' is not one of ru, en"),
             ([dict(s, turns=[]) if i == 1 else s for i, s in enumerate(sessions())],
@@ -114,10 +114,11 @@ class Sets(unittest.TestCase):
             return lambda d: d["cases"][2].pop(key)
 
         gold_cases = [
-            (drop("input"), "case catalog-match-jacket-ru is an object of exactly"),
+            (drop("input"), "case catalog-match-jacket-ru: missing keys input"),
             (lambda d: d["cases"][2]["gold"]["items"][0].pop("product"),
-             "case catalog-match-jacket-ru: gold items is a non-empty list of {product, grams > 0}"),
-            (lambda d: d["cases"][2]["gold"].pop("items"), "case catalog-match-jacket-ru: gold items"),
+             "case catalog-match-jacket-ru: gold item 1: missing keys product"),
+            (lambda d: d["cases"][2]["gold"].pop("items"),
+             "case catalog-match-jacket-ru: gold is an object with items"),
         ]
         for change, fragment in gold_cases:
             with self.subTest(fragment=fragment):
