@@ -11,8 +11,7 @@ import tempfile
 from pathlib import Path
 
 from evals import InputError
-from evals.records import read_jsonl
-from memorybench import publish, snapshots
+from evals.records import opt_str, read_jsonl
 
 KIND = "paseka-case"
 VERSION = 1
@@ -27,11 +26,14 @@ def _set_error(e: SystemExit) -> InputError:
     return InputError(f"snapshot set: {e.code}")
 
 
-def extract_pinned(pin_path: str, base_url: str, dest: Path) -> dict:
-    """Download the set of the pin file into `dest`, a new directory; its index."""
+def extract_pinned(pin_path: str, base_url: str | None, dest: Path) -> dict:
+    """Download the set of the pin file from `base_url` (GitHub when None) into `dest`, a new directory;
+    its index."""
+    # memorybench/publish.py prepends memorybench/ to sys.path, so only `cases build` imports it
+    from memorybench import publish
     try:
         pin = publish.parse_pin(Path(pin_path).read_text("utf-8"), pin_path)
-        return publish.fetch(pin, dest, base_url)
+        return publish.fetch(pin, dest, publish.GITHUB if base_url is None else base_url)
     except OSError as e:
         raise InputError(f"cannot read {pin_path}: {e.strerror}") from e
     except SystemExit as e:
@@ -40,6 +42,7 @@ def extract_pinned(pin_path: str, base_url: str, dest: Path) -> dict:
 
 def extract_indexed(index_path: str, assets: str, dest: Path) -> dict:
     """Extract the set of a local index and its assets into `dest`; the index."""
+    from memorybench import snapshots
     try:
         snapshots.extract(Path(index_path), Path(assets), dest)
         return json.loads((dest / "index.json").read_text("utf-8"))
@@ -149,7 +152,7 @@ def rows_of_set(set_dir: Path, index: dict, attribution_path: str, subeval: str)
     return rows
 
 
-def build(*, pin: str | None, index: str | None, assets: str | None, base_url: str,
+def build(*, pin: str | None, index: str | None, assets: str | None, base_url: str | None,
           attribution: str, subeval: str) -> list[dict]:
     """The checked rows of the set named by `pin` or by `index` with its `assets` directory."""
     if not subeval:
@@ -172,10 +175,6 @@ def build(*, pin: str | None, index: str | None, assets: str | None, base_url: s
 
 def _is_count(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool) and v >= 0
-
-
-def _opt_str(v) -> bool:
-    return v is None or (isinstance(v, str) and v != "")
 
 
 def _check_usage(obj, name: str, errors: list[str]) -> None:
@@ -216,12 +215,12 @@ def validate(row) -> list[str]:
     if wall is not None and (not isinstance(wall, (int, float)) or isinstance(wall, bool)
                              or not math.isfinite(wall) or wall < 0):
         errors.append("wall_s is null or a non-negative number")
-    if not _opt_str(row["attribution"]):
+    if not opt_str(row["attribution"]):
         errors.append("attribution is null or a non-empty string")
     elif row["attribution"] is not None and row["verdict"] != "fail":
         errors.append("attribution is null unless the verdict is fail")
     for name in ("transcript_ref", "model", "judge_model"):
-        if not _opt_str(row[name]):
+        if not opt_str(row[name]):
             errors.append(f"{name} is null or a non-empty string")
     return errors
 
@@ -252,10 +251,6 @@ def read_rows(path: str) -> tuple[list[dict], list[str]]:
             valid.append((line, value))
     errors.extend(f"{path}: {e}" for e in duplicates(valid))
     return rows, errors
-
-
-def dumps(rows: list[dict]) -> str:
-    return "".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n" for r in rows)
 
 
 # --- paired counters ---

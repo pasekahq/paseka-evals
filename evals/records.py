@@ -98,7 +98,7 @@ def _scalars(obj, name: str, errors: list[str]) -> None:
             errors.append(f"{name}.{k} is not finite")
 
 
-def _opt_str(v) -> bool:
+def opt_str(v) -> bool:
     return v is None or (isinstance(v, str) and v != "")
 
 
@@ -145,7 +145,7 @@ def validate(rec, registry: Registry) -> list[str]:
             errors.append("dataset.id is a non-empty string")
         if ds["sha256"] is not None and (not isinstance(ds["sha256"], str) or not SHA256.fullmatch(ds["sha256"])):
             errors.append("dataset.sha256 is null or 64 lowercase hex digits")
-        if not _opt_str(ds["subset"]):
+        if not opt_str(ds["subset"]):
             errors.append("dataset.subset is null or a non-empty string")
         if ds["origin"] not in ORIGINS:
             errors.append(f"dataset.origin {ds['origin']!r} is not public or synthetic: no private dataset")
@@ -163,14 +163,14 @@ def validate(rec, registry: Registry) -> list[str]:
     if not isinstance(subj, dict) or set(subj) != {"release", "commit"}:
         errors.append("subject needs exactly release, commit")
     else:
-        if not _opt_str(subj["release"]):
+        if not opt_str(subj["release"]):
             errors.append("subject.release is null or a non-empty string")
         if subj["commit"] is not None and (not isinstance(subj["commit"], str) or not COMMIT.fullmatch(subj["commit"])):
             errors.append("subject.commit is null or 7 to 40 lowercase hex digits")
     models = rec["models"]
     if not isinstance(models, dict) or not all(isinstance(k, str) and isinstance(v, str) and v for k, v in models.items()):
         errors.append("models maps a stage to a model id")
-    if not _opt_str(rec["snapshot"]):
+    if not opt_str(rec["snapshot"]):
         errors.append("snapshot is null or a non-empty string")
     run = rec["run"]
     if not isinstance(run, dict) or set(run) != set(RUN_FIELDS):
@@ -182,7 +182,7 @@ def validate(rec, registry: Registry) -> list[str]:
             errors.append("run.at is UTC YYYY-MM-DDTHH:MM:SSZ")
         if run["class"] not in CLASSES:
             errors.append(f"run.class {run['class']!r} is not one of {', '.join(CLASSES)}")
-        if not _opt_str(run["source"]) or not _opt_str(run["url"]):
+        if not opt_str(run["source"]) or not opt_str(run["url"]):
             errors.append("run.source and run.url are null or non-empty strings")
     prod = rec["producer"]
     if not isinstance(prod, dict) or set(prod) != {"name", "commit"} or not isinstance(prod.get("name"), str) \

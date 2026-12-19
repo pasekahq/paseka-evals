@@ -9,7 +9,6 @@ from pathlib import Path
 
 from evals import REPORT_KIND, REPORT_VERSION, InputError, cases, collect, records, release, thresholds
 from evals.profiles import PROFILES
-from memorybench.publish import GITHUB
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -78,8 +77,8 @@ def _parser() -> argparse.ArgumentParser:
     source.add_argument("--pin", metavar="FILE", help="pin file of a published set, downloaded and checked")
     source.add_argument("--index", metavar="INDEX_JSON", help="index.json of a local set")
     build.add_argument("--assets", metavar="DIR", help="the assets of --index (default its directory)")
-    build.add_argument("--base-url", default=GITHUB, metavar="URL",
-                       help=f"release download host of --pin, default {GITHUB}")
+    build.add_argument("--base-url", metavar="URL",
+                       help="release download host of --pin, default GitHub")
     build.add_argument("--attribution", required=True, metavar="PATH",
                        help="the run's attribution file (results/attribution/<set>.jsonl)")
     build.add_argument("--subeval", required=True, metavar="ID")
@@ -208,7 +207,7 @@ def run_cases_build(args: argparse.Namespace) -> int:
         raise InputError("--assets goes with --index")
     rows = cases.build(pin=args.pin, index=args.index, assets=args.assets, base_url=args.base_url,
                        attribution=args.attribution, subeval=args.subeval)
-    _write(args.out, cases.dumps(rows))
+    _write(args.out, records.dumps(rows))
     verdicts = {v: sum(r["verdict"] == v for r in rows) for v in cases.VERDICTS}
     print(f"rows {args.out}: {len(rows)} of {rows[0]['run'] if rows else 'no run'}, "
           + ", ".join(f"{v} {n}" for v, n in verdicts.items()))
