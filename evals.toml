@@ -186,6 +186,18 @@ scenarios = ["s18"]
 cadence = "pr"
 visibility = "public"
 
+[[eval.subeval]]
+id = "aims.replay"
+stage = "night"
+input = "the aims-eval set of pasekahq/paseka (crates/engine/tests/fixtures/aims-eval): seven synthetic days of mail, calendar and dialogue with their gold, day 7 the class aims-stale-done, and the whole set read in one run"
+metrics = ["aims.gold_differences", "aims.stale_done_written", "aims.step_as_goal_written",
+           "aims.unread_after_catch_up"]
+model = "replay"
+scorer = {id = "aims-gold", version = "1"}
+epochs = 1
+placement = "runner"
+cost_estimate = 0
+
 # --- v1 records -> sub-evals ---
 
 # the evals-snapshot workflow: S3 rerun from a published set, with the set's S2 figures beside it
