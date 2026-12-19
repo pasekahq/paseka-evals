@@ -292,7 +292,7 @@ class Slice:
             if m.get("chat") not in self.chats:
                 raise CheckError(f"{w}: chat {m.get('chat')!r} is not in chats")
             mid = m.get("id")
-            if not isinstance(mid, int) or isinstance(mid, bool) or mid < 1 or mid in self.message_ids(m["chat"]):
+            if not records.is_int(mid, 1) or mid in self.message_ids(m["chat"]):
                 raise CheckError(f"{w}: id {mid!r} is not a positive integer new in chat {m['chat']}")
             item.update(chat=m["chat"], message=mid, sender=self.name(m.get("from"), f"{w} from"))
             if m.get("sticker") is not None:

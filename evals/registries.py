@@ -92,7 +92,7 @@ def _strings(t: dict, key: str, where: str, pattern: re.Pattern | None = None) -
 
 def _count(t: dict, key: str, where: str, least: int) -> int:
     v = t[key]
-    if not isinstance(v, int) or isinstance(v, bool) or v < least:
+    if not records.is_int(v, least):
         raise InputError(f"{where}: {key} is an integer of at least {least}")
     return v
 

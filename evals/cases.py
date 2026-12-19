@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 from evals import InputError
-from evals.records import opt_str, read_jsonl
+from evals.records import is_int, opt_str, read_jsonl
 
 KIND = "paseka-case"
 VERSION = 1
@@ -173,14 +173,10 @@ def build(*, pin: str | None, index: str | None, assets: str | None, base_url: s
 
 # --- format ---
 
-def _is_count(v) -> bool:
-    return isinstance(v, int) and not isinstance(v, bool) and v >= 0
-
-
 def _check_usage(obj, name: str, errors: list[str]) -> None:
     if not isinstance(obj, dict) or set(obj) != set(USAGE_FIELDS):
         errors.append(f"{name} needs exactly {', '.join(USAGE_FIELDS)}")
-    elif not all(v is None or _is_count(v) for v in obj.values()):
+    elif not all(v is None or is_int(v, 0) for v in obj.values()):
         errors.append(f"{name} values are null or non-negative integers")
 
 
@@ -202,7 +198,7 @@ def validate(row) -> list[str]:
     for name in ("run", "subeval", "case"):
         if not isinstance(row[name], str) or not row[name]:
             errors.append(f"{name} is a non-empty string")
-    if not _is_count(row["epoch"]):
+    if not is_int(row["epoch"], 0):
         errors.append("epoch is a non-negative integer")
     if row["verdict"] not in VERDICTS:
         errors.append(f"verdict {row['verdict']!r} is not one of {', '.join(VERDICTS)}")

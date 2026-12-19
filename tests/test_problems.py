@@ -153,14 +153,14 @@ class Project(ProblemsTest):
 
     def test_opaque_ids_are_stable_and_keyed_by_the_salt(self):
         rows = [problem("p-a"), problem("p-b", scenario="s02")]
-        self.project(rows)
+        self.assertEqual(self.project(rows)[0], 0)
         first = self.public.read_text()
-        self.project(list(reversed(rows)))
+        self.assertEqual(self.project(list(reversed(rows)))[0], 0)
         self.assertEqual(self.public.read_text(), first)
         ids = [p["id"] for p in self.projected()]
         self.assertEqual(len(set(ids)), 2)
         self.assertTrue(all(len(i) == 16 and set(i) <= set("0123456789abcdef") for i in ids), ids)
-        self.project(rows, salt=self.write("other-salt", "another-synthetic-salt-9876543210"))
+        self.assertEqual(self.project(rows, salt=self.write("other-salt", "another-synthetic-salt-9876543210"))[0], 0)
         self.assertTrue(set(ids).isdisjoint(p["id"] for p in self.projected()))
 
     def test_aggregates_per_scenario(self):
@@ -275,6 +275,12 @@ class PrivacyCheck(unittest.TestCase):
     def test_a_committed_private_problem_fails(self):
         self.assert_fails({"data/problems.jsonl": jsonl([PUBLIC, problem("p-a")])},
                           "data/problems.jsonl:2: ", "a record of origin private is committed")
+
+    def test_a_private_record_committed_as_json_fails(self):
+        self.assert_fails({"data/one.json": json.dumps(problem("p-a")), "data/notes.json": "{not json"},
+                          "data/one.json:1: ", "a record of origin private is committed")
+        self.assert_fails({"data/list.json": json.dumps([PUBLIC, problem("p-b")])},
+                          "data/list.json:1: item 2: ", "a record of origin private is committed")
 
     def test_private_metric_record_failures(self):
         cases = [

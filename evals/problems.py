@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from evals import InputError, cases, registries
-from evals.records import read_jsonl
+from evals.records import is_int, read_jsonl
 
 KINDS = ("bug-log", "feedback")
 DECISIONS = ("case-in", "new-subeval", "new-scenario", "wontfix")
@@ -25,10 +25,6 @@ MIN_SALT = 16
 
 def scenario_ids() -> list[str]:
     return [s["id"] for s in registries.load().scenarios]
-
-
-def _positive(v) -> bool:
-    return isinstance(v, int) and not isinstance(v, bool) and v >= 1
 
 
 def validate(row, scenarios: list[str]) -> list[str]:
@@ -53,7 +49,7 @@ def validate(row, scenarios: list[str]) -> list[str]:
         errors.append("failure_class equals or contains the id")
     if row["kind"] not in KINDS:
         errors.append(f"kind {row['kind']!r} is not one of {', '.join(KINDS)}")
-    if "occurrences" in row and not _positive(row["occurrences"]):
+    if "occurrences" in row and not is_int(row["occurrences"], 1):
         errors.append("occurrences is a positive integer")
     if row["decision"] is not None and row["decision"] not in DECISIONS:
         errors.append(f"decision {row['decision']!r} is not null or one of {', '.join(DECISIONS)}")
@@ -149,10 +145,6 @@ def read_case_rows(paths: list[str]) -> list[dict]:
     return rows
 
 
-def _count(v) -> bool:
-    return isinstance(v, int) and not isinstance(v, bool) and v >= 0
-
-
 def check_public(row, scenarios: list[str]) -> list[str]:
     """The errors of one public projection row: exactly PUBLIC_FIELDS with valid values."""
     if not isinstance(row, dict) or set(row) != set(PUBLIC_FIELDS):
@@ -176,6 +168,6 @@ def check_aggregates(obj, scenarios: list[str]) -> list[str]:
     errors = [f"{sid!r} is not a scenario of scenarios.toml" for sid in obj if sid not in scenarios]
     for sid, counts in obj.items():
         if not isinstance(counts, dict) or set(counts) != set(AGGREGATE_FIELDS) \
-                or not all(_count(v) for v in counts.values()):
+                or not all(is_int(v, 0) for v in counts.values()):
             errors.append(f"{sid}: exactly {', '.join(AGGREGATE_FIELDS)}, non-negative integers")
     return errors

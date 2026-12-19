@@ -1,8 +1,9 @@
 """`privacy check`: what the committed tree may carry of private data.
 
-Files under `results/problems/` are problem projections (`.jsonl`) and aggregates (`.json`) only. In
-every other committed `.jsonl`, a record of top-level `origin` private is refused, and a
-`paseka-metric` record of `dataset.origin` private carries only the PRIVATE_METRIC whitelist.
+Files under `results/problems/` are problem projections (`.jsonl`) and aggregates (`.json`) only.
+Elsewhere, a committed `.jsonl` line, `.json` object or object of a `.json` top-level list of
+top-level `origin` private is refused, and a `.jsonl` `paseka-metric` record of `dataset.origin`
+private carries only the whitelist of `private_metric`.
 """
 
 import json
@@ -68,6 +69,24 @@ def _line_errors(value, registry: records.Registry) -> list[str]:
     return []
 
 
+def _json_errors(root: Path, path: str) -> list[str]:
+    """A top-level object, or an object of a top-level list, of origin private; other files pass."""
+    try:
+        obj = json.loads((root / path).read_text("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return []
+    except OSError as e:
+        raise InputError(f"cannot read {path}: {e.strerror}") from e
+    if isinstance(obj, dict):
+        items = [("", obj)]
+    elif isinstance(obj, list):
+        items = [(f"item {i}: ", v) for i, v in enumerate(obj, 1)]
+    else:
+        items = []
+    return [f"{path}:1: {where}a record of origin private is committed; only its public projection may be"
+            for where, v in items if isinstance(v, dict) and v.get("origin") == "private"]
+
+
 def _problems_file(root: Path, path: str, scenarios: list[str]) -> list[str]:
     if path.endswith(".jsonl"):
         return [f"{path}:{line}: {e}" for line, value in read_jsonl(str(root / path))
@@ -94,4 +113,7 @@ def check(root: Path) -> tuple[int, list[str]]:
             read += 1
             for line, value in read_jsonl(str(root / path)):
                 errors += [f"{path}:{line}: {e}" for e in _line_errors(value, registry)]
+        elif path.endswith(".json"):
+            read += 1
+            errors += _json_errors(root, path)
     return read, errors

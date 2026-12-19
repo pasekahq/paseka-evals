@@ -132,7 +132,8 @@ def opt_str(v) -> bool:
     return v is None or (isinstance(v, str) and v != "")
 
 
-def _int(v, least: int) -> bool:
+def is_int(v, least: int) -> bool:
+    """An int, not a bool, of at least `least`."""
     return isinstance(v, int) and not isinstance(v, bool) and v >= least
 
 
@@ -176,7 +177,7 @@ def validate(rec, registry: Registry) -> list[str]:
         if rec["unit"] == "count" and value != int(value):
             errors.append("a count is a whole number")
     n = rec["n"]
-    if n is not None and not _int(n, 0):
+    if n is not None and not is_int(n, 0):
         errors.append("n is null or a non-negative integer")
     ds = rec["dataset"]
     if not isinstance(ds, dict) or set(ds) != set(DATASET_FIELDS):
@@ -246,11 +247,11 @@ def _validate_v11(rec: dict, registry: Registry, errors: list[str]) -> None:
     elif registry.owners[sub] != ev:
         errors.append(f"subeval {sub} belongs to eval {registry.owners[sub]}, not {ev}")
     n_total = rec["n_total"]
-    if n_total is not None and not _int(n_total, 0):
+    if n_total is not None and not is_int(n_total, 0):
         errors.append("n_total is null or a non-negative integer")
-    elif n_total is not None and _int(rec["n"], 0) and n_total < rec["n"]:
+    elif n_total is not None and is_int(rec["n"], 0) and n_total < rec["n"]:
         errors.append(f"n_total {n_total} is below n {rec['n']}")
-    if not _int(rec["epochs"], 1):
+    if not is_int(rec["epochs"], 1):
         errors.append("epochs is an integer of at least 1")
     scorer = rec["scorer"]
     if not isinstance(scorer, dict) or set(scorer) != set(SCORER_FIELDS) \

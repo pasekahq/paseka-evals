@@ -406,7 +406,8 @@ and exits 2 with one `path:line: message` per violation:
 - under `results/problems/`, only projections (`.jsonl`, every line exactly the four fields above,
   `id` 16 hex digits, a known scenario, a valid failure class and status) and aggregates (`.json`,
   known scenarios to exactly the four counts, non-negative integers);
-- in any other `.jsonl`, a line with top-level `origin` `private` (a host problem row);
+- elsewhere, a `.jsonl` line, a `.json` top-level object or an object of a `.json` top-level list
+  with top-level `origin` `private` (a host problem row);
 - a `paseka-metric` record of `dataset.origin` `private` that is not a valid version 1.1 record or
   carries anything outside its whitelist: `dataset.subset` null, `slice` and `setting` `{}`,
   `subject` both null, `snapshot`, `run.source` and `run.url` null; `dataset.id`, `run.id`,
