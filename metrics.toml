@@ -162,6 +162,14 @@ stage = "night"
 site_check = "extraction"
 
 [[metric]]
+id = "gardener.list_item_as_fact_share"
+title = "Share of list-frame cases with a pasted or framed list item stored as an owner fact"
+unit = "share"
+direction = "lower"
+stage = "night"
+site_check = "extraction"
+
+[[metric]]
 id = "gardener.evidence_coverage"
 title = "Share of gold evidence turns cited by at least one current fact"
 unit = "share"

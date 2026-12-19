@@ -154,6 +154,18 @@ epochs = 1
 placement = "bitlaunch"
 cost_estimate = 6260000
 
+[[eval.subeval]]
+id = "gardener-schema.list-frame"
+stage = "night"
+input = "live-cases/list-frame.jsonl: 5 synthetic sessions holding a pasted or framed list"
+metrics = ["gardener.list_item_as_fact_share"]
+model = "live"
+scorer = {id = "list-frame-rule", version = "1"}
+epochs = 1
+placement = "runner"
+# in: the night prompt and the sessions, UTF-8 bytes / 4; out: gardener-schema's 3.9 k per session scaled by bytes
+cost_estimate = 6423
+
 [[eval]]
 id = "judge-eval"
 scenarios = ["s04"]

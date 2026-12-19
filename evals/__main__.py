@@ -9,8 +9,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from evals import (REPORT_KIND, REPORT_VERSION, InputError, cases, collect, plan, privacy, problems, records,
-                   registries, release, thresholds, usage, workflows)
+from evals import (REPORT_KIND, REPORT_VERSION, InputError, cases, collect, live_cases, plan, privacy, problems,
+                   records, registries, release, thresholds, usage, workflows)
 from evals.profiles import PROFILES
 
 
@@ -86,6 +86,13 @@ def _parser() -> argparse.ArgumentParser:
                        help="the run's attribution file (results/attribution/<set>.jsonl)")
     build.add_argument("--subeval", required=True, metavar="ID")
     build.add_argument("--out", required=True, metavar="PATH")
+    score = case_commands.add_parser(
+        "score-list-frame", help="the rows of an extraction run over the list-frame set, by the list-frame rule",
+    )
+    score.add_argument("facts", metavar="FACTS_JSON", help="an object of case id to its extracted fact strings")
+    score.add_argument("--set", default=str(live_cases.LIST_FRAME), metavar="PATH")
+    score.add_argument("--run", required=True, metavar="ID")
+    score.add_argument("--out", required=True, metavar="PATH")
     case_validate = case_commands.add_parser("validate", help="check row files against the closed format")
     case_validate.add_argument("files", nargs="+", metavar="FILE")
     case_diff = case_commands.add_parser(
@@ -106,6 +113,8 @@ def _parser() -> argparse.ArgumentParser:
         "--records", action="append", metavar="FILE",
         help="a record file to map to sub-evals; repeatable (default results/metrics/*.jsonl)",
     )
+    check.add_argument("--live-cases", default=str(live_cases.DIR), metavar="DIR",
+                       help="the synthetic case sets of the live problems")
     prob = commands.add_parser("problems", help="the host's live problems and their public projection")
     prob_commands = prob.add_subparsers(dest="problems_command", required=True)
     prob_validate = prob_commands.add_parser("validate", help="check host problems.jsonl files")
@@ -261,16 +270,25 @@ def run_records(args: argparse.Namespace) -> int:
     return run_validate(args)
 
 
+def _write_rows(path: str, rows: list[dict]) -> int:
+    _write(path, records.dumps(rows))
+    verdicts = {v: sum(r["verdict"] == v for r in rows) for v in cases.VERDICTS}
+    print(f"rows {path}: {len(rows)} of {rows[0]['run'] if rows else 'no run'}, "
+          + ", ".join(f"{v} {n}" for v, n in verdicts.items()))
+    return 0
+
+
 def run_cases_build(args: argparse.Namespace) -> int:
     if args.assets is not None and args.index is None:
         raise InputError("--assets goes with --index")
     rows = cases.build(pin=args.pin, index=args.index, assets=args.assets, base_url=args.base_url,
                        attribution=args.attribution, subeval=args.subeval)
-    _write(args.out, records.dumps(rows))
-    verdicts = {v: sum(r["verdict"] == v for r in rows) for v in cases.VERDICTS}
-    print(f"rows {args.out}: {len(rows)} of {rows[0]['run'] if rows else 'no run'}, "
-          + ", ".join(f"{v} {n}" for v, n in verdicts.items()))
-    return 0
+    return _write_rows(args.out, rows)
+
+
+def run_cases_score_list_frame(args: argparse.Namespace) -> int:
+    rows = live_cases.score_list_frame(args.set, args.facts, args.run, registries.load().scenarios)
+    return _write_rows(args.out, rows)
 
 
 def run_cases_validate(args: argparse.Namespace) -> int:
@@ -297,7 +315,8 @@ def run_cases_diff(args: argparse.Namespace) -> int:
 
 
 def run_cases(args: argparse.Namespace) -> int:
-    return {"build": run_cases_build, "validate": run_cases_validate, "diff": run_cases_diff}[args.cases_command](args)
+    return {"build": run_cases_build, "score-list-frame": run_cases_score_list_frame, "validate": run_cases_validate,
+            "diff": run_cases_diff}[args.cases_command](args)
 
 
 def run_registry(args: argparse.Namespace) -> int:
@@ -307,6 +326,8 @@ def run_registry(args: argparse.Namespace) -> int:
     subevals = sum(len(e.get("subeval", [])) for e in regs.evals)
     print(f"{len(regs.scenarios)} scenario(s) in {len(groups)} group(s), {len(regs.evals)} eval(s), "
           f"{subevals} sub-eval(s), {len(regs.mappings)} mapping(s)")
+    for path, scenario, count in live_cases.check(args.live_cases, regs.scenarios):
+        print(f"{os.path.relpath(path)}: {scenario}, {count} case(s)")
     files = args.records or [os.path.relpath(p) for p in sorted(registries.RECORDS.glob("*.jsonl"))]
     errors = []
     for path in files:

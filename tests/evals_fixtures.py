@@ -3,8 +3,10 @@
 import contextlib
 import io
 import json
+import os
 import sys
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -14,6 +16,14 @@ from evals.__main__ import main  # noqa: E402
 FIXTURES = Path(__file__).resolve().parent / "evals-fixtures"
 THRESHOLDS = ROOT / "thresholds.toml"
 WRAPPER = ROOT / "paseka-evals"
+
+
+def run_main(argv: list[str], env: dict | None = None) -> tuple[int, str, str]:
+    """Runs the command line in-process with `env` added to the environment: (exit code, stdout, stderr)."""
+    out, err = io.StringIO(), io.StringIO()
+    with mock.patch.dict(os.environ, env or {}), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(argv)
+    return code, out.getvalue(), err.getvalue()
 
 
 def fixture(name: str) -> str:
