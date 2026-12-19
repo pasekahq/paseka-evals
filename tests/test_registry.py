@@ -204,8 +204,10 @@ class Mapping(unittest.TestCase):
         self.write_evals(EVALS + MAPPINGS)
         path = self.dir / "r.jsonl"
         path.write_text(records.dumps(list(recs)), "utf-8")
+        (self.dir / "live-cases").mkdir(exist_ok=True)
         return subprocess.run([str(WRAPPER), "registry", "check", "--scenarios", self.dir / "scenarios.toml",
-                               "--evals", self.dir / "evals.toml", "--records", path],
+                               "--evals", self.dir / "evals.toml", "--records", path,
+                               "--live-cases", self.dir / "live-cases"],
                               capture_output=True, text=True)
 
     def test_mapping_naming_no_subeval_is_rejected(self):

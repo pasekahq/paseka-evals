@@ -1,0 +1,17 @@
+{
+  "persona": "fictional",
+  "scenario": "s12",
+  "adr_id": "plugin.nutrition.capture",
+  "cases": [
+    {"id": "catalog-match-fillet-ru", "input": "на обед куриное филе на гриле, 160 г", "lang": "ru",
+     "gold": {"items": [{"product": "chicken-breast-raw", "grams": 160}], "estimate": false}},
+    {"id": "catalog-match-kasha-ru", "input": "утром гречневая каша, крупы было граммов 80", "lang": "ru",
+     "gold": {"items": [{"product": "buckwheat-dry", "grams": 80}], "estimate": false}},
+    {"id": "catalog-match-jacket-ru", "input": "картошечка в мундире, граммов 250", "lang": "ru",
+     "gold": {"items": [{"product": "potato-raw", "grams": 250}], "estimate": false}},
+    {"id": "catalog-match-porridge-en", "input": "a bowl of porridge, 60 g of dry flakes", "lang": "en",
+     "gold": {"items": [{"product": "oats-rolled", "grams": 60}], "estimate": false}},
+    {"id": "catalog-match-spaghetti-en", "input": "spaghetti for dinner, 90 g before boiling", "lang": "en",
+     "gold": {"items": [{"product": "pasta-dry", "grams": 90}], "estimate": false}}
+  ]
+}

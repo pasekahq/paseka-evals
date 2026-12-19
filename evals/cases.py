@@ -1,8 +1,9 @@
 """`paseka-case` v1 rows: one JSON line per case and epoch of a run, built from a MemoryBench
 snapshot set's S4 answers and S5 verdicts and the run's attribution file.
 
-`build` reads the set through its pin or its index (every asset sha256-checked), `validate` checks the
-closed format, `diff` pairs two row files by (subeval, case, epoch). Standard library only.
+`build` reads the set through its pin or its index (every asset sha256-checked), `row` builds a row of any
+scorer and `checked` refuses invalid rows, `validate` checks the closed format, `diff` pairs two row files by
+(subeval, case, epoch). Standard library only.
 """
 
 import json
@@ -139,16 +140,36 @@ def rows_of_set(set_dir: Path, index: dict, attribution_path: str, subeval: str)
         if key in links and verdict != "fail":
             raise InputError(f"{attribution_path}: {where} is attributed but its verdict is {verdict}")
         duration = _field(a, "durationMs", f"S4 {where}")
-        rows.append({
-            "kind": KIND, "version": VERSION, "run": index["set"], "subeval": subeval, "case": where,
-            "epoch": 0, "verdict": verdict, "answer": _field(a, "answer", f"S4 {where}"),
-            "explanation": _field(v, "explanation", f"S5 {where}"),
-            "usage": _usage(_field(a, "promptTokens", f"S4 {where}"), None),
-            "judge_usage": _judge_usage(_field(v, "tokens", f"S5 {where}"), f"S5 {where}"),
-            "wall_s": None if duration is None else duration / 1000,
-            "attribution": links.get(key), "transcript_ref": None,
-            "model": _field(a, "model", f"S4 {where}"), "judge_model": _field(v, "model", f"S5 {where}"),
-        })
+        rows.append(row(
+            index["set"], subeval, where, verdict, answer=_field(a, "answer", f"S4 {where}"),
+            explanation=_field(v, "explanation", f"S5 {where}"),
+            usage=_usage(_field(a, "promptTokens", f"S4 {where}"), None),
+            judge_usage=_judge_usage(_field(v, "tokens", f"S5 {where}"), f"S5 {where}"),
+            wall_s=None if duration is None else duration / 1000, attribution=links.get(key),
+            model=_field(a, "model", f"S4 {where}"), judge_model=_field(v, "model", f"S5 {where}"),
+        ))
+    return rows
+
+
+def row(run: str, subeval: str, case: str, verdict: str, *, answer: str | None = None,
+        explanation: str | None = None, usage: dict | None = None, judge_usage: dict | None = None,
+        wall_s: float | None = None, attribution: str | None = None, model: str | None = None,
+        judge_model: str | None = None) -> dict:
+    """The `paseka-case` v1 row of a case's epoch 0, fields in order; a value the source does not carry is null."""
+    return {"kind": KIND, "version": VERSION, "run": run, "subeval": subeval, "case": case, "epoch": 0,
+            "verdict": verdict, "answer": answer, "explanation": explanation,
+            "usage": _usage(None, None) if usage is None else usage,
+            "judge_usage": _usage(None, None) if judge_usage is None else judge_usage,
+            "wall_s": wall_s, "attribution": attribution, "transcript_ref": None, "model": model,
+            "judge_model": judge_model}
+
+
+def checked(rows: list[dict]) -> list[dict]:
+    """`rows` when every one is valid and no two share (subeval, case, epoch); else the first error."""
+    errors = [e for i, r in enumerate(rows, 1) for e in (f"row {i}: {m}" for m in validate(r))]
+    errors += duplicates(enumerate(rows, 1))
+    if errors:
+        raise InputError(f"rows: {errors[0]}")
     return rows
 
 
@@ -164,11 +185,7 @@ def build(*, pin: str | None, index: str | None, assets: str | None, base_url: s
         else:
             idx = extract_indexed(index, assets if assets is not None else str(Path(index).parent), dest)
         rows = rows_of_set(dest, idx, attribution, subeval)
-    errors = [e for i, r in enumerate(rows, 1) for e in (f"row {i}: {m}" for m in validate(r))]
-    errors += duplicates(enumerate(rows, 1))
-    if errors:
-        raise InputError(f"rows: {errors[0]}")
-    return rows
+    return checked(rows)
 
 
 # --- format ---

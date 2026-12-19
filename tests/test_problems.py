@@ -1,25 +1,16 @@
 """`paseka-evals problems` validate and project, and `paseka-evals privacy check`, on synthetic data."""
 
-import contextlib
-import io
 import json
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-from evals_fixtures import main  # puts the checkout root on sys.path
+from evals_fixtures import run_main  # puts the checkout root on sys.path
 
 from evals import records  # noqa: E402
 
 SALT = "synthetic-host-salt-0123456789\n"
-
-
-def run(argv: list[str]) -> tuple[int, str, str]:
-    out, err = io.StringIO(), io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        code = main(argv)
-    return code, out.getvalue(), err.getvalue()
 
 
 def problem(pid: str, **over) -> dict:
@@ -60,7 +51,7 @@ class ProblemsTest(unittest.TestCase):
                 "--salt-file", salt or self.salt, "--public", str(self.public), "--aggregates", str(self.aggregates)]
         for i, rows_ in enumerate(case_files):
             argv += ["--cases", self.write(f"cases-{i}.jsonl", jsonl(rows_))]
-        code, _, err = run(argv)
+        code, _, err = run_main(argv)
         return code, err
 
     def projected(self) -> list[dict]:
@@ -76,7 +67,7 @@ class Validate(ProblemsTest):
     def test_accepts_valid_rows_with_host_fields(self):
         rows = [problem("p-one"), problem("p-two", kind="feedback", occurrences=12, decision="case-in",
                                            cases=["c1", "c2"])]
-        code, out, err = run(["problems", "validate", self.write("p.jsonl", jsonl(rows))])
+        code, out, err = run_main(["problems", "validate", self.write("p.jsonl", jsonl(rows))])
         self.assertEqual(code, 0, err)
         self.assertIn("2 valid problem(s) in 1 file(s), 0 error(s)", out)
 
@@ -109,14 +100,14 @@ class Validate(ProblemsTest):
             with self.subTest(fragment=fragment):
                 text = jsonl([problem("p-ok")]) + (bad + "\n" if isinstance(bad, str) else jsonl([bad]))
                 path = self.write("p.jsonl", text)
-                code, _, err = run(["problems", "validate", path])
+                code, _, err = run_main(["problems", "validate", path])
                 self.assertEqual(code, 2, err)
                 self.assertIn(f"{path}:2: ", err)
                 self.assertIn(fragment, err)
 
     def test_rejects_a_repeated_id(self):
         path = self.write("p.jsonl", jsonl([problem("p-x"), problem("p-x", scenario="s02")]))
-        code, _, err = run(["problems", "validate", path])
+        code, _, err = run_main(["problems", "validate", path])
         self.assertEqual(code, 2, err)
         self.assertIn(f"{path}:2: id of line 1", err)
 
@@ -178,7 +169,7 @@ class Project(ProblemsTest):
                             "cannot read the salt file")
         self.assert_refused(*self.project([problem("p-a")], salt=self.write("short", "short\n")),
                             "at least 16 bytes")
-        code, _, err = run(["problems", "project", self.write("p.jsonl", jsonl([problem("p-a")])),
+        code, _, err = run_main(["problems", "project", self.write("p.jsonl", jsonl([problem("p-a")])),
                             "--public", str(self.public), "--aggregates", str(self.aggregates)])
         self.assertEqual(code, 2, err)
         self.assertIn("--salt-file", err)
@@ -225,7 +216,7 @@ class PrivacyCheck(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, "utf-8")
         subprocess.run(["git", "-C", str(self.root), "add", "-A"], check=True)
-        code, _, err = run(["privacy", "check", "--root", str(self.root)])
+        code, _, err = run_main(["privacy", "check", "--root", str(self.root)])
         return code, err
 
     def test_a_clean_tree_passes(self):
@@ -242,7 +233,7 @@ class PrivacyCheck(unittest.TestCase):
 
     def test_an_uncommitted_file_is_not_read(self):
         (self.root / "host.jsonl").write_text(jsonl([problem("p-a")]))
-        code, _, err = run(["privacy", "check", "--root", str(self.root)])
+        code, _, err = run_main(["privacy", "check", "--root", str(self.root)])
         self.assertEqual(code, 0, err)
 
     def assert_fails(self, files: dict[str, str], where: str, fragment: str) -> None:

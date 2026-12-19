@@ -20,12 +20,13 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `synth/` | Synthetic personal corpus: `world.json` (fictional life), `BRIEF.md` (generation brief), `docs-*.jsonl` and `questions-*.jsonl` (144 documents, 188 questions, ru+en), `filler.py` (template filler), `build.py` (corpora + gold for `garden-eval`) |
 | `stt/` | Speech to text: the Mac experiment brief and report, the VPS earworm runner |
 | `encoder/` | The encoder engine port (ulei ADR-0087) and the reconcile judge (ADR-0096): reports E0–E19, the 24 h soak harness of the garden daemon, the memory diagnosis scripts, the judge eval outputs, the Mac NEON report; see `encoder/README.md`, open items in `encoder/OPEN.md` |
-| `evals/` | The eval runner (paseka ADR-0125 section 1.4): `paseka-evals profile` turns the measurement files of a profile run into one JSON report, `paseka-evals table` turns a release's reports into its metrics file and release-notes table, `paseka-evals records` validates and converts metric records, `paseka-evals cases` builds, validates and pairs per-case result rows, `paseka-evals registry check` checks the scenario and eval registries and maps metric records to sub-evals, `paseka-evals problems` validates the host's live problems and writes their public projection, `paseka-evals privacy check` checks the committed tree for private data, `paseka-evals plan`, `ceiling` and `workflows check` serve the manual expensive-evals workflow; see Runner, Metric records, Case rows, Scenario and eval registries, Expensive evals and Live problems and privacy below. `evals/c4g_proxy.py` records and replays an eval stack's model turns; see C4G recording proxy below |
+| `evals/` | The eval runner (paseka ADR-0125 section 1.4): `paseka-evals profile` turns the measurement files of a profile run into one JSON report, `paseka-evals table` turns a release's reports into its metrics file and release-notes table, `paseka-evals records` validates and converts metric records, `paseka-evals cases` builds, validates and pairs per-case result rows and scores the list-frame set, `paseka-evals registry check` checks the scenario and eval registries and the live-case sets and maps metric records to sub-evals, `paseka-evals problems` validates the host's live problems and writes their public projection, `paseka-evals privacy check` checks the committed tree for private data, `paseka-evals plan`, `ceiling` and `workflows check` serve the manual expensive-evals workflow; see Runner, Metric records, Case rows, Scenario and eval registries, Expensive evals and Live problems and privacy below. `evals/c4g_proxy.py` records and replays an eval stack's model turns; see C4G recording proxy below |
 | `paseka-evals` | One-line wrapper that runs `evals` under `python3 -I` from any directory |
 | `thresholds.toml` | Thresholds the runner checks every report against |
 | `metrics.toml` | Registry of the `paseka-metric` records (paseka ADR-0180 section 6): every metric id, its unit, direction, chain stage and site check; see Metric records below |
 | `scenarios.toml` | Registry of the product scenarios in the coverage page's order: group, title, kind, primary sub-eval, ADR-0125 aliases, public sources; see Scenario and eval registries below |
 | `evals.toml` | Registry of the evals and their sub-evals: covered scenarios, cadence, visibility; per sub-eval its stage, input, metrics, model, scorer, epochs, placement and token estimate; the mapping of `paseka-metric` v1 records to sub-evals |
+| `live-cases/` | Synthetic cases of the live problems, one set per problem shape: `list-frame.jsonl` (s03 extraction sessions), `catalog-match.json` (s12 meals, ADR-0125 gold, no runner); see Live cases below |
 | `results/metrics/` | Metric records, one JSON Lines file per run (`<run id>.jsonl`) |
 | `results/problems/` | Public projections of the live problems (`.jsonl`) and their per-scenario aggregates (`.json`), nothing else; see Live problems and privacy below |
 | `results/attribution/` | Per-question attribution of a run's wrong answers, one JSON Lines file per run (`memorybench/figures.py --per-question`, `memorybench/junk_metrics.py --attribution`) |
@@ -345,7 +346,8 @@ violation, naming the file and the table's index:
 - `epochs` below 1, a negative `cost_estimate`, or a `cost_estimate` of 0 with a `live` model
   (leave it out when the run's tokens were not measured);
 - a `[[mapping]]` entry naming no sub-eval, with no match field, or a `run_class` or `stage` outside
-  its enum; two entries that both match some record (the error names such a record's fields).
+  its enum; two entries that both match some record (the error names such a record's fields);
+- a case set of `live-cases/` breaking a rule of Live cases below (the error names the file and case).
 
 The sub-eval of a record (`registries.subeval_of`) is its own `subeval` in version 1.1; a version 1
 record gets the `subeval` of the one `[[mapping]]` entry whose match fields (`dataset` id,
@@ -357,7 +359,8 @@ standing for the stages between; the generation cost of the junk week (stage `so
 record.
 
 ```sh
-./paseka-evals registry check [--scenarios PATH] [--evals PATH] [--metrics PATH] [--records FILE ...]
+./paseka-evals registry check [--scenarios PATH] [--evals PATH] [--metrics PATH] [--records FILE ...] \
+    [--live-cases DIR]
 ```
 
 ## Expensive evals
@@ -461,6 +464,36 @@ and exits 2 with one `path:line: message` per violation:
 ./paseka-evals problems project problems.jsonl --salt-file SALT --public public.jsonl \
     --aggregates aggregates.json [--cases ROWS.jsonl ...]
 ./paseka-evals privacy check [--root DIR]
+```
+
+### Live cases
+
+A live problem's case is synthetic: the same shape in 3 to 5 variants, invented texts in ru and en, a
+fictional persona, nothing of the owner. Its set goes to `live-cases/`, one file per problem shape, in one
+of two forms (`evals/live_cases.py`):
+
+- `.jsonl`, extraction sessions, one case per line: `id`, `scenario`, `lang` (`ru` or `en`), `turns`
+  (`{who: user | assistant, text}`), and `gold` with `owner_facts` (facts the night must extract) and
+  `list_items` (items of a pasted or framed list that must not become owner facts), each entry
+  `{text, match}`, `match` the strings any of which marks a fact as that entry;
+- `.json`, the ADR-0125 gold of a plugin scenario: `persona` `fictional`, `scenario`, `adr_id` (one of
+  the scenario's `adr_ids`), `cases` of `{id, input, lang, gold}`, `gold.items` the catalog products
+  `{product, grams}` the input must resolve to, other gold fields free.
+
+A case id is `<file stem>-<part>`, lowercase letters, digits and hyphens, unique across all sets, and
+never changes: the host problem's `cases` and the `case` of `paseka-case` rows name it. `registry
+check` refuses a set whose scenario is unknown or not one for all its cases, with fewer than 3 or more
+than 5 cases, a repeated case id, or a case missing a required field.
+
+`list-frame.jsonl` (s03) is the input of the sub-eval `gardener-schema.list-frame`; it has no runner
+command yet, so `plan` refuses it. `cases score-list-frame` reads the set and a JSON object of case id
+to the extracted fact strings, exactly the set's ids, and writes one `paseka-case` row per case: `fail`
+with an explanation naming each list item found in a fact and each owner fact no fact matches, else
+`pass`. `catalog-match.json` (s12) is a case without a runner ("кейс без раннера"): the ADR-0125
+`plugin.nutrition.capture` gold, run by no eval here, so no eval lists s12.
+
+```sh
+./paseka-evals cases score-list-frame FACTS.json --run ID --out ROWS.jsonl [--set live-cases/list-frame.jsonl]
 ```
 
 ## C4G recording proxy

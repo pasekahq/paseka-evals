@@ -1,16 +1,14 @@
 """`paseka-evals plan`, `ceiling` and `workflows check` on synthetic registries, usage answers and workflows."""
 
-import contextlib
 import io
 import json
-import os
 import tempfile
 import unittest
 import urllib.error
 from pathlib import Path
 from unittest import mock
 
-from evals_fixtures import main  # puts the checkout root on sys.path
+from evals_fixtures import run_main  # puts the checkout root on sys.path
 
 SCENARIOS = """\
 [[scenario]]
@@ -54,13 +52,6 @@ REGISTRY = evals(subeval("merge", extra=f"cost_estimate = 1000\n{RUNNER}"),
                  subeval("offline", extra="cost_estimate = 10"))
 
 
-def run(argv: list[str], env: dict | None = None) -> tuple[int, str, str]:
-    out, err = io.StringIO(), io.StringIO()
-    with mock.patch.dict(os.environ, env or {}), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        code = main(argv)
-    return code, out.getvalue(), err.getvalue()
-
-
 class Plan(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -75,7 +66,7 @@ class Plan(unittest.TestCase):
             argv += ["--subeval", sid]
         if commands is not None:
             argv += ["--commands", str(commands)]
-        return run(argv)
+        return run_main(argv)
 
     def test_table_has_a_row_per_subeval_and_the_total(self):
         code, out, _ = self.plan("e1.merge", "e1.twice")
@@ -138,7 +129,7 @@ def http_error(code: int) -> mock.Mock:
 class Ceiling(unittest.TestCase):
     def ceiling(self, urlopen: mock.Mock, ceiling: str = "80", token: str = "synthetic-token"):
         with mock.patch("urllib.request.urlopen", urlopen):
-            return run(["ceiling", "--max", ceiling], {"CLAUDE_CODE_OAUTH_TOKEN": token})
+            return run_main(["ceiling", "--max", ceiling], {"CLAUDE_CODE_OAUTH_TOKEN": token})
 
     def test_usage_below_the_ceiling_passes_and_the_request_carries_the_token(self):
         urlopen = usage_answer({"five_hour": {"utilization": 99.0}, "seven_day": {"utilization": 41.5}})
@@ -240,7 +231,7 @@ class Workflows(unittest.TestCase):
     def check(self, **files: str) -> tuple[int, str, str]:
         for name, text in files.items():
             (self.workflows / f"{name}.yml").write_text(text, "utf-8")
-        return run(["workflows", "check", "--root", str(self.root)])
+        return run_main(["workflows", "check", "--root", str(self.root)])
 
     def test_manual_only_guarded_workflows_pass_in_every_on_form(self):
         for name, on in (("scalar", "on: workflow_dispatch\n"),
