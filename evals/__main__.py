@@ -7,8 +7,9 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from evals import REPORT_KIND, REPORT_VERSION, InputError, collect, records, release, thresholds
+from evals import REPORT_KIND, REPORT_VERSION, InputError, cases, collect, records, release, thresholds
 from evals.profiles import PROFILES
+from memorybench.publish import GITHUB
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -68,6 +69,28 @@ def _parser() -> argparse.ArgumentParser:
     judge.add_argument("--subject-commit", metavar="SHA")
     judge.add_argument("--subset", metavar="TEXT", help="e.g. 'first 25' for a --limit run")
     judge.add_argument("--producer-commit", metavar="SHA")
+    case = commands.add_parser("cases", help="paseka-case v1 rows, one per case and epoch of a run")
+    case_commands = case.add_subparsers(dest="cases_command", required=True)
+    build = case_commands.add_parser(
+        "build", help="the rows of a MemoryBench snapshot set's S4 answers and S5 verdicts",
+    )
+    source = build.add_mutually_exclusive_group(required=True)
+    source.add_argument("--pin", metavar="FILE", help="pin file of a published set, downloaded and checked")
+    source.add_argument("--index", metavar="INDEX_JSON", help="index.json of a local set")
+    build.add_argument("--assets", metavar="DIR", help="the assets of --index (default its directory)")
+    build.add_argument("--base-url", default=GITHUB, metavar="URL",
+                       help=f"release download host of --pin, default {GITHUB}")
+    build.add_argument("--attribution", required=True, metavar="PATH",
+                       help="the run's attribution file (results/attribution/<set>.jsonl)")
+    build.add_argument("--subeval", required=True, metavar="ID")
+    build.add_argument("--out", required=True, metavar="PATH")
+    case_validate = case_commands.add_parser("validate", help="check row files against the closed format")
+    case_validate.add_argument("files", nargs="+", metavar="FILE")
+    case_diff = case_commands.add_parser(
+        "diff", help="JSON counters of two row files paired by (subeval, case, epoch)",
+    )
+    case_diff.add_argument("a", metavar="ROWS_A")
+    case_diff.add_argument("b", metavar="ROWS_B")
     return parser
 
 
@@ -180,7 +203,46 @@ def run_records(args: argparse.Namespace) -> int:
     return run_validate(args)
 
 
-COMMANDS = {"profile": run_profile, "table": run_table, "records": run_records}
+def run_cases_build(args: argparse.Namespace) -> int:
+    if args.assets is not None and args.index is None:
+        raise InputError("--assets goes with --index")
+    rows = cases.build(pin=args.pin, index=args.index, assets=args.assets, base_url=args.base_url,
+                       attribution=args.attribution, subeval=args.subeval)
+    _write(args.out, cases.dumps(rows))
+    verdicts = {v: sum(r["verdict"] == v for r in rows) for v in cases.VERDICTS}
+    print(f"rows {args.out}: {len(rows)} of {rows[0]['run'] if rows else 'no run'}, "
+          + ", ".join(f"{v} {n}" for v, n in verdicts.items()))
+    return 0
+
+
+def run_cases_validate(args: argparse.Namespace) -> int:
+    count, errors = 0, []
+    for path in args.files:
+        rows, errs = cases.read_rows(path)
+        count += len(rows)
+        errors += errs
+    for e in errors:
+        print(e, file=sys.stderr)
+    print(f"{count} valid row(s) in {len(args.files)} file(s), {len(errors)} error(s)")
+    return 2 if errors else 0
+
+
+def run_cases_diff(args: argparse.Namespace) -> int:
+    sides = []
+    for path in (args.a, args.b):
+        rows, errors = cases.read_rows(path)
+        if errors:
+            raise InputError(f"{errors[0]} ({len(errors)} error(s))")
+        sides.append(rows)
+    print(_json(cases.diff(*sides)), end="")
+    return 0
+
+
+def run_cases(args: argparse.Namespace) -> int:
+    return {"build": run_cases_build, "validate": run_cases_validate, "diff": run_cases_diff}[args.cases_command](args)
+
+
+COMMANDS = {"profile": run_profile, "table": run_table, "records": run_records, "cases": run_cases}
 
 
 def main(argv: list[str]) -> int:
