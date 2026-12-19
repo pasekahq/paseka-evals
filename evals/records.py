@@ -1,8 +1,8 @@
-"""`paseka-metric` v1 records (paseka ADR-0180 section 6): one JSON Lines record per figure.
+"""`paseka-metric` v1 and v1.1 records (paseka ADR-0180 section 6): one JSON Lines record per figure.
 
-The registry `metrics.toml` names every metric; `validate` checks a record against it and the
-format. `record` builds one with the fields in the format's order, `from_report` turns a profile
-report into records. Standard library only.
+The registry `metrics.toml` names every metric and `evals.toml` every eval and sub-eval; `validate`
+checks a record against both and the format. `record` builds a v1 record with the fields in the
+format's order, `from_report` turns a profile report into records. Standard library only.
 """
 
 import json
@@ -15,16 +15,23 @@ from evals import InputError
 
 KIND = "paseka-metric"
 VERSION = 1
-REGISTRY = Path(__file__).resolve().parent.parent / "metrics.toml"
+V11 = 1.1
+ROOT = Path(__file__).resolve().parent.parent
+REGISTRY = ROOT / "metrics.toml"
+EVALS = ROOT / "evals.toml"
 
 UNITS = ("share", "count", "ms", "tokens", "usd", "pp")
 DIRECTIONS = ("higher", "lower", "zero")
 STAGES = ("sources", "archive", "night", "search", "answer", "judge", "turn", "plugin", "release")
 ORIGINS = ("public", "synthetic")
+V11_ORIGINS = ORIGINS + ("private",)
 CLASSES = ("ci", "replay", "model-stage", "model-chain", "full")
 STATUSES = ("measured", "harness-only", "uncalibrated")
+V11_STATUSES = STATUSES + ("partial",)
 FIELDS = ("kind", "version", "metric", "value", "unit", "n", "dataset", "slice", "setting", "stage",
           "subject", "models", "snapshot", "run", "producer", "status")
+V11_FIELDS = FIELDS + ("eval", "subeval", "n_total", "epochs", "scorer")
+SCORER_FIELDS = ("id", "version")
 DATASET_FIELDS = ("id", "sha256", "subset", "origin")
 RUN_FIELDS = ("id", "at", "class", "source", "url")
 METRIC_ID = re.compile(r"[a-z][a-z0-9_]*\.[a-z0-9_]+(@<k>)?")
@@ -34,10 +41,13 @@ UTC = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 
 
 class Registry:
-    """The metrics of `metrics.toml` by id; `<k>` ids match any positive integer."""
+    """The metrics of `metrics.toml` by id, `<k>` ids matching any positive integer, and the eval ids
+    and sub-eval owners (sub-eval id -> eval id) of `evals.toml`."""
 
-    def __init__(self, metrics: dict[str, dict]):
+    def __init__(self, metrics: dict[str, dict], evals: frozenset[str], owners: dict[str, str]):
         self.metrics = metrics
+        self.evals = evals
+        self.owners = owners
         self._patterns = [
             (re.compile(re.escape(mid).replace(re.escape("<k>"), "[1-9][0-9]*")), m)
             for mid, m in metrics.items()
@@ -50,13 +60,33 @@ class Registry:
         return None
 
 
-def load_registry(path: str | Path = REGISTRY) -> Registry:
+def read_toml(path: str | Path) -> dict:
     try:
-        data = tomllib.loads(Path(path).read_text("utf-8"))
+        return tomllib.loads(Path(path).read_text("utf-8"))
     except OSError as e:
         raise InputError(f"cannot read registry {path}: {e.strerror}") from e
     except (UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
         raise InputError(f"registry {path} is not TOML: {e}") from e
+
+
+def _owners(path: str | Path) -> tuple[frozenset[str], dict[str, str]]:
+    """Eval ids and sub-eval owners of `evals.toml`; `registries.load` checks the rest of the file."""
+    evals, owners = set(), {}
+    tables = read_toml(path).get("eval")
+    if not isinstance(tables, list):
+        raise InputError(f"registry {path}: no [[eval]] tables")
+    for i, e in enumerate(tables, 1):
+        subevals = e.get("subeval", []) if isinstance(e, dict) else []
+        if not isinstance(e, dict) or not isinstance(e.get("id"), str) or not isinstance(subevals, list) \
+                or not all(isinstance(u, dict) and isinstance(u.get("id"), str) for u in subevals):
+            raise InputError(f"registry {path}: eval {i} or one of its sub-evals has no string id")
+        evals.add(e["id"])
+        owners.update((u["id"], e["id"]) for u in subevals)
+    return frozenset(evals), owners
+
+
+def load_registry(path: str | Path = REGISTRY, evals_path: str | Path = EVALS) -> Registry:
+    data = read_toml(path)
     if set(data) != {"metric"} or not isinstance(data["metric"], list):
         raise InputError(f"registry {path}: only [[metric]] tables are allowed")
     metrics = {}
@@ -80,7 +110,7 @@ def load_registry(path: str | Path = REGISTRY) -> Registry:
         if m["stage"] != "*" and m["stage"] not in STAGES:
             raise InputError(f"{where}: stage {m['stage']!r} is not one of {', '.join(STAGES)} or *")
         metrics[m["id"]] = m
-    return Registry(metrics)
+    return Registry(metrics, *_owners(evals_path))
 
 
 def _is_number(v) -> bool:
@@ -102,21 +132,32 @@ def opt_str(v) -> bool:
     return v is None or (isinstance(v, str) and v != "")
 
 
+def _int(v, least: int) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool) and v >= least
+
+
 def validate(rec, registry: Registry) -> list[str]:
-    """The errors of one record; empty when it is a valid `paseka-metric` v1 record."""
+    """The errors of one record; empty when it is a valid `paseka-metric` v1 or v1.1 record.
+
+    A record is v1.1 when its `version` is the number 1.1, and then carries the fields of V11_FIELDS.
+    """
     if not isinstance(rec, dict):
         return ["a record is a JSON object"]
     errors = []
-    missing = [f for f in FIELDS if f not in rec]
-    extra = sorted(set(rec) - set(FIELDS))
+    v11 = rec.get("version") == V11
+    fields = V11_FIELDS if v11 else FIELDS
+    missing = [f for f in fields if f not in rec]
+    extra = sorted(set(rec) - set(fields))
     if missing:
         errors.append(f"missing fields: {', '.join(missing)}")
     if extra:
         errors.append(f"unknown fields: {', '.join(extra)}")
     if missing:
         return errors
-    if rec["kind"] != KIND or rec["version"] != VERSION:
-        errors.append(f"kind/version is not {KIND} {VERSION}")
+    if rec["kind"] != KIND or rec["version"] not in (VERSION, V11):
+        errors.append(f"kind/version is not {KIND} {VERSION} or {V11}")
+    if v11:
+        _validate_v11(rec, registry, errors)
     m = registry.get(rec["metric"]) if isinstance(rec["metric"], str) else None
     if m is None:
         errors.append(f"metric {rec['metric']!r} is not in the registry")
@@ -135,7 +176,7 @@ def validate(rec, registry: Registry) -> list[str]:
         if rec["unit"] == "count" and value != int(value):
             errors.append("a count is a whole number")
     n = rec["n"]
-    if n is not None and (not isinstance(n, int) or isinstance(n, bool) or n < 0):
+    if n is not None and not _int(n, 0):
         errors.append("n is null or a non-negative integer")
     ds = rec["dataset"]
     if not isinstance(ds, dict) or set(ds) != set(DATASET_FIELDS):
@@ -147,8 +188,10 @@ def validate(rec, registry: Registry) -> list[str]:
             errors.append("dataset.sha256 is null or 64 lowercase hex digits")
         if not opt_str(ds["subset"]):
             errors.append("dataset.subset is null or a non-empty string")
-        if ds["origin"] not in ORIGINS:
-            errors.append(f"dataset.origin {ds['origin']!r} is not public or synthetic: no private dataset")
+        if v11 and ds["origin"] not in V11_ORIGINS:
+            errors.append(f"dataset.origin {ds['origin']!r} is not one of {', '.join(V11_ORIGINS)}")
+        elif not v11 and ds["origin"] not in ORIGINS:
+            errors.append(f"dataset.origin {ds['origin']!r} is not public or synthetic: no private dataset in v1")
     _scalars(rec["slice"], "slice", errors)
     _scalars(rec["setting"], "setting", errors)
     stage = rec["stage"]
@@ -188,9 +231,31 @@ def validate(rec, registry: Registry) -> list[str]:
     if not isinstance(prod, dict) or set(prod) != {"name", "commit"} or not isinstance(prod.get("name"), str) \
             or not prod["name"] or not (prod["commit"] is None or (isinstance(prod["commit"], str) and COMMIT.fullmatch(prod["commit"]))):
         errors.append("producer needs a name and a commit (null or hex)")
-    if rec["status"] not in STATUSES:
-        errors.append(f"status {rec['status']!r} is not one of {', '.join(STATUSES)}")
+    statuses = V11_STATUSES if v11 else STATUSES
+    if rec["status"] not in statuses:
+        errors.append(f"status {rec['status']!r} is not one of {', '.join(statuses)}")
     return errors
+
+
+def _validate_v11(rec: dict, registry: Registry, errors: list[str]) -> None:
+    ev, sub = rec["eval"], rec["subeval"]
+    if not isinstance(ev, str) or ev not in registry.evals:
+        errors.append(f"eval {ev!r} is not in evals.toml")
+    if not isinstance(sub, str) or sub not in registry.owners:
+        errors.append(f"subeval {sub!r} is not in evals.toml")
+    elif registry.owners[sub] != ev:
+        errors.append(f"subeval {sub} belongs to eval {registry.owners[sub]}, not {ev}")
+    n_total = rec["n_total"]
+    if n_total is not None and not _int(n_total, 0):
+        errors.append("n_total is null or a non-negative integer")
+    elif n_total is not None and _int(rec["n"], 0) and n_total < rec["n"]:
+        errors.append(f"n_total {n_total} is below n {rec['n']}")
+    if not _int(rec["epochs"], 1):
+        errors.append("epochs is an integer of at least 1")
+    scorer = rec["scorer"]
+    if not isinstance(scorer, dict) or set(scorer) != set(SCORER_FIELDS) \
+            or not all(isinstance(v, str) and v for v in scorer.values()):
+        errors.append(f"scorer needs exactly {', '.join(SCORER_FIELDS)}, non-empty strings")
 
 
 def record(metric: str, value, *, unit: str, n: int | None, dataset: dict, stage: str,

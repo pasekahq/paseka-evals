@@ -57,6 +57,24 @@ visibility = "private"
 """
 
 
+MAPPINGS = """
+[[mapping]]
+subeval = "e1.answer"
+dataset = ["d1"]
+run_class = ["model-chain"]
+stage = ["answer", "judge"]
+"""
+
+
+def rec(dataset: str, run_class: str, metric: str = "answer.accuracy", stage: str = "judge", **v11) -> dict:
+    r = records.record(metric, 0.5, unit="share", n=10,
+                       dataset={"id": dataset, "sha256": None, "subset": None, "origin": "synthetic"},
+                       stage=stage, run={"id": f"r-{run_class}", "at": "2026-01-02T03:04:05Z", "class": run_class,
+                                         "source": None, "url": None},
+                       producer={"name": "test", "commit": None})
+    return dict(r, version=1.1, **v11) if v11 else r
+
+
 class Load(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -153,6 +171,69 @@ class Load(unittest.TestCase):
     def test_zero_cost_estimate_of_a_live_model_is_rejected(self):
         self.rejects(r"eval 1 subeval 1: cost_estimate 0 with a live model",
                      evals=EVALS.replace("cost_estimate = 1200", "cost_estimate = 0"))
+
+
+class Mapping(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        (self.dir / "scenarios.toml").write_text(SCENARIOS, "utf-8")
+
+    def write_evals(self, text: str) -> Path:
+        path = self.dir / "evals.toml"
+        path.write_text(text, "utf-8")
+        return path
+
+    def load(self, mappings: str = MAPPINGS) -> registries.Registries:
+        return registries.load(self.dir / "scenarios.toml", self.write_evals(EVALS + mappings), METRICS)
+
+    def check(self, *recs: dict) -> subprocess.CompletedProcess:
+        self.write_evals(EVALS + MAPPINGS)
+        path = self.dir / "r.jsonl"
+        path.write_text(records.dumps(list(recs)), "utf-8")
+        return subprocess.run([str(WRAPPER), "registry", "check", "--scenarios", self.dir / "scenarios.toml",
+                               "--evals", self.dir / "evals.toml", "--records", path],
+                              capture_output=True, text=True)
+
+    def test_mapping_naming_no_subeval_is_rejected(self):
+        with self.assertRaisesRegex(InputError, r"mapping 1: subeval 'e1.night' is not a sub-eval"):
+            self.load(MAPPINGS.replace('subeval = "e1.answer"', 'subeval = "e1.night"'))
+
+    def test_two_entries_matching_one_record_are_rejected(self):
+        second = '\n[[mapping]]\nsubeval = "e1.answer"\ndataset = ["d1", "d2"]\nstage = ["judge"]\n'
+        with self.assertRaisesRegex(InputError, r"mapping 2: a record of dataset d1, run_class model-chain, "
+                                                r"stage judge matches mapping 1 too"):
+            self.load(MAPPINGS + second)
+        self.assertEqual(len(self.load(MAPPINGS + second.replace('"d1", "d2"', '"d2"')).mappings), 2)
+
+    def test_subeval_of_v1_v11_and_unmatched_records(self):
+        regs = self.load()
+        self.assertEqual(registries.subeval_of(rec("d1", "model-chain"), regs), "e1.answer")
+        self.assertIsNone(registries.subeval_of(rec("d1", "ci"), regs))
+        self.assertIsNone(registries.subeval_of(rec("d2", "model-chain"), regs))
+        own = rec("d2", "ci", eval="e9", subeval="e9.part", n_total=10, epochs=1, scorer={"id": "x", "version": "1"})
+        self.assertEqual(registries.subeval_of(own, regs), "e9.part")
+
+    def test_check_counts_records_per_subeval(self):
+        v11 = rec("d2", "ci", eval="e1", subeval="e1.answer", n_total=12, epochs=1,
+                  scorer={"id": "judge", "version": "1"})
+        search = rec("d1", "ci", metric="retrieval.hit@5", stage="search")
+        out = self.check(rec("d1", "model-chain"), v11, search)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("r.jsonl: e1.answer 2, none 1", out.stdout)
+
+    def test_unmapped_record_of_a_measured_stage_fails_the_check(self):
+        out = self.check(rec("d1", "model-chain"), rec("d1", "ci"))
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("r.jsonl: e1.answer 1, none 1", out.stdout)
+        self.assertRegex(out.stderr, r"r\.jsonl:2: answer\.accuracy .* maps to no sub-eval")
+
+    def test_invalid_record_fails_the_check(self):
+        out = self.check(rec("d1", "model-chain", eval="e2", subeval="e1.answer", n_total=5, epochs=1,
+                             scorer={"id": "judge", "version": "1"}))
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("n_total 5 is below n 10", out.stderr)
 
 
 class Committed(unittest.TestCase):

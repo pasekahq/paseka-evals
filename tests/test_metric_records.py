@@ -148,6 +148,75 @@ class Validate(unittest.TestCase):
             self.assertEqual(run("records", "validate", Path(d) / "missing.jsonl").returncode, 2)
 
 
+EVALS = """\
+[[eval]]
+id = "e1"
+
+[[eval.subeval]]
+id = "e1.answer"
+
+[[eval]]
+id = "e2"
+
+[[eval.subeval]]
+id = "e2.search"
+"""
+
+
+def good_v11() -> dict:
+    return dict(good(), version=1.1, eval="e1", subeval="e1.answer", n_total=310, epochs=1,
+                scorer={"id": "judge", "version": "2"})
+
+
+class ValidateV11(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "evals.toml").write_text(EVALS, "utf-8")
+            cls.registry = records.load_registry(records.REGISTRY, Path(d) / "evals.toml")
+
+    def errors(self, **changes) -> list[str]:
+        return records.validate(dict(good_v11(), **changes), self.registry)
+
+    def test_v1_and_v11_records_are_accepted(self):
+        self.assertEqual(records.validate(good(), self.registry), [])
+        self.assertEqual(self.errors(), [])
+        self.assertEqual(self.errors(n_total=None), [])
+
+    def test_v11_admits_private_origin_and_partial_status(self):
+        rec = good_v11()
+        rec["dataset"]["origin"] = "private"
+        rec["status"] = "partial"
+        self.assertEqual(records.validate(rec, self.registry), [])
+
+    def test_v1_keeps_its_origins_and_statuses(self):
+        rec = good()
+        rec["dataset"]["origin"] = "private"
+        rec["status"] = "partial"
+        errors = records.validate(rec, self.registry)
+        self.assertTrue(any("no private dataset" in e for e in errors), errors)
+        self.assertTrue(any("status 'partial'" in e for e in errors), errors)
+
+    def test_v11_rejections(self):
+        cases = [
+            ({"eval": "e9"}, "eval 'e9' is not in evals.toml"),
+            ({"subeval": "e1.night"}, "subeval 'e1.night' is not in evals.toml"),
+            ({"subeval": "e2.search"}, "subeval e2.search belongs to eval e2, not e1"),
+            ({"n_total": 301}, "n_total 301 is below n 302"),
+            ({"epochs": 0}, "epochs"),
+            ({"scorer": {"id": "judge"}}, "scorer needs exactly id, version"),
+        ]
+        for change, fragment in cases:
+            with self.subTest(change=change):
+                errors = self.errors(**change)
+                self.assertTrue(any(fragment in e for e in errors), errors)
+
+    def test_v11_fields_are_required(self):
+        rec = good_v11()
+        del rec["scorer"]
+        self.assertIn("missing fields: scorer", records.validate(rec, self.registry))
+
+
 class ProfileRecords(unittest.TestCase):
     def profile(self, d, *extra):
         return run("profile", "fast", "--input", "synthetic=" + fixture("garden-synthetic-k3.json"),
