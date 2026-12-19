@@ -12,7 +12,7 @@
 #   site_check  the check id of the site's content/metrics.yaml the figure feeds, or "" for none
 #
 # The eight groups of the profile report and their figure names are kept (evals/profiles.py
-# FIGURES), so thresholds.toml stays valid. Added groups: answer, archive, cost, plugin, release.
+# FIGURES), so thresholds.toml stays valid. Added groups: aims, answer, archive, cost, plugin, release.
 # There is no group for the owner's garden or the Hive's host (ADR-0180 section 1).
 
 # --- e2e_errors: attribution of the recorded wrong answers (ADR-0180 section 7, link 6) ---
@@ -374,6 +374,41 @@ unit = "share"
 direction = "higher"
 stage = "plugin"
 site_check = "plugins"
+
+# --- aims: the core's goals' run (paseka ADR-0189), its replay eval crates/engine/tests/aims_eval.rs; a
+# scheduled background stage beside the night, so stage night ---
+
+[[metric]]
+id = "aims.gold_differences"
+title = "Differences of the goals' run from its gold over the set's days"
+unit = "count"
+direction = "zero"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "aims.stale_done_written"
+title = "Reached goals proposed again as new goals and written"
+unit = "count"
+direction = "zero"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "aims.step_as_goal_written"
+title = "Next steps of live goals written as goals of their own"
+unit = "count"
+direction = "zero"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "aims.unread_after_catch_up"
+title = "Items a run within its limits left unread"
+unit = "count"
+direction = "zero"
+stage = "night"
+site_check = ""
 
 # --- release ---
 
