@@ -171,7 +171,7 @@ title = "Goals and important days are drawn from mail and calendar"
 kind = "regression"
 primary = "aims.replay"
 adr_ids = ["core.aims.goals"]
-sources = ["paseka#1027"]
+sources = ["paseka#1027", "paseka#1031"]
 
 [[scenario]]
 id = "s19"
