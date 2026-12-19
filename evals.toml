@@ -18,6 +18,9 @@
 #   epochs         runs of every case per run
 #   placement      runner (a GitHub runner) | bitlaunch (the rented host)
 #   cost_estimate  model tokens of one run, in and out; absent when not estimated, 0 only without a live model
+#   command        optional, runner placement only: one bash line the expensive-evals workflow runs in a
+#                  checkout of pasekahq/paseka, with CLAUDE_BIN the Claude Code CLI and OUT the sub-eval's
+#                  output directory
 #
 # A `paseka-metric` v1.1 record names its sub-eval; a v1 record gets the sub-eval of the one [[mapping]]
 # entry matching it, or none. An entry matches a record when every match field it has lists the record's
@@ -167,6 +170,7 @@ scorer = {id = "relation-gold", version = "1"}
 epochs = 1
 placement = "runner"
 cost_estimate = 176822
+command = 'python3 -I ci/judge_eval.py --claude --claude-bin "$CLAUDE_BIN" --model haiku --out "$OUT/judge-eval.json" --save-raw "$OUT/raw"'
 
 [[eval]]
 id = "long-messages"

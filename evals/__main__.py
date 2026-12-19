@@ -1,4 +1,5 @@
-"""Command line of the eval runner. Exit 0 done, 1 a `gate` threshold failed, 2 usage or input error."""
+"""Command line of the eval runner. Exit 0 done, 1 a `gate` threshold failed or the weekly ceiling is reached,
+2 usage or input error."""
 
 import argparse
 import hashlib
@@ -8,8 +9,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from evals import (REPORT_KIND, REPORT_VERSION, InputError, cases, collect, privacy, problems, records, registries,
-                   release, thresholds)
+from evals import (REPORT_KIND, REPORT_VERSION, InputError, cases, collect, plan, privacy, problems, records,
+                   registries, release, thresholds, usage, workflows)
 from evals.profiles import PROFILES
 
 
@@ -126,6 +127,28 @@ def _parser() -> argparse.ArgumentParser:
         "check", help="problem projections and aggregates, private records of the committed files",
     )
     priv_check.add_argument("--root", default=str(records.ROOT), metavar="DIR", help="a git checkout")
+    pln = commands.add_parser(
+        "plan", help="the Markdown cost table of a manual expensive-evals run of runner sub-evals",
+    )
+    pln.add_argument("--subeval", action="append", default=[], required=True, metavar="ID",
+                     help="a sub-eval to run; repeatable, in run order")
+    pln.add_argument("--commands", metavar="PATH",
+                     help="also write one '<sub-eval><TAB><command>' line per sub-eval")
+    pln.add_argument("--scenarios", default=str(registries.SCENARIOS), metavar="PATH")
+    pln.add_argument("--evals", default=str(records.EVALS), metavar="PATH")
+    ceiling = commands.add_parser(
+        "ceiling", help="exit 1 when the Claude subscription's seven-day utilisation is at or above the ceiling; "
+                        "the OAuth token is read from CLAUDE_CODE_OAUTH_TOKEN",
+    )
+    ceiling.add_argument("--max", required=True, type=float, metavar="PERCENT",
+                         help="the ceiling, a percentage of the weekly limit above 0 and at most 100")
+    wf = commands.add_parser("workflows", help="the trigger policy of the GitHub workflows")
+    wf_commands = wf.add_subparsers(dest="workflows_command", required=True)
+    wf_check = wf_commands.add_parser(
+        "check", help=f"a workflow reaching environment {workflows.ENVIRONMENT} or {workflows.TOKEN} "
+                      f"starts only on workflow_dispatch",
+    )
+    wf_check.add_argument("--root", default=str(records.ROOT), metavar="DIR", help="a checkout")
     return parser
 
 
@@ -335,8 +358,42 @@ def run_privacy(args: argparse.Namespace) -> int:
     return 2 if errors else 0
 
 
+def run_plan(args: argparse.Namespace) -> int:
+    regs = registries.load(args.scenarios, args.evals, records.load_registry(evals_path=args.evals))
+    subevals = plan.select(regs, args.subeval)
+    if args.commands is not None:
+        _write(args.commands, plan.commands(subevals))
+    print(plan.markdown(subevals), end="")
+    return 0
+
+
+def run_ceiling(args: argparse.Namespace) -> int:
+    if not 0 < args.max <= 100:
+        raise InputError(f"--max {args.max:g} is not above 0 and at most 100")
+    token = os.environ.get(workflows.TOKEN)
+    if not token:
+        raise InputError(f"{workflows.TOKEN} is not set; the weekly usage cannot be read")
+    used = usage.seven_day(token)
+    if used >= args.max:
+        print(f"paseka-evals: weekly usage {used:g}% is at or above the ceiling {args.max:g}%; "
+              f"no model step runs", file=sys.stderr)
+        return 1
+    print(f"weekly usage {used:g}%, below the ceiling {args.max:g}%")
+    return 0
+
+
+def run_workflows(args: argparse.Namespace) -> int:
+    read, count, errors = workflows.check(Path(args.root))
+    for e in errors:
+        print(e, file=sys.stderr)
+    print(f"{read} workflow(s) read, {count} reach environment {workflows.ENVIRONMENT} or {workflows.TOKEN}, "
+          f"{len(errors)} error(s)")
+    return 2 if errors else 0
+
+
 COMMANDS = {"profile": run_profile, "table": run_table, "records": run_records, "cases": run_cases,
-            "registry": run_registry, "problems": run_problems, "privacy": run_privacy}
+            "registry": run_registry, "problems": run_problems, "privacy": run_privacy, "plan": run_plan,
+            "ceiling": run_ceiling, "workflows": run_workflows}
 
 
 def main(argv: list[str]) -> int:

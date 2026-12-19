@@ -172,6 +172,18 @@ class Load(unittest.TestCase):
         self.rejects(r"eval 1 subeval 1: cost_estimate 0 with a live model",
                      evals=EVALS.replace("cost_estimate = 1200", "cost_estimate = 0"))
 
+    def test_runner_command_is_allowed_only_with_runner_placement(self):
+        command = "cost_estimate = 1200\ncommand = 'python3 run.py --out \"$OUT/r.json\"'\n"
+        runner = EVALS.replace('placement = "bitlaunch"', 'placement = "runner"').replace("cost_estimate = 1200\n",
+                                                                                         command)
+        self.assertIn("command", self.load(evals=runner).evals[0]["subeval"][0])
+        self.rejects(r"eval 1 subeval 1: command with placement bitlaunch",
+                     evals=EVALS.replace("cost_estimate = 1200\n", command))
+        self.rejects(r"eval 1 subeval 1: command is a non-empty string",
+                     evals=runner.replace("command = 'python3", "command = ''\n#'"))
+        self.rejects(r"eval 1 subeval 1: command is one line without tabs",
+                     evals=runner.replace("run.py ", "run.py\t"))
+
 
 class Mapping(unittest.TestCase):
     def setUp(self):

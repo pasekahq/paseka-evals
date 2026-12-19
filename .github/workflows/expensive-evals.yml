@@ -1,0 +1,118 @@
+# Runner sub-evals of evals.toml that call a model on the Claude subscription. Started only by hand:
+# `plan` writes the token estimate to the run summary; `run` waits for the owner's approval of the
+# environment expensive-evals, runs one at a time, and before every sub-eval stops when the
+# subscription's seven-day utilisation is at or above the ceiling. Each sub-eval's `command` runs in a
+# checkout of pasekahq/paseka main. `./paseka-evals workflows check` keeps this trigger manual.
+name: expensive-evals
+
+on:
+  workflow_dispatch:
+    inputs:
+      subevals:
+        description: Runner sub-eval ids of evals.toml, space or comma separated, in run order
+        type: string
+        required: true
+        default: judge-eval.merge
+      ceiling:
+        description: Stop before a sub-eval when the seven-day utilisation is at or above this percent of the weekly limit
+        type: number
+        required: true
+        default: 80
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out the repository
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Plan
+        env:
+          SUBEVALS: ${{ inputs.subevals }}
+          CEILING: ${{ inputs.ceiling }}
+        run: |
+          read -ra ids <<< "${SUBEVALS//,/ }"
+          args=()
+          for id in "${ids[@]}"; do args+=(--subeval "$id"); done
+          status=0
+          ./paseka-evals plan "${args[@]}" > "$RUNNER_TEMP/plan.md" 2> "$RUNNER_TEMP/plan.err" || status=$?
+          {
+            echo "## Expensive evals plan"
+            echo
+            cat "$RUNNER_TEMP/plan.md" "$RUNNER_TEMP/plan.err"
+            echo
+            echo "Weekly ceiling: ${CEILING}% of the subscription's seven-day limit."
+            echo "The run job waits for approval of the environment expensive-evals."
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+  run:
+    needs: plan
+    runs-on: ubuntu-24.04
+    environment: expensive-evals
+    concurrency:
+      group: expensive-evals
+      cancel-in-progress: false
+    timeout-minutes: 90
+    permissions:
+      contents: read # check out the repository
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: paseka-evals
+          persist-credentials: false
+      - name: Commands
+        env:
+          SUBEVALS: ${{ inputs.subevals }}
+        run: |
+          read -ra ids <<< "${SUBEVALS//,/ }"
+          args=()
+          for id in "${ids[@]}"; do args+=(--subeval "$id"); done
+          paseka-evals/paseka-evals plan "${args[@]}" --commands "$RUNNER_TEMP/commands.tsv" > /dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pasekahq/paseka
+          path: paseka
+          persist-credentials: false
+      # The linux-x64 native binary of the CLI at the exact version of paseka's ci/claude-cli lockfile;
+      # no install script runs.
+      - name: Install the Claude Code CLI
+        run: |
+          mkdir -p "$RUNNER_TEMP/claude-cli"
+          cp paseka/ci/claude-cli/package.json paseka/ci/claude-cli/package-lock.json "$RUNNER_TEMP/claude-cli/"
+          npm ci --prefix "$RUNNER_TEMP/claude-cli" --ignore-scripts --no-audit --no-fund
+          bin="$RUNNER_TEMP/claude-cli/node_modules/@anthropic-ai/claude-code-linux-x64/claude"
+          "$bin" --version
+          echo "CLAUDE_BIN=$bin" >> "$GITHUB_ENV"
+          echo "paseka commit: $(git -C paseka rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Sub-evals
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          CEILING: ${{ inputs.ceiling }}
+          DISABLE_AUTOUPDATER: "1"
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
+        run: |
+          while IFS=$'\t' read -r -u 3 id cmd; do
+            echo "::group::$id"
+            paseka-evals/paseka-evals ceiling --max "$CEILING"
+            export OUT="$RUNNER_TEMP/out/$id"
+            mkdir -p "$OUT"
+            (cd paseka && bash -c "$cmd")
+            echo "::endgroup::"
+          done 3< "$RUNNER_TEMP/commands.tsv"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: expensive-evals
+          path: ${{ runner.temp }}/out/
+          retention-days: 30
+          if-no-files-found: ignore

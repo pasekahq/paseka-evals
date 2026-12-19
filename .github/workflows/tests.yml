@@ -1,6 +1,7 @@
 # Repository checks on every PR and push to main: shell syntax of the tracked scripts, the committed
-# scenario and eval registries, private data in the committed files, and the stdlib-only unittest
-# suite under tests/ (no third-party installs, nothing to pin).
+# scenario and eval registries, private data in the committed files, the manual-only trigger of the
+# workflows reaching the Claude token, and the stdlib-only unittest suite under tests/ (no
+# third-party installs, nothing to pin).
 name: tests
 
 on:
@@ -34,5 +35,7 @@ jobs:
         run: ./paseka-evals registry check
       - name: Privacy
         run: ./paseka-evals privacy check
+      - name: Trigger policy
+        run: ./paseka-evals workflows check
       - name: Unit tests
         run: python3 -I -m unittest discover -s tests -v

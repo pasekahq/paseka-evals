@@ -113,7 +113,7 @@ def load_registry(path: str | Path = REGISTRY, evals_path: str | Path = EVALS) -
     return Registry(metrics, *_owners(evals_path))
 
 
-def _is_number(v) -> bool:
+def is_number(v) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
@@ -163,13 +163,13 @@ def validate(rec, registry: Registry) -> list[str]:
     if m is None:
         errors.append(f"metric {rec['metric']!r} is not in the registry")
     value = rec["value"]
-    if not _is_number(value):
+    if not is_number(value):
         errors.append("value is not a finite number")
     if rec["unit"] not in UNITS:
         errors.append(f"unit {rec['unit']!r} is not one of {', '.join(UNITS)}")
     elif m is not None and rec["unit"] != m["unit"]:
         errors.append(f"unit {rec['unit']} differs from the registry's {m['unit']}")
-    if _is_number(value):
+    if is_number(value):
         if rec["unit"] == "share" and not 0 <= value <= 1:
             errors.append("a share is between 0 and 1")
         if rec["unit"] in ("count", "ms", "tokens", "usd") and value < 0:
