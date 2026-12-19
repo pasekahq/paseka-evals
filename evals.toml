@@ -205,7 +205,7 @@ visibility = "public"
 [[eval.subeval]]
 id = "aims.replay"
 stage = "night"
-input = "the aims-eval set of pasekahq/paseka (crates/engine/tests/fixtures/aims-eval): seven synthetic days of mail, calendar and dialogue with their gold, day 7 the class aims-stale-done, and the whole set read in one run"
+input = "the aims-eval set of pasekahq/paseka (crates/engine/tests/fixtures/aims-eval): ten synthetic days of mail, calendar and dialogue with their gold, day 7 the class aims-stale-done, days 8 to 10 its two real cases of ummanu issue f9251ebac8f4c5a6e3f8 (a plug adapter the assistant already ordered is never offered as live again, a bank goal is the open account with the application as its step, not a goal), the whole set read in one run, and a 13,000-item backlog caught up in one run within the default limits"
 metrics = ["aims.gold_differences", "aims.stale_done_written", "aims.step_as_goal_written",
            "aims.unread_after_catch_up"]
 model = "replay"
