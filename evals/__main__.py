@@ -8,7 +8,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from evals import REPORT_KIND, REPORT_VERSION, InputError, cases, collect, records, registries, release, thresholds
+from evals import (REPORT_KIND, REPORT_VERSION, InputError, cases, collect, privacy, problems, records, registries,
+                   release, thresholds)
 from evals.profiles import PROFILES
 
 
@@ -104,6 +105,27 @@ def _parser() -> argparse.ArgumentParser:
         "--records", action="append", metavar="FILE",
         help="a record file to map to sub-evals; repeatable (default results/metrics/*.jsonl)",
     )
+    prob = commands.add_parser("problems", help="the host's live problems and their public projection")
+    prob_commands = prob.add_subparsers(dest="problems_command", required=True)
+    prob_validate = prob_commands.add_parser("validate", help="check host problems.jsonl files")
+    prob_validate.add_argument("files", nargs="+", metavar="FILE")
+    proj = prob_commands.add_parser(
+        "project", help="the public projection and the per-scenario aggregates of a host problems.jsonl",
+    )
+    proj.add_argument("problems", metavar="PROBLEMS_JSONL")
+    proj.add_argument("--salt-file", required=True, metavar="PATH", help="the host's secret key of the opaque ids")
+    proj.add_argument("--public", required=True, metavar="OUT_JSONL")
+    proj.add_argument("--aggregates", required=True, metavar="OUT_JSON")
+    proj.add_argument(
+        "--cases", action="append", default=[], metavar="ROWS_JSONL",
+        help="paseka-case rows giving the cases' verdicts, oldest first; repeatable",
+    )
+    priv = commands.add_parser("privacy", help="private data in the committed tree")
+    priv_commands = priv.add_subparsers(dest="privacy_command", required=True)
+    priv_check = priv_commands.add_parser(
+        "check", help="problem projections and aggregates, private records of the committed files",
+    )
+    priv_check.add_argument("--root", default=str(records.ROOT), metavar="DIR", help="a git checkout")
     return parser
 
 
@@ -274,8 +296,47 @@ def run_registry(args: argparse.Namespace) -> int:
     return 2 if errors else 0
 
 
+def run_problems_validate(args: argparse.Namespace) -> int:
+    scenarios = problems.scenario_ids()
+    count, errors = 0, []
+    for path in args.files:
+        rows, errs = problems.read(path, scenarios)
+        count += len(rows)
+        errors += errs
+    for e in errors:
+        print(e, file=sys.stderr)
+    print(f"{count} valid problem(s) in {len(args.files)} file(s), {len(errors)} error(s)")
+    return 2 if errors else 0
+
+
+def run_problems_project(args: argparse.Namespace) -> int:
+    salt = problems.read_salt(args.salt_file)
+    scenarios = problems.scenario_ids()
+    rows, errors = problems.read(args.problems, scenarios)
+    if errors:
+        raise InputError(f"{errors[0]} ({len(errors)} error(s))")
+    public, aggregates = problems.project(rows, salt, problems.read_case_rows(args.cases), scenarios)
+    _write(args.public, records.dumps(public))
+    _write(args.aggregates, _json(aggregates))
+    print(f"projection {args.public}: {len(public)} problem(s); aggregates {args.aggregates}: "
+          f"{len(aggregates)} scenario(s)")
+    return 0
+
+
+def run_problems(args: argparse.Namespace) -> int:
+    return {"validate": run_problems_validate, "project": run_problems_project}[args.problems_command](args)
+
+
+def run_privacy(args: argparse.Namespace) -> int:
+    read, errors = privacy.check(Path(args.root))
+    for e in errors:
+        print(e, file=sys.stderr)
+    print(f"{read} committed file(s) read, {len(errors)} error(s)")
+    return 2 if errors else 0
+
+
 COMMANDS = {"profile": run_profile, "table": run_table, "records": run_records, "cases": run_cases,
-            "registry": run_registry}
+            "registry": run_registry, "problems": run_problems, "privacy": run_privacy}
 
 
 def main(argv: list[str]) -> int:
