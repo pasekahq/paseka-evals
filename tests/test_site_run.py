@@ -463,6 +463,9 @@ class Poll(unittest.TestCase):
         self.assertIn(f"--pin-line '{pin}'", goal)
         self.assertIn("свежий прогон части «memorybench.search-rerun»", goal)
         self.assertIn("abcd1234-memorybench.answer-S5.json", hive.created[0]["acceptance"])
+        # the card names the S3 snapshot of the set, and its acceptance checks each record's input_snapshot
+        self.assertIn("input_snapshot ровно bench-search-x-s1", goal)
+        self.assertIn("'bench-search-x-s1'", hive.created[0]["acceptance"])
         # a sub-eval without fresh parts refuses the fresh input
         gh, hive = FakeGh([{**issue(sub_id="junk-week.chain", given=site.FRESH), "created_at": ""}]), FakeHive()
         site_host.poll(self.regs, gh, hive, "o/r", "o/site", now=at, fetcher=unpublished)

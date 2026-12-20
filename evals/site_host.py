@@ -81,13 +81,18 @@ def parse(body: str | None) -> dict:
     return req
 
 
-def released_pin(repo: str, tag: str, fetcher=site.fetch_index) -> str | None:
-    """The pin line of the published set `tag` of `repo` (its index.json's sha256), None when it is not published."""
+def released_pin(repo: str, tag: str, fetcher=site.fetch_index) -> tuple[str, dict] | None:
+    """The pin line of the published set `tag` of `repo` (its index.json's sha256) and the index, None when it is
+    not published."""
     try:
         body = fetcher(f"{site.DOWNLOAD}/{repo}/releases/download/{tag}/index.json")
     except OSError:
         return None
-    return f"{repo} {tag} {hashlib.sha256(body).hexdigest()}"
+    try:
+        index = json.loads(body)
+    except ValueError as e:
+        raise InputError(f"{tag}: index.json is not JSON: {e}") from e
+    return f"{repo} {tag} {hashlib.sha256(body).hexdigest()}", index
 
 
 def _runs(gh, repo: str, workflow: str, title: str) -> list[dict]:
@@ -105,9 +110,14 @@ def fresh_input(regs, gh, repo: str, req: dict, issue: dict, published: dict, no
     part = site.fresh_part(regs, u)
     request = req["request"]
     build = site.snapshot_route(regs, request + FRESH_BUILD, request, part["id"])
-    pin = released_pin(repo, build["tag"], fetcher)
-    if pin is not None:
-        return {"kind": "snapshot", "pin_line": pin, "stage": u["input_stage"]}, ""
+    found = released_pin(repo, build["tag"], fetcher)
+    if found is not None:
+        pin, index = found
+        inp = {"kind": "snapshot", "pin_line": pin, "stage": u["input_stage"]}
+        name = next((s.get("name") for s in index.get("snapshots") or [] if s.get("stage") == u["input_stage"]), None)
+        if not name:
+            raise InputError(f"набор {build['tag']} из выхода «{part['id']}» без стадии {u['input_stage']}")
+        return {**inp, "name": name}, ""
     kept = build["stage_assets"].split() + [build["meta_asset"]]
     if all(a in published for a in kept):
         title = f"snapshot-build {build['request']} {request} {part['id']}"
