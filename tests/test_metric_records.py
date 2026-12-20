@@ -96,6 +96,19 @@ class Validate(unittest.TestCase):
             target[path[-1]] = value
             self.assert_bad(rec, fragment)
 
+    def test_a_model_stage_run_names_its_snapshot_from_the_cut_on(self):
+        rec = good()
+        rec["run"]["class"], rec["snapshot"] = "model-stage", None
+        rec["run"]["at"] = "2026-12-20T17:32:27Z"  # written before the rule: kept as it is
+        self.assertEqual(records.validate(rec, REGISTRY), [])
+        rec["run"]["at"] = records.SNAPSHOT_REQUIRED_FROM
+        self.assert_bad(rec, "snapshot is null: a model-stage run")
+        rec["snapshot"] = "bench-search-x"
+        self.assertEqual(records.validate(rec, REGISTRY), [])
+        other = good()
+        other["snapshot"], other["run"]["at"] = None, "2027-01-01T00:00:00Z"  # a chain run needs none
+        self.assertEqual(records.validate(other, REGISTRY), [])
+
     def test_missing_and_extra_fields(self):
         rec = good()
         del rec["status"]

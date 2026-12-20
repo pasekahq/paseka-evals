@@ -38,6 +38,8 @@ METRIC_ID = re.compile(r"[a-z][a-z0-9_]*\.[a-z0-9_]+(@<k>)?")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 COMMIT = re.compile(r"[0-9a-f]{7,40}")
 UTC = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
+# a model-stage run from here on names the stage snapshot it read in `snapshot`; older records are kept as written
+SNAPSHOT_REQUIRED_FROM = "2026-12-21T00:00:00Z"
 
 
 class Registry:
@@ -228,6 +230,10 @@ def validate(rec, registry: Registry) -> list[str]:
             errors.append(f"run.class {run['class']!r} is not one of {', '.join(CLASSES)}")
         if not opt_str(run["source"]) or not opt_str(run["url"]):
             errors.append("run.source and run.url are null or non-empty strings")
+        if run["class"] == "model-stage" and rec["snapshot"] is None and isinstance(run["at"], str) \
+                and run["at"] >= SNAPSHOT_REQUIRED_FROM:
+            errors.append(f"snapshot is null: a model-stage run from {SNAPSHOT_REQUIRED_FROM} on names the "
+                          "stage snapshot it read")
     prod = rec["producer"]
     if not isinstance(prod, dict) or set(prod) != {"name", "commit"} or not isinstance(prod.get("name"), str) \
             or not prod["name"] or not (prod["commit"] is None or (isinstance(prod["commit"], str) and COMMIT.fullmatch(prod["commit"]))):

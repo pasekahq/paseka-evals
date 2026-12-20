@@ -2,7 +2,9 @@
 # minimal-run selections (paseka ADR-0180 sections 3, 5 and 7): the free figures and the
 # attribution as `paseka-metric` records of a `ci` run, uploaded as artifact
 # `metrics-evals-snapshot`. No model call, no token. Any failed step fails the job; the caller
-# decides that it gates nothing.
+# decides that it gates nothing. With keep-stage the rerun's S3 itself is kept too, as artifact
+# `stage-evals-snapshot`: `S3.tar.gz` (snapshots.py pack) and `S3.json` (its name, its S2 parent,
+# the pin line of the input set), the input of a later snapshot build (snapshot-build.yml).
 name: evals-snapshot
 
 on:
@@ -32,6 +34,10 @@ on:
         description: Snapshot set pin line `<repo> <tag> <index sha256>`, kept by the caller; when set, pin is not used and the run meta is memorybench/runs/<set>.json, set from the fetched index.json
         type: string
         default: ''
+      keep-stage:
+        description: Keep the rerun's S3 stage snapshot as artifact stage-evals-snapshot (S3.tar.gz and S3.json)
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -135,10 +141,15 @@ jobs:
           if [[ -n "$PIN_LINE" ]]; then
             python3 -I paseka-evals/memorybench/publish.py fetch --pin-line "$PIN_LINE" --dest "$RUNNER_TEMP/set"
             META=$(python3 -I paseka-evals/memorybench/publish.py run-meta --set "$RUNNER_TEMP/set")
+            line="$PIN_LINE"
           else
             python3 -I paseka-evals/memorybench/publish.py fetch --pin "paseka-evals/$PIN" --dest "$RUNNER_TEMP/set"
+            line=$(head -n 1 "paseka-evals/$PIN")
           fi
-          echo "meta=$META" >> "$GITHUB_OUTPUT"
+          {
+            echo "meta=$META"
+            echo "pin_line=$line"
+          } >> "$GITHUB_OUTPUT"
       - name: S3 rerun
         env:
           MODEL: ${{ steps.inputs.outputs.model }}
@@ -209,6 +220,39 @@ jobs:
           while read -r line; do
             echo "::notice title=evals-snapshot::$line"
           done < "$RUNNER_TEMP/headline.txt"
+      - name: Keep the rerun's S3
+        if: ${{ inputs.keep-stage }}
+        env:
+          PIN_LINE: ${{ steps.set.outputs.pin_line }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+        run: |
+          shopt -s nullglob
+          dirs=("$RUNNER_TEMP"/rerun/bench-search-*/)
+          if [[ ${#dirs[@]} -ne 1 ]]; then
+            echo "::error title=evals-snapshot::the rerun wrote ${#dirs[@]} bench-search snapshots, not one"
+            exit 1
+          fi
+          mkdir stage-evals-snapshot
+          python3 -I paseka-evals/memorybench/snapshots.py pack --dir "${dirs[0]}" --out stage-evals-snapshot/S3.tar.gz
+          python3 -I - "${dirs[0]}snapshot.json" "$RUNNER_TEMP/set/index.json" > stage-evals-snapshot/S3.json <<'PY'
+          import json
+          import os
+          import sys
+
+          snap = json.load(open(sys.argv[1], encoding="utf-8"))
+          index = json.load(open(sys.argv[2], encoding="utf-8"))
+          print(json.dumps({"stage": "S3", "name": snap["name"], "parent": snap["parent"],
+                            "pin_line": os.environ["PIN_LINE"], "set": index["set"],
+                            "run_url": os.environ["RUN_URL"]}, indent=1))
+          PY
+          echo "kept S3 $(basename "${dirs[0]}") of the set $PIN_LINE" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ inputs.keep-stage }}
+        with:
+          name: stage-evals-snapshot
+          path: stage-evals-snapshot/
+          retention-days: 90
+          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: metrics-evals-snapshot

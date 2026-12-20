@@ -1,0 +1,88 @@
+# A snapshot set built from the stage a site run kept (the button «Сделать снапшот» of paseka-site /evals/, whose
+# function sends the repository_dispatch `snapshot-build` with the paseka-bot App; or by hand). See evals/site.py.
+# `site snapshot-route` checks the ids and that the sub-eval has `snapshot_launch` in evals.toml at this commit. The
+# job reads the assets <source>-<sub-eval>-S3.tar.gz and -S3.json that site-run.yml kept in the pre-release
+# site-runs, derives a set from the input set the run read (memorybench/snapshots.py derive: its S0-S2, the kept
+# S3) and publishes it as the pre-release snapshots-site-<source> (memorybench/publish.py publish). A set is never
+# replaced: when the tag exists the job only names its pin line. No model, no secret, no environment.
+name: snapshot-build
+run-name: snapshot-build ${{ github.event.client_payload.request || inputs.request }} ${{ github.event.client_payload.source || inputs.source }} ${{ github.event.client_payload.subeval || inputs.subeval }}
+
+on:
+  repository_dispatch:
+    types: [snapshot-build]
+  workflow_dispatch:
+    inputs:
+      request:
+        description: Id of this build, 8 to 40 lowercase letters and digits
+        type: string
+        required: true
+      source:
+        description: Request id of the site run whose kept stage the set is built from
+        type: string
+        required: true
+      subeval:
+        description: Sub-eval id of evals.toml with snapshot_launch
+        type: string
+        required: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # download the kept stage of site-runs, create the pre-release of the new set
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: route
+        env:
+          REQUEST: ${{ github.event.client_payload.request || inputs.request }}
+          SOURCE: ${{ github.event.client_payload.source || inputs.source }}
+          SUBEVAL: ${{ github.event.client_payload.subeval || inputs.subeval }}
+        run: |
+          ./paseka-evals site snapshot-route --request "$REQUEST" --source "$SOURCE" --subeval "$SUBEVAL" \
+            | tee -a "$GITHUB_OUTPUT"
+      - name: Derive and publish the set
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.route.outputs.tag }}
+          SET: ${{ steps.route.outputs.set }}
+          STAGE_ASSET: ${{ steps.route.outputs.stage_asset }}
+          META_ASSET: ${{ steps.route.outputs.meta_asset }}
+          EVALS_SHA: ${{ github.sha }}
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p index.json -D "$RUNNER_TEMP/old"
+            line="$GITHUB_REPOSITORY $TAG $(sha256sum "$RUNNER_TEMP/old/index.json" | cut -d' ' -f1)"
+            echo "already published: $line" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=snapshot-build::already published: $line"
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/kept"
+          if ! gh release download site-runs -R "$GITHUB_REPOSITORY" -p "$STAGE_ASSET" -p "$META_ASSET" \
+              -D "$RUNNER_TEMP/kept"; then
+            echo "::error title=snapshot-build::the run kept no stage: no $STAGE_ASSET and $META_ASSET in site-runs"
+            exit 1
+          fi
+          parent=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["pin_line"])' \
+            "$RUNNER_TEMP/kept/$META_ASSET")
+          python3 -I memorybench/snapshots.py derive --parent-pin-line "$parent" \
+            --stage-asset "$RUNNER_TEMP/kept/$STAGE_ASSET" --set "$SET" --tag "$TAG" --out "$RUNNER_TEMP/assets" \
+            --builder-commit "$EVALS_SHA"
+          python3 -I memorybench/publish.py publish --assets "$RUNNER_TEMP/assets" | tee "$RUNNER_TEMP/publish.txt"
+          line="$GITHUB_REPOSITORY $TAG $(sha256sum "$RUNNER_TEMP/assets/index.json" | cut -d' ' -f1)"
+          {
+            echo "### snapshot-build: $SET"
+            echo
+            echo "- derived from \`$parent\`, its S0-S2, and the S3 of site run $STAGE_ASSET"
+            echo "- pin: \`$line\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=snapshot-build::published $line"

@@ -27,6 +27,16 @@
 #                  host          a Hive card on the rented host (placement bitlaunch), clean stack, the owner's
 #                                subscription through the host's gateway
 #                  only on a sub-eval of a public eval
+#   no_launch      optional, only without launch: the reason the site shows next to «не с сайта»
+#   input_stage    optional: the stage snapshot S0..S5 of a MemoryBench snapshot set the sub-eval reads; a site
+#                  request may name another published set holding that stage (evals/site.py, `site route`)
+#   output_stages  optional: the stage snapshots a run writes, each after input_stage
+#   default_pin    optional, needs input_stage: a pin file of this repository, the set read when the request
+#                  names none
+#   fresh          optional, needs input_stage: sub-evals of the same eval, each with a launch and input_stage
+#                  among its output_stages: the parts a fresh input runs first
+#   snapshot_launch optional, "runner": snapshot-build.yml publishes the last output stage a site run of it kept
+#                  as a snapshot set derived from its input set (memorybench/snapshots.py derive)
 #
 # A `paseka-metric` v1.1 record names its sub-eval; a v1 record gets the sub-eval of the one [[mapping]]
 # entry matching it, or none. An entry matches a record when every match field it has lists the record's
@@ -55,6 +65,10 @@ epochs = 1
 placement = "runner"
 cost_estimate = 0
 launch = "runner"
+input_stage = "S2"
+output_stages = ["S3"]
+default_pin = "snapshots/memorybench-2026-12-18-opus.pin"
+snapshot_launch = "runner"
 
 [[eval.subeval]]
 id = "memorybench.night-replay"
@@ -69,6 +83,9 @@ placement = "runner"
 cost_estimate = 0
 # no launch: the synthetic set's cassettes were recorded with v0.1.1-nightly.20261213 and a newer paseka's
 # night misses them (a model stage), so a run from the site gives no point; site-run.yml keeps its job
+input_stage = "S1"
+output_stages = ["S2"]
+no_launch = "кассеты ночи записаны на v0.1.1-nightly.20261213, ночь новой Пасеки их не покрывает: кнопка вернётся после перезаписи кассет"
 
 [[eval.subeval]]
 id = "memorybench.answer"
@@ -82,6 +99,10 @@ placement = "bitlaunch"
 # the answers' input tokens of the last run; the judge's tokens were not recorded
 cost_estimate = 1682344
 launch = "host"
+input_stage = "S3"
+output_stages = ["S4", "S5"]
+default_pin = "snapshots/memorybench-2026-12-18-opus.pin"
+fresh = ["memorybench.search-rerun"]
 
 [[eval]]
 id = "junk-week"
@@ -118,6 +139,7 @@ scorer = {id = "gold-passage", version = "1"}
 epochs = 1
 placement = "runner"
 cost_estimate = 0
+no_launch = "гоняется в CI Пасеки на каждом PR: нужна сборка из исходников, а у его записей нет [[mapping]]"
 
 [[eval]]
 id = "retrieval-gold"
@@ -135,6 +157,7 @@ scorer = {id = "gold-provenance", version = "1"}
 epochs = 1
 placement = "bitlaunch"
 cost_estimate = 0
+no_launch = "закрытый евал: золото из данных владельца, вход и цифры остаются на хосте"
 
 [[eval]]
 id = "garden-baseline"
@@ -177,6 +200,7 @@ epochs = 1
 placement = "runner"
 # in: the night prompt and the sessions, UTF-8 bytes / 4; out: gardener-schema's 3.9 k per session scaled by bytes
 cost_estimate = 6423
+no_launch = "у подъевала нет команды для раннера"
 
 [[eval]]
 id = "judge-eval"
@@ -242,6 +266,7 @@ scorer = {id = "aims-gold", version = "1"}
 epochs = 1
 placement = "runner"
 cost_estimate = 0
+no_launch = "это cargo-тест Пасеки: записей paseka-metric он не пишет"
 
 [[eval]]
 id = "skill-selection"

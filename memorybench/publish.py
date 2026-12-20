@@ -157,8 +157,11 @@ def fetch(pin: Pin, dest: Path, base_url: str) -> dict:
 
 
 def run_meta(set_dir: Path, runs: Path) -> Path:
-    """The run meta of the set extracted in `set_dir`: `<runs>/<set>.json`, `set` from its index."""
-    name = plain_name(json.loads((set_dir / "index.json").read_text())["set"], "set")
+    """The run meta of the set extracted in `set_dir`: `<runs>/<name>.json`, `name` its index's `run_meta` or,
+    without one, its `set`."""
+    index = json.loads((set_dir / "index.json").read_text())
+    # a derived set (snapshots.py derive) names the run meta of the set its first stages come from
+    name = plain_name(index.get("run_meta") or index["set"], "set")
     meta = runs / f"{name}.json"
     if not meta.is_file():
         raise SystemExit(f"{set_dir / 'index.json'}: set {name} has no run meta, {meta} is missing")

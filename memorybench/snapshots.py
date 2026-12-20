@@ -4,6 +4,9 @@ artifacts the run kept, without any model call.
 
   snapshots.py build   --root RUN_ROOT --meta RUN_META.json --context-tokens DIR --out ASSETS_DIR
   snapshots.py extract --index INDEX.json --assets ASSETS_DIR --dest DIR [--set NAME]
+  snapshots.py pack    --dir STAGE_DIR --out FILE.tar.gz
+  snapshots.py derive  --parent-pin-line LINE --stage-asset FILE.tar.gz --set NAME --tag TAG --out ASSETS_DIR
+                       [--base-url URL] [--builder-commit SHA]
 
 `build` writes one deterministic `<name>.tar.gz` per stage, `index.json` (the set: names, sha256,
 sizes, parents) and `NOTICE.md` (licences and attribution of the datasets and the harness) into
@@ -11,6 +14,15 @@ ASSETS_DIR. A snapshot's name is `<kind>-<identity>-<inputs sha256 prefix>-s<sch
 section 5.1); `snapshot.json` inside each archive lists its inputs, model, cost and every path with
 its sha256. `extract` checks each asset's sha256 against the index and unpacks it into
 DIR/<name>/, so `figures.py --set DIR` can read it.
+
+`pack` writes one stage directory (a snapshot with its `snapshot.json`, as `search_rerun.py` leaves
+it) as a deterministic `.tar.gz`: what a run keeps of the stage it made. `derive` makes a new set of
+a published parent set (its pin line) and one such kept stage: the parent's stages before it are
+downloaded and checked against the parent's index, the kept stage is checked (its kind, its parent
+is the parent set's stage before it, every path's sha256) and re-packed as `<name>.tar.gz`, and
+ASSETS_DIR gets the parent's NOTICE.md and a new index.json whose `derived_from` names the parent
+pin and the stages taken from it, and whose `run_meta` names the parent's run meta. `publish.py
+publish --assets ASSETS_DIR` publishes it as any set.
 
 RUN_ROOT is the run's directory as `pipeline.py` left it: `bin/SHA256SUMS`, `adapter/`,
 `selection/`, `snapshots/<container>/` (archive and garden after the night, WAL checkpointed, and
@@ -457,6 +469,94 @@ def extract(index_path: Path, assets: Path, dest: Path) -> None:
     shutil.copyfile(index_path, dest / "index.json")
 
 
+def pack(stage_dir: Path, out: Path) -> dict:
+    """`stage_dir` (a snapshot with its snapshot.json) as the deterministic archive `out`; its snapshot.json."""
+    snap_path = stage_dir / "snapshot.json"
+    if not snap_path.is_file():
+        raise SystemExit(f"{stage_dir}: no snapshot.json, not a stage snapshot")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    write_tar(stage_dir, out)
+    return json.loads(snap_path.read_text())
+
+
+def check_stage(d: Path) -> dict:
+    """snapshot.json of an unpacked stage whose files are exactly its listed paths, each of its sha256."""
+    snap = json.loads((d / "snapshot.json").read_text())
+    listed = {p["path"]: p["sha256"] for p in snap["paths"]}
+    found = {p.relative_to(d).as_posix() for p in d.rglob("*") if p.is_file()} - {"snapshot.json"}
+    if found != set(listed):
+        raise SystemExit(f"{d}: files {sorted(found ^ set(listed))[:5]} differ from snapshot.json's paths")
+    for rel, sha in listed.items():
+        if sha256_file(d / rel) != sha:
+            raise SystemExit(f"{d / rel}: sha256 differs from snapshot.json")
+    return snap
+
+
+def derive(parent_line: str, stage_asset: Path, set_name: str, tag: str, out: Path, base_url: str,
+           builder_commit: str | None) -> dict:
+    """A new set in `out`: the parent set's stages before the kept stage `stage_asset`, and that stage."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import publish  # noqa: E402 - publish imports this module; imported here, not at the top
+
+    pin = publish.parse_pin(parent_line, "parent-pin-line")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", set_name) or not publish.TAG_RE.fullmatch(tag):
+        raise SystemExit(f"set {set_name!r} or tag {tag!r} is malformed")
+    if out.exists() and any(out.iterdir()):
+        raise SystemExit(f"{out} is not empty")
+    out.mkdir(parents=True, exist_ok=True)
+    url = f"{base_url.rstrip('/')}/{pin.repo}/releases/download/{pin.tag}"
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        got, _ = publish.download(f"{url}/index.json", tmp / "index.json", publish.MAX_INDEX_BYTES, "index.json")
+        if got != pin.index_sha256:
+            raise SystemExit(f"parent index.json: sha256 {got} is not the pin's {pin.index_sha256}")
+        parent = json.loads((tmp / "index.json").read_text())
+        if parent.get("kind") != SET_KIND or parent.get("release") != {"repo": pin.repo, "tag": pin.tag}:
+            raise SystemExit(f"parent index.json is not the set {pin.repo} {pin.tag}")
+        got, _ = publish.download(f"{url}/NOTICE.md", out / "NOTICE.md", publish.MAX_INDEX_BYTES, "NOTICE.md")
+        if got != parent["notice_sha256"]:
+            raise SystemExit(f"parent NOTICE.md: sha256 {got} is not the index's {parent['notice_sha256']}")
+
+        stage_dir = tmp / "stage"
+        stage_dir.mkdir()
+        safe_extract(stage_asset, stage_dir)
+        snap = check_stage(stage_dir)
+        labels = [label for label, _ in STAGES]
+        kinds = dict((kind, label) for label, kind in STAGES)
+        label = kinds.get(snap.get("kind"))
+        if label is None or snap.get("stage") != label or label == "S0":
+            raise SystemExit(f"{stage_asset}: snapshot kind {snap.get('kind')!r} stage {snap.get('stage')!r} "
+                             f"is no stage S1-S5")
+        before = labels[:labels.index(label)]
+        by_stage = {s["stage"]: s for s in parent["snapshots"]}
+        missing = [st for st in before if st not in by_stage]
+        if missing:
+            raise SystemExit(f"parent set {parent['set']} has no {', '.join(missing)}")
+        prev = by_stage[before[-1]]["name"]
+        if snap.get("parent") != prev:
+            raise SystemExit(f"{stage_asset}: parent {snap.get('parent')!r} is not the parent set's "
+                             f"{before[-1]} {prev}")
+        entries = []
+        for st in before:
+            e = by_stage[st]
+            name = publish.plain_name(e["asset"], "asset")
+            publish.check_download(f"{url}/{name}", out / name, e["sha256"], e["bytes"], name)
+            entries.append(e)
+        asset = out / f"{snap['name']}.tar.gz"
+        write_tar(stage_dir, asset)
+        entries.append({"stage": label, "kind": snap["kind"], "name": snap["name"], "asset": asset.name,
+                        "sha256": sha256_file(asset), "bytes": asset.stat().st_size, "parent": prev,
+                        "inputs_sha256": sha256_bytes(canonical(snap["inputs"]))})
+    index = {"kind": SET_KIND, "version": 1, "set": set_name, "release": {"repo": pin.repo, "tag": tag},
+             "builder": {"name": "paseka-evals memorybench/snapshots.py derive", "commit": builder_commit},
+             "subject": snap.get("subject"), "identity": snap.get("identity"), "licences": "NOTICE.md",
+             "notice_sha256": parent["notice_sha256"], "snapshots": entries,
+             "derived_from": {"pin": pin.line(), "set": parent["set"], "stages": before},
+             "run_meta": parent.get("run_meta") or parent["set"]}
+    (out / "index.json").write_text(json.dumps(index, indent=1) + "\n")
+    return index
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="snapshots.py", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -470,11 +570,30 @@ def main(argv: list[str]) -> int:
     x.add_argument("--index", required=True, type=Path)
     x.add_argument("--assets", required=True, type=Path)
     x.add_argument("--dest", required=True, type=Path)
+    k = sub.add_parser("pack")
+    k.add_argument("--dir", required=True, type=Path)
+    k.add_argument("--out", required=True, type=Path)
+    d = sub.add_parser("derive")
+    d.add_argument("--parent-pin-line", required=True)
+    d.add_argument("--stage-asset", required=True, type=Path)
+    d.add_argument("--set", required=True)
+    d.add_argument("--tag", required=True)
+    d.add_argument("--out", required=True, type=Path)
+    d.add_argument("--base-url", default="https://github.com")
+    d.add_argument("--builder-commit")
     a = ap.parse_args(argv)
     if a.cmd == "build":
         index = build(a.root, json.loads(a.meta.read_text()), a.context_tokens, a.out, a.builder_commit)
         for s in index["snapshots"]:
             print(f"{s['stage']} {s['name']} {s['bytes']} {s['sha256']}")
+    elif a.cmd == "pack":
+        snap = pack(a.dir, a.out)
+        print(f"{snap['stage']} {snap['name']} -> {a.out} {sha256_file(a.out)}")
+    elif a.cmd == "derive":
+        index = derive(a.parent_pin_line, a.stage_asset, a.set, a.tag, a.out, a.base_url, a.builder_commit)
+        for s in index["snapshots"]:
+            print(f"{s['stage']} {s['name']} {s['bytes']} {s['sha256']}")
+        print(f"derived from {index['derived_from']['pin']}: {', '.join(index['derived_from']['stages'])}")
     else:
         extract(a.index, a.assets, a.dest)
         print(f"extracted into {a.dest}")

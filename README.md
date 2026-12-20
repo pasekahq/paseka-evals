@@ -446,7 +446,46 @@ gh api repos/pasekahq/paseka-evals/dispatches -f event_type=site-run \
 becomes a Hive card (idempotency key `site-run-<request>-<sub-eval>`, acceptance: the asset is on `site-runs`);
 the issue gets `site-run:card`, then `site-run:done` and is closed when the card is done with its asset, or
 `site-run:failed` (any other request, a card done without the asset, cancelled or blocked). When the newest
-asset of `site-runs` is newer than the newest run of the site's `deploy.yml` on main, it dispatches that workflow.
+asset of `site-runs`, or the newest published `snapshots-*` release, is newer than the newest run of the site's
+`deploy.yml` on main, it dispatches that workflow.
+
+### The input of a run and snapshots from past runs
+
+A sub-eval that reads a stage snapshot of a MemoryBench set says so in `evals.toml`: `input_stage` (S0-S5),
+`output_stages` (the stages a run writes), `default_pin` (the pin file of the set read by default), `fresh`
+(the sub-evals of the same eval whose output is its input) and, for `memorybench.search-rerun`,
+`snapshot_launch = "runner"`. A sub-eval without `launch` may carry `no_launch`, the reason the site shows.
+`registry check` checks them (`evals/site.py`): stages known and outputs after the input, the pin file one valid
+line, `fresh` naming sub-evals with a launch that write the input stage.
+
+A request may name another published set as the input: `{"kind": "snapshot", "pin_line": "pasekahq/paseka-evals
+snapshots-<set> <sha256>", "stage": "<input_stage>", "name": "<snapshot name>"}` (`name` optional), as
+`client_payload.input` of `site-run`, the input `input` of `site-run.yml`, or `"input"` in the JSON block of a
+host request. `site route --input JSON --check-published` refuses anything else and, with the network, a set
+whose `index.json` is not the pin's or holds no snapshot of that stage (and name); it prints `pin_line`, `stage`
+and `snapshot` beside the launch (the default pin when no input is given). `memorybench.search-rerun` runs on
+that set (`evals-snapshot.yml` `pin-line`) and keeps its S3 (`keep-stage`): `publish` uploads
+`<request>-<sub-eval>-S3.tar.gz` and `-S3.json` (its name, its S2, the pin line of the set read) beside the
+records. A host card gets the pin line, the stage and the snapshot name in its goal, must write that name in
+every record's `snapshot` and keep its S4 and S5 as `<request>-<sub-eval>-S4S5.tar.gz` in `site-runs`; its
+acceptance checks both. A record of class `model-stage` from 2026-12-21 on must name its `snapshot`
+(`records validate`).
+
+`snapshot-build.yml` (`repository_dispatch` `snapshot-build` {`request`, `source`, `subeval`}, or by hand)
+turns the S3 a site run kept into a published set, without a model or a secret: `site snapshot-route` names the
+tag `snapshots-site-<source>`, the set `site-<source>` and the two assets; the job downloads them, derives the
+set from the set the run read (`snapshots.py derive`: its S0-S2 and the kept S3) and publishes it
+(`publish.py publish`); the step summary and a notice give the new pin line. A tag that exists is never
+replaced: the job only names its pin line.
+
+```sh
+./paseka-evals site route --subeval memorybench.search-rerun --request abcd1234 --check-published \
+    --input '{"kind": "snapshot", "pin_line": "pasekahq/paseka-evals snapshots-memorybench-2026-12-12 7253aa2a...", "stage": "S2"}'
+./paseka-evals site snapshot-route --request abcd1234 --source 7a4cde35a6b3c34f --subeval memorybench.search-rerun
+gh api repos/pasekahq/paseka-evals/dispatches -f event_type=snapshot-build \
+    -f 'client_payload[request]=abcd1234' -f 'client_payload[source]=7a4cde35a6b3c34f' \
+    -f 'client_payload[subeval]=memorybench.search-rerun'
+```
 
 ## Skill selection
 

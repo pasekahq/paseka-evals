@@ -1,5 +1,7 @@
 """Runs started from the site: `launch` in the registry, `site route`, and the host poller of `site poll`."""
 
+import hashlib
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -97,6 +99,157 @@ class Registry(unittest.TestCase):
         self.assertIn("launch=runner\n", out)
         self.assertIn("asset=abcd1234-memorybench.search-rerun.jsonl\n", out)
 
+    def write_pin(self, name="snapshots/set.pin", line=None):
+        (self.dir / name).parent.mkdir(parents=True, exist_ok=True)
+        (self.dir / name).write_text((line or PIN) + "\n", "utf-8")
+        return name
+
+    def input_subs(self, answer_extra=""):
+        pin = self.write_pin()
+        return registry(
+            sub("memorybench.search-rerun", extra=f'launch = "runner"\ninput_stage = "S2"\noutput_stages = ["S3"]\n'
+                                                  f'default_pin = "{pin}"\nsnapshot_launch = "runner"'),
+            sub("memorybench.answer", model="live", placement="bitlaunch",
+                extra=f'launch = "host"\ninput_stage = "S3"\noutput_stages = ["S4", "S5"]\ndefault_pin = "{pin}"\n'
+                      f'fresh = ["memorybench.search-rerun"]{answer_extra}'),
+            sub("memorybench.night-replay", extra='input_stage = "S1"\noutput_stages = ["S2"]\nno_launch = "кассеты"'))
+
+    def test_input_fields_are_read_and_checked(self):
+        regs = self.load(self.input_subs())
+        r = site.route(regs, "memorybench.answer", "abcd1234")
+        self.assertEqual((r["pin_line"], r["stage"], r["snapshot"]), (PIN, "S3", ""))
+        pin = self.write_pin()
+        bad = {
+            "unknown stage": sub("memorybench.a", extra='input_stage = "S9"'),
+            "output before input": sub("memorybench.a", extra='input_stage = "S3"\noutput_stages = ["S2"]'),
+            "pin without input stage": sub("memorybench.a", extra=f'default_pin = "{pin}"'),
+            "missing pin file": sub("memorybench.a", extra='input_stage = "S2"\ndefault_pin = "snapshots/none.pin"'),
+            "pin outside the repository": sub("memorybench.a", extra='input_stage = "S2"\ndefault_pin = "../x.pin"'),
+            "snapshot launch without a job": sub("memorybench.a", extra=f'launch = "runner"\ninput_stage = "S2"\n'
+                                                 f'output_stages = ["S3"]\ndefault_pin = "{pin}"\nsnapshot_launch = "runner"'),
+            "no_launch beside a launch": sub("memorybench.search-rerun", extra='launch = "runner"\nno_launch = "x"'),
+            "empty no_launch": sub("memorybench.a", extra='no_launch = " "'),
+        }
+        for name, text in bad.items():
+            with self.subTest(name), self.assertRaises(InputError):
+                self.load(registry(text))
+        self.write_pin("snapshots/bad.pin", "o/r t 1234")
+        with self.assertRaisesRegex(InputError, "default_pin"):
+            self.load(registry(sub("memorybench.a", extra='input_stage = "S2"\ndefault_pin = "snapshots/bad.pin"')))
+
+    def test_fresh_names_a_launched_part_of_the_same_eval_writing_the_input(self):
+        with self.assertRaisesRegex(InputError, "fresh"):
+            self.load(registry(sub("memorybench.b", extra='input_stage = "S3"\nfresh = ["memorybench.none"]')))
+        with self.assertRaisesRegex(InputError, "does not write S3"):
+            self.load(registry(
+                sub("memorybench.search-rerun", extra='launch = "runner"\noutput_stages = ["S2"]'),
+                sub("memorybench.b", extra='input_stage = "S3"\nfresh = ["memorybench.search-rerun"]')))
+        with self.assertRaisesRegex(InputError, "has no launch"):
+            self.load(registry(
+                sub("memorybench.a", extra='output_stages = ["S3"]'),
+                sub("memorybench.b", extra='input_stage = "S3"\nfresh = ["memorybench.a"]')))
+
+    def test_route_checks_a_given_input(self):
+        regs = self.load(self.input_subs())
+        good = {"kind": "snapshot", "pin_line": OTHER, "stage": "S2", "name": "bench-garden-v0.1.0-179ca2bf-1a2b-s1"}
+        r = site.route(regs, "memorybench.search-rerun", "abcd1234", good)
+        self.assertEqual((r["pin_line"], r["stage"], r["snapshot"]), (OTHER, "S2", good["name"]))
+        bad = {
+            "other kind": {**good, "kind": "fresh"},
+            "other stage": {**good, "stage": "S3"},
+            "other repository": {**good, "pin_line": "evil/repo snapshots-x " + "a" * 64},
+            "tag not a snapshot set": {**good, "pin_line": "pasekahq/paseka-evals site-runs " + "a" * 64},
+            "short sha": {**good, "pin_line": "pasekahq/paseka-evals snapshots-x abc"},
+            "malformed name": {**good, "name": "../etc"},
+            "extra key": {**good, "url": "x"},
+            "no pin line": {"kind": "snapshot", "stage": "S2"},
+            "not an object": ["snapshot"],
+        }
+        for name, given in bad.items():
+            with self.subTest(name), self.assertRaisesRegex(InputError, "input"):
+                site.route(regs, "memorybench.search-rerun", "abcd1234", given)
+        regs = self.load(registry(sub("memorybench.search-rerun", extra='launch = "runner"')))
+        with self.assertRaisesRegex(InputError, "takes no input"):
+            site.route(regs, "memorybench.search-rerun", "abcd1234", good)
+
+    def test_check_published_reads_the_index_of_the_pinned_set(self):
+        regs = self.load(self.input_subs())
+        index = json.dumps({"snapshots": [{"stage": "S2", "name": "bench-garden-a-s1"},
+                                          {"stage": "S3", "name": "bench-search-a-s1"}]}).encode()
+        line = f"pasekahq/paseka-evals snapshots-x {hashlib.sha256(index).hexdigest()}"
+        urls = []
+
+        def fetcher(url):
+            urls.append(url)
+            return index
+        given = {"kind": "snapshot", "pin_line": line, "stage": "S3"}
+        r = site.route(regs, "memorybench.answer", "abcd1234", given, published=True, fetcher=fetcher)
+        self.assertEqual(r["snapshot"], "bench-search-a-s1")
+        self.assertEqual(urls, ["https://github.com/pasekahq/paseka-evals/releases/download/snapshots-x/index.json"])
+        with self.assertRaisesRegex(InputError, "no S3 snapshot bench-search-b-s1"):
+            site.route(regs, "memorybench.answer", "abcd1234", {**given, "name": "bench-search-b-s1"},
+                       published=True, fetcher=fetcher)
+        with self.assertRaisesRegex(InputError, "the pin says"):
+            site.route(regs, "memorybench.answer", "abcd1234", {**given, "pin_line": OTHER}, published=True,
+                       fetcher=fetcher)
+
+        def missing(url):
+            raise OSError("HTTP Error 404")
+        with self.assertRaisesRegex(InputError, "not published"):
+            site.route(regs, "memorybench.answer", "abcd1234", given, published=True, fetcher=missing)
+
+    def test_site_route_takes_the_input_as_json(self):
+        (self.dir / "evals.toml").write_text(self.input_subs(), "utf-8")
+        base = ["site", "route", "--subeval", "memorybench.search-rerun", "--request", "abcd1234",
+                "--scenarios", str(self.dir / "scenarios.toml"), "--evals", str(self.dir / "evals.toml")]
+        code, out, _ = run_main(base + ["--input", json.dumps({"kind": "snapshot", "pin_line": OTHER, "stage": "S2"})])
+        self.assertEqual(code, 0)
+        self.assertIn(f"pin_line={OTHER}\n", out)
+        self.assertIn("stage=S2\nsnapshot=\n", out)
+        code, out, _ = run_main(base + ["--input", "null"])
+        self.assertIn(f"pin_line={PIN}\n", out)
+        code, _, err = run_main(base + ["--input", "{not json"])
+        self.assertEqual(code, 2)
+        self.assertIn("not JSON", err)
+
+    def test_snapshot_route(self):
+        regs = self.load(self.input_subs())
+        r = site.snapshot_route(regs, "feed1234", "7a4cde35a6b3c34f", "memorybench.search-rerun")
+        self.assertEqual(r["tag"], "snapshots-site-7a4cde35a6b3c34f")
+        self.assertEqual(r["set"], "site-7a4cde35a6b3c34f")
+        self.assertEqual(r["stage_asset"], "7a4cde35a6b3c34f-memorybench.search-rerun-S3.tar.gz")
+        self.assertEqual(r["meta_asset"], "7a4cde35a6b3c34f-memorybench.search-rerun-S3.json")
+        with self.assertRaisesRegex(InputError, "no snapshot_launch"):
+            site.snapshot_route(regs, "feed1234", "7a4cde35a6b3c34f", "memorybench.answer")
+        with self.assertRaisesRegex(InputError, "source"):
+            site.snapshot_route(regs, "feed1234", "../x", "memorybench.search-rerun")
+
+    def test_repository_registry_inputs(self):
+        regs = registries.load(registries.SCENARIOS, records.EVALS)
+        subs = {u["id"]: u for e in regs.evals for u in e.get("subeval", [])}
+        self.assertEqual(subs["memorybench.search-rerun"]["input_stage"], "S2")
+        self.assertEqual(subs["memorybench.search-rerun"]["snapshot_launch"], "runner")
+        self.assertEqual(subs["memorybench.answer"]["fresh"], ["memorybench.search-rerun"])
+        for sid, u in subs.items():
+            if "launch" not in u:
+                self.assertTrue(u.get("no_launch") or regs.evals[[e["id"] for e in regs.evals].index(sid.split(".")[0])]
+                                ["visibility"] != "public", sid)
+        r = site.route(regs, "memorybench.answer", "abcd1234")
+        self.assertEqual(r["pin_line"], (ROOT / "snapshots" / "memorybench-2026-12-18-opus.pin").read_text().strip())
+
+    def test_snapshot_build_workflow_has_no_secret_and_the_site_run_keeps_its_stage(self):
+        text = (ROOT / ".github" / "workflows" / "snapshot-build.yml").read_text("utf-8")
+        self.assertIn("types: [snapshot-build]", text)
+        self.assertIn("site snapshot-route", text)
+        self.assertIn("snapshots.py derive", text)
+        self.assertNotIn("secrets.", text)
+        self.assertNotIn("environment:", text)
+        run = (ROOT / ".github" / "workflows" / "site-run.yml").read_text("utf-8")
+        self.assertIn("pin-line: ${{ needs.route.outputs.pin_line }}", run)
+        self.assertIn("keep-stage: true", run)
+        self.assertIn("--check-published", run)
+        self.assertIn("toJSON(github.event.client_payload.input)", run)
+
     def test_repository_registry_launches(self):
         regs = registries.load(registries.SCENARIOS, records.EVALS)
         launches = {u["id"]: u.get("launch") for e in regs.evals for u in e.get("subeval", [])}
@@ -115,9 +268,14 @@ class Registry(unittest.TestCase):
         self.assertNotIn("environment:", text)
 
 
+PIN = "pasekahq/paseka-evals snapshots-memorybench-2026-12-18-opus " + "e" * 64
+OTHER = "pasekahq/paseka-evals snapshots-memorybench-2026-12-12 " + "7" * 64
+
+
 class FakeGh:
-    def __init__(self, issues, assets=None, deploys=()):
+    def __init__(self, issues, assets=None, deploys=(), sets=()):
         self.issues, self.assets, self.deploys, self.calls = issues, assets, list(deploys), []
+        self.sets = list(sets)
 
     def api(self, path, method="GET", fields=None):
         self.calls.append((method, path, fields))
@@ -129,6 +287,8 @@ class FakeGh:
             if self.assets is None:
                 raise InputError("404")
             return {"assets": [{"name": n, "updated_at": t} for n, t in self.assets.items()]}
+        if "/releases?" in path:
+            return [{"tag_name": t, "published_at": at, "draft": False} for t, at in self.sets]
         if "/actions/workflows/deploy.yml/runs" in path:
             return {"workflow_runs": [{"event": "push", "created_at": t, "conclusion": "success"} for t in self.deploys]}
         raise AssertionError(path)
@@ -143,8 +303,9 @@ class FakeHive:
         return {"id": "h_00000001", "state": self.state}
 
 
-def issue(sub_id="memorybench.answer", request="abcd1234", labels=("site-run",), number=7):
-    body = f'Запуск с сайта.\n\n```json\n{{"subeval": "{sub_id}", "request": "{request}"}}\n```\n'
+def issue(sub_id="memorybench.answer", request="abcd1234", labels=("site-run",), number=7, given=None):
+    req = {"subeval": sub_id, "request": request, **({"input": given} if given else {})}
+    body = f'Запуск с сайта.\n\n```json\n{json.dumps(req)}\n```\n'
     return {"number": number, "body": body, "html_url": f"https://github.com/o/r/issues/{number}",
             "labels": [{"name": n} for n in labels]}
 
@@ -180,6 +341,46 @@ class Poll(unittest.TestCase):
                     deploys=["2026-12-20T11:00:00Z"])
         site_host.poll(self.regs, gh, FakeHive("done"), "o/r", "o/site")
         self.assertIn(("POST", "repos/o/r/issues/7/labels", {"labels": ["site-run:failed"]}), gh.calls)
+        self.assertFalse(any(c[1].endswith("/dispatches") for c in gh.calls))
+
+    def test_host_card_names_its_input_and_keeps_its_stages(self):
+        name = "bench-search-v0.1.0-179ca2bf-1a2b-s1"
+        given = {"kind": "snapshot", "pin_line": OTHER, "stage": "S3", "name": name}
+        gh, hive = FakeGh([issue(given=given)]), FakeHive()
+        site_host.poll(self.regs, gh, hive, "o/r", "o/site")
+        card = hive.created[0]
+        self.assertIn(f"--pin-line '{OTHER}'", card["goal"])
+        self.assertIn(f"поле snapshot ровно {name}", card["goal"])
+        self.assertIn("abcd1234-memorybench.answer-S4S5.tar.gz", card["goal"])
+        self.assertIn("grep -qxF 'abcd1234-memorybench.answer-S4S5.tar.gz'", card["acceptance"])
+        self.assertIn(f"'{name}'", card["acceptance"])
+        # without an input: the registry's default pin, the stage's name read from its index
+        hive = FakeHive()
+        site_host.poll(self.regs, FakeGh([issue()]), hive, "o/r", "o/site")
+        pin = (ROOT / "snapshots" / "memorybench-2026-12-18-opus.pin").read_text().strip()
+        self.assertIn(pin, hive.created[0]["goal"])
+        self.assertIn("default_pin", hive.created[0]["goal"])
+        # a host sub-eval without an input stage keeps its prose input and no S4S5 asset
+        hive = FakeHive()
+        site_host.poll(self.regs, FakeGh([issue(sub_id="junk-week.chain")]), hive, "o/r", "o/site")
+        self.assertNotIn("S4S5", hive.created[0]["acceptance"])
+
+    def test_a_request_with_a_bad_input_is_closed(self):
+        given = {"kind": "snapshot", "pin_line": "evil/repo snapshots-x " + "a" * 64, "stage": "S3"}
+        gh, hive = FakeGh([issue(given=given)]), FakeHive()
+        site_host.poll(self.regs, gh, hive, "o/r", "o/site")
+        self.assertEqual(hive.created, [])
+        self.assertIn(("POST", "repos/o/r/issues/7/labels", {"labels": ["site-run:failed"]}), gh.calls)
+
+    def test_a_new_snapshot_set_rebuilds_the_site(self):
+        gh = FakeGh([], assets={"x.jsonl": "2026-12-20T10:00:00Z"}, deploys=["2026-12-20T11:00:00Z"],
+                    sets=[("snapshots-site-7a4cde35", "2026-12-20T12:00:00Z"), ("v1", "2026-12-21T00:00:00Z")])
+        out = site_host.poll(self.regs, gh, FakeHive(), "o/r", "o/site")
+        self.assertIn(("POST", "repos/o/site/actions/workflows/deploy.yml/dispatches", {"ref": "main"}), gh.calls)
+        self.assertTrue(any("snapshots-* release 2026-12-20T12:00:00Z" in line for line in out), out)
+        gh = FakeGh([], assets={}, deploys=["2026-12-20T13:00:00Z"],
+                    sets=[("snapshots-site-7a4cde35", "2026-12-20T12:00:00Z")])
+        site_host.poll(self.regs, gh, FakeHive(), "o/r", "o/site")
         self.assertFalse(any(c[1].endswith("/dispatches") for c in gh.calls))
 
     def test_runner_or_malformed_request_is_closed_without_a_card(self):
