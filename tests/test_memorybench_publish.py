@@ -209,6 +209,94 @@ class PinLineTest(SetFixture):
                 self.assertFalse((self.work / "out").exists(), "a refused line fetches nothing")
 
 
+class DeriveTest(SetFixture):
+    """`snapshots.py pack` of a kept stage and `derive` of a new set from a served parent set and that stage."""
+
+    def setUp(self):
+        super().setUp()
+        self.copy_assets(self.work / "served" / "o" / "r" / "releases" / "download" / "t")
+        self.parent_line = f"o/r t {self.index_sha}"
+        s3 = next(s for s in self.index["snapshots"] if s["stage"] == "S3")
+        self.stage = self.work / "kept" / s3["name"]
+        self.stage.mkdir(parents=True)
+        snapshots.safe_extract(self.assets / s3["asset"], self.stage)
+        self.s3 = s3
+
+    def snap(self, *argv: str) -> str:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            snapshots.main(list(argv))
+        return out.getvalue()
+
+    def derive(self, kept: Path, out: Path | None = None) -> Path:
+        out = out or self.work / "derived"
+        self.snap("derive", "--parent-pin-line", self.parent_line, "--stage-asset", str(kept), "--set", "site-x",
+                  "--tag", "t2", "--out", str(out), "--base-url", (self.work / "served").as_uri(),
+                  "--builder-commit", "abcdef1")
+        return out
+
+    def test_pack_is_the_archive_build_writes(self):
+        kept = self.work / "S3.tar.gz"
+        self.snap("pack", "--dir", str(self.stage), "--out", str(kept))
+        self.assertEqual(snapshots.sha256_file(kept), self.s3["sha256"])
+        with self.assertRaises(SystemExit):
+            self.snap("pack", "--dir", str(self.work), "--out", str(self.work / "x.tar.gz"))
+
+    def test_derived_set_takes_the_parents_first_stages_and_publishes_and_fetches(self):
+        kept = self.work / "S3.tar.gz"
+        snapshots.pack(self.stage, kept)
+        out = self.derive(kept)
+        index = json.loads((out / "index.json").read_text())
+        self.assertEqual([s["stage"] for s in index["snapshots"]], ["S0", "S1", "S2", "S3"])
+        self.assertEqual(index["snapshots"][:3], self.index["snapshots"][:3])
+        self.assertEqual(index["snapshots"][3]["sha256"], self.s3["sha256"])
+        self.assertEqual(index["release"], {"repo": "o/r", "tag": "t2"})
+        self.assertEqual(index["derived_from"], {"pin": self.parent_line, "set": self.index["set"],
+                                                 "stages": ["S0", "S1", "S2"]})
+        self.assertEqual(index["run_meta"], self.index["set"])
+        self.assertEqual((out / "NOTICE.md").read_bytes(), (self.assets / "NOTICE.md").read_bytes())
+        # publish checks it as any set
+        api = self.work / "api" / "repos" / "o" / "r" / "git" / "matching-refs" / "tags" / "t2"
+        api.parent.mkdir(parents=True)
+        api.write_text("[]")
+        line = run(["publish", "--assets", str(out), "--api-url", (self.work / "api").as_uri(), "--dry-run"])
+        self.assertEqual(line.splitlines()[-1], f"o/r t2 {snapshots.sha256_file(out / 'index.json')}")
+        # served under its tag it fetches, and its run meta is the parent's
+        shutil.copytree(out, self.work / "served" / "o" / "r" / "releases" / "download" / "t2")
+        dest = self.work / "fetched"
+        run(["fetch", "--pin-line", line.splitlines()[-1], "--dest", str(dest),
+             "--base-url", (self.work / "served").as_uri()])
+        runs = self.work / "runs"
+        runs.mkdir()
+        (runs / f"{self.index['set']}.json").write_text("{}")
+        self.assertEqual(publish.run_meta(dest, runs), runs / f"{self.index['set']}.json")
+
+    def test_refuses_a_stage_of_another_parent_or_a_changed_file(self):
+        snap = json.loads((self.stage / "snapshot.json").read_text())
+        other = self.work / "other"
+        shutil.copytree(self.stage, other)
+        (other / "snapshot.json").write_text(json.dumps({**snap, "parent": "bench-garden-else-s1"}))
+        snapshots.pack(other, self.work / "other.tar.gz")
+        with self.assertRaises(SystemExit) as cm:
+            self.derive(self.work / "other.tar.gz", self.work / "d1")
+        self.assertIn("bench-garden-else-s1", str(cm.exception))
+        changed = self.work / "changed"
+        shutil.copytree(self.stage, changed)
+        path = changed / snap["paths"][0]["path"]
+        path.write_bytes(path.read_bytes() + b" ")
+        snapshots.pack(changed, self.work / "changed.tar.gz")
+        with self.assertRaises(SystemExit) as cm:
+            self.derive(self.work / "changed.tar.gz", self.work / "d2")
+        self.assertIn("sha256", str(cm.exception))
+
+    def test_refuses_a_parent_pin_of_another_index(self):
+        snapshots.pack(self.stage, self.work / "S3.tar.gz")
+        self.parent_line = f"o/r t {SHA}"
+        with self.assertRaises(SystemExit) as cm:
+            self.derive(self.work / "S3.tar.gz")
+        self.assertIn("not the pin's", str(cm.exception))
+
+
 class PublishTest(SetFixture):
     def setUp(self):
         super().setUp()

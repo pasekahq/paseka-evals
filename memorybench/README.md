@@ -153,8 +153,22 @@ with `index.json`, `NOTICE.md` and one directory per snapshot, ready for `figure
 `search_rerun.py --set`. Any failure exits non-zero naming the file and leaves no DIR.
 
 `publish.py run-meta --set DIR [--runs DIR]` prints the path of a fetched set's run meta,
-`<runs>/<set>.json` with `set` from DIR's `index.json` (default runs `memorybench/runs`); a set
-without one is an error naming the set and the missing path.
+`<runs>/<set>.json` with `set` from DIR's `index.json`, or its `run_meta` when it has one (a derived
+set, below; default runs `memorybench/runs`); a set without one is an error naming the set and the
+missing path.
+
+`snapshots.py pack --dir STAGE --out FILE.tar.gz` writes one stage snapshot (a directory with its
+`snapshot.json`, as `search_rerun.py` leaves it) as the same deterministic archive `build` writes:
+what a run keeps of the stage it made. `snapshots.py derive --parent-pin-line LINE --stage-asset
+FILE.tar.gz --set NAME --tag TAG --out DIR [--base-url URL] [--builder-commit SHA]` makes a new set of
+a published parent set and one kept stage: it downloads the parent's `index.json` (the pin's sha256),
+`NOTICE.md` and the assets of the stages before the kept one, each checked against the parent index,
+unpacks the kept stage and checks it (its kind and stage, its `parent` the parent set's stage before
+it, exactly its listed paths with their sha256), re-packs it as `<name>.tar.gz` and writes DIR's
+`index.json`: the parent's earlier entries and the new one, `release` the parent's repository with
+TAG, `subject` and `identity` of the new stage, `derived_from` {`pin`, `set`, `stages`} and
+`run_meta` (the parent's run meta). `publish.py publish --assets DIR` publishes it as any set;
+`snapshot-build.yml` does both for the S3 a site run kept (README, «Runs from the site»).
 
 `publish.py publish --assets DIR [--dry-run] [--api-url URL]` publishes the set `snapshots.py build` wrote into
 DIR as the pre-release named by its index's `release`. Before any upload it checks that every
@@ -221,6 +235,7 @@ with its own paseka binaries; it calls no model and needs no token. Inputs:
 | `model-url`, `model-sha256` | `paseka-garden-e5-small.paseka-infer` of paseka `v0.1.1-nightly.20261213` | the model downloaded and checked when `model-artifact` is empty |
 | `pin` | `snapshots/memorybench-2026-12-12.pin` | the snapshot set, a pin file in paseka-evals; its run meta is `memorybench/runs/<pin name>.json` |
 | `pin-line` | empty | the snapshot set as a pin line kept by the caller; when set, `pin` is not used and the run meta is `memorybench/runs/<set>.json` (`publish.py run-meta`), a missing one failing the job |
+| `keep-stage` | `false` | keep the rerun's S3 as artifact `stage-evals-snapshot` (90 days): `S3.tar.gz` (`snapshots.py pack`) and `S3.json` {`stage`, `name`, `parent` (the S2), `pin_line` (of the set read), `set`, `run_url`} |
 
 It checks out paseka-evals at the commit the workflow was called from (`job.workflow_sha`),
 fetches the pinned set with `publish.py fetch` (a malformed `pin-line` fails the job naming

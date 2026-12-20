@@ -166,8 +166,20 @@ def _parser() -> argparse.ArgumentParser:
     )
     st_route.add_argument("--subeval", required=True, metavar="ID")
     st_route.add_argument("--request", required=True, metavar="ID")
+    st_route.add_argument("--input", default="", metavar="JSON",
+                          help='the request\'s input {"kind": "snapshot", "pin_line": ..., "stage": ..., "name": ...}; '
+                               'empty or null for the default')
+    st_route.add_argument("--check-published", action="store_true",
+                          help="download the input set's index.json and check the pin and the stage against it")
     st_route.add_argument("--scenarios", default=str(registries.SCENARIOS), metavar="PATH")
     st_route.add_argument("--evals", default=str(records.EVALS), metavar="PATH")
+    st_snap = st_commands.add_parser(
+        "snapshot-route", help="the tag, set and source assets of a snapshot build from a site run (KEY=VALUE lines)")
+    st_snap.add_argument("--request", required=True, metavar="ID", help="the build's id")
+    st_snap.add_argument("--source", required=True, metavar="ID", help="the request of the site run that kept the stage")
+    st_snap.add_argument("--subeval", required=True, metavar="ID")
+    st_snap.add_argument("--scenarios", default=str(registries.SCENARIOS), metavar="PATH")
+    st_snap.add_argument("--evals", default=str(records.EVALS), metavar="PATH")
     st_poll = st_commands.add_parser(
         "poll", help="on the host: turn open site-run issues of host sub-evals into Hive cards, follow the cards, "
                      "and rebuild the site when a site run published records after its last deploy",
@@ -434,8 +446,13 @@ def run_workflows(args: argparse.Namespace) -> int:
 
 def run_site(args: argparse.Namespace) -> int:
     regs = registries.load(args.scenarios, args.evals, records.load_registry(evals_path=args.evals))
-    if args.site_command == "route":
-        for k, v in site.route(regs, args.subeval, args.request).items():
+    if args.site_command in ("route", "snapshot-route"):
+        if args.site_command == "route":
+            out = site.route(regs, args.subeval, args.request, site.parse_input(args.input),
+                             published=args.check_published)
+        else:
+            out = site.snapshot_route(regs, args.request, args.source, args.subeval)
+        for k, v in out.items():
             print(f"{k}={v}")
         return 0
     actions = site_host.poll(regs, site_host.Gh(), site_host.Hive(args.hive), args.repo, args.site_repo,

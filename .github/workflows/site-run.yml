@@ -5,6 +5,10 @@
 #                 `publish` uploads its records as the asset <request>-<sub-eval>.jsonl of the pre-release site-runs
 #   subscription  dispatches expensive-evals.yml (weekly ceiling, subscription token there; no approval)
 #   host          not here: the site opens an issue that the host's poller turns into a Hive card
+# The request's optional `input` (client_payload.input, or the JSON of the input `input`) names the snapshot set the
+# sub-eval reads, {"kind": "snapshot", "pin_line", "stage", "name"}; `route --check-published` checks it against the
+# set's published index.json, and without one names the sub-eval's default_pin. The search rerun keeps its S3: the
+# assets <request>-<sub-eval>-S3.tar.gz and -S3.json beside the records, the input of snapshot-build.yml.
 # This workflow holds no secret and reaches no environment.
 name: site-run
 run-name: site-run ${{ github.event.client_payload.request || inputs.request }} ${{ github.event.client_payload.subeval || inputs.subeval }}
@@ -22,6 +26,10 @@ on:
         description: Request id, 8 to 40 lowercase letters and digits
         type: string
         required: true
+      input:
+        description: 'Optional input as JSON: {"kind": "snapshot", "pin_line": "<repo> <tag> <sha256>", "stage": "S2"}'
+        type: string
+        default: ''
 
 permissions: {}
 
@@ -40,6 +48,8 @@ jobs:
       launch: ${{ steps.route.outputs.launch }}
       request: ${{ steps.route.outputs.request }}
       asset: ${{ steps.route.outputs.asset }}
+      pin_line: ${{ steps.route.outputs.pin_line }}
+      snapshot: ${{ steps.route.outputs.snapshot }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,8 +58,13 @@ jobs:
         env:
           SUBEVAL: ${{ github.event.client_payload.subeval || inputs.subeval }}
           REQUEST: ${{ github.event.client_payload.request || inputs.request }}
+          PAYLOAD_INPUT: ${{ toJSON(github.event.client_payload.input) }}
+          DISPATCH_INPUT: ${{ inputs.input }}
         run: |
-          ./paseka-evals site route --subeval "$SUBEVAL" --request "$REQUEST" | tee -a "$GITHUB_OUTPUT"
+          input=$DISPATCH_INPUT
+          if [[ -n "$PAYLOAD_INPUT" && "$PAYLOAD_INPUT" != null ]]; then input=$PAYLOAD_INPUT; fi
+          ./paseka-evals site route --subeval "$SUBEVAL" --request "$REQUEST" --input "$input" --check-published \
+            | tee -a "$GITHUB_OUTPUT"
           if grep -qx 'launch=host' "$GITHUB_OUTPUT"; then
             echo "::error title=site-run::$SUBEVAL runs on the host through a Hive card, not on a runner"
             exit 2
@@ -107,6 +122,8 @@ jobs:
     uses: ./.github/workflows/evals-snapshot.yml
     with:
       binaries-artifact: site-run-bin
+      pin-line: ${{ needs.route.outputs.pin_line }}
+      keep-stage: true
 
   # The synthetic set: its night cassettes are committed, so the replay needs no model.
   night-replay:
@@ -134,6 +151,11 @@ jobs:
         with:
           pattern: metrics-*
           path: metrics
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.route.outputs.subeval == 'memorybench.search-rerun'
+        with:
+          name: stage-evals-snapshot
+          path: stage
       - name: Records of the run, checked, as the asset of the request
         env:
           GH_TOKEN: ${{ github.token }}
@@ -163,3 +185,24 @@ jobs:
           fi
           gh release upload site-runs "$RUNNER_TEMP/$ASSET" -R "$GITHUB_REPOSITORY" --clobber
           echo "records of $SUBEVAL: asset $ASSET of the pre-release site-runs" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The kept S3, as assets of the request
+        if: needs.route.outputs.subeval == 'memorybench.search-rerun'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUBEVAL: ${{ needs.route.outputs.subeval }}
+          REQUEST: ${{ needs.route.outputs.request }}
+        run: |
+          base="$RUNNER_TEMP/$REQUEST-$SUBEVAL-S3"
+          cp stage/S3.tar.gz "$base.tar.gz"
+          python3 -I - stage/S3.json > "$base.json" <<'PY'
+          import json
+          import os
+          import sys
+
+          meta = json.load(open(sys.argv[1], encoding="utf-8"))
+          meta.update(request=os.environ["REQUEST"], subeval=os.environ["SUBEVAL"])
+          print(json.dumps(meta, indent=1))
+          PY
+          gh release upload site-runs "$base.tar.gz" "$base.json" -R "$GITHUB_REPOSITORY" --clobber
+          echo "kept S3 of $SUBEVAL: assets $(basename "$base").tar.gz and .json of the pre-release site-runs" \
+            | tee -a "$GITHUB_STEP_SUMMARY"

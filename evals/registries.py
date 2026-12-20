@@ -30,7 +30,8 @@ SCENARIO_KEYS = ("id", "group", "title", "kind", "primary", "adr_ids", "sources"
 EVAL_KEYS = ("id", "scenarios", "cadence", "visibility")
 EVAL_OPTIONAL = ("subeval",)
 SUBEVAL_KEYS = ("id", "stage", "input", "metrics", "model", "scorer", "epochs", "placement")
-SUBEVAL_OPTIONAL = ("cost_estimate", "command", "launch")
+SUBEVAL_OPTIONAL = ("cost_estimate", "command", "launch", "input_stage", "output_stages", "default_pin", "fresh",
+                    "snapshot_launch", "no_launch")
 SCORER_KEYS = ("id", "version")
 MAPPING_MATCH = ("dataset", "run_class", "stage")
 
@@ -45,6 +46,7 @@ class Registries:
     scenarios: list[dict]
     evals: list[dict]
     mappings: list[dict]
+    root: Path = records.ROOT  # the registry's directory: default_pin paths are relative to it
 
 
 def _read(path: Path, table: str, optional: str | None = None) -> tuple[list, list]:
@@ -251,10 +253,11 @@ def load(scenarios_path: str | Path = SCENARIOS, evals_path: str | Path = record
         for j, u in enumerate(subevals, 1):
             sub_where = f"{where} subeval {j}"
             _subeval(u, sub_where, metrics)
-            site.check(u, sub_where, e["visibility"])
+            site.check(u, sub_where, e["visibility"], Path(evals_path).resolve().parent)
             if u["id"] in subeval_ids:
                 raise InputError(f"{sub_where}: duplicate id {u['id']} ({subeval_ids[u['id']][1]})")
             subeval_ids[u["id"]] = (e, f"eval {i} subeval {j}")
+        site.check_fresh(e, where)
     for i, s in enumerate(scenarios, 1):
         if not s["primary"]:
             continue
@@ -272,4 +275,4 @@ def load(scenarios_path: str | Path = SCENARIOS, evals_path: str | Path = record
         if both is not None:
             fields = ", ".join(f"{k} {v}" for k, v in both.items())
             raise InputError(f"registry {evals_path}: mapping {j}: a record of {fields} matches mapping {i} too")
-    return Registries(scenarios, evals, mappings)
+    return Registries(scenarios, evals, mappings, Path(evals_path).resolve().parent)
