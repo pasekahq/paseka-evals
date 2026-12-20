@@ -23,7 +23,7 @@
 #                  output directory; with a records.jsonl there the workflow publishes the run's records
 #   launch         optional: how the site's button «Прогнать евал» starts it (evals/site.py); absent, no button.
 #                  runner        a job of site-run.yml on a GitHub runner, model none or replay, no secret
-#                  subscription  its command through expensive-evals.yml (approval, weekly ceiling, subscription)
+#                  subscription  its command through expensive-evals.yml (weekly ceiling, subscription)
 #                  host          a Hive card on the rented host (placement bitlaunch), clean stack, the owner's
 #                                subscription through the host's gateway
 #                  only on a sub-eval of a public eval

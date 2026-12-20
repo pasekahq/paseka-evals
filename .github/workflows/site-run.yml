@@ -3,7 +3,7 @@
 # `route` reads the sub-eval's `launch` in evals.toml at this commit and refuses anything else:
 #   runner        the job of the sub-eval below, on the binaries of the newest paseka release; no model, no secret;
 #                 `publish` uploads its records as the asset <request>-<sub-eval>.jsonl of the pre-release site-runs
-#   subscription  dispatches expensive-evals.yml (owner approval, weekly ceiling, subscription token there)
+#   subscription  dispatches expensive-evals.yml (weekly ceiling, subscription token there; no approval)
 #   host          not here: the site opens an issue that the host's poller turns into a Hive card
 # This workflow holds no secret and reaches no environment.
 name: site-run
@@ -70,7 +70,7 @@ jobs:
         run: |
           gh workflow run expensive-evals.yml -R "$GITHUB_REPOSITORY" --ref main \
             -f subevals="$SUBEVAL" -f ceiling=80 -f request="$REQUEST"
-          echo "expensive-evals dispatched for $SUBEVAL, request $REQUEST; it waits for the approval of the environment expensive-evals" \
+          echo "expensive-evals dispatched for $SUBEVAL, request $REQUEST" \
             | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The binaries of the newest published paseka release (a nightly included), checked against its sha256 file.

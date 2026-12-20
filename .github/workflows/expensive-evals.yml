@@ -1,7 +1,8 @@
-# Runner sub-evals of evals.toml that call a model on the Claude subscription. Started only by hand:
-# `plan` writes the token estimate to the run summary; `run` waits for the owner's approval of the
-# environment expensive-evals, runs one at a time, and before every sub-eval stops when the
-# subscription's seven-day utilisation is at or above the ceiling. Each sub-eval's `command` runs in a
+# Runner sub-evals of evals.toml that call a model on the Claude subscription. Started only by
+# workflow_dispatch (by hand, or by site-run.yml for the site's button): `plan` writes the token estimate
+# to the run summary; `run` takes the subscription token of the environment expensive-evals (main only,
+# no reviewer), runs one at a time, and before every sub-eval stops when the subscription's seven-day
+# utilisation is at or above the ceiling. Each sub-eval's `command` runs in a
 # checkout of pasekahq/paseka main. `./paseka-evals workflows check` keeps this trigger manual.
 name: expensive-evals
 run-name: expensive-evals ${{ inputs.request || 'manual' }} ${{ inputs.subevals }}
@@ -57,7 +58,7 @@ jobs:
             cat "$RUNNER_TEMP/plan.md" "$RUNNER_TEMP/plan.err"
             echo
             echo "Weekly ceiling: ${CEILING}% of the subscription's seven-day limit."
-            echo "The run job waits for approval of the environment expensive-evals."
+            echo "The run job starts right away on the environment expensive-evals (main only)."
           } | tee -a "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
