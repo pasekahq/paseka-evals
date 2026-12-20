@@ -26,7 +26,7 @@ from pathlib import Path
 # `python3 -I` leaves the script's own directory off sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from figures import Container, SnapshotSet, read_selection  # noqa: E402
-from pstack import post  # noqa: E402
+from pstack import paseka_env, post  # noqa: E402
 from snapshots import canonical, sha256_bytes, sha256_file, snapshot_name, write_snapshot_json  # noqa: E402
 
 KIND = "bench-search"
@@ -111,7 +111,7 @@ class Garden:
             with open(self.dir / "garden.log", "wb") as log:
                 self.proc = subprocess.Popen([self.bin_dir / "paseka-garden", "serve", "--config", cfg],
                                              stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                             start_new_session=True)
+                                             start_new_session=True, env=paseka_env())
             self.health = self.wait_ready()
         except BaseException:
             self.stop()

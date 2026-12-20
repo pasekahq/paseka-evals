@@ -32,8 +32,27 @@ C4G_PROXY = os.environ.get("PSTACK_C4G_PROXY", os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "evals", "c4g_proxy.py"))
 SOURCE = "bench"
 ROUTE = "small"
+# A pinned clock for the paseka processes of a record or a replay (junk-nights.yml): the garden reads the wall
+# clock, and a fact date it passes changes a night's request. With PSTACK_CLOCK_OFFSET (whole seconds, negative
+# in the past) and PSTACK_FAKETIME_LIB (libfaketime's libfaketimeMT.so.1), every paseka process started here or by
+# search_rerun.Garden runs through libfaketime at that offset, its children too; nothing else does (Python's
+# sleep fails under the library).
+CLOCK_OFFSET, FAKETIME_LIB = "PSTACK_CLOCK_OFFSET", "PSTACK_FAKETIME_LIB"
 SERVICES = ("memory", "garden")
 SETTLE_TIMEOUT_S = 120.0
+
+
+def paseka_env(env=None):
+    """The environment of a paseka process: `env` (default os.environ), with the pinned clock when it names one."""
+    env = dict(os.environ if env is None else env)
+    offset, lib = env.get(CLOCK_OFFSET), env.get(FAKETIME_LIB)
+    if offset is None and lib is None:
+        return env
+    if offset is None or lib is None or not re.fullmatch(r"[+-]?[0-9]+", offset) or not os.path.isfile(lib):
+        raise SystemExit(f"pstack.py: a pinned clock needs {CLOCK_OFFSET} (whole seconds) and {FAKETIME_LIB} "
+                         f"(a file), got {offset!r} and {lib!r}")
+    env.update(LD_PRELOAD=lib, FAKETIME=offset)
+    return env
 
 
 def cdir(tag):
@@ -148,7 +167,7 @@ def up(tag, roles, services=SERVICES, route=None, sources=None):
         log = open(os.path.join(d, "logs", name + ".log"), "ab")
         p = subprocess.Popen([os.path.join(BIN, "paseka-" + name), "serve", "--config", cfg],
                              stdout=log, stderr=log, stdin=subprocess.DEVNULL,
-                             start_new_session=True)
+                             start_new_session=True, env=paseka_env())
         open(pidfile, "w").write(str(p.pid))
         for _ in range(600):
             if os.path.exists(os.path.join(r, sock)):
@@ -239,7 +258,7 @@ def night_runs(tag, cfg, max_runs, missed=lambda: False):
         settle(tag)
         t0 = time.time()
         p = subprocess.run([os.path.join(BIN, "paseka-engine"), "night", "--config", cfg],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, env=paseka_env())
         with open(os.path.join(d, "logs", "night.log"), "a") as f:
             f.write(f"=== run {i} at {time.strftime('%FT%TZ', time.gmtime())} exit {p.returncode} "
                     f"{time.time()-t0:.1f}s\n{p.stdout}\n--- stderr\n{p.stderr}\n")

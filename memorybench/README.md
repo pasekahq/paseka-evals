@@ -733,7 +733,9 @@ days) with their `SHA256SUMS` and `paseka.commit`, the commit they were built fr
 no file mode, so a host running them checks `sha256sum --check SHA256SUMS` and the commit against
 `memorybench/slice/paseka.commit`, then makes them executable. It downloads the embedder model of paseka
 `v0.1.1-nightly.20261213` (sha256 checked) and pins the clock of every paseka process of the records
-and replays at `CLOCK` (2026-12-19T12:00:00Z) through libfaketime, one offset for the whole job: the
+and replays at `CLOCK` (2026-12-19T12:00:00Z) through libfaketime (`PSTACK_CLOCK_OFFSET` and
+`PSTACK_FAKETIME_LIB`, read by `pstack.py` and `search_rerun.py` for the paseka processes they start; Python
+and the connectors keep the real clock), one offset for the whole job: the
 garden reads the wall clock, a fact is current between its `valid_from` and `valid_to`, and a fact
 date the clock passes changes a night's request and a search's results, so a cassette recorded
 before it misses after it (the week's night 2026-11-01 from 2026-12-20 on, when a fact of a trip on

@@ -209,19 +209,19 @@ jobs:
       # The garden reads the wall clock: a fact is current between its valid_from and valid_to, so a fact date
       # the clock passes changes what a night asks and what a search finds, and a cassette recorded before that
       # date misses after it (the week's night 2026-11-01 from 2026-12-20 on: a fact of a trip on 2026-12-20
-      # joined a merge pair; another ends on 2027-01-17). Every paseka process of the steps below runs
-      # through `$AT_CLOCK` at CLOCK by libfaketime: one offset for the whole job, so the processes agree on
-      # the time and it moves on as the job runs.
+      # joined a merge pair; another ends on 2027-01-17). With PSTACK_CLOCK_OFFSET and PSTACK_FAKETIME_LIB every
+      # paseka process memorybench/pstack.py and search_rerun.py start runs at CLOCK through libfaketime: one
+      # offset for the whole job, so the processes agree on the time and it moves on as the job runs. Python and
+      # the connectors keep the real clock.
       - name: Pin the paseka clock at CLOCK
         run: |
           set -euo pipefail
           lib=/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1
           test -f "$lib"
           offset=$(( $(date -u -d "$CLOCK" +%s) - $(date -u +%s) ))
-          printf '#!/bin/sh\nLD_PRELOAD=%s FAKETIME=%s exec "$@"\n' "$lib" "$offset" > "$RUNNER_TEMP/at-clock"
-          chmod +x "$RUNNER_TEMP/at-clock"
-          echo "AT_CLOCK=$RUNNER_TEMP/at-clock" >> "$GITHUB_ENV"
-          echo "paseka clock: $("$RUNNER_TEMP/at-clock" date -u +%Y-%m-%dT%H:%M:%SZ) (offset ${offset}s)"
+          echo "PSTACK_FAKETIME_LIB=$lib" >> "$GITHUB_ENV"
+          echo "PSTACK_CLOCK_OFFSET=$offset" >> "$GITHUB_ENV"
+          echo "paseka clock: $(LD_PRELOAD="$lib" FAKETIME="$offset" date -u +%Y-%m-%dT%H:%M:%SZ) (offset ${offset}s)"
       # The stub's record of the nights: the cassettes to commit as tests/junk-fixture/nights/ when
       # the pinned commit or the fixture changes. Printed as a base64 tar.gz when they differ. The
       # nights run their turns concurrently, so a correct record may hold its lines in another order.
@@ -230,7 +230,7 @@ jobs:
           PASEKA_COMMIT: ${{ steps.pin.outputs.commit }}
         run: |
           set -euo pipefail
-          "$AT_CLOCK" python3 -I tests/junk_nights_stub.py nights --bin paseka-bin \
+          python3 -I tests/junk_nights_stub.py nights --bin paseka-bin \
             --model "$RUNNER_TEMP/model/embedder.paseka-infer" --paseka-commit "$PASEKA_COMMIT" --out recorded-nights
           if python3 -I tests/same_lines.py recorded-nights tests/junk-fixture/nights; then
             echo "::notice title=junk-nights::the committed night cassettes are the stub's record"
@@ -263,7 +263,7 @@ jobs:
             exit 1
           fi
           cp "${committed[@]}" "$work/nights/"
-          "$AT_CLOCK" python3 -I memorybench/junk_chain.py nights --slice tests/junk-fixture/out/slice --start 2026-11-16 \
+          python3 -I memorybench/junk_chain.py nights --slice tests/junk-fixture/out/slice --start 2026-11-16 \
             --days 2 --work "$work" --bin paseka-bin --model "$RUNNER_TEMP/model/embedder.paseka-infer" \
             --paseka-commit "$PASEKA_COMMIT" --replay
           python3 -I - "$work/nights.jsonl" <<'EOF'
@@ -284,7 +284,7 @@ jobs:
           WORK: ${{ steps.nights.outputs.work }}
         run: |
           set -euo pipefail
-          "$AT_CLOCK" python3 -I memorybench/junk_answers.py search --set "$WORK/set" \
+          python3 -I memorybench/junk_answers.py search --set "$WORK/set" \
             --questions tests/junk-fixture/out/questions.jsonl --bin paseka-bin \
             --model "$RUNNER_TEMP/model/embedder.paseka-infer"
       # The stub's record of S4 and S5: the cassettes to commit as tests/junk-fixture/answers/ when
@@ -296,7 +296,7 @@ jobs:
           WORK: ${{ steps.nights.outputs.work }}
         run: |
           set -euo pipefail
-          "$AT_CLOCK" python3 -I tests/junk_nights_stub.py answers --set "$WORK/set" --out recorded-answers
+          python3 -I tests/junk_nights_stub.py answers --set "$WORK/set" --out recorded-answers
           if python3 -I tests/same_lines.py recorded-answers tests/junk-fixture/answers --without duration_ms; then
             echo "::notice title=junk-nights::the committed answer and verdict cassettes are the stub's record"
           else
@@ -325,7 +325,7 @@ jobs:
               exit 1
             fi
           done
-          "$AT_CLOCK" python3 -I memorybench/junk_answers.py answers --set "$WORK/set" --cassettes tests/junk-fixture/answers \
+          python3 -I memorybench/junk_answers.py answers --set "$WORK/set" --cassettes tests/junk-fixture/answers \
             --answer-route main --judge-route main --replay
           python3 -I - "$WORK/set" tests/junk-fixture/out/questions.jsonl <<'EOF'
           import json, sys, tarfile
@@ -418,7 +418,7 @@ jobs:
           work="$(mktemp -d -p "$XDG_RUNTIME_DIR" week.XXXXXX)"
           mkdir "$work/nights"
           cp "$WEEK"/nights/*.jsonl "$work/nights/"
-          "$AT_CLOCK" python3 -I memorybench/junk_chain.py nights --slice "$WEEK/slice" --start 2026-10-30 --days 7 \
+          python3 -I memorybench/junk_chain.py nights --slice "$WEEK/slice" --start 2026-10-30 --days 7 \
             --work "$work" --bin paseka-bin --model "$RUNNER_TEMP/model/embedder.paseka-infer" \
             --paseka-commit "$PASEKA_COMMIT" --route sonnet --replay
           python3 -I - "$work/nights.jsonl" <<'EOF'
@@ -440,9 +440,9 @@ jobs:
           WEEK: synth/junk/junk-week-2026-10-30
         run: |
           set -euo pipefail
-          "$AT_CLOCK" python3 -I memorybench/junk_answers.py search --set "$WORK/set" --questions "$WEEK/questions.jsonl" \
+          python3 -I memorybench/junk_answers.py search --set "$WORK/set" --questions "$WEEK/questions.jsonl" \
             --bin paseka-bin --model "$RUNNER_TEMP/model/embedder.paseka-infer"
-          "$AT_CLOCK" python3 -I memorybench/junk_answers.py answers --set "$WORK/set" --cassettes "$WEEK/answers" \
+          python3 -I memorybench/junk_answers.py answers --set "$WORK/set" --cassettes "$WEEK/answers" \
             --answer-route opus --judge-route sonnet --replay
           python3 -I - "$WORK/set" "$WEEK/questions.jsonl" <<'EOF'
           import json, sys, tarfile
