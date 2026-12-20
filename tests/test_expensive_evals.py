@@ -1,5 +1,6 @@
 """`paseka-evals plan`, `ceiling` and `workflows check` on synthetic registries, usage answers and workflows."""
 
+import email.message
 import io
 import json
 import tempfile
@@ -126,6 +127,45 @@ def http_error(code: int) -> mock.Mock:
     return mock.Mock(side_effect=urllib.error.HTTPError("https://example.invalid", code, "x", {}, None))
 
 
+class Answer2(Answer):
+    """An answer with headers, as urlopen gives it."""
+
+    def __init__(self, raw: bytes, headers: dict[str, str]):
+        super().__init__(raw)
+        self.headers = email.message.Message()
+        for k, v in headers.items():
+            self.headers[k] = v
+
+
+def no_scope_then(models: object, messages: object) -> mock.Mock:
+    """urlopen for a setup-token: the usage endpoint answers 403, then /v1/models and /v1/messages answer.
+    An exception is raised; a dict of headers is a 200 answer carrying them."""
+
+    def urlopen(request, timeout=None):
+        url = request.full_url
+        if url.endswith("/api/oauth/usage"):
+            raise urllib.error.HTTPError(url, 403, "x", {}, None)
+        answer = models if url.endswith("/v1/models") else messages
+        if isinstance(answer, BaseException):
+            raise answer
+        if url.endswith("/v1/models"):
+            return Answer2(json.dumps(answer).encode(), {})
+        return Answer2(b"{}", answer)
+
+    return mock.Mock(side_effect=urlopen)
+
+
+def limited(code: int, headers: dict[str, str]) -> urllib.error.HTTPError:
+    msg = email.message.Message()
+    for k, v in headers.items():
+        msg[k] = v
+    return urllib.error.HTTPError("https://example.invalid", code, "x", msg, None)
+
+
+HEADER = "anthropic-ratelimit-unified-7d-utilization"
+MODELS = {"data": [{"id": "claude-sonnet-x"}, {"id": "claude-haiku-new"}, {"id": "claude-haiku-old"}]}
+
+
 class Ceiling(unittest.TestCase):
     def ceiling(self, urlopen: mock.Mock, ceiling: str = "80", token: str = "synthetic-token"):
         with mock.patch("urllib.request.urlopen", urlopen):
@@ -149,7 +189,7 @@ class Ceiling(unittest.TestCase):
 
     def test_unreadable_usage_fails_closed(self):
         for name, urlopen, message in (
-                ("no scope", http_error(403), "HTTP 403, the token lacks the scope"),
+                ("bad token", http_error(401), "HTTP 401, the token is invalid or expired"),
                 ("no endpoint", http_error(404), "HTTP 404, no usage endpoint"),
                 ("server error", http_error(500), "HTTP 500, unexpected status"),
                 ("no network", mock.Mock(side_effect=urllib.error.URLError("unreachable")), "unreachable"),
@@ -163,6 +203,52 @@ class Ceiling(unittest.TestCase):
                 code, _, err = self.ceiling(urlopen)
                 self.assertEqual(code, 2)
                 self.assertIn("cannot read the weekly usage", err)
+                self.assertIn(message, err)
+
+    def test_setup_token_reads_the_rate_limit_header_of_one_message(self):
+        urlopen = no_scope_then(MODELS, {HEADER: "0.415", "anthropic-ratelimit-unified-5h-utilization": "0.99"})
+        code, out, _ = self.ceiling(urlopen)
+        self.assertEqual(code, 0)
+        self.assertIn("weekly usage 41.5%, below the ceiling 80%", out)
+        urls = [c.args[0].full_url for c in urlopen.call_args_list]
+        self.assertEqual(urls, ["https://api.anthropic.com/api/oauth/usage", "https://api.anthropic.com/v1/models",
+                                "https://api.anthropic.com/v1/messages"])
+        probe = urlopen.call_args_list[2].args[0]
+        body = json.loads(probe.data)
+        self.assertEqual(body["model"], "claude-haiku-new")
+        self.assertEqual(body["max_tokens"], 1)
+        self.assertTrue(body["system"].startswith("You are Claude Code"))
+        self.assertEqual(probe.get_header("Authorization"), "Bearer synthetic-token")
+
+    def test_setup_token_at_or_above_the_ceiling_stops(self):
+        for name, urlopen in (
+                ("share", no_scope_then(MODELS, {HEADER: "0.8"})),
+                ("percent", no_scope_then(MODELS, {HEADER: "93.2"})),
+                ("429 at the limit", no_scope_then(MODELS, limited(429, {HEADER: "1.0"})))):
+            with self.subTest(name=name):
+                code, _, err = self.ceiling(urlopen)
+                self.assertEqual(code, 1)
+                self.assertIn("is at or above the ceiling 80%; no model step runs", err)
+
+    def test_setup_token_without_a_model_list_probes_the_default_haiku(self):
+        urlopen = no_scope_then(urllib.error.HTTPError("x", 404, "x", {}, None), {HEADER: "0.1"})
+        code, out, _ = self.ceiling(urlopen)
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(urlopen.call_args_list[2].args[0].data)["model"], "claude-haiku-4-5")
+
+    def test_setup_token_without_the_header_fails_closed(self):
+        for name, urlopen, message in (
+                ("no header", no_scope_then(MODELS, {"anthropic-ratelimit-unified-status": "allowed"}),
+                 "HTTP 2xx on model claude-haiku-new without the header; unified headers there: "
+                 "anthropic-ratelimit-unified-status"),
+                ("refused", no_scope_then(MODELS, limited(401, {})), "HTTP 401 on model claude-haiku-new"),
+                ("text", no_scope_then(MODELS, {HEADER: "lots"}), "'lots' is not a number"),
+                ("negative", no_scope_then(MODELS, {HEADER: "-0.1"}), "is not a non-negative number"),
+                ("no network", no_scope_then(MODELS, urllib.error.URLError("unreachable")), "unreachable")):
+            with self.subTest(name=name):
+                code, _, err = self.ceiling(urlopen)
+                self.assertEqual(code, 2)
+                self.assertIn("cannot read the weekly usage from the header", err)
                 self.assertIn(message, err)
 
     def test_missing_token_fails_closed_without_a_request(self):

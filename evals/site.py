@@ -7,8 +7,8 @@ button. The path follows the sub-eval's placement and model:
   runner with the binaries of the newest paseka release; no model call, no secret. Only the sub-evals of
   RUNNER_JOBS have such a job.
 - `subscription` (placement runner, model live, a `command`): site-run.yml dispatches `expensive-evals.yml`,
-  which waits for the owner's approval of the environment expensive-evals, stops at the weekly ceiling and
-  runs the command with the subscription token of that environment.
+  which starts at once (the environment expensive-evals allows main only, no reviewer), stops at the weekly
+  ceiling and runs the command with the subscription token of that environment.
 - `host` (placement bitlaunch, the rented host): an issue of the evals repository labelled `site-run`, which
   the host's poller (`site_host.py`) turns into a Hive card; the card runs the sub-eval on a clean stack with
   the owner's subscription through the host's model gateway, never on the live garden.

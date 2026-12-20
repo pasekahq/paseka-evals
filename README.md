@@ -372,8 +372,8 @@ a model on the Claude subscription. Nothing starts it but a manual dispatch:
    summary: model, placement, epochs and estimated tokens (`cost_estimate` × `epochs`, or "нет
    оценки") per sub-eval, the total, and the weekly ceiling. It fails, and nothing runs, for an
    unknown or repeated sub-eval, one placed on `bitlaunch`, or one without a `command`.
-2. Job `run` waits for the owner to approve the deployment to the environment `expensive-evals`, and
-   runs one at a time (concurrency group `expensive-evals`, never cancelled), for at most 90
+2. Job `run` takes the environment `expensive-evals` (deployments from `main` only, no required
+   reviewer: it starts right away) and runs one at a time (concurrency group `expensive-evals`, never cancelled), for at most 90
    minutes. It checks out pasekahq/paseka main, installs the Claude Code CLI pinned by paseka's
    `ci/claude-cli` lockfile, and for each sub-eval in order runs `paseka-evals ceiling` and then the
    sub-eval's `command` in that checkout, with `CLAUDE_BIN` the CLI and `OUT` the sub-eval's output
@@ -382,12 +382,16 @@ a model on the Claude subscription. Nothing starts it but a manual dispatch:
 Only the step that runs the ceiling checks and the commands gets the secret `CLAUDE_CODE_OAUTH_TOKEN`,
 a `claude setup-token` token of the subscription kept as a secret of the environment.
 
-`paseka-evals ceiling --max PERCENT` reads the subscription's seven-day utilisation from
-`GET https://api.anthropic.com/api/oauth/usage`, the endpoint of Claude Code's `/usage`, with the
-token from `CLAUDE_CODE_OAUTH_TOKEN`. It exits 0 below the ceiling and 1 at or above it. It exits 2,
-so the run stops, when the token is missing or the usage cannot be read: an HTTP error (403 when the
-token lacks the `user:profile` scope, 404 without the endpoint), no answer, or an answer without a
-number in `seven_day.utilization`.
+`paseka-evals ceiling --max PERCENT` reads the subscription's seven-day utilisation with the token from
+`CLAUDE_CODE_OAUTH_TOKEN`: first from `GET https://api.anthropic.com/api/oauth/usage`, the endpoint of
+Claude Code's `/usage` (`seven_day.utilization`, no model tokens). A `claude setup-token` token has only the
+scope `user:inference`, and that endpoint answers it 403 (no `user:profile`); then `ceiling` sends one
+`POST /v1/messages` of one output token to the newest Haiku of `GET /v1/models` (else `claude-haiku-4-5`)
+and reads the header `anthropic-ratelimit-unified-7d-utilization` of the answer (a share of the weekly
+limit, an error answer such as 429 included). It exits 0 below the ceiling and 1 at or above it. It exits
+2, so the run stops, when the token is missing or the usage cannot be read: another HTTP error of the
+usage endpoint (401, 404, …), no answer, an answer without a number in `seven_day.utilization`, or a
+probe answer without a non-negative number in that header.
 
 `paseka-evals workflows check` (a step of the `tests` workflow and a job of `workflow-lint`) fails
 when a workflow that sets `environment` to `expensive-evals` or names `CLAUDE_CODE_OAUTH_TOKEN` has a
@@ -395,7 +399,7 @@ trigger other than `workflow_dispatch`, or an `on:` it cannot read.
 
 To dispatch by hand: Actions, `expensive-evals`, Run workflow, give the sub-evals (space or comma
 separated, default `judge-eval.merge`) and the ceiling in percent (default 80); read the plan in the
-summary, then approve or reject the pending deployment. From a terminal:
+summary; the run job starts without an approval. From a terminal:
 
 ```sh
 gh workflow run expensive-evals.yml -R pasekahq/paseka-evals -f subevals=judge-eval.merge -f ceiling=80
@@ -411,7 +415,7 @@ the rules, `registry check` refuses a `launch` that does not fit:
 | `launch` | Sub-eval | Where it runs | How the site starts it |
 |---|---|---|---|
 | `runner` | placement `runner`, model `none` or `replay`, a job in `site-run.yml` | a GitHub runner, binaries of the newest paseka release, no model, no secret | `repository_dispatch` `site-run` → `site-run.yml` (`route`, the sub-eval's job, `publish`) |
-| `subscription` | placement `runner`, model `live`, a `command` | a GitHub runner, the subscription token of the environment `expensive-evals` | `site-run.yml` dispatches `expensive-evals.yml` with the request; the owner approves the deployment; the weekly ceiling (80%) stops it before a sub-eval |
+| `subscription` | placement `runner`, model `live`, a `command` | a GitHub runner, the subscription token of the environment `expensive-evals` | `site-run.yml` dispatches `expensive-evals.yml` with the request; it starts at once (no reviewer on the environment); the weekly ceiling (80%) stops it before a sub-eval |
 | `host` | placement `bitlaunch` | the rented host, as a Hive card: a clean stack on a fresh paseka, the owner's subscription through the host's gateway, never the live garden | an issue labelled `site-run` with the request; `paseka-evals site poll` on the host makes the card |
 
 Only a sub-eval of a public eval may have `launch`. Today: `memorybench.search-rerun` (runner),
