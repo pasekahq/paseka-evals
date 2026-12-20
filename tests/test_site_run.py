@@ -101,6 +101,7 @@ class Registry(unittest.TestCase):
         regs = registries.load(registries.SCENARIOS, records.EVALS)
         launches = {u["id"]: u.get("launch") for e in regs.evals for u in e.get("subeval", [])}
         self.assertEqual(launches["memorybench.search-rerun"], "runner")
+        self.assertIsNone(launches["memorybench.night-replay"])  # its cassettes miss on a newer paseka
         self.assertEqual(launches["judge-eval.merge"], "subscription")
         self.assertEqual(launches["memorybench.answer"], "host")
         self.assertIsNone(launches["retrieval-gold.lexical"])  # a private eval

@@ -67,7 +67,8 @@ scorer = {id = "gold-evidence", version = "1"}
 epochs = 1
 placement = "runner"
 cost_estimate = 0
-launch = "runner"
+# no launch: the synthetic set's cassettes were recorded with v0.1.1-nightly.20261213 and a newer paseka's
+# night misses them (a model stage), so a run from the site gives no point; site-run.yml keeps its job
 
 [[eval.subeval]]
 id = "memorybench.answer"
