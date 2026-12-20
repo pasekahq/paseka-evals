@@ -230,6 +230,45 @@ class GardenBaseline(unittest.TestCase):
         self.assertEqual(set(cov["archive_tokens_by_source"]), {"dialogue", "notes", "files"})
         self.assertEqual(cov["archive_tokens"], sum(cov["archive_tokens_by_source"].values()))
 
+    def test_coverage_of_a_queue_night_reads_its_entries_and_queue(self):
+        d = os.path.join(self.tmp, "queue")
+        os.makedirs(d)
+        shutil.copy(os.path.join(self.d, "memory.archive"), os.path.join(d, "memory.archive"))
+        run("config", "--dir", d, "--archive", os.path.join(d, "memory.archive"), "--bin", self.tmp,
+            "--gateway", "/nonexistent/gateway.sock", "--sources", "*",
+            "--message-chars", str(MESSAGE_CHARS), "--budget-tokens", "3000000")
+        self.assertIn('sources = "*"', Path(d, "paseka.toml").read_text())
+        states = ["sent", "sent", "service", "sent", "sent", "pending", "failed", "duplicate", "sent"]
+        with open(os.path.join(d, "night", "entries.tsv"), "w") as f:
+            f.write("source\tseq\tstate\trank\n")
+            for i, (it, st) in enumerate(zip(self.items, states), 1):
+                f.write(f"{it['source']}\t{i}\t{st}\t1\textra\n")
+        baseline.write_json(os.path.join(d, "night", "queue.json"), {
+            "units": 4, "units_done": 3, "groups": [
+                {"group": "chat:dialogue", "tokens": 90, "units_done": 2, "label": {"what": "x"}},
+                {"group": "files:chat", "tokens": 10, "units_done": 1}]})
+        cov = run("coverage", "--dir", d, "--archive-total")
+        self.assertEqual(cov["mode"], "queue")
+        self.assertEqual(cov["stock_share"], 1.0)
+        self.assertEqual(cov["entries_by_state"], {"sent": 5, "service": 1, "pending": 1, "failed": 1, "duplicate": 1})
+        by = {(i["source"], i["external_id"]): i for i in self.items}
+        msgs = [by["dialogue", x]["text"] for x in ("s1/0", "s1/1", "s2/0", "s2/1")]
+        whole = by["files", "chat/2025-12.jsonl"]["text"]
+        self.assertEqual(cov["configured"]["sent"],
+                         baseline.est_tokens(sum(est(t, MESSAGE_CHARS) for t in msgs) + est(whole)))
+        self.assertEqual(cov["configured"]["not_reached"], baseline.est_tokens(est(by["dialogue", "s3/0"]["text"])))
+        # a failed unit is screened, as a failed session is in the per-source coverage
+        self.assertEqual(cov["configured"]["screened"], baseline.est_tokens(
+            sum(est(by[k]["text"]) for k in (("dialogue", "s1/2"), ("dialogue", "s3/1"), ("notes", "n/0")))))
+        self.assertEqual(cov["queue"]["labelled_token_share"], 0.9)
+        self.assertEqual(cov["queue"]["groups_touched"], 2)
+
+    def test_file_ids_are_told_from_message_ids(self):
+        for xid in ("chat/2025-12.jsonl", "docs/report.pdf/3", "notes/plan.md#todo", "a.tar.gz"):
+            self.assertTrue(baseline.FILE_ID.search(xid), xid)
+        for xid in ("s1/0", "chat.123/45", "2025.12.01/3", "msg/v1.2", ".hidden"):
+            self.assertFalse(baseline.FILE_ID.search(xid), xid)
+
     def test_facts_judge_gold_and_report(self):
         res = run("facts", "--dir", self.d, "--n", "30")
         self.assertEqual(res["live_facts"], len(self.facts))
