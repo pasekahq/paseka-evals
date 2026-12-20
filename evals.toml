@@ -210,6 +210,14 @@ id = "fast-path-750"
 scenarios = ["s10", "s20"]
 cadence = "once"
 visibility = "private"
+# the engine's context compactor on long synthetic dialogs (compaction/), run 2026-12-10 through the
+# subscription gateway; the basis of paseka ADR-0179, whose acceptance is a re-run with the new
+# compressor mirrored; no scenario of scenarios.toml covers the session's own context yet
+[[eval]]
+id = "compaction"
+scenarios = []
+cadence = "manual"
+visibility = "public"
 
 [[eval]]
 id = "owner-images"
