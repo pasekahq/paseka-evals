@@ -181,6 +181,31 @@ class GardenBaseline(unittest.TestCase):
         self.assertIn('sources = "dialogue,notes"', toml)
         self.assertNotIn("[garden.embedder]", toml)
 
+    def test_config_refuses_an_archive_outside_the_stack(self):
+        outside = os.path.join(self.tmp, "live.archive")
+        shutil.copy(os.path.join(self.d, "memory.archive"), outside)
+        with self.assertRaises(SystemExit) as cm, contextlib.redirect_stderr(io.StringIO()):
+            baseline.main(["config", "--dir", self.d, "--archive", outside, "--bin", self.tmp,
+                           "--gateway", "/nonexistent/gateway.sock", "--sources", "dialogue,notes",
+                           "--message-chars", str(MESSAGE_CHARS), "--budget-tokens", "3000000"])
+        self.assertIn("not under --dir", str(cm.exception.code))
+
+    def test_model_calls_go_only_to_a_loopback_front(self):
+        baseline.check_api("http://127.0.0.1:18790/v1/messages")
+        baseline.check_api("http://localhost:1/v1/messages")
+        with self.assertRaises(SystemExit):
+            baseline.check_api("https://api.example.com/v1/messages")
+        baseline.check_api("https://api.example.com/v1/messages", allow_remote=True)
+
+    def test_parse_json_keeps_a_one_element_array(self):
+        self.assertEqual(baseline.parse_json('[{"question": "q", "answer": "a"}]'),
+                         [{"question": "q", "answer": "a"}])
+        self.assertEqual(baseline.parse_json('ok:\n```json\n[{"i": 1}]\n```'), [{"i": 1}])
+        self.assertEqual(baseline.parse_json('{"verdict": "yes", "facts": [1]} trailing'),
+                         {"verdict": "yes", "facts": [1]})
+        with self.assertRaises(ValueError):
+            baseline.parse_json("no json here")
+
     def test_weight_sql_matches_the_engine_estimate(self):
         # ASCII and two-byte (Cyrillic) characters exactly as night/spend.rs weighs them
         db = sqlite3.connect(":memory:")

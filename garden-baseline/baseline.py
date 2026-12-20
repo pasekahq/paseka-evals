@@ -35,6 +35,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 API = "http://127.0.0.1:18790/v1/messages"
@@ -116,6 +117,9 @@ def cmd_config(a):
     archive = os.path.abspath(a.archive)
     if not os.path.exists(archive):
         sys.exit(f"{archive}: no archive (copy the owner's archive here first; never the live file)")
+    if os.path.commonpath([os.path.realpath(archive), os.path.realpath(d)]) != os.path.realpath(d):
+        sys.exit(f"{archive}: not under --dir {d}; the stack runs on a copy in its own directory, "
+                 "never on the live archive")
     # The budget: every kind of input token at 1 USD per million and output at 0, so `max_usd`
     # is the input tokens of extraction in millions; the two judges (stage d, stage e) get the
     # judge share between them, each its own `judge_max_usd`.
@@ -397,7 +401,17 @@ def cmd_facts(a):
 
 # ---------------------------------------------------------------- model
 
+def check_api(url, allow_remote=False):
+    """The model front is the host's own subscription gateway: a loopback URL, unless the caller
+    says otherwise. Facts and documents of the owner go in the request."""
+    host = urllib.parse.urlsplit(url).hostname or ""
+    if not allow_remote and host not in ("127.0.0.1", "localhost", "::1"):
+        sys.exit(f"--api {url}: not a loopback host; the owner's data goes only to the host's own "
+                 "gateway (pass --allow-remote-api to override)")
+
+
 def call_model(a, d, stage, system, user, model, max_tokens=4000):
+    check_api(a.api, getattr(a, "allow_remote_api", False))
     token = read_text(os.path.expanduser(a.token_file)).strip()
     body = json.dumps({"model": model, "max_tokens": max_tokens, "system": system,
                        "messages": [{"role": "user", "content": user}]}).encode()
@@ -425,15 +439,16 @@ def call_model(a, d, stage, system, user, model, max_tokens=4000):
 
 
 def parse_json(text):
-    """The first JSON object or array in a model answer (it may wrap it in a code fence)."""
+    """The first JSON object or array in a model answer (it may wrap it in a code fence): decoding
+    starts at whichever of `{` and `[` comes first, so a one-element array stays an array."""
     m = re.search(r"```(?:json)?\s*(.*?)```", text, re.S)
     if m:
         text = m.group(1)
-    for opener, closer in (("{", "}"), ("[", "]")):
-        i, j = text.find(opener), text.rfind(closer)
-        if i != -1 and j > i:
+    dec = json.JSONDecoder()
+    for i, ch in enumerate(text):
+        if ch in "{[":
             try:
-                return json.loads(text[i:j + 1])
+                return dec.raw_decode(text, i)[0]
             except ValueError:
                 continue
     raise ValueError("no JSON in the answer: " + text[:200])
@@ -539,8 +554,9 @@ def cmd_gold_gen(a):
         try:
             ans = parse_json(call_model(a, d, "gold-gen", system, user, a.gold_model, 4000))
         except Exception as e:  # noqa: BLE001 - one bad document does not stop the set
+            # No `empty` marker: a failed call is not an answer, so a rerun asks again.
             sys.stderr.write(f"{doc['ref']}: {e}\n")
-            ans = []
+            continue
         with open(out_path, "a") as f:
             if not ans:
                 f.write(json.dumps({"doc": doc["ref"], "empty": True}, ensure_ascii=False) + "\n")
@@ -737,6 +753,8 @@ def main(argv=None):
             s.add_argument("--dir", required=True)
         if model:
             s.add_argument("--api", default=os.environ.get("BASELINE_API", API))
+            s.add_argument("--allow-remote-api", action="store_true",
+                           help="send model calls to a non-loopback --api")
             s.add_argument("--token-file", default=os.environ.get("BASELINE_TOKEN_FILE",
                                                                   "~/.config/paseka/secrets/hive-gateway.token"))
             s.add_argument("--judge-model", default=JUDGE_MODEL)
