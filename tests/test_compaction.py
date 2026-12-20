@@ -9,7 +9,7 @@ import unittest
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "compaction")
 sys.path.insert(0, ROOT)
 
-from ceval import engine, gen, metrics, qa  # noqa: E402
+from ceval import engine, gen, llm, metrics, qa  # noqa: E402
 from ceval import prompts as P  # noqa: E402
 from ceval.search import Index, Search  # noqa: E402
 
@@ -212,6 +212,22 @@ class Report(unittest.TestCase):
         self.assertGreater(c["tool_output"], c["tool_stub"])
         self.assertGreater(c["hive_event"], c["user_text"])
 
+
+
+class Setup(unittest.TestCase):
+    def test_an_api_key_stops_the_run_instead_of_a_fallback_summary(self):
+        old = os.environ.get("ANTHROPIC_API_KEY")
+        os.environ["ANTHROPIC_API_KEY"] = "sk-test"
+        try:
+            with self.assertRaises(llm.SetupError):
+                llm.check_setup()
+            with self.assertRaises(llm.SetupError):
+                llm.summarizer()("hi", 10)
+        finally:
+            if old is None:
+                os.environ.pop("ANTHROPIC_API_KEY")
+            else:
+                os.environ["ANTHROPIC_API_KEY"] = old
 
 if __name__ == "__main__":
     unittest.main()

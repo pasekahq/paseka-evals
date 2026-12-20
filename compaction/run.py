@@ -282,6 +282,10 @@ def main():
     ap.add_argument("--answer-model", default="sonnet")
     ap.add_argument("--judge-model", default="sonnet")
     a = ap.parse_args()
+    try:
+        llm.check_setup()
+    except llm.SetupError as e:
+        sys.exit(str(e))
     os.makedirs(a.out, exist_ok=True)
     {"gen": cmd_gen, "compact": cmd_compact, "ask": cmd_ask, "judge": cmd_judge, "report": cmd_report,
      "all": cmd_all}[a.cmd](a)

@@ -98,3 +98,18 @@ Accuracy: correct = 1, partial = 0.5. Needle = PR, path, error text, id, hive-ev
 - ask-end at 1796913163: {"anthropic-1:five_hour": 0.0, "anthropic-1:seven_day": 0.21}
 - ask-start at 1796914100: {"anthropic-1:five_hour": 0.0, "anthropic-1:seven_day": 0.21}
 - ask-end at 1796915882: {"anthropic-1:five_hour": 0.0, "anthropic-1:seven_day": 0.24}
+
+## Errata (review of 2026-12-20)
+
+The figures above are those of the 2026-12-10 run and stay as they were; its raw files are not in
+this repository, so the points below are noted, not recomputed.
+
+- Summary fallbacks are not counted here. The mirror falls back to a fixed summary on any failed
+  summarizer call (the engine aborts the compaction on an access or network failure and keeps the
+  previous summary in its fallback), and the ledger above shows 67-78 summary calls against about
+  80 compactions per variant. The count of `fallback` in `runs/r1/compact` settles how many.
+- Event answers are short numbers matched as text: a digit anywhere in the summary marks the
+  event visible and a standalone digit in the answer grades it right, so the event column is an
+  upper bound and the hidden-needle count a lower one. The variant ranking does not depend on it.
+- Since this review an `ANTHROPIC_API_KEY` in the environment, or a gateway refusing the token
+  (401, 403), stops the run instead of turning every summary into the fallback.

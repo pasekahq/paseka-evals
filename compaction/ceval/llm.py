@@ -20,14 +20,23 @@ _lock = threading.Lock()
 _ledger_path = None
 
 
+class SetupError(RuntimeError):
+    """The run is set up wrong (an API key in the environment, the gateway refusing the token): no
+    call can succeed, so it stops the run instead of turning into a fallback summary."""
+
+
+def check_setup() -> None:
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        raise SetupError("unset ANTHROPIC_API_KEY: these runs use the subscription only")
+
+
 def set_ledger(path: str) -> None:
     global _ledger_path
     _ledger_path = path
 
 
 def _token() -> str:
-    if os.environ.get("ANTHROPIC_API_KEY"):
-        raise RuntimeError("unset ANTHROPIC_API_KEY: these runs use the subscription only")
+    check_setup()
     with open(TOKEN_FILE, encoding="utf-8") as f:
         return f.read().strip()
 
@@ -52,7 +61,9 @@ def messages(model: str, system, msgs: list, max_tokens: int, tools=None, purpos
                 out = json.load(r)
         except urllib.error.HTTPError as e:
             last = f"HTTP {e.code}: {e.read()[:300]!r}"
-            if e.code in (400, 401, 403, 404):
+            if e.code in (401, 403):
+                raise SetupError(last) from None
+            if e.code in (400, 404):
                 raise RuntimeError(last) from None
             # 529 "the gateway runs its maximum number of turns": the shared gateway is full; back off long
             time.sleep(min(30 * (attempt + 1), 180))
@@ -81,6 +92,8 @@ def summarizer(model: str = "sonnet", purpose: str = "summary"):
     def call(prompt: str, max_tokens: int):
         try:
             out = messages(model, None, [{"role": "user", "content": prompt}], max_tokens, purpose=purpose)
+        except SetupError:
+            raise
         except RuntimeError:
             return None
         return text_of(out) or None
