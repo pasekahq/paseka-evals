@@ -4,12 +4,15 @@
   figures.py --set DIR --meta RUN_META.json [--producer-commit SHA] --out RECORDS.jsonl
              [--per-question ATTRIBUTION.jsonl] [--selection IDS.txt]
              [--run-id ID --run-class CLASS --run-at UTC [--run-source S] [--run-url URL]]
+             [--input-stage S0..S5]
 
 DIR is a snapshot set unpacked by `snapshots.py extract` (index.json and one directory per
 snapshot) or written by `search_rerun.py` or `night_replay.py`. `--selection` restricts every figure and the
 attribution to the listed question ids. A record's `run` is the meta's unless `--run-*` name a run
 of its own, such as a CI rerun of S3; a replayed S2 (`"replay": true` in its `snapshot.json`)
-needs a run of its own of class `replay`. A record's `subject` is the one in `snapshot.json` of the
+needs a run of its own of class `replay`. A record's `output_snapshot` is the set's snapshot its figure is
+measured on; its `input_snapshot` the set's snapshot of `--input-stage`, the stage the run read (S2 for an S3
+rerun, S1 for a night replay, S3 for an answer rerun), null without it (a run from the sources). A record's `subject` is the one in `snapshot.json` of the
 stage whose binaries produced its input: S3 for retrieval, speed, context tokens and the
 attribution, S2 for the garden's figures; `setting.k` is S3's. Figures, each written as
 `paseka-metric` v1 records per dataset subset (every run, and the union of a dataset's runs) and
@@ -54,6 +57,9 @@ PRODUCER = "paseka-evals memorybench/figures.py"
 RUN_FIELDS = ("id", "at", "class", "source", "url")
 CATEGORY_EXCLUDED = "adversarial"  # LoCoMo's false-premise category, outside its headline
 MEASURED_IN_REPLAY = ("gardener.fact_date_wrong_share",)
+# the stages of a set and their snapshot kinds (snapshots.py STAGES)
+STAGE_KINDS = (("S0", "bench-sources"), ("S1", "bench-archive"), ("S2", "bench-garden"), ("S3", "bench-search"),
+               ("S4", "bench-answers"), ("S5", "bench-verdicts"))
 
 
 def pct(xs: list[float], p: float) -> float | None:
@@ -312,9 +318,15 @@ def slices(qs: list[dict]) -> list[tuple[dict, list[dict]]]:
 
 
 def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | None,
-            run: dict | None = None) -> tuple[list[dict], list[dict]]:
-    """(records, per-question attribution rows) of `run`, by default the meta's run."""
+            run: dict | None = None, input_stage: str | None = None) -> tuple[list[dict], list[dict]]:
+    """(records, per-question attribution rows) of `run`, by default the meta's run; `input_stage` the stage
+    snapshot of the set the run read."""
     recs = []
+    input_snapshot = None
+    if input_stage is not None:
+        input_snapshot = snap.name(dict(STAGE_KINDS)[input_stage])
+        if input_snapshot is None:
+            raise SystemExit(f"the set has no {input_stage} snapshot, the run's input")
     sources = data["sources"]["datasets"]
     meta_run = {k: meta["run"].get(k) for k in RUN_FIELDS}
     run = meta_run if run is None else run
@@ -345,7 +357,8 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
                         "origin": sources[ds].get("origin", "public")},
             "slice": slice_ or {}, "setting": setting or {}, "stage": stage,
             "subject": subject_of[snapshot_kind],
-            "models": models if models is not None else models_night, "snapshot": snap.name(snapshot_kind),
+            "models": models if models is not None else models_night, "input_snapshot": input_snapshot,
+            "output_snapshot": snap.name(snapshot_kind),
             "run": run, "producer": producer, "status": "harness-only" if harness_only else "measured"})
 
     per_q = []
@@ -470,6 +483,8 @@ def main(argv: list[str]) -> int:
     run = ap.add_argument_group("the records' own run, instead of the meta's (needs id, class and at)")
     for f in RUN_FIELDS:
         run.add_argument(f"--run-{f}", dest=f"run_{f}")
+    ap.add_argument("--input-stage", choices=[st for st, _ in STAGE_KINDS],
+                    help="the stage of the set the run read: the records' input_snapshot")
     a = ap.parse_args(argv)
     given = {f: getattr(a, f"run_{f}") for f in RUN_FIELDS}
     own_run = None
@@ -482,7 +497,7 @@ def main(argv: list[str]) -> int:
     data = load(snap)
     if a.selection:
         data["questions"] = read_selection(a.selection, data["questions"])
-    recs, per_q = figures(data, snap, json.loads(a.meta.read_text()), a.producer_commit, own_run)
+    recs, per_q = figures(data, snap, json.loads(a.meta.read_text()), a.producer_commit, own_run, a.input_stage)
     a.out.write_text("".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n" for r in recs))
     if a.per_question:
         a.per_question.write_text("".join(json.dumps(r) + "\n" for r in per_q))

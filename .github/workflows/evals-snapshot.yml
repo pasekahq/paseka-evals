@@ -166,7 +166,7 @@ jobs:
         run: |
           mkdir "$OUT"
           python3 -I paseka-evals/memorybench/figures.py --set "$RUNNER_TEMP/rerun" --meta "$META" \
-            --selection "$SELECTION" --producer-commit "$EVALS_SHA" \
+            --selection "$SELECTION" --producer-commit "$EVALS_SHA" --input-stage S2 \
             --run-id "evals-snapshot-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --run-class ci --run-at "$RUN_AT" \
             --run-source "$GITHUB_REPOSITORY $GITHUB_WORKFLOW evals-snapshot" \
             --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT" \

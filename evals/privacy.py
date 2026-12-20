@@ -18,7 +18,7 @@ PROBLEMS_DIR = "results/problems/"
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,63}")
 PRODUCER = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._/-]{0,79}")
 MODEL_KEY = re.compile(r"[a-z][a-z0-9_]{0,31}")
-EMPTY = {"slice": {}, "setting": {}, "subject": {"release": None, "commit": None}, "snapshot": None}
+EMPTY = {"slice": {}, "setting": {}, "subject": {"release": None, "commit": None}}
 
 
 def tracked(root: Path) -> list[str]:
@@ -32,8 +32,8 @@ def tracked(root: Path) -> list[str]:
 def private_metric(rec: dict, registry: records.Registry) -> list[str]:
     """The errors of a `paseka-metric` record of private origin: its format and the whitelist.
 
-    Whitelisted: the v1.1 fields with `dataset.subset`, `slice`, `setting`, `subject`, `snapshot`,
-    `run.source` and `run.url` empty, and the free strings as short names.
+    Whitelisted: the v1.1 fields with `dataset.subset`, `slice`, `setting`, `subject`, `snapshot` (or
+    `input_snapshot` and `output_snapshot`), `run.source` and `run.url` empty, and the free strings as short names.
     """
     errors = records.validate(rec, registry)
     if errors:
@@ -41,6 +41,9 @@ def private_metric(rec: dict, registry: records.Registry) -> list[str]:
     for field, empty in EMPTY.items():
         if rec[field] != empty:
             errors.append(f"{field} of a private record is {json.dumps(empty)}")
+    for field in (records.SNAPSHOT,) + records.SNAPSHOT_PAIR:
+        if rec.get(field) is not None:
+            errors.append(f"{field} of a private record is null")
     if rec["dataset"]["subset"] is not None:
         errors.append("dataset.subset of a private record is null")
     for field in ("source", "url"):

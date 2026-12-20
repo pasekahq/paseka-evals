@@ -203,13 +203,36 @@ def covered_stages(regs: Registries) -> set[str]:
     return covered
 
 
+SNAPSHOT_STAGES = ("S0", "S1", "S2", "S3", "S4", "S5")  # the stage of records.STAGE_KINDS[i] is S<i>
+
+
+def snapshot_errors(rec: dict, u: dict) -> list[str]:
+    """What the snapshot pair of a record of sub-eval `u` contradicts: the input_snapshot of a sub-eval with an
+    input_stage is a snapshot of that stage, and a model-stage run of one names it. A record of the one `snapshot`
+    field is read as written."""
+    if records.SNAPSHOT in rec or "input_stage" not in u:
+        return []
+    want = u["input_stage"]
+    got = records.stage_of(rec["input_snapshot"])
+    if rec["input_snapshot"] is None:
+        if rec["run"]["class"] == "model-stage":
+            return [f"input_snapshot is null: a model-stage run of {u['id']} reads a {want} snapshot"]
+        return []
+    if got is None or SNAPSHOT_STAGES[got] != want:
+        return [f"input_snapshot {rec['input_snapshot']} is no {want} snapshot ({records.STAGE_KINDS[SNAPSHOT_STAGES.index(want)]}-...), "
+                f"the input_stage of {u['id']}"]
+    return []
+
+
 def map_records(path: str | Path, regs: Registries, metrics: records.Registry) -> tuple[Counter, list[str]]:
-    """Records per sub-eval of a record file ("none" for no sub-eval) and its errors: an invalid record,
-    or one that maps to no sub-eval although its stage has one."""
+    """Records per sub-eval of a record file ("none" for no sub-eval) and its errors: an invalid record, one that
+    maps to no sub-eval although its stage has one, or one whose snapshot pair contradicts its sub-eval's input
+    (`snapshot_errors`)."""
     errors = records.validate_files([str(path)], metrics)
     if errors:
         return Counter(), errors
     counts, covered = Counter(), covered_stages(regs)
+    subs = {u["id"]: u for e in regs.evals for u in e.get("subeval", [])}
     for line, rec in records.read_jsonl(str(path)):
         sub = subeval_of(rec, regs)
         counts[sub or "none"] += 1
@@ -217,6 +240,8 @@ def map_records(path: str | Path, regs: Registries, metrics: records.Registry) -
             errors.append(f"{path}:{line}: {rec['metric']} of dataset {rec['dataset']['id']}, run class "
                           f"{rec['run']['class']}, stage {rec['stage']} maps to no sub-eval, and a sub-eval "
                           f"measures stage {rec['stage']}")
+        if sub in subs:
+            errors += [f"{path}:{line}: {rec['metric']}: {e}" for e in snapshot_errors(rec, subs[sub])]
     return counts, errors
 
 

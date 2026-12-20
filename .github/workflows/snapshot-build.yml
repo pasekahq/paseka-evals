@@ -1,10 +1,13 @@
 # A snapshot set built from the stage a site run kept (the button «Сделать снапшот» of paseka-site /evals/, whose
 # function sends the repository_dispatch `snapshot-build` with the paseka-bot App; or by hand). See evals/site.py.
 # `site snapshot-route` checks the ids and that the sub-eval has `snapshot_launch` in evals.toml at this commit. The
-# job reads the assets <source>-<sub-eval>-S3.tar.gz and -S3.json that site-run.yml kept in the pre-release
-# site-runs, derives a set from the input set the run read (memorybench/snapshots.py derive: its S0-S2, the kept
-# S3) and publishes it as the pre-release snapshots-site-<source> (memorybench/publish.py publish). A set is never
-# replaced: when the tag exists the job only names its pin line. No model, no secret, no environment.
+# job reads the assets the run kept in the pre-release site-runs, <source>-<sub-eval>-<stage>.tar.gz of each output
+# stage and the last one's .json (site-run.yml keeps S3 of search-rerun; a host card S4 and S5 of answer), derives a
+# set from the input set the run read (memorybench/snapshots.py derive: its stages before the kept ones, and those)
+# and publishes it as the pre-release snapshots-site-<source>, snapshots-site-<source>-s5 for the S4 and S5 of an answer
+# run (evals/site.py site_set; memorybench/publish.py publish). A set is never
+# replaced: when the tag exists the job only names its pin line. No model, no secret, no environment. The host's
+# poller dispatches it too, for a fresh chain (evals/site_host.py, build id <source>fresh).
 name: snapshot-build
 run-name: snapshot-build ${{ github.event.client_payload.request || inputs.request }} ${{ github.event.client_payload.source || inputs.source }} ${{ github.event.client_payload.subeval || inputs.subeval }}
 
@@ -55,7 +58,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.route.outputs.tag }}
           SET: ${{ steps.route.outputs.set }}
-          STAGE_ASSET: ${{ steps.route.outputs.stage_asset }}
+          STAGE_ASSETS: ${{ steps.route.outputs.stage_assets }}
           META_ASSET: ${{ steps.route.outputs.meta_asset }}
           EVALS_SHA: ${{ github.sha }}
         run: |
@@ -67,22 +70,27 @@ jobs:
             exit 0
           fi
           mkdir -p "$RUNNER_TEMP/kept"
-          if ! gh release download site-runs -R "$GITHUB_REPOSITORY" -p "$STAGE_ASSET" -p "$META_ASSET" \
-              -D "$RUNNER_TEMP/kept"; then
-            echo "::error title=snapshot-build::the run kept no stage: no $STAGE_ASSET and $META_ASSET in site-runs"
+          read -r -a stages <<< "$STAGE_ASSETS"
+          patterns=(-p "$META_ASSET")
+          derive=()
+          for a in "${stages[@]}"; do
+            patterns+=(-p "$a")
+            derive+=(--stage-asset "$RUNNER_TEMP/kept/$a")
+          done
+          if ! gh release download site-runs -R "$GITHUB_REPOSITORY" "${patterns[@]}" -D "$RUNNER_TEMP/kept"; then
+            echo "::error title=snapshot-build::the run kept no stage: no $STAGE_ASSETS and $META_ASSET in site-runs"
             exit 1
           fi
           parent=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["pin_line"])' \
             "$RUNNER_TEMP/kept/$META_ASSET")
-          python3 -I memorybench/snapshots.py derive --parent-pin-line "$parent" \
-            --stage-asset "$RUNNER_TEMP/kept/$STAGE_ASSET" --set "$SET" --tag "$TAG" --out "$RUNNER_TEMP/assets" \
-            --builder-commit "$EVALS_SHA"
+          python3 -I memorybench/snapshots.py derive --parent-pin-line "$parent" "${derive[@]}" \
+            --set "$SET" --tag "$TAG" --out "$RUNNER_TEMP/assets" --builder-commit "$EVALS_SHA"
           python3 -I memorybench/publish.py publish --assets "$RUNNER_TEMP/assets" | tee "$RUNNER_TEMP/publish.txt"
           line="$GITHUB_REPOSITORY $TAG $(sha256sum "$RUNNER_TEMP/assets/index.json" | cut -d' ' -f1)"
           {
             echo "### snapshot-build: $SET"
             echo
-            echo "- derived from \`$parent\`, its S0-S2, and the S3 of site run $STAGE_ASSET"
+            echo "- derived from \`$parent\` and the stages $STAGE_ASSETS the site run kept"
             echo "- pin: \`$line\`"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::notice title=snapshot-build::published $line"

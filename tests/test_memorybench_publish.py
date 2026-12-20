@@ -289,6 +289,65 @@ class DeriveTest(SetFixture):
             self.derive(self.work / "changed.tar.gz", self.work / "d2")
         self.assertIn("sha256", str(cm.exception))
 
+    def answer_run(self) -> tuple[Path, dict, Path]:
+        """An answer run on the parent set's S3: its MemoryBench run under another name, other answers; its meta
+        and the unpacked parent set."""
+        root = self.work / "answer-run"
+        mb = root / "src" / "memorybench" / "data" / "runs"
+        shutil.copytree(self.root / "run" / "src" / "memorybench" / "data" / "runs" / "run9", mb / "run9-ans")
+        ck = json.loads((mb / "run9-ans" / "checkpoint.json").read_text())
+        for q in ck["questions"].values():
+            q["phases"]["answer"]["hypothesis"] += " (again)"
+            q["phases"]["evaluate"]["score"] = 1
+        (mb / "run9-ans" / "checkpoint.json").write_text(json.dumps(ck))
+        meta = make_run(self.work / "meta-run")
+        meta["run"] = {"id": "answer-run", "at": "2026-12-21T00:00:00Z", "class": "model-stage", "source": "test",
+                       "url": None}
+        meta["models"] = {**meta["models"], "answer": "ma2", "judge": "mj2"}
+        input_set = self.work / "input"
+        snapshots.extract(self.assets / "index.json", self.assets, input_set)
+        return root, meta, input_set
+
+    def test_answers_on_s3_then_a_set_of_both_stages(self):
+        root, meta, input_set = self.answer_run()
+        out = self.work / "answers"
+        with self.assertRaises(SystemExit) as cm:  # its run is not the set's by name
+            snapshots.answers(root, meta, input_set, self.parent_line, self.work / "a0")
+        self.assertIn("name the set's run with --run", str(cm.exception))
+        local = snapshots.answers(root, meta, input_set, self.parent_line, out, {"run9": "run9-ans"}, "abcdef1")
+        names = {s["stage"]: s["name"] for s in local["snapshots"]}
+        self.assertEqual(list(names), ["S0", "S1", "S2", "S3", "S4", "S5"])
+        self.assertEqual(local["snapshots"][:4], self.index["snapshots"][:4])
+        s4 = json.loads((out / names["S4"] / "snapshot.json").read_text())
+        s5 = json.loads((out / names["S5"] / "snapshot.json").read_text())
+        self.assertEqual((s4["parent"], s5["parent"], s4["model"], s5["model"]), (names["S3"], names["S4"], "ma2", "mj2"))
+        self.assertNotEqual(names["S4"], self.index["snapshots"][4]["name"])  # other answers, another snapshot
+        kept = json.loads((out / "S5.json").read_text())
+        self.assertEqual((kept["name"], kept["parent"], kept["pin_line"], kept["input"]),
+                         (names["S5"], names["S4"], self.parent_line, names["S3"]))
+        rows = [json.loads(x) for x in (out / names["S4"] / "answers.jsonl").read_text().splitlines()]
+        self.assertTrue(rows and all(r["run"] == "run9" and r["answer"].endswith("(again)") for r in rows))
+        # figures read the local set: the verdicts are this run's, the S3 results the input's
+        recs, _ = figures.figures(figures.load(figures.SnapshotSet(out)), figures.SnapshotSet(out), meta, None,
+                                  input_stage="S3")
+        wrong = next(r for r in recs if r["metric"] == "e2e_errors.total" and r["slice"] == {})
+        self.assertEqual((wrong["value"], wrong["input_snapshot"], wrong["output_snapshot"]),
+                         (0, names["S3"], names["S5"]))  # every verdict of this run is correct
+        # derive takes both kept stages, in order
+        derived = self.work / "derived2"
+        self.snap("derive", "--parent-pin-line", self.parent_line, "--stage-asset", str(out / "S4.tar.gz"),
+                  "--stage-asset", str(out / "S5.tar.gz"), "--set", "site-y", "--tag", "t3", "--out", str(derived),
+                  "--base-url", (self.work / "served").as_uri())
+        index = json.loads((derived / "index.json").read_text())
+        self.assertEqual([s["name"] for s in index["snapshots"]], list(names.values()))
+        self.assertEqual(index["derived_from"]["stages"], ["S0", "S1", "S2", "S3"])
+        self.assertEqual(index["snapshots"][4]["sha256"], snapshots.sha256_file(out / "S4.tar.gz"))
+        with self.assertRaises(SystemExit) as cm:
+            self.snap("derive", "--parent-pin-line", self.parent_line, "--stage-asset", str(out / "S5.tar.gz"),
+                      "--stage-asset", str(out / "S4.tar.gz"), "--set", "site-y", "--tag", "t3",
+                      "--out", str(self.work / "d3"), "--base-url", (self.work / "served").as_uri())
+        self.assertIn("does not follow", str(cm.exception))
+
     def test_refuses_a_parent_pin_of_another_index(self):
         snapshots.pack(self.stage, self.work / "S3.tar.gz")
         self.parent_line = f"o/r t {SHA}"

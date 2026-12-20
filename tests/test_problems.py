@@ -279,7 +279,7 @@ class PrivacyCheck(unittest.TestCase):
             ({"slice": {"category": "x"}}, "slice of a private record is {}"),
             ({"setting": {"k": 5}}, "setting of a private record is {}"),
             ({"subject__release": "v1.0.0"}, "subject of a private record is"),
-            ({"snapshot": "snap-1"}, "snapshot of a private record is null"),
+            ({"output_snapshot": "snap-1"}, "output_snapshot of a private record is null"),
             ({"run__source": "a person's card"}, "run.source of a private record is null"),
             ({"run__url": "https://example.invalid/run"}, "run.url of a private record is null"),
             ({"dataset__id": "a private set"}, "dataset.id of a private record is a name"),

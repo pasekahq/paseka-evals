@@ -26,7 +26,7 @@ def records(path: Path, without: list[str], skip: list[str]) -> dict[str, dict]:
         if key in out:
             raise ValueError(f"{path}: two records of {key}")
         for field in without:
-            del rec[field]
+            rec.pop(field, None)
         out[key] = rec
     return out
 

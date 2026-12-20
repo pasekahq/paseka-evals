@@ -200,8 +200,8 @@ class Mapping(unittest.TestCase):
     def load(self, mappings: str = MAPPINGS) -> registries.Registries:
         return registries.load(self.dir / "scenarios.toml", self.write_evals(EVALS + mappings), METRICS)
 
-    def check(self, *recs: dict) -> subprocess.CompletedProcess:
-        self.write_evals(EVALS + MAPPINGS)
+    def check(self, *recs: dict, evals: str = EVALS) -> subprocess.CompletedProcess:
+        self.write_evals(evals + MAPPINGS)
         path = self.dir / "r.jsonl"
         path.write_text(records.dumps(list(recs)), "utf-8")
         (self.dir / "live-cases").mkdir(exist_ok=True)
@@ -242,6 +242,28 @@ class Mapping(unittest.TestCase):
         self.assertEqual(out.returncode, 2)
         self.assertIn("r.jsonl: e1.answer 1, none 1", out.stdout)
         self.assertRegex(out.stderr, r"r\.jsonl:2: answer\.accuracy .* maps to no sub-eval")
+
+    def test_the_input_snapshot_is_a_snapshot_of_the_subevals_input_stage(self):
+        evals = EVALS.replace("cost_estimate = 1200\n", 'cost_estimate = 1200\ninput_stage = "S3"\noutput_stages = ["S4", "S5"]\n')
+
+        def run_of(r: dict, i: int) -> dict:
+            return {**r, "run": {**r["run"], "id": f"r{i}"}}
+
+        good = dict(rec("d1", "model-chain"), input_snapshot="bench-search-a-s1", output_snapshot="bench-verdicts-b-s1")
+        chain = run_of(rec("d1", "model-chain"), 2)  # a run from the sources reads no snapshot
+        legacy = {}
+        for k, v in run_of(good, 3).items():  # a record of the one field is read as written
+            if k == "input_snapshot":
+                legacy["snapshot"] = "bench-garden-z-s1"
+            elif k != "output_snapshot":
+                legacy[k] = v
+        out = self.check(good, chain, legacy, evals=evals)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("r.jsonl: e1.answer 3, none 0", out.stdout)
+        wrong = run_of(dict(good, input_snapshot="bench-garden-a-s1"), 4)
+        out = self.check(good, wrong, evals=evals)
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("r.jsonl:2: answer.accuracy: input_snapshot bench-garden-a-s1 is no S3 snapshot", out.stderr)
 
     def test_invalid_record_fails_the_check(self):
         out = self.check(rec("d1", "model-chain", eval="e2", subeval="e1.answer", n_total=5, epochs=1,

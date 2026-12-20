@@ -476,4 +476,5 @@ jobs:
             --out "$WORK/week-metrics.jsonl" --attribution "$WORK/week-attribution.jsonl"
           ./paseka-evals records validate "$WORK/week-metrics.jsonl"
           python3 -I tests/same_records.py "$WORK/week-metrics.jsonl" results/metrics/junk-week-2026-10-30-chain.jsonl \
-            --without run --without producer --without status --without snapshot --skip speed.
+            --without run --without producer --without status --without snapshot --without input_snapshot \
+            --without output_snapshot --skip speed.

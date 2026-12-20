@@ -194,7 +194,7 @@ jobs:
         run: |
           mkdir "$OUT"
           python3 -I paseka-evals/memorybench/figures.py --set "$RUNNER_TEMP/replayed" --meta "$META" \
-            --producer-commit "$EVALS_SHA" \
+            --producer-commit "$EVALS_SHA" --input-stage S1 \
             --run-id "night-replay-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --run-class replay --run-at "$RUN_AT" \
             --run-source "$GITHUB_REPOSITORY $GITHUB_WORKFLOW night-replay" \
             --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT" \
