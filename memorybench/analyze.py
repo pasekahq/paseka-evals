@@ -2,7 +2,7 @@
 """Metrics of the Paseka MemoryBench runs, without any LLM call.
 
   analyze.py RUN_ID [RUN_ID...]  > metrics.json
-  analyze.py --records OUT.jsonl --meta RUN_META.json [--index SNAPSHOT_INDEX.json]
+  analyze.py --records OUT.jsonl --meta RUN_META.json [--index SNAPSHOT_INDEX.json [--input-stage S3]]
              [--producer-commit SHA] RUN_ID [RUN_ID...]
 
 Per run: accuracy by question type (judge verdicts), retrieval hit@N / recall@N against the
@@ -16,7 +16,10 @@ section 6) instead: `answer.accuracy` (per run, the union of a dataset's runs, p
 and without LoCoMo's adversarial type), `false_premise.honest_share` (LoCoMo's adversarial
 questions judged correct) and `cost.tokens_in` of the answer prompts. The free figures of the
 snapshots (retrieval, latency, context, the garden, error attribution) are `figures.py`'s.
-RUN_META is the run's metadata file (`runs/<run>.json`).
+RUN_META is the run's metadata file (`runs/<run>.json`). A record's `output_snapshot` is the snapshot of
+SNAPSHOT_INDEX its figure is measured on (S5 for the verdicts, S4 for the answer prompts' tokens), its
+`input_snapshot` the index's snapshot of `--input-stage`, the stage the run read (S3 for an answer rerun), null
+without it (a chain from the sources).
 """
 import glob, json, os, re, statistics, sys
 from collections import defaultdict
@@ -164,9 +167,17 @@ def analyze(run_id, ev_loc, ev_lme):
 FALSE_PREMISE = {"locomo": "adversarial"}
 
 
-def run_records(rows: list[dict], meta: dict, index: dict | None, producer_commit: str | None) -> list[dict]:
-    """Records of per-question rows {run, type, score, prompt_tokens} of one or more runs."""
+def run_records(rows: list[dict], meta: dict, index: dict | None, producer_commit: str | None,
+                input_stage: str | None = None) -> list[dict]:
+    """Records of per-question rows {run, type, score, prompt_tokens} of one or more runs; `input_stage` the
+    stage of `index` the run read."""
     snaps = {s["kind"]: s["name"] for s in (index or {}).get("snapshots", [])}
+    input_snapshot = None
+    if input_stage is not None:
+        found = [s["name"] for s in (index or {}).get("snapshots", []) if s["stage"] == input_stage]
+        if len(found) != 1:
+            raise SystemExit(f"--input-stage {input_stage}: the index has {len(found)} snapshots of that stage, not one")
+        input_snapshot = found[0]
     run = {k: meta["run"].get(k) for k in ("id", "at", "class", "source", "url")}
     subject = {"release": meta["subject"]["release"], "commit": meta["subject"]["commit"]}
     models = {k: meta["models"][k] for k in ("night", "answer", "judge")}
@@ -179,7 +190,8 @@ def run_records(rows: list[dict], meta: dict, index: dict | None, producer_commi
                     "dataset": {"id": ds, "sha256": meta["datasets"][ds]["sha256"], "subset": subset,
                                 "origin": "public"},
                     "slice": slice_ or {}, "setting": setting or {}, "stage": stage, "subject": subject,
-                    "models": models, "snapshot": snaps.get(kind), "run": run, "producer": producer,
+                    "models": models, "input_snapshot": input_snapshot, "output_snapshot": snaps.get(kind),
+                    "run": run, "producer": producer,
                     "status": "measured"})
 
     by_ds = defaultdict(lambda: defaultdict(list))
@@ -232,13 +244,17 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--meta")
     ap.add_argument("--index")
     ap.add_argument("--producer-commit")
+    ap.add_argument("--input-stage", choices=["S0", "S1", "S2", "S3", "S4", "S5"])
     a = ap.parse_args(argv)
     if a.records:
         if not a.meta:
             ap.error("--records needs --meta")
         meta = json.load(open(a.meta))
         index = json.load(open(a.index)) if a.index else None
-        recs = run_records([r for run in a.runs for r in question_rows(run)], meta, index, a.producer_commit)
+        if a.input_stage and index is None:
+            ap.error("--input-stage needs --index")
+        recs = run_records([r for run in a.runs for r in question_rows(run)], meta, index, a.producer_commit,
+                           a.input_stage)
         with open(a.records, "w") as f:
             for r in recs:
                 f.write(json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n")

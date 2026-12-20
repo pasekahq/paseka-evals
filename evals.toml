@@ -33,10 +33,13 @@
 #   output_stages  optional: the stage snapshots a run writes, each after input_stage
 #   default_pin    optional, needs input_stage: a pin file of this repository, the set read when the request
 #                  names none
-#   fresh          optional, needs input_stage: sub-evals of the same eval, each with a launch and input_stage
-#                  among its output_stages: the parts a fresh input runs first
-#   snapshot_launch optional, "runner": snapshot-build.yml publishes the last output stage a site run of it kept
-#                  as a snapshot set derived from its input set (memorybench/snapshots.py derive)
+#   fresh          optional, needs input_stage and launch host: sub-evals of the same eval, each with launch runner,
+#                  snapshot_launch runner and input_stage its last output stage: the parts a fresh input
+#                  ({"kind": "fresh"}) runs first in the same request; the host's poller makes the card on the set
+#                  snapshot-build.yml publishes of what they kept (evals/site_host.py)
+#   snapshot_launch optional, "runner": snapshot-build.yml publishes the output stages a site run of it kept
+#                  (<request>-<sub-eval>-<stage>.tar.gz each, the last one's .json) as a snapshot set derived
+#                  from its input set (memorybench/snapshots.py derive)
 #
 # A `paseka-metric` v1.1 record names its sub-eval; a v1 record gets the sub-eval of the one [[mapping]]
 # entry matching it, or none. An entry matches a record when every match field it has lists the record's
@@ -102,7 +105,10 @@ launch = "host"
 input_stage = "S3"
 output_stages = ["S4", "S5"]
 default_pin = "snapshots/memorybench-2026-12-18-opus.pin"
+# a site request may run search-rerun first and answer on the S3 it kept (site_host.fresh_input)
 fresh = ["memorybench.search-rerun"]
+# the host card keeps S4 and S5 (memorybench/snapshots.py answers): «Сделать снапшот» publishes them as a set
+snapshot_launch = "runner"
 
 [[eval]]
 id = "junk-week"

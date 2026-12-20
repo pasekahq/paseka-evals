@@ -4,7 +4,11 @@
    `{"subeval": ID, "request": ID}` and optionally `"input"` (the snapshot set the sub-eval reads, see
    `site.check_input`), written by the site. A request of a `host` sub-eval becomes a Hive card
    (idempotency key `site-run-<request>-<sub-eval>`, so a second poll finds the same card); any other request
-   is closed as failed with the reason.
+   is closed as failed with the reason. An input `{"kind": "fresh"}` (`site.FRESH`) waits first: the site
+   started the sub-eval's fresh part (`site.fresh_part`, a runner run keeping its output stage) in the same
+   request; once that stage is in the pre-release site-runs the poller dispatches snapshot-build.yml (build id
+   `<request>fresh`), and once the set `snapshots-site-<request>` is published the card is made on it
+   (`fresh_input`). A failed part or build closes the issue as failed.
 2. The card's state is mirrored on the issue: label `site-run:card` while it waits or runs; when it is done and
    the asset `<request>-<sub-eval>.jsonl` is on the pre-release `site-runs`, label `site-run:done` and the issue
    closes; a card that is done without the asset, cancelled or blocked closes it as `site-run:failed`.
@@ -16,13 +20,18 @@ The GitHub calls go through the host's `gh` (the owner's login stays on the host
 `paseka-hive`. Nothing here calls a model.
 """
 
+import hashlib
 import json
 import re
 import subprocess
+import time
+from datetime import datetime, timezone
 
 from evals import InputError, plan, site
 
 BLOCK = re.compile(r"```json\s*(\{.*?\})\s*```", re.S)
+FRESH_BUILD = "fresh"  # the id of the snapshot build of a fresh chain: <request>fresh
+FRESH_PATIENCE_S = 3 * 3600  # a part that has not started a run by then never will
 CARD, DONE, FAILED = f"{site.LABEL}:card", f"{site.LABEL}:done", f"{site.LABEL}:failed"
 FINAL_BAD = ("cancelled", "blocked")
 DEPLOY = "deploy.yml"
@@ -72,8 +81,60 @@ def parse(body: str | None) -> dict:
     return req
 
 
+def released_pin(repo: str, tag: str, fetcher=site.fetch_index) -> str | None:
+    """The pin line of the published set `tag` of `repo` (its index.json's sha256), None when it is not published."""
+    try:
+        body = fetcher(f"{site.DOWNLOAD}/{repo}/releases/download/{tag}/index.json")
+    except OSError:
+        return None
+    return f"{repo} {tag} {hashlib.sha256(body).hexdigest()}"
+
+
+def _runs(gh, repo: str, workflow: str, title: str) -> list[dict]:
+    """The runs of `workflow` titled `title`, newest first."""
+    runs = gh.api(f"repos/{repo}/actions/workflows/{workflow}/runs?per_page=100") or {}
+    return [r for r in runs.get("workflow_runs") or [] if r.get("display_title") == title]
+
+
+def fresh_input(regs, gh, repo: str, req: dict, issue: dict, published: dict, now: float,
+                fetcher=site.fetch_index) -> tuple[dict | None, str]:
+    """The snapshot input of a request with a fresh input, and what the chain is at: (input, "") once the set the
+    fresh part's kept stage became is published; (None, why) while the part runs or the set is built (dispatching
+    snapshot-build.yml once the stage is kept); InputError when the part or the build failed."""
+    _, u = site.subevals(regs)[req["subeval"]]
+    part = site.fresh_part(regs, u)
+    request = req["request"]
+    build = site.snapshot_route(regs, request + FRESH_BUILD, request, part["id"])
+    pin = released_pin(repo, build["tag"], fetcher)
+    if pin is not None:
+        return {"kind": "snapshot", "pin_line": pin, "stage": u["input_stage"]}, ""
+    kept = build["stage_assets"].split() + [build["meta_asset"]]
+    if all(a in published for a in kept):
+        title = f"snapshot-build {build['request']} {request} {part['id']}"
+        runs = _runs(gh, repo, "snapshot-build.yml", title)
+        if not runs:
+            gh.api(f"repos/{repo}/dispatches", "POST", {"event_type": "snapshot-build", "client_payload": {
+                "request": build["request"], "source": request, "subeval": part["id"]}})
+            return None, f"{part['id']} kept {u['input_stage']}: snapshot-build {build['request']} dispatched"
+        if runs[0].get("status") == "completed" and runs[0].get("conclusion") != "success":
+            raise InputError(f"сборка набора {build['tag']} из выхода «{part['id']}» упала: {runs[0].get('html_url')}")
+        return None, f"snapshot-build {build['request']} of {part['id']} {runs[0].get('status')}"
+    runs = _runs(gh, repo, "site-run.yml", f"site-run {request} {part['id']}")
+    if runs and runs[0].get("status") == "completed":
+        if runs[0].get("conclusion") != "success":
+            raise InputError(f"свежий прогон «{part['id']}» этого запроса упал: {runs[0].get('html_url')}")
+        raise InputError(f"свежий прогон «{part['id']}» прошёл, но не сохранил {', '.join(kept)} в {site.RELEASE}")
+    created = issue.get("created_at") or ""
+    age = now - datetime.strptime(created, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp() \
+        if created else 0
+    if not runs and age > FRESH_PATIENCE_S:
+        raise InputError(f"свежий прогон «{part['id']}» этого запроса так и не начался")
+    return None, f"waiting for the fresh run of {part['id']} ({runs[0].get('status') if runs else 'not started'})"
+
+
 def card_fields(regs, req: dict, issue_url: str, repo: str) -> dict:
-    """The `paseka-hive create` options of the card of one host request."""
+    """The `paseka-hive create` options of the card of one host request; `req["fresh"]`, when set, the part whose
+    kept output its (resolved) input is."""
     r = site.route(regs, req["subeval"], req["request"], req.get("input"))
     if r["launch"] != "host":
         raise InputError(f"sub-eval {r['subeval']} launches on {r['launch']}, not on the host")
@@ -81,18 +142,33 @@ def card_fields(regs, req: dict, issue_url: str, repo: str) -> dict:
     t = plan.tokens(u)
     cost = "оценки нет" if t is None else f"около {t:,} токенов".replace(",", " ")
     asset = r["asset"]
-    kept = f"{r['request']}-{u['id']}-S4S5.tar.gz"
+    outs = u.get("output_stages") or []
+    kept = site.kept_assets(r["request"], u["id"], outs)
+    meta = f"{r['request']}-{u['id']}-{outs[-1]}.json" if outs else ""
     if r["pin_line"]:
         name = (f"снапшот {r['snapshot']}" if r["snapshot"] else
                 f"снапшот стадии {r['stage']} из index.json этого набора")
-        given = "выбран на сайте" if req.get("input") else "по умолчанию из реестра (default_pin)"
+        given = ("свежий прогон части «" + req["fresh"] + "» этого же запроса, его выход собран в этот набор"
+                 if req.get("fresh") else "выбран на сайте" if req.get("input") else
+                 "по умолчанию из реестра (default_pin)")
         inp = (f"Вход: стадия {r['stage']} набора снапшотов `{r['pin_line']}` ({given}), {name}; скачать "
                f"`python3 -I memorybench/publish.py fetch --pin-line '{r['pin_line']}' --dest DIR` и гнать на нём, "
-               f"а не на другом наборе ({u['input']}). У каждой записи поле snapshot ровно "
-               f"{r['snapshot'] or 'имя этой стадии ' + r['stage'] + ' в index.json набора'}. "
-               f"Свои стадии S4 и S5 прогона (каталоги bench-answers-* и bench-verdicts-* со snapshot.json) сложить "
-               f"одним архивом: `python3 -I memorybench/snapshots.py pack --dir DIR --out {kept}`, где DIR держит оба "
-               f"каталога, и загрузить ассетом {kept} в пре-релиз {site.RELEASE}. ")
+               f"а не на другом наборе ({u['input']}). У каждой записи input_snapshot ровно "
+               f"{r['snapshot'] or 'имя этой стадии ' + r['stage'] + ' в index.json набора'}, output_snapshot — "
+               f"снапшот этого прогона, на котором посчитана цифра (поля snapshot нет). ")
+        if outs == ["S4", "S5"]:
+            inp += (f"Стадии S4 и S5 прогона собрать из его каталога MemoryBench: "
+                    f"`python3 -I memorybench/snapshots.py answers --root RUN_ROOT --meta RUN_META.json --input-set DIR "
+                    f"--pin-line '{r['pin_line']}' --out STAGES [--run <прогон набора>=<прогон MemoryBench>]` "
+                    f"(RUN_META — метаданные этого прогона: run.class model-stage, его модели и прогоны набора); "
+                    f"записи — `python3 -I memorybench/analyze.py --records FILE --meta RUN_META.json --index "
+                    f"STAGES/index.json --input-stage S3 <прогоны MemoryBench>`. Загрузить в пре-релиз {site.RELEASE} "
+                    f"ассетами {kept[0]} (STAGES/S4.tar.gz), {kept[1]} (STAGES/S5.tar.gz) и {meta} (STAGES/S5.json): "
+                    f"из них кнопка «Сделать снапшот» соберёт набор. ")
+        elif outs:
+            inp += (f"Свои стадии {', '.join(outs)} прогона упаковать по одной (`python3 -I memorybench/snapshots.py "
+                    f"pack --dir <каталог стадии> --out FILE`) и загрузить в пре-релиз {site.RELEASE} ассетами "
+                    f"{', '.join(kept)} и {meta} (имя, родитель и pin_line входа). ")
     else:
         inp = f"Вход: {u['input']}. "
     goal = (
@@ -112,11 +188,12 @@ def card_fields(regs, req: dict, issue_url: str, repo: str) -> dict:
     names = f"gh release view {site.RELEASE} -R {repo} --json assets --jq '.assets[].name'"
     accept = f"test -s REPORT.md && {names} | grep -qxF '{asset}'"
     if r["pin_line"]:
-        accept += f" && {names} | grep -qxF '{kept}'"
+        for a in kept + ([meta] if meta else []):
+            accept += f" && {names} | grep -qxF '{a}'"
     if r["snapshot"]:
         accept += (f" && gh release download {site.RELEASE} -R {repo} -p '{asset}' -O - | python3 -I -c "
-                   f"'import json, sys; sys.exit(any(json.loads(x)[\"snapshot\"] != sys.argv[1] for x in sys.stdin "
-                   f"if x.strip()))' '{r['snapshot']}'")
+                   f"'import json, sys; sys.exit(any(json.loads(x).get(\"input_snapshot\") != sys.argv[1] "
+                   f"for x in sys.stdin if x.strip()))' '{r['snapshot']}'")
     return {"title": f"Прогон евала {u['id']} (кнопка на сайте)", "goal": goal, "acceptance": accept, "step": 3,
             "kind": "owner_task",
             "source": f"site-run:{r['request']}", "created_by": "site-run",
@@ -155,8 +232,10 @@ def newest_snapshot_set(gh, repo: str) -> str | None:
                 and not r.get("draft") and r.get("published_at")), default=None)
 
 
-def poll(regs, gh, hive, repo: str, site_repo: str, dry_run: bool = False) -> list[str]:
+def poll(regs, gh, hive, repo: str, site_repo: str, dry_run: bool = False, now: float | None = None,
+         fetcher=site.fetch_index) -> list[str]:
     out: list[str] = []
+    now = time.time() if now is None else now
     issues = gh.api(f"repos/{repo}/issues?labels={site.LABEL}&state=open&per_page=50") or []
     published = assets(gh, repo)
     for issue in issues:
@@ -164,6 +243,16 @@ def poll(regs, gh, hive, repo: str, site_repo: str, dry_run: bool = False) -> li
             continue
         try:
             req = parse(issue.get("body"))
+            if req.get("input") == site.FRESH:
+                if dry_run:
+                    out.append(f"#{issue['number']}: would follow the fresh chain of {req['subeval']}")
+                    continue
+                inp, why = fresh_input(regs, gh, repo, req, issue, published, now, fetcher)
+                if inp is None:
+                    out.append(f"#{issue['number']}: {why}")
+                    continue
+                _, u = site.subevals(regs)[req["subeval"]]
+                req = {**req, "input": inp, "fresh": site.fresh_part(regs, u)["id"]}
             fields = card_fields(regs, req, issue["html_url"], repo)
         except InputError as e:
             _close(gh, repo, issue, FAILED, f"Запрос не принят: {e}", dry_run, out)

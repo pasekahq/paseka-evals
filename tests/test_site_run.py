@@ -5,6 +5,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from datetime import datetime, timezone
 
 from evals_fixtures import run_main  # puts the checkout root on sys.path
 
@@ -217,10 +218,17 @@ class Registry(unittest.TestCase):
         r = site.snapshot_route(regs, "feed1234", "7a4cde35a6b3c34f", "memorybench.search-rerun")
         self.assertEqual(r["tag"], "snapshots-site-7a4cde35a6b3c34f")
         self.assertEqual(r["set"], "site-7a4cde35a6b3c34f")
-        self.assertEqual(r["stage_asset"], "7a4cde35a6b3c34f-memorybench.search-rerun-S3.tar.gz")
+        self.assertEqual(r["stage_assets"], "7a4cde35a6b3c34f-memorybench.search-rerun-S3.tar.gz")
         self.assertEqual(r["meta_asset"], "7a4cde35a6b3c34f-memorybench.search-rerun-S3.json")
         with self.assertRaisesRegex(InputError, "no snapshot_launch"):
             site.snapshot_route(regs, "feed1234", "7a4cde35a6b3c34f", "memorybench.answer")
+        regs = registries.load(registries.SCENARIOS, records.EVALS)
+        r = site.snapshot_route(regs, "feed1234", "7a4cde35a6b3c34f", "memorybench.answer")
+        self.assertEqual((r["tag"], r["set"], r["stage"]),
+                         ("snapshots-site-7a4cde35a6b3c34f-s5", "site-7a4cde35a6b3c34f-s5", "S5"))
+        self.assertEqual(r["stage_assets"], "7a4cde35a6b3c34f-memorybench.answer-S4.tar.gz "
+                                            "7a4cde35a6b3c34f-memorybench.answer-S5.tar.gz")
+        self.assertEqual(r["meta_asset"], "7a4cde35a6b3c34f-memorybench.answer-S5.json")
         with self.assertRaisesRegex(InputError, "source"):
             site.snapshot_route(regs, "feed1234", "../x", "memorybench.search-rerun")
 
@@ -273,9 +281,9 @@ OTHER = "pasekahq/paseka-evals snapshots-memorybench-2026-12-12 " + "7" * 64
 
 
 class FakeGh:
-    def __init__(self, issues, assets=None, deploys=(), sets=()):
+    def __init__(self, issues, assets=None, deploys=(), sets=(), runs=None):
         self.issues, self.assets, self.deploys, self.calls = issues, assets, list(deploys), []
-        self.sets = list(sets)
+        self.sets, self.runs = list(sets), runs or {}
 
     def api(self, path, method="GET", fields=None):
         self.calls.append((method, path, fields))
@@ -289,6 +297,11 @@ class FakeGh:
             return {"assets": [{"name": n, "updated_at": t} for n, t in self.assets.items()]}
         if "/releases?" in path:
             return [{"tag_name": t, "published_at": at, "draft": False} for t, at in self.sets]
+        for workflow, runs in self.runs.items():
+            if f"/actions/workflows/{workflow}/runs" in path:
+                return {"workflow_runs": runs}
+        if "/actions/workflows/site-run.yml/runs" in path or "/actions/workflows/snapshot-build.yml/runs" in path:
+            return {"workflow_runs": []}
         if "/actions/workflows/deploy.yml/runs" in path:
             return {"workflow_runs": [{"event": "push", "created_at": t, "conclusion": "success"} for t in self.deploys]}
         raise AssertionError(path)
@@ -350,9 +363,12 @@ class Poll(unittest.TestCase):
         site_host.poll(self.regs, gh, hive, "o/r", "o/site")
         card = hive.created[0]
         self.assertIn(f"--pin-line '{OTHER}'", card["goal"])
-        self.assertIn(f"поле snapshot ровно {name}", card["goal"])
-        self.assertIn("abcd1234-memorybench.answer-S4S5.tar.gz", card["goal"])
-        self.assertIn("grep -qxF 'abcd1234-memorybench.answer-S4S5.tar.gz'", card["acceptance"])
+        self.assertIn(f"input_snapshot ровно {name}", card["goal"])
+        self.assertIn("snapshots.py answers", card["goal"])
+        for kept in ("S4.tar.gz", "S5.tar.gz", "S5.json"):
+            self.assertIn(f"abcd1234-memorybench.answer-{kept}", card["goal"])
+            self.assertIn(f"grep -qxF 'abcd1234-memorybench.answer-{kept}'", card["acceptance"])
+        self.assertIn("input_snapshot", card["acceptance"])
         self.assertIn(f"'{name}'", card["acceptance"])
         # without an input: the registry's default pin, the stage's name read from its index
         hive = FakeHive()
@@ -360,10 +376,10 @@ class Poll(unittest.TestCase):
         pin = (ROOT / "snapshots" / "memorybench-2026-12-18-opus.pin").read_text().strip()
         self.assertIn(pin, hive.created[0]["goal"])
         self.assertIn("default_pin", hive.created[0]["goal"])
-        # a host sub-eval without an input stage keeps its prose input and no S4S5 asset
+        # a host sub-eval without an input stage keeps its prose input and no kept stage
         hive = FakeHive()
         site_host.poll(self.regs, FakeGh([issue(sub_id="junk-week.chain")]), hive, "o/r", "o/site")
-        self.assertNotIn("S4S5", hive.created[0]["acceptance"])
+        self.assertNotIn("-S4.tar.gz", hive.created[0]["acceptance"])
 
     def test_a_request_with_a_bad_input_is_closed(self):
         given = {"kind": "snapshot", "pin_line": "evil/repo snapshots-x " + "a" * 64, "stage": "S3"}
@@ -382,6 +398,76 @@ class Poll(unittest.TestCase):
                     sets=[("snapshots-site-7a4cde35", "2026-12-20T12:00:00Z")])
         site_host.poll(self.regs, gh, FakeHive(), "o/r", "o/site")
         self.assertFalse(any(c[1].endswith("/dispatches") for c in gh.calls))
+
+    def test_a_fresh_request_waits_for_its_part_then_its_set_then_makes_the_card(self):
+        fresh = issue(given=site.FRESH)
+        fresh["created_at"] = "2026-12-20T10:00:00Z"
+        at = datetime(2026, 12, 20, 10, 30, tzinfo=timezone.utc).timestamp()
+        index = json.dumps({"snapshots": [{"stage": "S3", "name": "bench-search-x-s1"}]}).encode()
+        urls = []
+
+        def unpublished(url):
+            urls.append(url)
+            raise OSError("HTTP Error 404")
+
+        def published(url):
+            return index
+
+        def poll(gh, fetcher=unpublished, now=at, repo="o/r"):
+            hive = FakeHive()
+            out = site_host.poll(self.regs, gh, hive, repo, "o/site", now=now, fetcher=fetcher)
+            return hive, out
+        title = "site-run abcd1234 memorybench.search-rerun"
+        # the part has not started yet: wait, no card, the issue stays open
+        gh = FakeGh([fresh])
+        hive, out = poll(gh)
+        self.assertEqual(hive.created, [])
+        self.assertTrue(any("waiting for the fresh run of memorybench.search-rerun (not started)" in x for x in out), out)
+        self.assertNotIn("PATCH", [c[0] for c in gh.calls])
+        self.assertEqual(urls, ["https://github.com/o/r/releases/download/snapshots-site-abcd1234/index.json"])
+        # it never started: failed after FRESH_PATIENCE_S
+        gh = FakeGh([fresh])
+        poll(gh, now=at + site_host.FRESH_PATIENCE_S)
+        self.assertIn(("POST", "repos/o/r/issues/7/labels", {"labels": ["site-run:failed"]}), gh.calls)
+        # the part runs, then fails
+        gh = FakeGh([fresh], runs={"site-run.yml": [{"display_title": title, "status": "in_progress"}]})
+        hive, out = poll(gh)
+        self.assertEqual(hive.created, [])
+        self.assertNotIn("PATCH", [c[0] for c in gh.calls])
+        failed = {"display_title": title, "status": "completed", "conclusion": "failure", "html_url": "u"}
+        gh = FakeGh([fresh], runs={"site-run.yml": [failed]})
+        poll(gh)
+        self.assertIn(("POST", "repos/o/r/issues/7/labels", {"labels": ["site-run:failed"]}), gh.calls)
+        self.assertTrue(any(c[2] and "упал" in c[2].get("body", "") for c in gh.calls))
+        # the part kept S3: dispatch the build once
+        kept = {"abcd1234-memorybench.search-rerun-S3.tar.gz": "t", "abcd1234-memorybench.search-rerun-S3.json": "t"}
+        gh = FakeGh([fresh], assets=kept)
+        hive, _ = poll(gh)
+        self.assertEqual(hive.created, [])
+        self.assertIn(("POST", "repos/o/r/dispatches", {"event_type": "snapshot-build", "client_payload": {
+            "request": "abcd1234fresh", "source": "abcd1234", "subeval": "memorybench.search-rerun"}}), gh.calls)
+        build = "snapshot-build abcd1234fresh abcd1234 memorybench.search-rerun"
+        gh = FakeGh([fresh], assets=kept, runs={"snapshot-build.yml": [{"display_title": build, "status": "queued"}]})
+        hive, _ = poll(gh)
+        self.assertEqual(hive.created, [])
+        self.assertFalse(any(c[1].endswith("/dispatches") and c[1].startswith("repos/o/r/") for c in gh.calls))
+        gh = FakeGh([fresh], assets=kept, runs={"snapshot-build.yml": [
+            {"display_title": build, "status": "completed", "conclusion": "failure", "html_url": "b"}]})
+        poll(gh)
+        self.assertIn(("POST", "repos/o/r/issues/7/labels", {"labels": ["site-run:failed"]}), gh.calls)
+        # the set is published: the card runs on it (the input's set is of the evals repository)
+        gh = FakeGh([fresh], assets=kept)
+        hive, _ = poll(gh, fetcher=published, repo=site.EVALS_REPO)
+        goal = hive.created[0]["goal"]
+        pin = f"{site.EVALS_REPO} snapshots-site-abcd1234 {hashlib.sha256(index).hexdigest()}"
+        self.assertIn(f"--pin-line '{pin}'", goal)
+        self.assertIn("свежий прогон части «memorybench.search-rerun»", goal)
+        self.assertIn("abcd1234-memorybench.answer-S5.json", hive.created[0]["acceptance"])
+        # a sub-eval without fresh parts refuses the fresh input
+        gh, hive = FakeGh([{**issue(sub_id="junk-week.chain", given=site.FRESH), "created_at": ""}]), FakeHive()
+        site_host.poll(self.regs, gh, hive, "o/r", "o/site", now=at, fetcher=unpublished)
+        self.assertEqual(hive.created, [])
+        self.assertIn(("POST", "repos/o/r/issues/7/labels", {"labels": ["site-run:failed"]}), gh.calls)
 
     def test_runner_or_malformed_request_is_closed_without_a_card(self):
         for bad in (issue(sub_id="memorybench.search-rerun"), issue(sub_id="retrieval-gold.lexical"),

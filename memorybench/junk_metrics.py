@@ -223,7 +223,7 @@ def metrics(s: JunkSet, questions: list[dict], evidence: dict, run: dict) -> tup
         out.append(records.record(
             metric, round(value, 6) if isinstance(value, float) else value, unit=m["unit"], n=n, dataset=dataset,
             stage=m["stage"] if m["stage"] != "*" else slice_["stage"], run=run, producer=PRODUCER, slice_=slice_,
-            setting=setting, subject=s.info[kind]["subject"], models=models, snapshot=s.name(kind),
+            setting=setting, subject=s.info[kind]["subject"], models=models, output_snapshot=s.name(kind),
             status=status_ or status))
 
     night, answer, judge = ({k: s.models[k]} for k in ("night", "answer", "judge"))

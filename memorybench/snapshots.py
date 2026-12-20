@@ -5,8 +5,10 @@ artifacts the run kept, without any model call.
   snapshots.py build   --root RUN_ROOT --meta RUN_META.json --context-tokens DIR --out ASSETS_DIR
   snapshots.py extract --index INDEX.json --assets ASSETS_DIR --dest DIR [--set NAME]
   snapshots.py pack    --dir STAGE_DIR --out FILE.tar.gz
-  snapshots.py derive  --parent-pin-line LINE --stage-asset FILE.tar.gz --set NAME --tag TAG --out ASSETS_DIR
-                       [--base-url URL] [--builder-commit SHA]
+  snapshots.py derive  --parent-pin-line LINE --stage-asset FILE.tar.gz [--stage-asset ...] --set NAME --tag TAG
+                       --out ASSETS_DIR [--base-url URL] [--builder-commit SHA]
+  snapshots.py answers --root RUN_ROOT --meta RUN_META.json --input-set DIR --pin-line LINE --out DIR
+                       [--run SET_RUN=MB_RUN ...]
 
 `build` writes one deterministic `<name>.tar.gz` per stage, `index.json` (the set: names, sha256,
 sizes, parents) and `NOTICE.md` (licences and attribution of the datasets and the harness) into
@@ -17,12 +19,25 @@ DIR/<name>/, so `figures.py --set DIR` can read it.
 
 `pack` writes one stage directory (a snapshot with its `snapshot.json`, as `search_rerun.py` leaves
 it) as a deterministic `.tar.gz`: what a run keeps of the stage it made. `derive` makes a new set of
-a published parent set (its pin line) and one such kept stage: the parent's stages before it are
-downloaded and checked against the parent's index, the kept stage is checked (its kind, its parent
-is the parent set's stage before it, every path's sha256) and re-packed as `<name>.tar.gz`, and
-ASSETS_DIR gets the parent's NOTICE.md and a new index.json whose `derived_from` names the parent
-pin and the stages taken from it, and whose `run_meta` names the parent's run meta. `publish.py
-publish --assets ASSETS_DIR` publishes it as any set.
+a published parent set (its pin line) and the kept stages of one run, in stage order (one S3; or S4
+and S5): the parent's stages before the first are downloaded and checked against the parent's
+index, each kept stage is checked (its kind, the stage after the one before it, its parent the
+parent set's stage before the first or the kept stage before it, every path's sha256) and
+re-packed as `<name>.tar.gz`, and ASSETS_DIR gets the parent's NOTICE.md and a new index.json whose
+`derived_from` names the parent pin and the stages taken from it, and whose `run_meta` names the
+parent's run meta. `publish.py publish --assets ASSETS_DIR` publishes it as any set.
+
+`answers` writes S4 and S5 of an answer run on the S3 of a set (MemoryBench's answer and evaluate
+phases rerun from S3's search results, `memorybench.answer` of evals.toml): DIR (new) gets each
+stage as a directory named by its snapshot (its `snapshot.json`, parent S3 and S4), the archives
+`S4.tar.gz` and `S5.tar.gz` for `derive`, `S5.json` (the stage names, the input set's pin line and
+set: what `snapshot-build.yml` reads), links to the input set's S0-S3 and an `index.json` of the
+six (no release): `figures.py --set DIR` and `analyze.py --index DIR/index.json --input-stage S3`
+read it. `--input-set` is the input set unpacked by `extract`, `--pin-line` its pin line. RUN_ROOT
+holds `src/memorybench/data/runs/<run>/` (checkpoint.json, prompts/) of every run of RUN_META, whose
+runs are the set's (`--run SET_RUN=MB_RUN` when the run's own MemoryBench run has another name);
+every question S3 searched must be among the run's. The harness inputs are RUN_ROOT's `adapter/harness.patch`
+and `adapter/pstack.py` when present, else this checkout's.
 
 RUN_ROOT is the run's directory as `pipeline.py` left it: `bin/SHA256SUMS`, `adapter/`,
 `selection/`, `snapshots/<container>/` (archive and garden after the night, WAL checkpointed, and
@@ -105,12 +120,17 @@ def safe_extract(archive: Path, dest: Path) -> None:
 class Run:
     """The kept artifacts of one MemoryBench run directory."""
 
-    def __init__(self, root: Path, meta: dict):
+    def __init__(self, root: Path, meta: dict, dirs: dict[str, str] | None = None):
         self.root = root
         self.meta = meta
         self.mb = root / "src" / "memorybench"
-        self.checkpoints = {r: json.loads((self.mb / "data" / "runs" / r / "checkpoint.json").read_text())
+        # the MemoryBench run directory of a run of the meta, by default its own name
+        self.dirs = dict(dirs or {})
+        self.checkpoints = {r: json.loads((self.mb / "data" / "runs" / self.dir_of(r) / "checkpoint.json").read_text())
                             for r in meta["runs"]}
+
+    def dir_of(self, run: str) -> str:
+        return self.dirs.get(run, run)
 
     def containers(self, run: str) -> list[str]:
         return sorted({q["containerTag"] for q in self.checkpoints[run]["questions"].values()})
@@ -255,7 +275,7 @@ def build_answers(run: Run, d: Path) -> tuple[str, dict]:
             ck = run.checkpoints[r]
             for qid, q in sorted(ck["questions"].items()):
                 a = q["phases"].get("answer", {})
-                src = run.mb / "data" / "runs" / r / "prompts" / f"{qid}.answer.txt"
+                src = run.mb / "data" / "runs" / run.dir_of(r) / "prompts" / f"{qid}.answer.txt"
                 if src.exists():
                     shutil.copyfile(src, d / "prompts" / r / src.name)
                     h.update(src.read_bytes())
@@ -277,7 +297,7 @@ def build_verdicts(run: Run, d: Path) -> str:
             (d / "prompts" / r).mkdir(parents=True)
             for qid, q in sorted(run.checkpoints[r]["questions"].items()):
                 e = q["phases"].get("evaluate", {})
-                src = run.mb / "data" / "runs" / r / "prompts" / f"{qid}.judge.txt"
+                src = run.mb / "data" / "runs" / run.dir_of(r) / "prompts" / f"{qid}.judge.txt"
                 if src.exists():
                     shutil.copyfile(src, d / "prompts" / r / src.name)
                     h.update(src.read_bytes())
@@ -492,12 +512,17 @@ def check_stage(d: Path) -> dict:
     return snap
 
 
-def derive(parent_line: str, stage_asset: Path, set_name: str, tag: str, out: Path, base_url: str,
+def derive(parent_line: str, stage_assets: list[Path], set_name: str, tag: str, out: Path, base_url: str,
            builder_commit: str | None) -> dict:
-    """A new set in `out`: the parent set's stages before the kept stage `stage_asset`, and that stage."""
+    """A new set in `out`: the parent set's stages before the first kept stage of `stage_assets` (the kept stages
+    of one run, in stage order), and those stages."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import publish  # noqa: E402 - publish imports this module; imported here, not at the top
 
+    if isinstance(stage_assets, (str, Path)):
+        stage_assets = [Path(stage_assets)]
+    if not stage_assets:
+        raise SystemExit("derive needs at least one kept stage")
     pin = publish.parse_pin(parent_line, "parent-pin-line")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", set_name) or not publish.TAG_RE.fullmatch(tag):
         raise SystemExit(f"set {set_name!r} or tag {tag!r} is malformed")
@@ -517,36 +542,43 @@ def derive(parent_line: str, stage_asset: Path, set_name: str, tag: str, out: Pa
         if got != parent["notice_sha256"]:
             raise SystemExit(f"parent NOTICE.md: sha256 {got} is not the index's {parent['notice_sha256']}")
 
-        stage_dir = tmp / "stage"
-        stage_dir.mkdir()
-        safe_extract(stage_asset, stage_dir)
-        snap = check_stage(stage_dir)
         labels = [label for label, _ in STAGES]
         kinds = dict((kind, label) for label, kind in STAGES)
-        label = kinds.get(snap.get("kind"))
-        if label is None or snap.get("stage") != label or label == "S0":
-            raise SystemExit(f"{stage_asset}: snapshot kind {snap.get('kind')!r} stage {snap.get('stage')!r} "
-                             f"is no stage S1-S5")
-        before = labels[:labels.index(label)]
+        kept = []
+        for i, stage_asset in enumerate(stage_assets):
+            stage_dir = tmp / f"stage{i}"
+            stage_dir.mkdir()
+            safe_extract(stage_asset, stage_dir)
+            snap = check_stage(stage_dir)
+            label = kinds.get(snap.get("kind"))
+            if label is None or snap.get("stage") != label or label == "S0":
+                raise SystemExit(f"{stage_asset}: snapshot kind {snap.get('kind')!r} stage {snap.get('stage')!r} "
+                                 f"is no stage S1-S5")
+            if kept and labels.index(label) != labels.index(kept[-1][1]) + 1:
+                raise SystemExit(f"{stage_asset}: stage {label} does not follow the kept {kept[-1][1]}")
+            kept.append((stage_dir, label, snap))
+        before = labels[:labels.index(kept[0][1])]
         by_stage = {s["stage"]: s for s in parent["snapshots"]}
         missing = [st for st in before if st not in by_stage]
         if missing:
             raise SystemExit(f"parent set {parent['set']} has no {', '.join(missing)}")
         prev = by_stage[before[-1]]["name"]
-        if snap.get("parent") != prev:
-            raise SystemExit(f"{stage_asset}: parent {snap.get('parent')!r} is not the parent set's "
-                             f"{before[-1]} {prev}")
         entries = []
         for st in before:
             e = by_stage[st]
             name = publish.plain_name(e["asset"], "asset")
             publish.check_download(f"{url}/{name}", out / name, e["sha256"], e["bytes"], name)
             entries.append(e)
-        asset = out / f"{snap['name']}.tar.gz"
-        write_tar(stage_dir, asset)
-        entries.append({"stage": label, "kind": snap["kind"], "name": snap["name"], "asset": asset.name,
-                        "sha256": sha256_file(asset), "bytes": asset.stat().st_size, "parent": prev,
-                        "inputs_sha256": sha256_bytes(canonical(snap["inputs"]))})
+        for (stage_dir, label, snap), stage_asset in zip(kept, stage_assets):
+            if snap.get("parent") != prev:
+                raise SystemExit(f"{stage_asset}: parent {snap.get('parent')!r} is not {prev}, the stage before it")
+            asset = out / f"{snap['name']}.tar.gz"
+            write_tar(stage_dir, asset)
+            entries.append({"stage": label, "kind": snap["kind"], "name": snap["name"], "asset": asset.name,
+                            "sha256": sha256_file(asset), "bytes": asset.stat().st_size, "parent": prev,
+                            "inputs_sha256": sha256_bytes(canonical(snap["inputs"]))})
+            prev = snap["name"]
+    snap = kept[-1][2]
     index = {"kind": SET_KIND, "version": 1, "set": set_name, "release": {"repo": pin.repo, "tag": tag},
              "builder": {"name": "paseka-evals memorybench/snapshots.py derive", "commit": builder_commit},
              "subject": snap.get("subject"), "identity": snap.get("identity"), "licences": "NOTICE.md",
@@ -555,6 +587,88 @@ def derive(parent_line: str, stage_asset: Path, set_name: str, tag: str, out: Pa
              "run_meta": parent.get("run_meta") or parent["set"]}
     (out / "index.json").write_text(json.dumps(index, indent=1) + "\n")
     return index
+
+
+def harness_inputs(root: Path, run: Run, meta: dict) -> dict:
+    """The harness of an answer run: MemoryBench's commit, the harness patch, the provider and pstack.py, from
+    RUN_ROOT's adapter/ when it has them, else this checkout's; the provider null when the run has none."""
+    here = Path(__file__).resolve().parent
+    provider = run.mb / "src" / "providers" / "paseka" / "index.ts"
+    pick = lambda name: root / "adapter" / name if (root / "adapter" / name).is_file() else here / name  # noqa: E731
+    return {"memorybench": meta["memorybench"]["commit"], "harness_patch": sha256_file(pick("harness.patch")),
+            "provider": sha256_file(provider) if provider.is_file() else None, "pstack": sha256_file(pick("pstack.py"))}
+
+
+def answers(root: Path, meta: dict, input_set: Path, pin_line: str, out: Path, dirs: dict[str, str] | None = None,
+            builder_commit: str | None = None) -> dict:
+    """S4 and S5 of an answer run on the S3 of the unpacked set `input_set` (pin line `pin_line`) into the new
+    directory `out` (see the module's doc); the local index."""
+    index = json.loads((input_set / "index.json").read_text())
+    by_stage = {s["stage"]: s for s in index["snapshots"]}
+    if [st for st in ("S0", "S1", "S2", "S3") if st not in by_stage]:
+        raise SystemExit(f"{input_set}: the input set needs S0 to S3, it has {', '.join(sorted(by_stage))}")
+    n3 = by_stage["S3"]["name"]
+    info3 = json.loads((input_set / n3 / "snapshot.json").read_text())
+    for r in meta["runs"]:
+        ck = root / "src" / "memorybench" / "data" / "runs" / (dirs or {}).get(r, r) / "checkpoint.json"
+        if not ck.is_file():
+            raise SystemExit(f"run {r}: no {ck}: name the set's run with --run {r}=<MemoryBench run>")
+    run = Run(root, meta, dirs)
+    for r, ck in run.checkpoints.items():
+        searched = {p.stem for p in (input_set / n3 / "results" / r).glob("*.json")}
+        if not searched:
+            raise SystemExit(f"run {r}: {n3} has no S3 result of it (results/{r}/): name the set's run with --run")
+        lacking = sorted(searched - set(ck["questions"]))
+        if lacking:
+            raise SystemExit(f"run {r}: {len(lacking)} question(s) of S3 {n3} not in the answer run, "
+                             f"first {lacking[0]}: not an answer run on this S3")
+    if out.exists():
+        raise SystemExit(f"{out} exists")
+    out.mkdir(parents=True)
+    models = meta["models"]
+    harness = harness_inputs(root, run, meta)
+    identity = info3.get("identity") or index.get("identity")
+    common = {"identity": identity, "subject": info3.get("subject"), "run": meta["run"]["id"],
+              "date": meta["run"]["at"][:10], "cassette": None}
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        d4, d5 = tmp / "S4", tmp / "S5"
+        d4.mkdir()
+        d5.mkdir()
+        prompts4, totals = build_answers(run, d4)
+        inputs4 = {"parent": n3, "answer_model": models["answer"], "prompts_sha256": prompts4, **harness}
+        n4 = snapshot_name("bench-answers", identity, inputs4)
+        write_snapshot_json(d4, "bench-answers", n4, {
+            **common, "stage": "S4", "parent": n3, "inputs": inputs4, "model": models["answer"],
+            "cost": {"tokens_in": totals["prompt_tokens"], "tokens_out": None, "stage": "answer"},
+            "note": "per question the exact answer prompt, the answer and its prompt tokens; output tokens were not "
+                    "kept; answered on the S3 of " + n3})
+        prompts5 = build_verdicts(run, d5)
+        inputs5 = {"parent": n4, "judge_model": models["judge"], "prompts_sha256": prompts5, **harness}
+        n5 = snapshot_name("bench-verdicts", identity, inputs5)
+        write_snapshot_json(d5, "bench-verdicts", n5, {
+            **common, "stage": "S5", "parent": n4, "inputs": inputs5, "model": models["judge"], "cost": None,
+            "note": "per question the verdict, the label, the explanation and the exact judge prompt; the judge's "
+                    "tokens were not kept"})
+        entries = [by_stage[st] for st in ("S0", "S1", "S2", "S3")]
+        for label, d, name, parent in (("S4", d4, n4, n3), ("S5", d5, n5, n4)):
+            asset = out / f"{label}.tar.gz"
+            write_tar(d, asset)
+            shutil.copytree(d, out / name)
+            entries.append({"stage": label, "kind": dict(STAGES)[label], "name": name, "asset": asset.name,
+                            "sha256": sha256_file(asset), "bytes": asset.stat().st_size, "parent": parent,
+                            "inputs_sha256": sha256_bytes(canonical(json.loads((d / "snapshot.json").read_text())["inputs"]))})
+    for e in entries[:4]:
+        (out / e["name"]).symlink_to((input_set / e["name"]).resolve())
+    local = {**index, "release": None, "snapshots": entries,
+             "builder": {"name": "paseka-evals memorybench/snapshots.py answers", "commit": builder_commit},
+             "derived_from": {"pin": pin_line, "set": index.get("set"), "stages": ["S0", "S1", "S2", "S3"]},
+             "run_meta": index.get("run_meta") or index.get("set")}
+    (out / "index.json").write_text(json.dumps(local, indent=1) + "\n")
+    kept = {"stage": "S5", "name": n5, "parent": n4, "stages": {"S4": n4, "S5": n5}, "input": n3,
+            "pin_line": pin_line, "set": index.get("set"), "run": meta["run"]["id"]}
+    (out / "S5.json").write_text(json.dumps(kept, indent=1) + "\n")
+    return local
 
 
 def main(argv: list[str]) -> int:
@@ -575,12 +689,21 @@ def main(argv: list[str]) -> int:
     k.add_argument("--out", required=True, type=Path)
     d = sub.add_parser("derive")
     d.add_argument("--parent-pin-line", required=True)
-    d.add_argument("--stage-asset", required=True, type=Path)
+    d.add_argument("--stage-asset", required=True, type=Path, action="append",
+                   help="a kept stage archive; again for the next stage of the same run")
     d.add_argument("--set", required=True)
     d.add_argument("--tag", required=True)
     d.add_argument("--out", required=True, type=Path)
     d.add_argument("--base-url", default="https://github.com")
     d.add_argument("--builder-commit")
+    w = sub.add_parser("answers")
+    w.add_argument("--root", required=True, type=Path)
+    w.add_argument("--meta", required=True, type=Path)
+    w.add_argument("--input-set", required=True, type=Path)
+    w.add_argument("--pin-line", required=True)
+    w.add_argument("--out", required=True, type=Path)
+    w.add_argument("--run", action="append", default=[], metavar="SET_RUN=MB_RUN")
+    w.add_argument("--builder-commit")
     a = ap.parse_args(argv)
     if a.cmd == "build":
         index = build(a.root, json.loads(a.meta.read_text()), a.context_tokens, a.out, a.builder_commit)
@@ -594,6 +717,16 @@ def main(argv: list[str]) -> int:
         for s in index["snapshots"]:
             print(f"{s['stage']} {s['name']} {s['bytes']} {s['sha256']}")
         print(f"derived from {index['derived_from']['pin']}: {', '.join(index['derived_from']['stages'])}")
+    elif a.cmd == "answers":
+        dirs = {}
+        for x in a.run:
+            name, sep, mb = x.partition("=")
+            if not sep or not name or not mb:
+                ap.error(f"--run {x!r} is not SET_RUN=MB_RUN")
+            dirs[name] = mb
+        index = answers(a.root, json.loads(a.meta.read_text()), a.input_set, a.pin_line, a.out, dirs, a.builder_commit)
+        for s in index["snapshots"]:
+            print(f"{s['stage']} {s['name']} {s['bytes']} {s['sha256']}")
     else:
         extract(a.index, a.assets, a.dest)
         print(f"extracted into {a.dest}")

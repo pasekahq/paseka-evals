@@ -38,7 +38,19 @@ METRIC_ID = re.compile(r"[a-z][a-z0-9_]*\.[a-z0-9_]+(@<k>)?")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 COMMIT = re.compile(r"[0-9a-f]{7,40}")
 UTC = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
-# a model-stage run from here on names the stage snapshot it read in `snapshot`; older records are kept as written
+# The snapshots of a record. `snapshot`, the one field of the format's first records, named the stage snapshot a
+# model-stage run read and, for any other run, the snapshot the figure is measured on; such records stay valid and
+# are read so (`snapshots`). A record may carry the pair instead: `input_snapshot`, the stage snapshot the run read
+# (null for a run from the sources), and `output_snapshot`, the stage snapshot the figure is measured on (the run's
+# own output stage, or a stage of its input set it carries).
+SNAPSHOT = "snapshot"
+SNAPSHOT_PAIR = ("input_snapshot", "output_snapshot")
+# a stage snapshot's name begins with its kind: bench-<kind>-<identity>-<inputs sha256 prefix>-s<schema>
+# (memorybench/snapshots.py), the kinds of S0 to S5
+STAGE_KINDS = ("bench-sources", "bench-archive", "bench-garden", "bench-search", "bench-answers", "bench-verdicts")
+STAGE_NAME = re.compile(r"(bench-[a-z]+)-.+")
+# a model-stage run from here on names the stage snapshot it read in `input_snapshot` (the pair); older records are
+# kept as written
 SNAPSHOT_REQUIRED_FROM = "2026-12-21T00:00:00Z"
 
 
@@ -139,16 +151,57 @@ def is_int(v, least: int) -> bool:
     return isinstance(v, int) and not isinstance(v, bool) and v >= least
 
 
+def fields_of(rec: dict, v11: bool) -> tuple[str, ...]:
+    """The fields a record of its version carries: `snapshot`, or the pair in its place when it has no `snapshot`
+    but one of the pair."""
+    fields = V11_FIELDS if v11 else FIELDS
+    if SNAPSHOT not in rec and any(f in rec for f in SNAPSHOT_PAIR):
+        i = fields.index(SNAPSHOT)
+        fields = fields[:i] + SNAPSHOT_PAIR + fields[i + 1:]
+    return fields
+
+
+def stage_of(name: str | None) -> int | None:
+    """The stage index 0-5 of a stage snapshot's name, None for None or a name of no stage kind."""
+    m = STAGE_NAME.fullmatch(name) if isinstance(name, str) else None
+    return STAGE_KINDS.index(m.group(1)) if m and m.group(1) in STAGE_KINDS else None
+
+
+def snapshots(rec: dict) -> tuple[str | None, str | None]:
+    """(input, output) snapshot of a valid record: the pair as written, or what a record with the one `snapshot`
+    field meant by it: the input of a model-stage run, the output of any other."""
+    if SNAPSHOT not in rec:
+        return rec.get("input_snapshot"), rec.get("output_snapshot")
+    if rec["run"]["class"] == "model-stage":
+        return rec[SNAPSHOT], None
+    return None, rec[SNAPSHOT]
+
+
+def _validate_snapshots(rec: dict, errors: list[str]) -> None:
+    if SNAPSHOT in rec:
+        if not opt_str(rec[SNAPSHOT]):
+            errors.append("snapshot is null or a non-empty string")
+        return
+    inp, out = rec["input_snapshot"], rec["output_snapshot"]
+    if not opt_str(inp) or not opt_str(out):
+        errors.append("input_snapshot and output_snapshot are null or non-empty strings")
+        return
+    si, so = stage_of(inp), stage_of(out)
+    if si is not None and so is not None and so < si:
+        errors.append(f"output_snapshot {out} is a stage before input_snapshot {inp}")
+
+
 def validate(rec, registry: Registry) -> list[str]:
     """The errors of one record; empty when it is a valid `paseka-metric` v1 or v1.1 record.
 
-    A record is v1.1 when its `version` is the number 1.1, and then carries the fields of V11_FIELDS.
+    A record is v1.1 when its `version` is the number 1.1, and then carries the fields of V11_FIELDS. Either
+    version carries `snapshot` or, in its place, `input_snapshot` and `output_snapshot` (SNAPSHOT_PAIR).
     """
     if not isinstance(rec, dict):
         return ["a record is a JSON object"]
     errors = []
     v11 = rec.get("version") == V11
-    fields = V11_FIELDS if v11 else FIELDS
+    fields = fields_of(rec, v11)
     missing = [f for f in fields if f not in rec]
     extra = sorted(set(rec) - set(fields))
     if missing:
@@ -216,8 +269,7 @@ def validate(rec, registry: Registry) -> list[str]:
     models = rec["models"]
     if not isinstance(models, dict) or not all(isinstance(k, str) and isinstance(v, str) and v for k, v in models.items()):
         errors.append("models maps a stage to a model id")
-    if not opt_str(rec["snapshot"]):
-        errors.append("snapshot is null or a non-empty string")
+    _validate_snapshots(rec, errors)
     run = rec["run"]
     if not isinstance(run, dict) or set(run) != set(RUN_FIELDS):
         errors.append(f"run needs exactly {', '.join(RUN_FIELDS)}")
@@ -230,10 +282,13 @@ def validate(rec, registry: Registry) -> list[str]:
             errors.append(f"run.class {run['class']!r} is not one of {', '.join(CLASSES)}")
         if not opt_str(run["source"]) or not opt_str(run["url"]):
             errors.append("run.source and run.url are null or non-empty strings")
-        if run["class"] == "model-stage" and rec["snapshot"] is None and isinstance(run["at"], str) \
-                and run["at"] >= SNAPSHOT_REQUIRED_FROM:
-            errors.append(f"snapshot is null: a model-stage run from {SNAPSHOT_REQUIRED_FROM} on names the "
-                          "stage snapshot it read")
+        if run["class"] == "model-stage" and isinstance(run["at"], str) and run["at"] >= SNAPSHOT_REQUIRED_FROM:
+            if SNAPSHOT in rec:
+                errors.append(f"snapshot: a model-stage run from {SNAPSHOT_REQUIRED_FROM} on names the stage "
+                              "snapshot it read in input_snapshot, and its own in output_snapshot")
+            elif rec.get("input_snapshot") is None:
+                errors.append(f"input_snapshot is null: a model-stage run from {SNAPSHOT_REQUIRED_FROM} on names "
+                              "the stage snapshot it read")
     prod = rec["producer"]
     if not isinstance(prod, dict) or set(prod) != {"name", "commit"} or not isinstance(prod.get("name"), str) \
             or not prod["name"] or not (prod["commit"] is None or (isinstance(prod["commit"], str) and COMMIT.fullmatch(prod["commit"]))):
@@ -267,15 +322,16 @@ def _validate_v11(rec: dict, registry: Registry, errors: list[str]) -> None:
 
 def record(metric: str, value, *, unit: str, n: int | None, dataset: dict, stage: str,
            run: dict, producer: dict, slice_: dict | None = None, setting: dict | None = None,
-           subject: dict | None = None, models: dict | None = None, snapshot: str | None = None,
-           status: str = "measured") -> dict:
-    """One record, fields in the format's order."""
+           subject: dict | None = None, models: dict | None = None, input_snapshot: str | None = None,
+           output_snapshot: str | None = None, status: str = "measured") -> dict:
+    """One record, fields in the format's order, with the snapshot pair."""
     return {
         "kind": KIND, "version": VERSION, "metric": metric, "value": value, "unit": unit, "n": n,
         "dataset": {k: dataset.get(k) for k in DATASET_FIELDS},
         "slice": slice_ or {}, "setting": setting or {}, "stage": stage,
         "subject": subject or {"release": None, "commit": None}, "models": models or {},
-        "snapshot": snapshot, "run": {k: run.get(k) for k in RUN_FIELDS},
+        "input_snapshot": input_snapshot, "output_snapshot": output_snapshot,
+        "run": {k: run.get(k) for k in RUN_FIELDS},
         "producer": producer, "status": status,
     }
 

@@ -23,10 +23,13 @@ The input of a run. A sub-eval with `input_stage` reads a stage snapshot S0-S5 o
 may name another published set: its `input` is `{"kind": "snapshot", "pin_line": "<repo> <tag> <sha256>",
 "stage": "S3", "name": "<snapshot name>"}` (`name` optional), checked by `check_input` here and, with the
 network, by `check_published` against the set's index.json. `fresh` lists the sub-evals of the same eval
-whose output is this one's input (a fresh run of the parts before it); `output_stages` names the stage
-snapshots a run writes, `snapshot_launch = "runner"` that `snapshot-build.yml` turns the S3 a site run kept
-into a published set (`snapshot_route`). `no_launch` is the reason the site shows for a sub-eval without
-`launch`.
+whose output is this one's input: a request of a `host` sub-eval may take the input `{"kind": "fresh"}` (FRESH),
+and the site starts those parts in the same request; the host's poller waits for the stage they keep, has
+snapshot-build.yml publish it as the set `snapshots-site-<request>` and only then makes the card, on that set
+(`site_host.fresh_input`). `output_stages` names the stage snapshots a run writes, `snapshot_launch = "runner"`
+that `snapshot-build.yml` turns the stages a site run kept (`<request>-<sub-eval>-<stage>.tar.gz` of each output
+stage and the last stage's `.json`) into a published set (`snapshot_route`). `no_launch` is the reason the site
+shows for a sub-eval without `launch`.
 """
 
 import hashlib
@@ -44,7 +47,8 @@ RELEASE = "site-runs"
 LABEL = "site-run"
 EVALS_REPO = "pasekahq/paseka-evals"
 SNAPSHOT_STAGES = ("S0", "S1", "S2", "S3", "S4", "S5")
-SNAPSHOT_JOBS = ("memorybench.search-rerun",)
+SNAPSHOT_JOBS = ("memorybench.search-rerun", "memorybench.answer")
+FRESH = {"kind": "fresh"}
 SNAPSHOT_LAUNCHES = ("runner",)
 INPUT_KEYS = ("kind", "pin_line", "stage", "name")
 PIN_TAG = re.compile(r"snapshots-[a-z0-9][a-z0-9.-]*")
@@ -100,10 +104,10 @@ def check_input_fields(u: dict, where: str, root: Path) -> None:
         if u["snapshot_launch"] not in SNAPSHOT_LAUNCHES:
             raise InputError(f"{where}: snapshot_launch {u['snapshot_launch']!r} is not one of "
                              f"{', '.join(SNAPSHOT_LAUNCHES)}")
-        if not (u.get("launch") == "runner" and stage is not None and "output_stages" in u and "default_pin" in u
-                and u["id"] in SNAPSHOT_JOBS):
-            raise InputError(f"{where}: snapshot_launch runner needs launch runner, input_stage, output_stages, "
-                             f"default_pin and a job in snapshot-build.yml ({', '.join(SNAPSHOT_JOBS)})")
+        if not (u.get("launch") in ("runner", "host") and stage is not None and "output_stages" in u
+                and "default_pin" in u and u["id"] in SNAPSHOT_JOBS):
+            raise InputError(f"{where}: snapshot_launch runner needs launch runner or host, input_stage, "
+                             f"output_stages, default_pin and a job in snapshot-build.yml ({', '.join(SNAPSHOT_JOBS)})")
     if "no_launch" in u:
         if "launch" in u:
             raise InputError(f"{where}: no_launch on a sub-eval with launch; the reason is for one without")
@@ -130,6 +134,12 @@ def check_fresh(e: dict, where: str) -> None:
                 raise InputError(f"{sub_where}: fresh {fid} has no launch")
             if u["input_stage"] not in f.get("output_stages", []):
                 raise InputError(f"{sub_where}: fresh {fid} does not write {u['input_stage']} (its output_stages)")
+            if f.get("launch") != "runner" or f.get("snapshot_launch") != "runner" \
+                    or f["output_stages"][-1] != u["input_stage"]:
+                raise InputError(f"{sub_where}: fresh {fid} needs launch runner and snapshot_launch runner with "
+                                 f"{u['input_stage']} its last output stage: the chain publishes what it kept")
+        if v and u.get("launch") != "host":
+            raise InputError(f"{sub_where}: fresh needs launch host: the host's poller runs the parts first")
 
 
 def check(u: dict, where: str, visibility: str, root: Path | None = None) -> None:
@@ -169,10 +179,22 @@ def parse_input(text: str | None):
         raise InputError(f"input is not JSON: {e}") from e
 
 
+def fresh_part(regs, u: dict) -> dict:
+    """The part of a fresh input of sub-eval `u`: the last of its `fresh` sub-evals, whose kept output stage is
+    `u`'s input; InputError when `u` takes no fresh input."""
+    if not u.get("fresh") or u.get("launch") != "host":
+        raise InputError(f"sub-eval {u['id']} takes no fresh input: it names no fresh parts run before it")
+    return subevals(regs)[u["fresh"][-1]][1]
+
+
 def check_input(u: dict, given, root: Path = ROOT) -> dict:
     """{pin_line, stage, snapshot} of a request's input for sub-eval `u`: the given snapshot input, or the
-    default pin with no name; all empty for a sub-eval without input_stage. No network."""
+    default pin with no name; all empty for a sub-eval without input_stage. No network. A fresh input is the
+    host poller's to resolve into a snapshot input first (`site_host.fresh_input`)."""
     stage = u.get("input_stage")
+    if given == FRESH:
+        raise InputError(f"input of {u['id']}: a fresh input is resolved by the host's poller into the set its "
+                         "parts kept, not routed as it is")
     if given is None:
         if stage is None:
             return {"pin_line": "", "stage": "", "snapshot": ""}
@@ -262,9 +284,24 @@ def snapshot_route(regs, request: str, source: str, sub_id: str) -> dict:
     if "snapshot_launch" not in u:
         raise InputError(f"sub-eval {sub_id} has no snapshot_launch: no snapshot is built from its runs")
     stage = u["output_stages"][-1]
+    name = site_set(source, stage)
     return {"request": request, "source": source, "subeval": sub_id, "stage": stage,
-            "tag": f"snapshots-site-{source}", "set": f"site-{source}",
-            "stage_asset": f"{source}-{sub_id}-{stage}.tar.gz", "meta_asset": f"{source}-{sub_id}-{stage}.json"}
+            "tag": f"snapshots-{name}", "set": name,
+            "stage_assets": " ".join(kept_assets(source, sub_id, u["output_stages"])),
+            "meta_asset": f"{source}-{sub_id}-{stage}.json"}
+
+
+def site_set(source: str, stage: str) -> str:
+    """The name of the set a snapshot build publishes from the stages request `source` kept, ending at `stage`
+    (tag `snapshots-<name>`): `site-<source>` for S3, the first stage a site run keeps (search-rerun), and
+    `site-<source>-<stage>` for a later one, so the S3 set of a fresh chain and the S4/S5 set of the answer run of
+    the same request are two sets."""
+    return f"site-{source}" if stage == "S3" else f"site-{source}-{stage.lower()}"
+
+
+def kept_assets(request: str, sub_id: str, stages: list[str]) -> list[str]:
+    """The archives of the stages a run of `sub_id` kept in RELEASE, in stage order."""
+    return [f"{request}-{sub_id}-{st}.tar.gz" for st in stages]
 
 
 def asset_name(request: str, sub_id: str) -> str:

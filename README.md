@@ -468,16 +468,33 @@ and `snapshot` beside the launch (the default pin when no input is given). `memo
 that set (`evals-snapshot.yml` `pin-line`) and keeps its S3 (`keep-stage`): `publish` uploads
 `<request>-<sub-eval>-S3.tar.gz` and `-S3.json` (its name, its S2, the pin line of the set read) beside the
 records. A host card gets the pin line, the stage and the snapshot name in its goal, must write that name in
-every record's `snapshot` and keep its S4 and S5 as `<request>-<sub-eval>-S4S5.tar.gz` in `site-runs`; its
-acceptance checks both. A record of class `model-stage` from 2026-12-21 on must name its `snapshot`
-(`records validate`).
+every record's `input_snapshot` and keep its own stages in `site-runs`: an answer run (`output_stages` S4, S5)
+builds them with `memorybench/snapshots.py answers` (S4 and S5 from its MemoryBench checkpoints on the input
+set's S3) and uploads `<request>-<sub-eval>-S4.tar.gz`, `-S5.tar.gz` and `-S5.json`; its acceptance checks the
+assets and the field.
+
+A record names two snapshots: `input_snapshot`, the stage the run read (null for a run from the sources), and
+`output_snapshot`, the snapshot of the run's own stage the figure was computed on (null when nothing was kept).
+`records validate` checks both are null or names and that the output is not before the input; a record of class
+`model-stage` from 2026-12-21 on must name its `input_snapshot` and may not use the one field of older records,
+`snapshot`. `registry check` checks that `input_snapshot` is a snapshot of the sub-eval's `input_stage`. Older
+records keep `snapshot` and still read: of a `model-stage` record it is the input, of any other the output
+(`records.snapshots`).
 
 `snapshot-build.yml` (`repository_dispatch` `snapshot-build` {`request`, `source`, `subeval`}, or by hand)
-turns the S3 a site run kept into a published set, without a model or a secret: `site snapshot-route` names the
-tag `snapshots-site-<source>`, the set `site-<source>` and the two assets; the job downloads them, derives the
-set from the set the run read (`snapshots.py derive`: its S0-S2 and the kept S3) and publishes it
-(`publish.py publish`); the step summary and a notice give the new pin line. A tag that exists is never
-replaced: the job only names its pin line.
+turns the stages a site run kept into a published set, without a model or a secret: `site snapshot-route` names
+the tag `snapshots-<set>`, the set (`site-<source>` for a kept S3, `site-<source>-s5` for an answer run's S4 and
+S5, so both sets of one request coexist) and the assets; the job downloads them, derives the set from the set the
+run read (`snapshots.py derive`: its stages before the kept ones, then each kept stage on the one before) and
+publishes it (`publish.py publish`); the step summary and a notice give the new pin line. A tag that exists is
+never replaced: the job only names its pin line.
+
+A fresh input `{"kind": "fresh"}` runs the parts before a host sub-eval in the same request (`fresh` in
+`evals.toml`; for `memorybench.answer` the part `memorybench.search-rerun`). The site starts the part's runner
+run and opens the host issue with that input under one request id; `site poll` waits until the part kept its
+stage, dispatches `snapshot-build.yml` (build id `<request>fresh`), waits for the set `snapshots-site-<request>`
+and only then makes the card, on that set. A part or build that failed, or a part that kept nothing, closes the
+issue as failed; so does a part that has not started a run 3 hours after the issue was opened.
 
 ```sh
 ./paseka-evals site route --subeval memorybench.search-rerun --request abcd1234 --check-published \

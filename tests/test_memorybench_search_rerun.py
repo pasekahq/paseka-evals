@@ -162,7 +162,7 @@ class SearchRerunTest(unittest.TestCase):
             if r["metric"].startswith(("retrieval.", "e2e_errors.")):
                 self.assertEqual(r["subject"], rerun_subject, r["metric"])
             if r["metric"].startswith("retrieval."):
-                self.assertEqual(r["snapshot"], snap["name"])
+                self.assertEqual(r["output_snapshot"], snap["name"])
         hit1 = next(r for r in recs if r["metric"] == "retrieval.hit@1" and r["slice"] == {})
         # q1 (gold turn 3), q2 (gold 4 and 5, first at rank 3), q4 (gold 6 at rank 5)
         self.assertEqual((hit1["value"], hit1["n"]), (0.0, 3))

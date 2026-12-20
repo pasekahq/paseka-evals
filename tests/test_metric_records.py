@@ -23,8 +23,8 @@ def good() -> dict:
         dataset={"id": "locomo", "sha256": "a" * 64, "subset": "conv-26+conv-41", "origin": "public"},
         stage="search", slice_={"category": "single-hop"}, setting={"k": 30, "embedder": "e5-small"},
         subject={"release": "v0.1.0", "commit": "179ca2bf"}, models={"night": "claude-sonnet-5-5"},
-        snapshot="bench-garden-x", run={"id": "r1", "at": "2026-12-12T15:04:00Z", "class": "model-chain",
-                                        "source": "test", "url": None},
+        output_snapshot="bench-garden-x", run={"id": "r1", "at": "2026-12-12T15:04:00Z", "class": "model-chain",
+                                               "source": "test", "url": None},
         producer={"name": "test", "commit": "3232b86"})
 
 
@@ -96,18 +96,55 @@ class Validate(unittest.TestCase):
             target[path[-1]] = value
             self.assert_bad(rec, fragment)
 
-    def test_a_model_stage_run_names_its_snapshot_from_the_cut_on(self):
+    @staticmethod
+    def legacy(rec: dict, snapshot) -> dict:
+        """`rec` as a record of the one `snapshot` field, in the pair's place."""
+        out = {}
+        for k, v in rec.items():
+            if k == "input_snapshot":
+                out["snapshot"] = snapshot
+            elif k != "output_snapshot":
+                out[k] = v
+        return out
+
+    def test_a_model_stage_run_names_its_input_from_the_cut_on(self):
         rec = good()
-        rec["run"]["class"], rec["snapshot"] = "model-stage", None
+        rec["run"]["class"], rec["input_snapshot"], rec["output_snapshot"] = "model-stage", None, None
         rec["run"]["at"] = "2026-12-20T17:32:27Z"  # written before the rule: kept as it is
         self.assertEqual(records.validate(rec, REGISTRY), [])
+        self.assertEqual(records.validate(self.legacy(rec, None), REGISTRY), [])
         rec["run"]["at"] = records.SNAPSHOT_REQUIRED_FROM
-        self.assert_bad(rec, "snapshot is null: a model-stage run")
-        rec["snapshot"] = "bench-search-x"
+        self.assert_bad(rec, "input_snapshot is null: a model-stage run")
+        self.assert_bad(self.legacy(rec, "bench-search-x"), "names the stage snapshot it read in input_snapshot")
+        rec["input_snapshot"] = "bench-search-x"
+        self.assertEqual(records.validate(rec, REGISTRY), [])
+        rec["output_snapshot"] = "bench-verdicts-y"
         self.assertEqual(records.validate(rec, REGISTRY), [])
         other = good()
-        other["snapshot"], other["run"]["at"] = None, "2027-01-01T00:00:00Z"  # a chain run needs none
+        other["run"]["at"] = "2027-01-01T00:00:00Z"  # a chain run needs no input
         self.assertEqual(records.validate(other, REGISTRY), [])
+
+    def test_the_snapshot_pair_or_the_one_field(self):
+        rec = good()
+        self.assertEqual(list(rec)[list(rec).index("models") + 1:][:2], ["input_snapshot", "output_snapshot"])
+        self.assertEqual(records.snapshots(rec), (None, "bench-garden-x"))
+        old = self.legacy(rec, "bench-garden-x")
+        self.assertEqual(records.validate(old, REGISTRY), [])
+        self.assertEqual(records.snapshots(old), (None, "bench-garden-x"))  # a figure's own snapshot
+        old["run"]["class"] = "model-stage"
+        self.assertEqual(records.snapshots(old), ("bench-garden-x", None))  # the input of a model-stage run
+        both = {**self.legacy(rec, "x"), "output_snapshot": "y"}
+        self.assert_bad(both, "unknown fields: output_snapshot")
+        half = dict(rec)
+        del half["input_snapshot"]
+        self.assert_bad(half, "missing fields: input_snapshot")
+        for over, fragment in (({"input_snapshot": ""}, "input_snapshot and output_snapshot are null or non-empty"),
+                               ({"input_snapshot": "bench-search-a-s1", "output_snapshot": "bench-garden-b-s1"},
+                                "output_snapshot bench-garden-b-s1 is a stage before input_snapshot")):
+            with self.subTest(over=over):
+                self.assert_bad({**rec, **over}, fragment)
+        rec["input_snapshot"] = "bench-garden-x"  # a figure of the input stage it carries
+        self.assertEqual(records.validate(rec, REGISTRY), [])
 
     def test_missing_and_extra_fields(self):
         rec = good()
