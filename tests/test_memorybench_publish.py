@@ -419,6 +419,20 @@ class PublishTest(SetFixture):
         self.set_tags(["refs/tags/t", "refs/tags/t2"])
         self.assert_refused(self.assets, "tag t exists")
 
+    def test_the_tag_lookup_carries_gh_token_when_set(self):
+        seen = []
+
+        def urlopen(request, timeout):
+            seen.append(dict(request.header_items()))
+            return io.BytesIO(b"[]")
+        with mock.patch.object(publish.urllib.request, "urlopen", urlopen):
+            with mock.patch.dict(os.environ, {"GH_TOKEN": "tok"}):
+                publish.check_tag_absent("https://api.example", "o/r", "t")
+            with mock.patch.dict(os.environ, {}, clear=True):
+                publish.check_tag_absent("https://api.example", "o/r", "t")
+        self.assertEqual(seen[0].get("Authorization"), "Bearer tok")
+        self.assertNotIn("Authorization", seen[1])
+
     def test_refuses_a_licence_that_does_not_allow_sharing(self):
         for licence in ("CC-BY-ND-4.0", None):
             with self.subTest(licence=licence):

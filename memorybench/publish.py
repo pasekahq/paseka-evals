@@ -16,6 +16,7 @@ import argparse
 import hashlib
 import http.client
 import json
+import os
 import re
 import shlex
 import shutil
@@ -232,9 +233,13 @@ def gh(*args: str) -> str:
 
 
 def check_tag_absent(api_url: str, repo: str, tag: str) -> None:
-    """Refuse a tag the repository has; asked without a token, so a public repository needs no login."""
+    """Refuse a tag the repository has. A public repository needs no login; with GH_TOKEN set (a workflow's
+    token) the lookup carries it, so it does not share the runner address's 60 unauthenticated calls an hour."""
     url = f"{api_url.rstrip('/')}/repos/{repo}/git/matching-refs/tags/{tag}"
-    request = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json"})
+    headers = {"Accept": "application/vnd.github+json"}
+    if os.environ.get("GH_TOKEN"):
+        headers["Authorization"] = f"Bearer {os.environ['GH_TOKEN']}"
+    request = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=60) as r:
             refs = json.load(r)
