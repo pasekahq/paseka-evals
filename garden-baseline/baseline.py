@@ -313,19 +313,25 @@ def night_totals(d):
 
 # ---------------------------------------------------------------- coverage
 
+# An external id that names a file (its slice `/N` or anchor `#...` after it): an extension of up to
+# 8 characters with a letter in it, so `chat.123/45`, `2025.12.01/3` and `msg/v1.2` stay messages.
+FILE_ID = re.compile(r"[^/]\.(?=[0-9]*[A-Za-z])[A-Za-z0-9]{1,8}(#[^/]*)?(/\d+)?$")
+
+
 def coverage_queue(d, meta, db, weights, blob_row):
     """Coverage of a night over the whole archive (`--sources '*'`, paseka ADR-0185): the night's
     `entries.tsv` names what became of every entry it took stock of; weighed here with the same
     estimate. `sent`: entries of units done (messages cut to message_chars count the rest as
     `cut`), `screened`: duplicates, slices of a held file, service, code, binary, empty, notices,
-    `not_reached`: entries left in the queue. `stock` is the share of the archive the stock covers."""
+    `not_reached`: entries left in the queue;
+    a failed unit counts as screened, as a failed session does in the per-source coverage. `stock` is the share of the archive the stock covers."""
     mc = meta["message_chars"]
     states = {}
     with open(os.path.join(d, "night", "entries.tsv")) as f:
         next(f)
         for line in f:
-            src, seq, state, rank = line.rstrip("\n").split("\t")
-            states[(src, int(seq))] = (state, int(rank))
+            src, seq, state = line.rstrip("\n").split("\t")[:3]
+            states[(src, int(seq))] = state
     seq_of = {(src, xid): seq for seq, src, xid in db.execute("SELECT seq, source, external_id FROM entry_seq")}
     acc = {k: 0.0 for k in ("sent", "partial", "cut", "screened", "not_reached")}
     by_state, tot, stocked, n = {}, {}, 0.0, {}
@@ -336,17 +342,17 @@ def coverage_queue(d, meta, db, weights, blob_row):
         if st is None:
             continue
         stocked += wf
-        state = st[0]
+        state = st
         by_state[state] = by_state.get(state, 0) + wf
         n[state] = n.get(state, 0) + 1
         if state == "sent":
-            msg = not re.search(r"\.[A-Za-z0-9]{1,8}(#.*)?(/\d+)?$", xid)
+            msg = not FILE_ID.search(xid)
             keep = wc if msg else wf
             acc["sent"] += keep
             acc["cut"] += wf - keep
         elif state == "partial":
             acc["partial"] += wf
-        elif state in ("pending", "failed"):
+        elif state == "pending":
             acc["not_reached"] += wf
         else:
             acc["screened"] += wf
@@ -363,7 +369,7 @@ def coverage_queue(d, meta, db, weights, blob_row):
         groups = queue.get("groups", [])
         lab = [g for g in groups if g.get("label")]
         out["queue"] = {"groups": len(groups), "labelled": len(lab),
-                        "labelled_token_share": round(sum(g["tokens"] for g in lab) / max(1, sum(g["tokens"] for g in groups)), 4),
+                        "labelled_token_share": round(sum(g.get("tokens", 0) for g in lab) / max(1, sum(g.get("tokens", 0) for g in groups)), 4),
                         "units": queue.get("units"), "units_done": queue.get("units_done"),
                         "groups_touched": sum(1 for g in groups if g.get("units_done"))}
     write_json(os.path.join(d, "coverage.json"), out)

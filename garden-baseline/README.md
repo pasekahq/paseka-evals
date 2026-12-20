@@ -51,6 +51,11 @@ python3 -I $B down --dir $D
 python3 -I $B table <set1>/report.json <set2>/report.json   # one table, a column per set
 ```
 
+A stack configured with `--sources '*'` (a night over the whole archive, paseka ADR-0185) gets its
+coverage from the night's `entries.tsv` and `queue.json`: sent / partial / cut / screened (a
+failed unit included) / not reached of every entry it took stock of, the share the stock covers,
+the queue's groups labelled and touched.
+
 Model calls of the measurement go to the qb gateway's loopback Messages front (`--api`, default
 `http://127.0.0.1:18790/v1/messages`) with the bearer in `--token-file` (or `BASELINE_TOKEN_FILE`),
 so they are billed to the login of the gateway on that host. For v1, rerun the same steps with the
