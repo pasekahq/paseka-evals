@@ -1,3 +1,4 @@
+# probe: does junk-nights pass on main today (to be closed, not merged)
 # Registry of the `paseka-metric` records (paseka ADR-0180 section 6). A record names its
 # figure as `<group>.<figure>`; a record of a metric that is not here is an error
 # (`paseka-evals records validate`). `<k>` in an id stands for a positive integer.
