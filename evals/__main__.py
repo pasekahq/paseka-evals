@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from evals import (REPORT_KIND, REPORT_VERSION, InputError, cases, collect, live_cases, plan, privacy, problems,
-                   records, registries, release, thresholds, usage, workflows)
+                   records, registries, release, site, site_host, thresholds, usage, workflows)
 from evals.profiles import PROFILES
 
 
@@ -158,6 +158,26 @@ def _parser() -> argparse.ArgumentParser:
                       f"starts only on workflow_dispatch",
     )
     wf_check.add_argument("--root", default=str(records.ROOT), metavar="DIR", help="a checkout")
+    st = commands.add_parser("site", help="runs started from the site's button (paseka-site /evals/)")
+    st_commands = st.add_subparsers(dest="site_command", required=True)
+    st_route = st_commands.add_parser(
+        "route", help="the launch of one site request as KEY=VALUE lines (for GITHUB_OUTPUT); exit 2 when the "
+                      "sub-eval does not start from the site",
+    )
+    st_route.add_argument("--subeval", required=True, metavar="ID")
+    st_route.add_argument("--request", required=True, metavar="ID")
+    st_route.add_argument("--scenarios", default=str(registries.SCENARIOS), metavar="PATH")
+    st_route.add_argument("--evals", default=str(records.EVALS), metavar="PATH")
+    st_poll = st_commands.add_parser(
+        "poll", help="on the host: turn open site-run issues of host sub-evals into Hive cards, follow the cards, "
+                     "and rebuild the site when a site run published records after its last deploy",
+    )
+    st_poll.add_argument("--repo", default="pasekahq/paseka-evals", metavar="OWNER/REPO")
+    st_poll.add_argument("--site-repo", default="vladmesh/paseka-site", metavar="OWNER/REPO")
+    st_poll.add_argument("--hive", default="paseka-hive", metavar="CMD", help="the Hive's command line")
+    st_poll.add_argument("--dry-run", action="store_true", help="print the actions, change nothing")
+    st_poll.add_argument("--scenarios", default=str(registries.SCENARIOS), metavar="PATH")
+    st_poll.add_argument("--evals", default=str(records.EVALS), metavar="PATH")
     return parser
 
 
@@ -412,9 +432,22 @@ def run_workflows(args: argparse.Namespace) -> int:
     return 2 if errors else 0
 
 
+def run_site(args: argparse.Namespace) -> int:
+    regs = registries.load(args.scenarios, args.evals, records.load_registry(evals_path=args.evals))
+    if args.site_command == "route":
+        for k, v in site.route(regs, args.subeval, args.request).items():
+            print(f"{k}={v}")
+        return 0
+    actions = site_host.poll(regs, site_host.Gh(), site_host.Hive(args.hive), args.repo, args.site_repo,
+                             dry_run=args.dry_run)
+    for line in actions:
+        print(line)
+    return 0
+
+
 COMMANDS = {"profile": run_profile, "table": run_table, "records": run_records, "cases": run_cases,
             "registry": run_registry, "problems": run_problems, "privacy": run_privacy, "plan": run_plan,
-            "ceiling": run_ceiling, "workflows": run_workflows}
+            "ceiling": run_ceiling, "workflows": run_workflows, "site": run_site}
 
 
 def main(argv: list[str]) -> int:

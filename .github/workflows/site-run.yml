@@ -1,0 +1,165 @@
+# A run of one sub-eval started by the button «Прогнать евал» of the site (paseka-site /evals/, behind Cloudflare
+# Access; its function sends the repository_dispatch `site-run` with the paseka-bot App). See evals/site.py.
+# `route` reads the sub-eval's `launch` in evals.toml at this commit and refuses anything else:
+#   runner        the job of the sub-eval below, on the binaries of the newest paseka release; no model, no secret;
+#                 `publish` uploads its records as the asset <request>-<sub-eval>.jsonl of the pre-release site-runs
+#   subscription  dispatches expensive-evals.yml (owner approval, weekly ceiling, subscription token there)
+#   host          not here: the site opens an issue that the host's poller turns into a Hive card
+# This workflow holds no secret and reaches no environment.
+name: site-run
+run-name: site-run ${{ github.event.client_payload.request || inputs.request }} ${{ github.event.client_payload.subeval || inputs.subeval }}
+
+on:
+  repository_dispatch:
+    types: [site-run]
+  workflow_dispatch:
+    inputs:
+      subeval:
+        description: Sub-eval id of evals.toml with launch runner or subscription
+        type: string
+        required: true
+      request:
+        description: Request id, 8 to 40 lowercase letters and digits
+        type: string
+        required: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  route:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out the repository
+    outputs:
+      subeval: ${{ steps.route.outputs.subeval }}
+      launch: ${{ steps.route.outputs.launch }}
+      request: ${{ steps.route.outputs.request }}
+      asset: ${{ steps.route.outputs.asset }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: route
+        env:
+          SUBEVAL: ${{ github.event.client_payload.subeval || inputs.subeval }}
+          REQUEST: ${{ github.event.client_payload.request || inputs.request }}
+        run: |
+          ./paseka-evals site route --subeval "$SUBEVAL" --request "$REQUEST" | tee -a "$GITHUB_OUTPUT"
+          if grep -qx 'launch=host' "$GITHUB_OUTPUT"; then
+            echo "::error title=site-run::$SUBEVAL runs on the host through a Hive card, not on a runner"
+            exit 2
+          fi
+
+  subscription:
+    needs: route
+    if: needs.route.outputs.launch == 'subscription'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write # dispatch expensive-evals.yml
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SUBEVAL: ${{ needs.route.outputs.subeval }}
+          REQUEST: ${{ needs.route.outputs.request }}
+        run: |
+          gh workflow run expensive-evals.yml -R "$GITHUB_REPOSITORY" --ref main \
+            -f subevals="$SUBEVAL" -f ceiling=80 -f request="$REQUEST"
+          echo "expensive-evals dispatched for $SUBEVAL, request $REQUEST; it waits for the approval of the environment expensive-evals" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The binaries of the newest published paseka release (a nightly included), checked against its sha256 file.
+  binaries:
+    needs: route
+    if: needs.route.outputs.launch == 'runner'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api repos/pasekahq/paseka/releases --jq '[.[] | select(.draft | not)] | first | .tag_name')
+          asset=paseka-x86_64-unknown-linux-musl.tar.gz
+          mkdir -p "$RUNNER_TEMP/rel" out/bin
+          gh release download "$tag" -R pasekahq/paseka -p "$asset" -p "$asset.sha256" -D "$RUNNER_TEMP/rel"
+          (cd "$RUNNER_TEMP/rel" && sha256sum --check --strict "$asset.sha256")
+          tar -xzf "$RUNNER_TEMP/rel/$asset" -C "$RUNNER_TEMP/rel" paseka-garden paseka-garden-embed paseka-engine paseka-memory
+          cp "$RUNNER_TEMP"/rel/paseka-{garden,garden-embed,engine,memory} out/bin/
+          echo "paseka binaries of release $tag" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-run-bin
+          path: out/bin/
+          retention-days: 1
+          if-no-files-found: error
+
+  search-rerun:
+    needs: [route, binaries]
+    if: needs.route.outputs.subeval == 'memorybench.search-rerun'
+    permissions:
+      contents: read # the called workflow checks out paseka-evals
+    uses: ./.github/workflows/evals-snapshot.yml
+    with:
+      binaries-artifact: site-run-bin
+
+  # The synthetic set: its night cassettes are committed, so the replay needs no model.
+  night-replay:
+    needs: [route, binaries]
+    if: needs.route.outputs.subeval == 'memorybench.night-replay'
+    permissions:
+      contents: read # the called workflow checks out paseka-evals
+    uses: ./.github/workflows/night-replay.yml
+    with:
+      binaries-artifact: site-run-bin
+      set: synthetic
+
+  publish:
+    needs: [route, search-rerun, night-replay]
+    if: ${{ !cancelled() && needs.route.outputs.launch == 'runner' && (needs.search-rerun.result == 'success' || needs.night-replay.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # upload the records to the pre-release site-runs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: metrics-*
+          path: metrics
+      - name: Records of the run, checked, as the asset of the request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUBEVAL: ${{ needs.route.outputs.subeval }}
+          ASSET: ${{ needs.route.outputs.asset }}
+          OUTCOME: ${{ needs.night-replay.outputs.outcome }}
+        run: |
+          if [[ "$SUBEVAL" == memorybench.night-replay && "$OUTCOME" != replayed ]]; then
+            echo "::error title=site-run::the night replay needs a model stage (outcome '$OUTCOME'): the set's cassette does not cover this paseka"
+            exit 1
+          fi
+          mapfile -t found < <(find metrics -name records.jsonl)
+          if [[ ${#found[@]} -ne 1 ]]; then
+            echo "::error title=site-run::the run left ${#found[@]} records.jsonl files, not one"
+            exit 1
+          fi
+          cp "${found[0]}" "$RUNNER_TEMP/$ASSET"
+          ./paseka-evals records validate "$RUNNER_TEMP/$ASSET"
+          ./paseka-evals registry check --records "$RUNNER_TEMP/$ASSET" | tee "$RUNNER_TEMP/check.txt"
+          if ! grep -q " $SUBEVAL [1-9]" "$RUNNER_TEMP/check.txt"; then
+            echo "::error title=site-run::no record of the run maps to $SUBEVAL"
+            exit 1
+          fi
+          if ! gh release view site-runs -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create site-runs -R "$GITHUB_REPOSITORY" --prerelease --target main --title "Site runs" \
+              --notes "Records of the runs started by the site's button (evals/site.py), one asset per request." || true
+          fi
+          gh release upload site-runs "$RUNNER_TEMP/$ASSET" -R "$GITHUB_REPOSITORY" --clobber
+          echo "records of $SUBEVAL: asset $ASSET of the pre-release site-runs" | tee -a "$GITHUB_STEP_SUMMARY"
