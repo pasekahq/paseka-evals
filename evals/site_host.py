@@ -89,13 +89,14 @@ def card_fields(regs, req: dict, issue_url: str, repo: str) -> dict:
         f"трогать, только чистый стек (memorybench/pstack.py) на свежей Пасеке; денег не тратить. "
         f"Результат: записи paseka-metric этого прогона (run.source = эта карточка), проверенные "
         f"`./paseka-evals records validate FILE` и `./paseka-evals registry check --records FILE` (подъевал {u['id']}), "
-        f"загрузить ассетом {asset} в пре-релиз {site.RELEASE} репозитория {repo}: "
-        f"`gh release upload {site.RELEASE} FILE#{asset} -R {repo}` с файлом, названным {asset}. "
+        f"загрузить ассетом {asset} в пре-релиз {site.RELEASE} репозитория {repo}: файл с именем ровно {asset}, "
+        f"`gh release upload {site.RELEASE} {asset} -R {repo}`. "
         f"Коммитить в main и мержить ничего не нужно."
     )
     accept = (f"test -s REPORT.md && gh release view {site.RELEASE} -R {repo} --json assets --jq '.assets[].name' "
               f"| grep -qxF '{asset}'")
     return {"title": f"Прогон евала {u['id']} (кнопка на сайте)", "goal": goal, "acceptance": accept, "step": 3,
+            "kind": "owner_task",
             "source": f"site-run:{r['request']}", "created_by": "site-run",
             "idem": f"site-run-{r['request']}-{u['id']}"}
 
