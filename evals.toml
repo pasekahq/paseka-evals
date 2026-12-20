@@ -236,7 +236,7 @@ visibility = "public"
 [[eval.subeval]]
 id = "skill-selection.pick"
 stage = "turn"
-input = "skill-selection/cases.jsonl: 66 fictional owner requests (ru and en), 49 with a gold skill of paseka's skills/ and plugins/*/skills/, 17 needing none (4 hard negatives); the skills index read from the paseka checkout"
+input = "skill-selection/cases.jsonl: 66 fictional owner requests (ru and en), 49 with a gold skill of paseka's core skills and plugins/*/skills/, 17 needing none (4 hard negatives); the skills index read from the paseka checkout"
 metrics = ["skills.selection_recall", "skills.selection_precision", "skills.none_accuracy",
            "skills.selection_accuracy", "skills.invalid_answers", "skills.skipped_cases", "cost.tokens_in",
            "cost.tokens_out", "cost.usd_api_equiv"]
@@ -244,9 +244,9 @@ model = "live"
 scorer = {id = "skill-gold", version = "1"}
 epochs = 1
 placement = "runner"
-# in: the system prompt with 9 skills (descriptions cut to 60 characters, 2,387 bytes) and the request, UTF-8
-# bytes / 4, over the 66 cases (40,743); out: 5 per answer (330)
-cost_estimate = 41073
+# in: the system prompt with the 9 skills of paseka#1036 and plugins/ (2,231 bytes) and the request, UTF-8
+# bytes / 4, over the 66 cases (38,168); out: 5 per answer (330)
+cost_estimate = 38498
 command = 'python3 -I "$(dirname "$PASEKA_EVALS")/skill-selection/skill_selection.py" --paseka . --claude-bin "$CLAUDE_BIN" --model opus --out "$OUT" --run-id "$RUN_ID" --run-at "$RUN_AT" --run-source "$RUN_SOURCE" --run-url "$RUN_URL" --subject-commit "$PASEKA_COMMIT"'
 launch = "subscription"
 

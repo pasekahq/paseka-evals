@@ -4,12 +4,13 @@
   skill_selection.py --paseka DIR --claude-bin PATH --out DIR --run-id ID --run-at UTC \
       [--model ALIAS] [--cases FILE] [--run-source TEXT] [--run-url URL] [--subject-commit SHA] [--timeout S]
 
-The catalog is read at run time from a checkout of pasekahq/paseka (DIR): every `skills/*/SKILL.md` (core
-skills) and `plugins/*/skills/*/SKILL.md` (plugin skills), name and description of the YAML frontmatter. The
-system prompt is the skills index the engine puts into the owner's turn (`crates/engine/src/prompt/skills.rs`:
-the same head and tail, one category per skill directory, a plugin's skills under `plugin-<plugin>` where the
-plugin host copies them, descriptions cut to 60 characters), then one paragraph asking for exactly one skill
-name or `none` instead of a reply.
+The catalog is read at run time from a checkout of pasekahq/paseka (DIR): the core skills
+`crates/core/src/plugins/core_skills/*/SKILL.md` (else `skills/*/SKILL.md`) and the plugin skills
+`plugins/*/skills/*/SKILL.md`, name and description of the YAML frontmatter. The system prompt is the skills index
+the engine puts into the owner's turn (`crates/engine/src/prompt/skills.rs`: the same head and tail, the core
+skills under the category `core` and a plugin's under `plugin-<plugin>`, where the plugin host writes them,
+descriptions cut to 60 characters), then one paragraph asking for exactly one skill name or `none` instead of a
+reply.
 
 Each case of `cases.jsonl` (fictional requests, `gold` a skill name or `none`) is one headless Claude Code
 call through CLAUDE_BIN with the flags of paseka's `ci/judge_eval.py`: an empty working directory, the prompt
@@ -159,19 +160,25 @@ def _category(parts: tuple[str, ...]) -> str:
     return "/".join(parts[:-2]) if len(parts) > 2 else parts[0]
 
 
+CORE_DIRS = ("crates/core/src/plugins/core_skills", "skills")
+CORE_CATEGORY = "core"
+
+
 def catalog(paseka: Path) -> tuple[list[Skill], dict[str, str]]:
     """The skills of a paseka checkout as the engine indexes them once installed, and the category
-    descriptions (`DESCRIPTION.md`). Core `skills/<name>/` sit at the top of the skills directory, a plugin's
-    `plugins/<plugin>/skills/` under `plugin-<plugin>/`."""
+    descriptions (`DESCRIPTION.md`). The core skills are the first of CORE_DIRS holding a `*/SKILL.md`; the plugin
+    host writes them into `core/` of the skills directory, so their category is `core`. A plugin's
+    `plugins/<plugin>/skills/` goes under `plugin-<plugin>/`."""
     found: list[tuple[tuple[str, ...], Path]] = []
     descs: list[tuple[str, Path]] = []
-    core = paseka / "skills"
-    for path in sorted(core.glob("*/SKILL.md")):
-        found.append((path.relative_to(core).parts, path))
-    for path in sorted(core.glob("*/DESCRIPTION.md")):
-        descs.append((path.parent.name, path))
-    if (core / "DESCRIPTION.md").is_file():
-        descs.append(("general", core / "DESCRIPTION.md"))
+    for rel in CORE_DIRS:
+        core = paseka / rel
+        paths = sorted(core.glob("*/SKILL.md"))
+        if paths:
+            found += [((CORE_CATEGORY,) + p.relative_to(core).parts, p) for p in paths]
+            if (core / "DESCRIPTION.md").is_file():
+                descs.append((CORE_CATEGORY, core / "DESCRIPTION.md"))
+            break
     for plugin in sorted(p for p in (paseka / "plugins").glob("*") if p.is_dir()):
         base = plugin / "skills"
         for path in sorted(base.glob("*/SKILL.md")):
@@ -488,7 +495,7 @@ def run(args) -> int:
     paseka = Path(args.paseka)
     skills, categories = catalog(paseka)
     if not skills:
-        raise InputError(f"{paseka}: no skills/*/SKILL.md or plugins/*/skills/*/SKILL.md")
+        raise InputError(f"{paseka}: no {'/*/SKILL.md, '.join(CORE_DIRS)}/*/SKILL.md or plugins/*/skills/*/SKILL.md")
     names = {s.name for s in skills}
     case_path = Path(args.cases)
     all_cases = read_cases(case_path)

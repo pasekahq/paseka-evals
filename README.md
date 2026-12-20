@@ -459,9 +459,11 @@ skill's subject and still needs none). 6 cases per core skill (`outbound-writing
 
 `skill-selection/skill_selection.py` (stdlib, `python3 -I`):
 
-1. reads the catalog from the paseka checkout: every `skills/*/SKILL.md` and `plugins/*/skills/*/SKILL.md`, the
-   `name` and `description` of the YAML frontmatter (the directory name without a `name`), each as the engine
-   indexes it once installed: a core skill as its own category, a plugin's skills under `plugin-<plugin>`;
+1. reads the catalog from the paseka checkout: the core skills `crates/core/src/plugins/core_skills/*/SKILL.md`
+   (else `skills/*/SKILL.md`) and the plugin skills `plugins/*/skills/*/SKILL.md`, the `name` and `description`
+   of the YAML frontmatter (the directory name without a `name`), each as the engine indexes it once installed:
+   the core skills under the category `core` (the plugin host writes them into `core/` of the skills
+   directory), a plugin's skills under `plugin-<plugin>`;
 2. builds the system prompt: the engine's index (same head, tail and order) and one paragraph asking for exactly
    one skill name or `none` instead of a reply (written to `$OUT/prompt.txt`);
 3. per case, one call of the Claude Code CLI `CLAUDE_BIN` with the flags of paseka's `ci/judge_eval.py`:

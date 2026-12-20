@@ -19,6 +19,7 @@ from evals import cases, records, registries  # noqa: E402
 SCRIPT = ROOT / "skill-selection" / "skill_selection.py"
 CASES = ROOT / "skill-selection" / "cases.jsonl"
 FAKE = Path(__file__).resolve().parent / "fake_claude_skills.py"
+CORE_DIR = Path("crates/core/src/plugins/core_skills")
 spec = importlib.util.spec_from_file_location("skill_selection", SCRIPT)
 ss = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ss)
@@ -68,7 +69,7 @@ def skill_md(name: str, description: str) -> str:
 def fake_paseka(root: Path, core: tuple = (), plugins: dict | None = None) -> Path:
     """A paseka checkout with the given core skills and plugin skills (plugin to skill name)."""
     for name in core:
-        write(root / "skills" / name / "SKILL.md", skill_md(name, f"The {name} skill of the core, for its own tasks."))
+        write(root / CORE_DIR / name / "SKILL.md", skill_md(name, f"The {name} skill of the core, for its own tasks."))
     for plugin, name in (plugins or {}).items():
         write(root / "plugins" / plugin / "skills" / name / "SKILL.md",
               skill_md(name, f"Log the owner's {plugin} with the {plugin} plugin's tools; the program counts."))
@@ -109,7 +110,7 @@ class Catalog(unittest.TestCase):
             write(root / "plugins" / "empty" / "plugin.toml", "")
             skills, categories = ss.catalog(root)
         self.assertEqual([(s.name, s.category, s.path) for s in skills],
-                         [("mail-triage", "mail-triage", "skills/mail-triage/SKILL.md"),
+                         [("mail-triage", "core", f"{CORE_DIR}/mail-triage/SKILL.md"),
                           ("activity-logging", "plugin-activity",
                            "plugins/activity/skills/activity-logging/SKILL.md")])
         self.assertEqual(skills[1].description, "Log the owner's activity with the activity plugin's tools...")
@@ -117,14 +118,31 @@ class Catalog(unittest.TestCase):
         self.assertEqual(categories, {"plugin-activity": "Sport."})
         prompt = ss.system_prompt(skills, categories)
         self.assertIn("  plugin-activity: Sport.\n    - activity-logging: Log the owner's", prompt)
-        self.assertIn("  mail-triage:\n    - mail-triage: The mail-triage skill", prompt)
+        self.assertIn("  core:\n    - mail-triage: The mail-triage skill", prompt)
         self.assertTrue(prompt.endswith(ss.ASK))
 
     def test_a_skill_without_a_name_takes_its_directory(self):
         with tempfile.TemporaryDirectory() as tmp:
-            write(Path(tmp) / "skills" / "hive-tasks" / "SKILL.md", "---\ndescription: Tasks.\n---\n")
+            write(Path(tmp) / CORE_DIR / "hive-tasks" / "SKILL.md", "---\ndescription: Tasks.\n---\n")
             skills, _ = ss.catalog(Path(tmp))
         self.assertEqual((skills[0].name, skills[0].description), ("hive-tasks", "Tasks."))
+
+    def test_core_skills_fall_back_to_the_top_skills_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write(Path(tmp) / "skills" / "hive-tasks" / "SKILL.md", skill_md("hive-tasks", "Tasks."))
+            skills, _ = ss.catalog(Path(tmp))
+            self.assertEqual([(s.name, s.category, s.path) for s in skills],
+                             [("hive-tasks", "core", "skills/hive-tasks/SKILL.md")])
+            write(Path(tmp) / CORE_DIR / "mail-triage" / "SKILL.md", skill_md("mail-triage", "Mail."))
+            skills, _ = ss.catalog(Path(tmp))
+        self.assertEqual([s.name for s in skills], ["mail-triage"])  # the crate's tree wins
+
+    def test_frontmatter_of_a_core_skill_with_metadata(self):
+        text = ("---\nname: mail-triage\ndescription: When sorting the inbox, summarizing or drafting replies.\n"
+                "version: 1.0.0\nmetadata:\n  paseka:\n    layer: core\n    tags: [mail, inbox]\n---\n# Mail\n")
+        fm = ss.frontmatter(text)
+        self.assertEqual((fm["name"], fm["description"]),
+                         ("mail-triage", "When sorting the inbox, summarizing or drafting replies."))
 
 
 class GoldSet(unittest.TestCase):
@@ -356,7 +374,7 @@ class Runs(unittest.TestCase):
         (self.tmp / "paseka").mkdir()
         done = self.run_command(self.tmp / "paseka", {})
         self.assertEqual(done.returncode, 2)
-        self.assertIn("no skills/*/SKILL.md", done.stderr)
+        self.assertIn("no crates/core/src/plugins/core_skills/*/SKILL.md, skills/*/SKILL.md or plugins", done.stderr)
 
 
 if __name__ == "__main__":
