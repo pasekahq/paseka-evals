@@ -26,6 +26,7 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `metrics.toml` | Registry of the `paseka-metric` records (paseka ADR-0180 section 6): every metric id, its unit, direction, chain stage and site check; see Metric records below |
 | `scenarios.toml` | Registry of the product scenarios in the coverage page's order: group, title, kind, primary sub-eval, ADR-0125 aliases, public sources; see Scenario and eval registries below |
 | `evals.toml` | Registry of the evals and their sub-evals: covered scenarios, cadence, visibility; per sub-eval its stage, input, metrics, model, scorer, epochs, placement and token estimate; the mapping of `paseka-metric` v1 records to sub-evals |
+| `skill-selection/` | Which skill the owner's turn loads: `cases.jsonl` (66 fictional requests, ru+en, gold a skill name or `none`), `skill_selection.py` (catalog from a paseka checkout, the engine's skills index, one Claude Code call per case, records and case rows); see Skill selection below |
 | `live-cases/` | Synthetic cases of the live problems, one set per problem shape: `list-frame.jsonl` (s03 extraction sessions), `catalog-match.json` (s12 meals, ADR-0125 gold, no runner); see Live cases below |
 | `results/metrics/` | Metric records, one JSON Lines file per run (`<run id>.jsonl`) |
 | `results/problems/` | Public projections of the live problems (`.jsonl`) and their per-scenario aggregates (`.json`), nothing else; see Live problems and privacy below |
@@ -419,7 +420,7 @@ the rules, `registry check` refuses a `launch` that does not fit:
 | `host` | placement `bitlaunch` | the rented host, as a Hive card: a clean stack on a fresh paseka, the owner's subscription through the host's gateway, never the live garden | an issue labelled `site-run` with the request; `paseka-evals site poll` on the host makes the card |
 
 Only a sub-eval of a public eval may have `launch`. Today: `memorybench.search-rerun` (runner),
-`judge-eval.merge` (subscription), `memorybench.answer`, `junk-week.chain` and `gardener-schema.parse` (host).
+`judge-eval.merge` and `skill-selection.pick` (subscription), `memorybench.answer`, `junk-week.chain` and `gardener-schema.parse` (host).
 `memorybench.night-replay` has a job in `site-run.yml` (the replay on the synthetic set) but no `launch`: the
 set's cassettes were recorded with v0.1.1-nightly.20261213, and the newest release's night misses them (the
 site run of 2026-12-20: 2 of 2 containers need a model stage), so it would give no new point. Its night figures
@@ -443,6 +444,66 @@ becomes a Hive card (idempotency key `site-run-<request>-<sub-eval>`, acceptance
 the issue gets `site-run:card`, then `site-run:done` and is closed when the card is done with its asset, or
 `site-run:failed` (any other request, a card done without the asset, cancelled or blocked). When the newest
 asset of `site-runs` is newer than the newest run of the site's `deploy.yml` on main, it dispatches that workflow.
+
+## Skill selection
+
+The sub-eval `skill-selection.pick` (scenario s31) measures whether the owner's turn loads the right skill with
+`skill_view`, or none. The agent sees the skills index of the engine's system prompt (paseka
+`crates/engine/src/prompt/skills.rs`): one line per skill, its name and the first 60 characters of its
+description. `skill-selection/cases.jsonl` holds fictional requests as an owner writes them in a messenger, ru and
+en, one JSON object per line: `id` (`skills-<gold>-<n>`, stable), `lang`, `gold` (a skill name or `none`),
+`request` and an optional `note` (why a `none` case needs no skill; `hard negative` marks one that mentions a
+skill's subject and still needs none). 6 cases per core skill (`outbound-writing`, `hive-tasks`, `mail-triage`,
+`inbound-documents`, `daily-briefings`, `grounded-search`), 4 or 5 per plugin skill (`activity-logging`,
+`finances-logging`, `nutrition-logging`), 17 `none` cases.
+
+`skill-selection/skill_selection.py` (stdlib, `python3 -I`):
+
+1. reads the catalog from the paseka checkout: every `skills/*/SKILL.md` and `plugins/*/skills/*/SKILL.md`, the
+   `name` and `description` of the YAML frontmatter (the directory name without a `name`), each as the engine
+   indexes it once installed: a core skill as its own category, a plugin's skills under `plugin-<plugin>`;
+2. builds the system prompt: the engine's index (same head, tail and order) and one paragraph asking for exactly
+   one skill name or `none` instead of a reply (written to `$OUT/prompt.txt`);
+3. per case, one call of the Claude Code CLI `CLAUDE_BIN` with the flags of paseka's `ci/judge_eval.py`:
+   `-p --output-format json --system-prompt ... --tools "" --disable-slash-commands --strict-mcp-config
+   --setting-sources "" --no-session-persistence`, an empty working directory, the request on stdin. A failed
+   call is asked once more, then the case is an `error`; an authentication or usage-limit error stops the run
+   (exit 2, no records);
+4. a case whose gold skill the catalog does not hold is skipped, never failed; `none` cases always run;
+5. reads the answer's first non-empty line (Markdown marks, quotes, a final full stop and `skill_view(...)`
+   removed, case-folded): a catalog name or `none` is the pick, anything else an invalid answer, which picks no
+   skill and fails its case.
+
+Over the scored cases (not skipped, not an error), `paseka-metric` v1.1 records of stage `turn`, dataset
+`paseka-synthetic-skill-requests` (synthetic, the sha256 of `cases.jsonl`, `subset` `without <skills>` when cases
+were skipped), `setting.model` the CLI's `--model`:
+
+| Metric | Value |
+|---|---|
+| `skills.selection_recall` | cases with a gold skill whose pick is exactly that skill / cases with a gold skill; also per gold skill (`slice.skill`) |
+| `skills.selection_precision` | picks of a skill equal to the gold / cases where any skill was picked; also per picked skill |
+| `skills.none_accuracy` | `none` cases answered `none` / `none` cases |
+| `skills.selection_accuracy` | cases whose pick equals the gold / scored cases |
+| `skills.invalid_answers` | answers that are neither a catalog name nor `none` |
+| `skills.skipped_cases` | cases whose gold skill is not in the catalog |
+| `cost.tokens_in`, `cost.tokens_out`, `cost.usd_api_equiv` | the calls' tokens (cache reads and writes in `tokens_in`) and the cost the CLI reports, `slice.stage` `turn` |
+
+With an `error` case the figures are `partial`. `$OUT/cases.jsonl` holds one `paseka-case` row per case run, its
+`explanation` `gold <x>; picked <y>` (the per-skill confusion), and `$OUT/summary.md` the figures and the
+confusion table (gold against pick).
+
+It runs only on the subscription, through `expensive-evals` (its weekly ceiling), from the site's button
+(`launch = "subscription"`) or by hand; the command uses `--model opus`, the model of the main route:
+
+```sh
+gh workflow run expensive-evals.yml -R pasekahq/paseka-evals -f subevals=skill-selection.pick -f ceiling=80
+# locally, in a paseka checkout (calls the model of the CLI's login)
+python3 -I ../paseka-evals/skill-selection/skill_selection.py --paseka . --claude-bin claude --model opus \
+    --out /tmp/skills --run-id local-1 --run-at 2026-12-20T00:00:00Z
+```
+
+The tests (`tests/test_skill_selection.py`) run the command of `evals.toml` against a fake paseka checkout and a
+fake CLI (`tests/fake_claude_skills.py`, canned envelopes), so CI calls no model.
 
 ## Live problems and privacy
 

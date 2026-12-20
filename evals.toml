@@ -227,6 +227,29 @@ epochs = 1
 placement = "runner"
 cost_estimate = 0
 
+[[eval]]
+id = "skill-selection"
+scenarios = ["s31"]
+cadence = "manual"
+visibility = "public"
+
+[[eval.subeval]]
+id = "skill-selection.pick"
+stage = "turn"
+input = "skill-selection/cases.jsonl: 66 fictional owner requests (ru and en), 49 with a gold skill of paseka's skills/ and plugins/*/skills/, 17 needing none (4 hard negatives); the skills index read from the paseka checkout"
+metrics = ["skills.selection_recall", "skills.selection_precision", "skills.none_accuracy",
+           "skills.selection_accuracy", "skills.invalid_answers", "skills.skipped_cases", "cost.tokens_in",
+           "cost.tokens_out", "cost.usd_api_equiv"]
+model = "live"
+scorer = {id = "skill-gold", version = "1"}
+epochs = 1
+placement = "runner"
+# in: the system prompt with 9 skills (descriptions cut to 60 characters, 2,387 bytes) and the request, UTF-8
+# bytes / 4, over the 66 cases (40,743); out: 5 per answer (330)
+cost_estimate = 41073
+command = 'python3 -I "$(dirname "$PASEKA_EVALS")/skill-selection/skill_selection.py" --paseka . --claude-bin "$CLAUDE_BIN" --model opus --out "$OUT" --run-id "$RUN_ID" --run-at "$RUN_AT" --run-source "$RUN_SOURCE" --run-url "$RUN_URL" --subject-commit "$PASEKA_COMMIT"'
+launch = "subscription"
+
 # --- v1 records -> sub-evals ---
 
 # the evals-snapshot workflow: S3 rerun from a published set, with the set's S2 figures beside it
