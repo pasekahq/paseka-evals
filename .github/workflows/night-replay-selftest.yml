@@ -40,9 +40,9 @@ jobs:
     steps:
       - name: Release tarball
         env:
-          RELEASE: v0.1.1-nightly.20261213
+          RELEASE: v0.1.3
           TARBALL: paseka-x86_64-unknown-linux-musl.tar.gz
-          TARBALL_SHA256: dd4b80e9cd385ffb16a2c28d6b8e7eca103a35827201468b11d83ed50d53d70b
+          TARBALL_SHA256: 561356ea5f1fe3439a47fa6f31d68ea5b8cdc1daf2a7270de210bee2fee3aab0
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 \

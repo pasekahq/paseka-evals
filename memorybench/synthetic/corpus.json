@@ -12,14 +12,14 @@
     "turns": [
      {"who": "user", "at": "2026-03-02T09:00:00Z", "text": "My friend Ada Example moved to Sample Town on 14 February.",
       "facts": [{"entity": "Ada Example", "kind": "person", "fact": "Ada Example lives in Sample Town.",
-                 "attribute": "home_city", "valid_from": "2026-02-14", "confidence": 0.9}]},
+                 "attribute": "home_city", "valid_from": "2026-02-14", "confidence": 0.9, "about": "person"}]},
      {"who": "assistant", "at": "2026-03-02T09:00:30Z", "text": "Noted. Does she still work at the Harbour Library?"},
      {"who": "user", "at": "2026-03-02T09:01:00Z", "text": "Yes, she has been a librarian at the Harbour Library since 2019.",
       "facts": [{"entity": "Ada Example", "kind": "person", "fact": "Ada Example works as a librarian at the Harbour Library.",
-                 "attribute": "employer", "valid_from": "2019-01-01", "confidence": 0.9}]},
+                 "attribute": "employer", "valid_from": "2019-01-01", "confidence": 0.9, "about": "person"}]},
      {"who": "user", "at": "2026-03-02T09:01:30Z", "text": "She also has a small grey dog called Pepper.",
       "facts": [{"entity": "Ada Example", "kind": "person", "fact": "Ada Example has a small grey dog called Pepper.",
-                 "confidence": 0.8}]}
+                 "confidence": 0.8, "about": "person"}]}
     ]
    },
    {
@@ -28,14 +28,14 @@
     "turns": [
      {"who": "user", "at": "2026-04-10T18:00:00Z", "text": "Ada Example moved again: she has lived in Example City since 1 April.",
       "facts": [{"entity": "Ada Example", "kind": "person", "fact": "Ada Example lives in Example City.",
-                 "attribute": "home_city", "valid_from": "2026-04-01", "confidence": 0.9}]},
+                 "attribute": "home_city", "valid_from": "2026-04-01", "confidence": 0.9, "about": "person"}]},
      {"who": "assistant", "at": "2026-04-10T18:00:30Z", "text": "Thanks, I will remember that she lives in Example City now."},
      {"who": "user", "at": "2026-04-10T18:01:00Z", "text": "She starts a new job at the Example City Archive next Monday.",
       "facts": [{"entity": "Ada Example", "kind": "person", "fact": "Ada Example works at the Example City Archive.",
-                 "attribute": "employer", "valid_from": "2026-04-13", "confidence": 0.8}]},
+                 "attribute": "employer", "valid_from": "2026-04-13", "confidence": 0.8, "about": "person"}]},
      {"who": "user", "at": "2026-04-10T18:01:30Z", "text": "Pepper, her little grey dog, moved with her of course.",
       "facts": [{"entity": "Ada Example", "kind": "person", "fact": "Ada Example has a little grey dog named Pepper.",
-                 "confidence": 0.8}]}
+                 "confidence": 0.8, "about": "person"}]}
     ]
    }
   ],
@@ -46,11 +46,11 @@
     "turns": [
      {"who": "user", "at": "2026-05-20T07:30:00Z", "text": "Bruno Sample ran the Riverside half marathon on 17 May.",
       "facts": [{"entity": "Bruno Sample", "kind": "person", "fact": "Bruno Sample ran the Riverside half marathon.",
-                 "valid_from": "2026-05-17", "confidence": 0.9}]},
+                 "valid_from": "2026-05-17", "confidence": 0.9, "about": "person"}]},
      {"who": "assistant", "at": "2026-05-20T07:30:30Z", "text": "Well done to him. Is he still in Sample Port?"},
      {"who": "user", "at": "2026-05-20T07:31:00Z", "text": "Yes, he has lived in Sample Port since 2021.",
       "facts": [{"entity": "Bruno Sample", "kind": "person", "fact": "Bruno Sample lives in Sample Port.",
-                 "attribute": "home_city", "valid_from": "2021-01-01", "confidence": 0.9}]}
+                 "attribute": "home_city", "valid_from": "2021-01-01", "confidence": 0.9, "about": "person"}]}
     ]
    },
    {
@@ -59,7 +59,7 @@
     "turns": [
      {"who": "user", "at": "2026-06-02T12:00:00Z", "text": "Bruno Sample moved to Example Bay on 30 May.",
       "facts": [{"entity": "Bruno Sample", "kind": "person", "fact": "Bruno Sample lives in Example Bay.",
-                 "attribute": "home_city", "valid_from": "2026-05-30", "confidence": 0.9}]},
+                 "attribute": "home_city", "valid_from": "2026-05-30", "confidence": 0.9, "about": "person"}]},
      {"who": "assistant", "at": "2026-06-02T12:00:30Z", "text": "Got it, Example Bay from 30 May."}
     ]
    }

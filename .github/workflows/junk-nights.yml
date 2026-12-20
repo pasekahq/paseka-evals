@@ -105,6 +105,9 @@ jobs:
         paseka-connector-gmail paseka-connector-calendar paseka-engine paseka-garden
       MODEL_URL: https://github.com/pasekahq/paseka/releases/download/v0.1.1-nightly.20261213/paseka-garden-e5-small.paseka-infer
       MODEL_SHA256: d067657400a175297b0cfa916ab28d2e04841c5194ec194e0239c8e2efe5c787
+      # The wall clock every paseka process of the records and replays reads (see the step that pins it). It
+      # stays before the first fact date the cassettes' gardens cross: moving it means recording them again.
+      CLOCK: '2026-12-19T12:00:00Z'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -182,8 +185,9 @@ jobs:
           path: junk-paseka-bin/
           retention-days: 7
           if-no-files-found: error
-      # dbus-user-session gives the user manager the bus that `systemd-run --user --wait` needs.
-      - run: sudo apt-get install -y --no-install-recommends dbus-user-session || { sudo apt-get update && sudo apt-get install -y --no-install-recommends dbus-user-session; }
+      # dbus-user-session gives the user manager the bus that `systemd-run --user --wait` needs; libfaketime
+      # pins the paseka clock.
+      - run: sudo apt-get install -y --no-install-recommends dbus-user-session libfaketime || { sudo apt-get update && sudo apt-get install -y --no-install-recommends dbus-user-session libfaketime; }
       - name: Start the runner user's manager
         run: |
           sudo loginctl enable-linger "$(id -un)"
@@ -202,6 +206,22 @@ jobs:
             --output "$RUNNER_TEMP/model/embedder.paseka-infer" "$MODEL_URL"
           echo "$MODEL_SHA256  $RUNNER_TEMP/model/embedder.paseka-infer" | sha256sum --check --strict -
           sha256sum paseka-bin/*
+      # The garden reads the wall clock: a fact is current between its valid_from and valid_to, so a fact date
+      # the clock passes changes what a night asks and what a search finds, and a cassette recorded before that
+      # date misses after it (the week's night 2026-11-01 from 2026-12-20 on: a fact of a trip on 2026-12-20
+      # joined a merge pair; another ends on 2027-01-17). With PSTACK_CLOCK_OFFSET and PSTACK_FAKETIME_LIB every
+      # paseka process memorybench/pstack.py and search_rerun.py start runs at CLOCK through libfaketime: one
+      # offset for the whole job, so the processes agree on the time and it moves on as the job runs. Python and
+      # the connectors keep the real clock.
+      - name: Pin the paseka clock at CLOCK
+        run: |
+          set -euo pipefail
+          lib=/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1
+          test -f "$lib"
+          offset=$(( $(date -u -d "$CLOCK" +%s) - $(date -u +%s) ))
+          echo "PSTACK_FAKETIME_LIB=$lib" >> "$GITHUB_ENV"
+          echo "PSTACK_CLOCK_OFFSET=$offset" >> "$GITHUB_ENV"
+          echo "paseka clock: $(LD_PRELOAD="$lib" FAKETIME="$offset" date -u +%Y-%m-%dT%H:%M:%SZ) (offset ${offset}s)"
       # The stub's record of the nights: the cassettes to commit as tests/junk-fixture/nights/ when
       # the pinned commit or the fixture changes. Printed as a base64 tar.gz when they differ. The
       # nights run their turns concurrently, so a correct record may hold its lines in another order.

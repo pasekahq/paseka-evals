@@ -422,13 +422,14 @@ the rules, `registry check` refuses a `launch` that does not fit:
 | `subscription` | placement `runner`, model `live`, a `command` | a GitHub runner, the subscription token of the environment `expensive-evals` | `site-run.yml` dispatches `expensive-evals.yml` with the request; it starts at once (no reviewer on the environment); the weekly ceiling (80%) stops it before a sub-eval |
 | `host` | placement `bitlaunch` | the rented host, as a Hive card: a clean stack on a fresh paseka, the owner's subscription through the host's gateway, never the live garden | an issue labelled `site-run` with the request; `paseka-evals site poll` on the host makes the card |
 
-Only a sub-eval of a public eval may have `launch`. Today: `memorybench.search-rerun` (runner),
-`judge-eval.merge` and `skill-selection.pick` (subscription), `memorybench.answer`, `junk-week.chain` and `gardener-schema.parse` (host).
-`memorybench.night-replay` has a job in `site-run.yml` (the replay on the synthetic set) but no `launch`: the
-set's cassettes were recorded with v0.1.1-nightly.20261213, and the newest release's night misses them (the
-site run of 2026-12-20: 2 of 2 containers need a model stage), so it would give no new point. Its night figures
-come with a host run of the chain (`memorybench.answer`, records of class `model-chain`, stage `night`); once
-the cassettes are recorded again, `launch = "runner"` turns its button back on.
+Only a sub-eval of a public eval may have `launch`. Today: `memorybench.search-rerun` and
+`memorybench.night-replay` (runner), `judge-eval.merge` and `skill-selection.pick` (subscription),
+`memorybench.answer`, `junk-week.chain` and `gardener-schema.parse` (host).
+`memorybench.night-replay` replays the synthetic set in `site-run.yml` with the newest release's binaries; its
+cassettes were recorded with v0.1.3 (`memorybench/synthetic.py record`, against its stub, no model). A
+release whose night prompts differ ends that run in a model stage (`publish` fails, no point) until the cassettes
+are recorded again. Its night figures on the benchmark sets come with a host run of the chain
+(`memorybench.answer`, records of class `model-chain`, stage `night`).
 
 Every path ends with the run's `paseka-metric` records, checked by `records validate` and `registry check`, as the
 asset `<request>-<sub-eval>.jsonl` of the pre-release `site-runs`; the site reads every asset there. A
