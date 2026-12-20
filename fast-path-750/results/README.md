@@ -153,3 +153,19 @@ Latency columns: measured = daemon wall + alias p95 (cards) + mini@10 with the 1
 
 People subset (47 + 3): main 0.23 / 0.15; + cards 0.26 / 0.20; hw1 k=60 0.40 / 0.20; k=60 + cards
 0.38 / 0.26; hw1 k=5 + mini@10 0.43 / 0.24 (p95 519 ms on these short messages).
+
+## Errata (review of 2026-12-20)
+
+The figures above are those of the 2026-12-09 run and stay as they were; the per-message data
+behind them is on the owner's host, so the two defects below are noted, not recomputed.
+
+- W/L/p of a rung with a threshold (`ladder.py`, the "k=60 + cosine 0.86" row and its people
+  subset) is counted without the threshold: `per_msg_hit` is called without the gate, so a
+  silenced message keeps its hit. Its 75/12 is the unthresholded k=60 rung's, not its own.
+- `full.variants.json` `rr:mini128@50`: no reranker timing was recorded for depth 50 and
+  `score.py` takes a missing timing as 0 ms; scores existed to depth 30 only, which the coverage
+  check (half of the top) let through. Its latency equals main's and its quality equals @30; the
+  row is not a measurement of depth 50. No table above quotes it.
+- "cosine 0.85" in the gate table is the sweep point 0.851 of `gates.cos`.
+- The Step 0 label checks, the person-name count, the day-journal proxy and the fixed-core tool
+  coverage come from one-off checks of the run; no JSON file here holds them.
