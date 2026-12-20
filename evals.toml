@@ -203,6 +203,14 @@ scenarios = ["s10"]
 cadence = "once"
 visibility = "private"
 
+# the 2026-12-09 fast-path retrieval run (fast-path-750/): an owner's garden snapshot, aggregates only;
+# the basis of paseka ADR-0045's amendment of 2026-12-09 (rrf_k 60, history_weight 1)
+[[eval]]
+id = "fast-path-750"
+scenarios = ["s10", "s20"]
+cadence = "once"
+visibility = "private"
+
 [[eval]]
 id = "owner-images"
 scenarios = ["s09"]
