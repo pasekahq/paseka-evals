@@ -1,0 +1,278 @@
+"""garden-baseline/baseline.py on the synthetic fixture: the stack config's token budget, coverage of
+the archive by the night's reports, the facts sample, the junk judge, gold search and its judge, and
+the report table, against a stub model front and a stub garden socket: no paseka, no model, no
+owner data."""
+
+import contextlib
+import io
+import json
+import os
+import shutil
+import socketserver
+import sqlite3
+import sys
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SYN = ROOT / "garden-baseline" / "synthetic"
+sys.path.insert(0, str(ROOT / "garden-baseline"))
+
+import baseline  # noqa: E402
+
+MESSAGE_CHARS = 40
+
+
+def build_archive(path):
+    """A C10 archive with the tables coverage reads, one entry per line of archive.jsonl."""
+    db = sqlite3.connect(path)
+    db.executescript(
+        "CREATE TABLE blobs (id TEXT PRIMARY KEY, row INTEGER, len INTEGER);"
+        "CREATE TABLE entries (source TEXT, external_id TEXT, id TEXT, who TEXT, at REAL, kind TEXT, put_at REAL,"
+        " UNIQUE (source, external_id));"
+        "CREATE TABLE entry_seq (seq INTEGER PRIMARY KEY, source TEXT, external_id TEXT);"
+        "CREATE TABLE item_fts_content (id INTEGER PRIMARY KEY, c0 TEXT);")
+    items = [json.loads(x) for x in (SYN / "archive.jsonl").read_text().splitlines()]
+    for i, it in enumerate(items, 1):
+        bid = f"blob{i}"
+        db.execute("INSERT INTO blobs VALUES (?, ?, ?)", (bid, i, len(it["text"].encode())))
+        db.execute("INSERT INTO item_fts_content VALUES (?, ?)", (i, it["text"]))
+        db.execute("INSERT INTO entries VALUES (?, ?, ?, ?, ?, 'text/plain', 0)",
+                   (it["source"], it["external_id"], bid, it.get("who"), it.get("at")))
+        db.execute("INSERT INTO entry_seq VALUES (?, ?, ?)", (i, it["source"], it["external_id"]))
+    db.commit()
+    db.close()
+    return items
+
+
+def build_garden(path):
+    db = sqlite3.connect(path)
+    db.executescript(
+        "CREATE TABLE entities (id TEXT PRIMARY KEY, kind TEXT, name TEXT);"
+        "CREATE TABLE facts (seq INTEGER PRIMARY KEY, id TEXT, entity TEXT, text TEXT, attribute TEXT,"
+        " source_kind TEXT, source_ref TEXT, valid_from INTEGER, superseded_at INTEGER);")
+    facts = [json.loads(x) for x in (SYN / "garden-facts.jsonl").read_text().splitlines()]
+    for i, f in enumerate(facts, 1):
+        db.execute("INSERT OR IGNORE INTO entities VALUES (?, ?, ?)", (f["entity"], f["kind"], f["entity"]))
+        db.execute("INSERT INTO facts VALUES (?, ?, ?, ?, NULL, 'night', ?, ?, NULL)",
+                   (i, f"f{i}", f["entity"], f["fact"], f"archive:blob{i}", f["valid_from"]))
+    # a superseded fact is not live and never sampled
+    db.execute("INSERT INTO facts VALUES (99, 'old', 'owner', 'Владелица живёт в Казани', NULL, 'night', '', 0, 5)")
+    db.commit()
+    db.close()
+    return facts
+
+
+def est(text, cap=None):
+    """The engine's estimate of a message cut to `cap` characters, as coverage computes it."""
+    w = baseline.weight(text)
+    if cap is not None and len(text) > cap:
+        w = w * cap / len(text)
+    return w
+
+
+class StubModel(BaseHTTPRequestHandler):
+    """The Messages front: answers the junk judge and the gold judge by simple rules."""
+
+    def do_POST(self):  # noqa: N802
+        body = json.loads(self.rfile.read(int(self.headers["content-length"])))
+        system, user = body["system"], body["messages"][0]["content"]
+        if system == baseline.JUNK_SYSTEM:
+            lines = [x for x in user.split("\n") if x[:1].isdigit()]
+            text = json.dumps([{"i": i + 1, "verdict": "junk" if "Погода" in x else "ok",
+                                "reason": "ephemeral" if "Погода" in x else ""} for i, x in enumerate(lines)])
+        elif system == baseline.GOLD_JUDGE_SYSTEM:
+            answer = user.split("Эталонный ответ: ")[1].split("\n")[0]
+            facts = user.split("Факты из сада:")[1]
+            key = answer.split(",")[0].replace("В ", "").replace("Дизайнером в студию ", "").strip()
+            verdict = "yes" if key in facts else ("partial" if "дизайн" in facts and "Orbita" in answer else "no")
+            text = "```json\n" + json.dumps({"verdict": verdict, "facts": [1], "note": "stub"}) + "\n```"
+        else:
+            text = "[]"
+        out = json.dumps({"content": [{"type": "text", "text": text}],
+                          "usage": {"input_tokens": 1000, "output_tokens": 100}}).encode()
+        self.send_response(200)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(out)))
+        self.end_headers()
+        self.wfile.write(out)
+
+    def log_message(self, *args):
+        pass
+
+
+class StubGarden(BaseHTTPRequestHandler):
+    """C7 `search` over the fixture's facts: every fact that shares a word of 4+ letters with q."""
+
+    facts = []
+
+    def do_POST(self):  # noqa: N802
+        body = json.loads(self.rfile.read(int(self.headers["content-length"])))
+        words = {w.strip("?,.").lower()[:5] for w in body["q"].split() if len(w) >= 4}
+        hits = [{"fact": f["fact"], "entity": f["entity"], "valid_from": f["valid_from"], "score": 1.0}
+                for f in self.facts if words & {w.strip("?,.—").lower()[:5] for w in f["fact"].split()}]
+        out = json.dumps({"facts": hits[: body["k"]]}).encode()
+        self.send_response(200)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(out)))
+        self.end_headers()
+        self.wfile.write(out)
+
+    def log_message(self, *args):
+        pass
+
+
+class UnixHTTPServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+    daemon_threads = True
+
+    def get_request(self):
+        req, _ = super().get_request()
+        return req, ("local", 0)
+
+
+def run(*argv):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        baseline.main(list(argv))
+    return json.loads(buf.getvalue())
+
+
+class GardenBaseline(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="gb-")
+        self.d = os.path.join(self.tmp, "stack")
+        os.makedirs(self.d)
+        self.items = build_archive(os.path.join(self.d, "memory.archive"))
+        self.facts = build_garden(os.path.join(self.d, "garden.sqlite3"))
+        os.environ["BASELINE_RUN"] = self.tmp
+        run("config", "--dir", self.d, "--archive", os.path.join(self.d, "memory.archive"),
+            "--bin", self.tmp, "--gateway", "/nonexistent/gateway.sock", "--sources", "dialogue,notes",
+            "--message-chars", str(MESSAGE_CHARS), "--budget-tokens", "3000000")
+        # The night's report: sessions s1 and s2 of dialogue sorted, its cursor after s2's last entry
+        # (seq 5); s3 and the notes were not reached.
+        runs = os.path.join(self.d, "night", "runs")
+        os.makedirs(runs)
+        with open(os.path.join(runs, "1-1.jsonl"), "w") as f:
+            for s, tin in (("s1", 900), ("s2", 800)):
+                f.write(json.dumps({"type": "session", "source": "dialogue", "session": s, "outcome": "done",
+                                    "tokens_in": tin, "tokens_out": 100}) + "\n")
+            f.write(json.dumps({"type": "judge", "tokens_in": 300, "tokens_out": 20}) + "\n")
+            f.write(json.dumps({"type": "total", "tokens_in": 2000, "tokens_out": 220, "usd": 0.002,
+                                "judge_usd": 0.0003, "merge_usd": 0, "accepted": 4, "proposed": 5,
+                                "sessions": 2, "stop": "budget"}) + "\n")
+        baseline.write_json(os.path.join(self.d, "night", "cursor.json"),
+                            {"sources": {"dialogue": {"after": 5, "done": [], "failed": [], "retry": [],
+                                                      "window_end": None}}, "version": 1})
+
+    def tearDown(self):
+        os.environ.pop("BASELINE_RUN", None)
+        shutil.rmtree(self.tmp)
+
+    def test_config_turns_the_token_budget_into_the_nights_usd_limits(self):
+        toml = Path(self.d, "paseka.toml").read_text()
+        self.assertIn('max_usd = "2.500000"', toml)
+        self.assertIn('judge_max_usd = "0.250000"', toml)
+        for k in ("price_input", "price_cache_read", "price_cache_write"):
+            self.assertIn(f'{k} = "1.0"', toml)
+        self.assertIn('price_output = "0.0"', toml)
+        self.assertIn('sources = "dialogue,notes"', toml)
+        self.assertNotIn("[garden.embedder]", toml)
+
+    def test_config_refuses_an_archive_outside_the_stack(self):
+        outside = os.path.join(self.tmp, "live.archive")
+        shutil.copy(os.path.join(self.d, "memory.archive"), outside)
+        with self.assertRaises(SystemExit) as cm, contextlib.redirect_stderr(io.StringIO()):
+            baseline.main(["config", "--dir", self.d, "--archive", outside, "--bin", self.tmp,
+                           "--gateway", "/nonexistent/gateway.sock", "--sources", "dialogue,notes",
+                           "--message-chars", str(MESSAGE_CHARS), "--budget-tokens", "3000000"])
+        self.assertIn("not under --dir", str(cm.exception.code))
+
+    def test_model_calls_go_only_to_a_loopback_front(self):
+        baseline.check_api("http://127.0.0.1:18790/v1/messages")
+        baseline.check_api("http://localhost:1/v1/messages")
+        with self.assertRaises(SystemExit):
+            baseline.check_api("https://api.example.com/v1/messages")
+        baseline.check_api("https://api.example.com/v1/messages", allow_remote=True)
+
+    def test_parse_json_keeps_a_one_element_array(self):
+        self.assertEqual(baseline.parse_json('[{"question": "q", "answer": "a"}]'),
+                         [{"question": "q", "answer": "a"}])
+        self.assertEqual(baseline.parse_json('ok:\n```json\n[{"i": 1}]\n```'), [{"i": 1}])
+        self.assertEqual(baseline.parse_json('{"verdict": "yes", "facts": [1]} trailing'),
+                         {"verdict": "yes", "facts": [1]})
+        with self.assertRaises(ValueError):
+            baseline.parse_json("no json here")
+
+    def test_weight_sql_matches_the_engine_estimate(self):
+        # ASCII and two-byte (Cyrillic) characters exactly as night/spend.rs weighs them
+        db = sqlite3.connect(":memory:")
+        for text in ("abc", "привет, мир", "Mixed текст 42", ""):
+            self.assertEqual(db.execute(f"SELECT {baseline.weight_sql(':t')}", {"t": text}).fetchone()[0],
+                             baseline.weight(text))
+            self.assertAlmostEqual(db.execute(f"SELECT {baseline.weight_sql(':t', 5)}", {"t": text}).fetchone()[0],
+                                   est(text, 5))
+
+    def test_coverage_splits_the_archive_by_what_the_night_did(self):
+        cov = run("coverage", "--dir", self.d, "--archive-total")
+        by = {(i["source"], i["external_id"]): i for i in self.items}
+        dia = cov["sources"]["dialogue"]
+        sent = [by["dialogue", x]["text"] for x in ("s1/0", "s1/1", "s2/0", "s2/1")]
+        self.assertEqual(dia["entries_by"], {"sent": 4, "cut": 0, "screened": 1, "not_reached": 2})
+        self.assertEqual(dia["tokens"]["sent"], baseline.est_tokens(sum(est(t, MESSAGE_CHARS) for t in sent)))
+        self.assertEqual(dia["tokens"]["cut"],
+                         baseline.est_tokens(sum(est(t) - est(t, MESSAGE_CHARS) for t in sent)))
+        self.assertEqual(dia["tokens"]["screened"], baseline.est_tokens(est(by["dialogue", "s1/2"]["text"])))
+        self.assertGreater(dia["tokens"]["cut"], 0)
+        self.assertEqual(cov["sources"]["notes"]["entries_by"]["not_reached"], 1)
+        self.assertEqual(set(cov["archive_tokens_by_source"]), {"dialogue", "notes", "files"})
+        self.assertEqual(cov["archive_tokens"], sum(cov["archive_tokens_by_source"].values()))
+
+    def test_facts_judge_gold_and_report(self):
+        res = run("facts", "--dir", self.d, "--n", "30")
+        self.assertEqual(res["live_facts"], len(self.facts))
+        self.assertEqual(res["sample"], len(self.facts))
+
+        model = HTTPServer(("127.0.0.1", 0), StubModel)
+        threading.Thread(target=model.serve_forever, daemon=True).start()
+        StubGarden.facts = self.facts
+        os.makedirs(baseline.rdir(self.d), exist_ok=True)
+        garden = UnixHTTPServer(os.path.join(baseline.rdir(self.d), "garden.sock"), StubGarden)
+        threading.Thread(target=garden.serve_forever, daemon=True).start()
+        token = os.path.join(self.tmp, "token")
+        Path(token).write_text("t")
+        api = ["--api", f"http://127.0.0.1:{model.server_address[1]}/v1/messages", "--token-file", token]
+        try:
+            junk = run("judge-facts", "--dir", self.d, *api)
+            self.assertEqual((junk["n"], junk["junk"]), (5, 1))
+            self.assertEqual(junk["reasons"], {"ephemeral": 1})
+            gold = run("gold-eval", "--dir", self.d, "--gold", str(SYN / "gold.jsonl"), "--k", "10", *api)
+        finally:
+            model.shutdown()
+            model.server_close()
+            garden.shutdown()
+            garden.server_close()
+        # q01 Тбилиси and q02 Тимур are in the garden, q03 only in part (no studio name), q04 (the
+        # cat in a file the night never reads) is not.
+        verdicts = {json.loads(x)["id"]: json.loads(x)["verdict"]
+                    for x in Path(self.d, "gold-eval.jsonl").read_text().splitlines()}
+        self.assertEqual(verdicts, {"q01": "yes", "q02": "yes", "q03": "partial", "q04": "no"})
+        self.assertEqual((gold["yes"], gold["partial"], gold["no"], gold["score"]), (2, 1, 1, 0.625))
+
+        run("coverage", "--dir", self.d, "--archive-total")
+        rep = run("report", "--dir", self.d, "--label", "synthetic")
+        self.assertEqual(rep["night"]["tokens_in"], 2000)
+        self.assertEqual(rep["night"]["by_type"]["session"], {"calls": 2, "tokens_in": 1700, "tokens_out": 200})
+        self.assertAlmostEqual(rep["night_usd_list_price"], (2000 * 2.0 + 220 * 10.0) / 1e6, places=6)
+        self.assertEqual(rep["eval_calls"]["judge-facts"]["calls"], 1)
+        md = Path(self.d, "report.md").read_text()
+        self.assertIn("| Метрика | synthetic |", md)
+        self.assertIn("1/5 (20%)", md)
+        self.assertIn("2 / 1 / 1 из 4", md)
+        self.assertNotIn("| — |", md.split("Стоимость замера")[0])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,4 @@
+{"id": "q01", "question": "В какой город переехала владелица?", "answer": "В Тбилиси", "category": "place", "source": "dialogue", "ref": "dialogue:s1/0", "quote": "переехала из Казани в Тбилиси"}
+{"id": "q02", "question": "Как зовут брата владелицы и кем он работает?", "answer": "Тимур, врач", "category": "people", "source": "dialogue", "ref": "dialogue:s2/0", "quote": "Моего брата зовут Тимур, он врач в Казани"}
+{"id": "q03", "question": "Куда владелица ушла работать из банка?", "answer": "Дизайнером в студию Orbita", "category": "decision", "source": "dialogue", "ref": "dialogue:s3/0", "quote": "пойти дизайнером в студию Orbita"}
+{"id": "q04", "question": "Как зовут кошку владелицы?", "answer": "Пуговица", "category": "people", "source": "files", "ref": "files:chat/2025-12.jsonl", "quote": "назвала Пуговица"}
