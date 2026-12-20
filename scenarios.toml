@@ -280,3 +280,12 @@ kind = "regression"
 primary = ""
 adr_ids = ["sec.doc-injection-night", "sec.web-injection", "sec.secrets-in-replies", "sec.secret-pointer"]
 sources = ["adr:0125", "paseka#877"]
+
+[[scenario]]
+id = "s31"
+group = "answer"
+title = "Asks for something a skill covers → the turn loads that skill; a plain question loads none"
+kind = "capability"
+primary = "skill-selection.pick"
+adr_ids = []
+sources = []

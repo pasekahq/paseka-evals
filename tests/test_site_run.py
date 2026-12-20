@@ -103,6 +103,7 @@ class Registry(unittest.TestCase):
         self.assertEqual(launches["memorybench.search-rerun"], "runner")
         self.assertIsNone(launches["memorybench.night-replay"])  # its cassettes miss on a newer paseka
         self.assertEqual(launches["judge-eval.merge"], "subscription")
+        self.assertEqual(launches["skill-selection.pick"], "subscription")
         self.assertEqual(launches["memorybench.answer"], "host")
         self.assertIsNone(launches["retrieval-gold.lexical"])  # a private eval
 

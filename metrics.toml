@@ -12,7 +12,7 @@
 #   site_check  the check id of the site's content/metrics.yaml the figure feeds, or "" for none
 #
 # The eight groups of the profile report and their figure names are kept (evals/profiles.py
-# FIGURES), so thresholds.toml stays valid. Added groups: aims, answer, archive, cost, plugin, release.
+# FIGURES), so thresholds.toml stays valid. Added groups: aims, answer, archive, cost, plugin, release, skills.
 # There is no group for the owner's garden or the Hive's host (ADR-0180 section 1).
 
 # --- e2e_errors: attribution of the recorded wrong answers (ADR-0180 section 7, link 6) ---
@@ -408,6 +408,57 @@ title = "Items a run within its limits left unread"
 unit = "count"
 direction = "zero"
 stage = "night"
+site_check = ""
+
+# --- skills: which skill the owner's turn loads with skill_view (skill-selection/skill_selection.py); over the
+# scored cases of the gold set, a case's pick being one skill name of the index or none ---
+
+[[metric]]
+id = "skills.selection_recall"
+title = "Cases with a gold skill whose pick is exactly that skill, of the cases with a gold skill"
+unit = "share"
+direction = "higher"
+stage = "turn"
+site_check = ""
+
+[[metric]]
+id = "skills.selection_precision"
+title = "Picks of a skill that equal the gold, of the cases where any skill was picked"
+unit = "share"
+direction = "higher"
+stage = "turn"
+site_check = ""
+
+[[metric]]
+id = "skills.none_accuracy"
+title = "Cases needing no skill answered none, of the cases needing no skill"
+unit = "share"
+direction = "higher"
+stage = "turn"
+site_check = ""
+
+[[metric]]
+id = "skills.selection_accuracy"
+title = "Cases whose pick (a skill or none) equals the gold, of all scored cases"
+unit = "share"
+direction = "higher"
+stage = "turn"
+site_check = ""
+
+[[metric]]
+id = "skills.invalid_answers"
+title = "Answers that are neither one skill name of the index nor none"
+unit = "count"
+direction = "zero"
+stage = "turn"
+site_check = ""
+
+[[metric]]
+id = "skills.skipped_cases"
+title = "Cases skipped because their gold skill is not in the catalog of the paseka checkout"
+unit = "count"
+direction = "lower"
+stage = "turn"
 site_check = ""
 
 # --- release ---
