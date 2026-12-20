@@ -20,7 +20,13 @@
 #   cost_estimate  model tokens of one run, in and out; absent when not estimated, 0 only without a live model
 #   command        optional, runner placement only: one bash line the expensive-evals workflow runs in a
 #                  checkout of pasekahq/paseka, with CLAUDE_BIN the Claude Code CLI and OUT the sub-eval's
-#                  output directory
+#                  output directory; with a records.jsonl there the workflow publishes the run's records
+#   launch         optional: how the site's button «Прогнать евал» starts it (evals/site.py); absent, no button.
+#                  runner        a job of site-run.yml on a GitHub runner, model none or replay, no secret
+#                  subscription  its command through expensive-evals.yml (approval, weekly ceiling, subscription)
+#                  host          a Hive card on the rented host (placement bitlaunch), clean stack, the owner's
+#                                subscription through the host's gateway
+#                  only on a sub-eval of a public eval
 #
 # A `paseka-metric` v1.1 record names its sub-eval; a v1 record gets the sub-eval of the one [[mapping]]
 # entry matching it, or none. An entry matches a record when every match field it has lists the record's
@@ -48,6 +54,7 @@ scorer = {id = "gold-evidence", version = "1"}
 epochs = 1
 placement = "runner"
 cost_estimate = 0
+launch = "runner"
 
 [[eval.subeval]]
 id = "memorybench.night-replay"
@@ -60,6 +67,7 @@ scorer = {id = "gold-evidence", version = "1"}
 epochs = 1
 placement = "runner"
 cost_estimate = 0
+launch = "runner"
 
 [[eval.subeval]]
 id = "memorybench.answer"
@@ -72,6 +80,7 @@ epochs = 1
 placement = "bitlaunch"
 # the answers' input tokens of the last run; the judge's tokens were not recorded
 cost_estimate = 1682344
+launch = "host"
 
 [[eval]]
 id = "junk-week"
@@ -90,6 +99,7 @@ scorer = {id = "junk-judge", version = "1"}
 epochs = 1
 placement = "bitlaunch"
 cost_estimate = 189509
+launch = "host"
 
 [[eval]]
 id = "garden-eval"
@@ -153,6 +163,7 @@ scorer = {id = "strict-reader", version = "1"}
 epochs = 1
 placement = "bitlaunch"
 cost_estimate = 6260000
+launch = "host"
 
 [[eval.subeval]]
 id = "gardener-schema.list-frame"
@@ -182,7 +193,8 @@ scorer = {id = "relation-gold", version = "1"}
 epochs = 1
 placement = "runner"
 cost_estimate = 176822
-command = 'python3 -I ci/judge_eval.py --claude --claude-bin "$CLAUDE_BIN" --model haiku --out "$OUT/judge-eval.json" --save-raw "$OUT/raw"'
+command = 'python3 -I ci/judge_eval.py --claude --claude-bin "$CLAUDE_BIN" --model haiku --out "$OUT/judge-eval.json" --save-raw "$OUT/raw" && "$PASEKA_EVALS" records judge-eval "$OUT/judge-eval.json" --bank ci/reconcile_eval/judge-eval.jsonl --out "$OUT/records.jsonl" --run-id "$RUN_ID" --run-at "$RUN_AT" --run-source "$RUN_SOURCE" --run-url "$RUN_URL" --subject-commit "$PASEKA_COMMIT"'
+launch = "subscription"
 
 [[eval]]
 id = "long-messages"

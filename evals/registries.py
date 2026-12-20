@@ -13,7 +13,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from evals import InputError, records
+from evals import InputError, records, site
 
 SCENARIOS = records.ROOT / "scenarios.toml"
 RECORDS = records.ROOT / "results" / "metrics"
@@ -30,7 +30,7 @@ SCENARIO_KEYS = ("id", "group", "title", "kind", "primary", "adr_ids", "sources"
 EVAL_KEYS = ("id", "scenarios", "cadence", "visibility")
 EVAL_OPTIONAL = ("subeval",)
 SUBEVAL_KEYS = ("id", "stage", "input", "metrics", "model", "scorer", "epochs", "placement")
-SUBEVAL_OPTIONAL = ("cost_estimate", "command")
+SUBEVAL_OPTIONAL = ("cost_estimate", "command", "launch")
 SCORER_KEYS = ("id", "version")
 MAPPING_MATCH = ("dataset", "run_class", "stage")
 
@@ -251,6 +251,7 @@ def load(scenarios_path: str | Path = SCENARIOS, evals_path: str | Path = record
         for j, u in enumerate(subevals, 1):
             sub_where = f"{where} subeval {j}"
             _subeval(u, sub_where, metrics)
+            site.check(u, sub_where, e["visibility"])
             if u["id"] in subeval_ids:
                 raise InputError(f"{sub_where}: duplicate id {u['id']} ({subeval_ids[u['id']][1]})")
             subeval_ids[u["id"]] = (e, f"eval {i} subeval {j}")

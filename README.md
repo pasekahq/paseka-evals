@@ -20,7 +20,7 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `synth/` | Synthetic personal corpus: `world.json` (fictional life), `BRIEF.md` (generation brief), `docs-*.jsonl` and `questions-*.jsonl` (144 documents, 188 questions, ru+en), `filler.py` (template filler), `build.py` (corpora + gold for `garden-eval`) |
 | `stt/` | Speech to text: the Mac experiment brief and report, the VPS earworm runner |
 | `encoder/` | The encoder engine port (ulei ADR-0087) and the reconcile judge (ADR-0096): reports E0–E19, the 24 h soak harness of the garden daemon, the memory diagnosis scripts, the judge eval outputs, the Mac NEON report; see `encoder/README.md`, open items in `encoder/OPEN.md` |
-| `evals/` | The eval runner (paseka ADR-0125 section 1.4): `paseka-evals profile` turns the measurement files of a profile run into one JSON report, `paseka-evals table` turns a release's reports into its metrics file and release-notes table, `paseka-evals records` validates and converts metric records, `paseka-evals cases` builds, validates and pairs per-case result rows and scores the list-frame set, `paseka-evals registry check` checks the scenario and eval registries and the live-case sets and maps metric records to sub-evals, `paseka-evals problems` validates the host's live problems and writes their public projection, `paseka-evals privacy check` checks the committed tree for private data, `paseka-evals plan`, `ceiling` and `workflows check` serve the manual expensive-evals workflow; see Runner, Metric records, Case rows, Scenario and eval registries, Expensive evals and Live problems and privacy below. `evals/c4g_proxy.py` records and replays an eval stack's model turns; see C4G recording proxy below |
+| `evals/` | The eval runner (paseka ADR-0125 section 1.4): `paseka-evals profile` turns the measurement files of a profile run into one JSON report, `paseka-evals table` turns a release's reports into its metrics file and release-notes table, `paseka-evals records` validates and converts metric records, `paseka-evals cases` builds, validates and pairs per-case result rows and scores the list-frame set, `paseka-evals registry check` checks the scenario and eval registries and the live-case sets and maps metric records to sub-evals, `paseka-evals problems` validates the host's live problems and writes their public projection, `paseka-evals privacy check` checks the committed tree for private data, `paseka-evals plan`, `ceiling` and `workflows check` serve the manual expensive-evals workflow, `paseka-evals site` the runs from the site; see Runner, Metric records, Case rows, Scenario and eval registries, Expensive evals, Runs from the site and Live problems and privacy below. `evals/c4g_proxy.py` records and replays an eval stack's model turns; see C4G recording proxy below |
 | `paseka-evals` | One-line wrapper that runs `evals` under `python3 -I` from any directory |
 | `thresholds.toml` | Thresholds the runner checks every report against |
 | `metrics.toml` | Registry of the `paseka-metric` records (paseka ADR-0180 section 6): every metric id, its unit, direction, chain stage and site check; see Metric records below |
@@ -401,6 +401,40 @@ summary, then approve or reject the pending deployment. From a terminal:
 gh workflow run expensive-evals.yml -R pasekahq/paseka-evals -f subevals=judge-eval.merge -f ceiling=80
 ./paseka-evals plan --subeval judge-eval.merge [--commands PATH]   # the same table, locally
 ```
+
+## Runs from the site
+
+The button «Прогнать евал» of the site's `/evals/` pages (paseka-site, behind Cloudflare Access) starts the
+sub-evals whose `launch` in `evals.toml` is set; a sub-eval without it gets no button. `evals/site.py` holds
+the rules, `registry check` refuses a `launch` that does not fit:
+
+| `launch` | Sub-eval | Where it runs | How the site starts it |
+|---|---|---|---|
+| `runner` | placement `runner`, model `none` or `replay`, a job in `site-run.yml` | a GitHub runner, binaries of the newest paseka release, no model, no secret | `repository_dispatch` `site-run` → `site-run.yml` (`route`, the sub-eval's job, `publish`) |
+| `subscription` | placement `runner`, model `live`, a `command` | a GitHub runner, the subscription token of the environment `expensive-evals` | `site-run.yml` dispatches `expensive-evals.yml` with the request; the owner approves the deployment; the weekly ceiling (80%) stops it before a sub-eval |
+| `host` | placement `bitlaunch` | the rented host, as a Hive card: a clean stack on a fresh paseka, the owner's subscription through the host's gateway, never the live garden | an issue labelled `site-run` with the request; `paseka-evals site poll` on the host makes the card |
+
+Only a sub-eval of a public eval may have `launch`. Today: `memorybench.search-rerun` and
+`memorybench.night-replay` (runner; the replay on the synthetic set, whose cassettes are committed),
+`judge-eval.merge` (subscription), `memorybench.answer`, `junk-week.chain` and `gardener-schema.parse` (host).
+
+Every path ends with the run's `paseka-metric` records, checked by `records validate` and `registry check`, as the
+asset `<request>-<sub-eval>.jsonl` of the pre-release `site-runs`; the site reads every asset there. A
+command of `expensive-evals` that writes `$OUT/records.jsonl` gets `PASEKA_EVALS` (this checkout's wrapper),
+`RUN_ID`, `RUN_AT`, `RUN_SOURCE`, `RUN_URL` and `PASEKA_COMMIT`; its job `publish` (no secret) uploads the file.
+
+```sh
+./paseka-evals site route --subeval memorybench.search-rerun --request abcd1234   # launch=..., asset=...
+gh api repos/pasekahq/paseka-evals/dispatches -f event_type=site-run \
+    -f 'client_payload[subeval]=memorybench.search-rerun' -f 'client_payload[request]=abcd1234'
+./paseka-evals site poll --dry-run   # on the host: host requests to Hive cards, cards to issue labels, site rebuild
+```
+
+`site poll` (`evals/site_host.py`), every two minutes on the host: an open `site-run` issue of a `host` sub-eval
+becomes a Hive card (idempotency key `site-run-<request>-<sub-eval>`, acceptance: the asset is on `site-runs`);
+the issue gets `site-run:card`, then `site-run:done` and is closed when the card is done with its asset, or
+`site-run:failed` (any other request, a card done without the asset, cancelled or blocked). When the newest
+asset of `site-runs` is newer than the newest run of the site's `deploy.yml` on main, it dispatches that workflow.
 
 ## Live problems and privacy
 
