@@ -157,6 +157,8 @@ class Poll(unittest.TestCase):
         site_host.poll(self.regs, gh, hive, "o/r", "o/site")
         card = hive.created[0]
         self.assertEqual(card["idem"], "site-run-abcd1234-memorybench.answer")
+        self.assertEqual(card["kind"], "owner_task")  # paseka-hive create refuses a card without its class
+        self.assertIn("gh release upload site-runs abcd1234-memorybench.answer.jsonl -R o/r", card["goal"])
         self.assertIn("abcd1234-memorybench.answer.jsonl", card["acceptance"])
         self.assertIn("живой сад", card["goal"])
         self.assertIn(("POST", "repos/o/r/issues/7/labels", {"labels": ["site-run:card"]}), gh.calls)
