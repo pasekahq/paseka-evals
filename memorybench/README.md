@@ -304,8 +304,13 @@ item's `at`, so a rebuild with the same binaries gives the same sha256) and an S
 cassettes `synthetic/cassettes/<container>.jsonl`. `synthetic.py record --bin DIR --model FILE`
 rewrites those cassettes: it builds S1 and records the nights of each container through
 `pstack.py night --record` against its stub gateway, night after night until one asks nothing.
-The cassettes are recorded with the binaries of paseka `v0.1.1-nightly.20261213`; another
-release whose prompts differ replays them as `miss`.
+The cassettes are recorded with the binaries of paseka `v0.1.3` (2026-12-20; they replay with
+`v0.1.4-nightly.20261220` too); another release whose prompts differ replays them as `miss`. The stub
+answers each extraction turn with the corpus's facts as candidates in the release's schema (since
+v0.1.3 every candidate names its `about`, here `person`; a candidate without it is dropped and the
+night accepts nothing). After a new recording, compare the replay's gardener figures with the old
+ones: with v0.1.3 they are those of v0.1.1-nightly.20261213 on the old cassettes (evidence coverage
+1.0 of 7, fact date wrong share 0.125 of 8, 9 accepted facts, 0 stalled sessions).
 
 ### The night-replay workflow
 
@@ -336,7 +341,7 @@ failed step fails the job. The workflow output `outcome` is `replayed` or `model
 `.github/workflows/night-replay-selftest.yml` calls it on pull requests and pushes to main that
 touch `memorybench/**`, `snapshots/**`, `evals/c4g_proxy.py` or the two workflows, and on
 `workflow_dispatch`, with the four binaries of the paseka release tarball
-`v0.1.1-nightly.20261213` (sha256 checked): on the synthetic set, which must replay and upload
+`v0.1.3` (sha256 checked): on the synthetic set, which must replay and upload
 `replay` records, and on the published set, which has no cassette, by the checked-in pin (`set`)
 and by its pin line (`pin-line`): each must end in the notice with every container `no-cassette`,
 the same containers in both.
@@ -727,7 +732,12 @@ It builds the nine binaries from the pinned commit (`paseka-garden-embed` in rel
 days) with their `SHA256SUMS` and `paseka.commit`, the commit they were built from; an artifact keeps
 no file mode, so a host running them checks `sha256sum --check SHA256SUMS` and the commit against
 `memorybench/slice/paseka.commit`, then makes them executable. It downloads the embedder model of paseka
-`v0.1.1-nightly.20261213` (sha256 checked), records the nights against the stub (artifact
+`v0.1.1-nightly.20261213` (sha256 checked) and pins the clock of every paseka process of the records
+and replays at `CLOCK` (2026-12-19T12:00:00Z) through libfaketime, one offset for the whole job: the
+garden reads the wall clock, a fact is current between its `valid_from` and `valid_to`, and a fact
+date the clock passes changes a night's request and a search's results, so a cassette recorded
+before it misses after it (the week's night 2026-11-01 from 2026-12-20 on, when a fact of a trip on
+2026-12-20 joined a merge pair; another fact ends on 2027-01-17). It records the nights against the stub (artifact
 `junk-nights-recorded`; when `tests/same_lines.py` finds that a cassette's lines, in any order,
 differ from the committed ones, a warning and the job log carry them as a base64 tar.gz), then
 replays the committed cassettes on

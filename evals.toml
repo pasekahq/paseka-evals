@@ -81,11 +81,11 @@ scorer = {id = "gold-evidence", version = "1"}
 epochs = 1
 placement = "runner"
 cost_estimate = 0
-# no launch: the synthetic set's cassettes were recorded with v0.1.1-nightly.20261213 and a newer paseka's
-# night misses them (a model stage), so a run from the site gives no point; site-run.yml keeps its job
+# the site's run replays the synthetic set, whose night cassettes were recorded against its stub with v0.1.3
+# (memorybench/synthetic.py record); a release whose night prompts differ ends in a model stage, not a point
+launch = "runner"
 input_stage = "S1"
 output_stages = ["S2"]
-no_launch = "кассеты ночи записаны на v0.1.1-nightly.20261213, ночь новой Пасеки их не покрывает: кнопка вернётся после перезаписи кассет"
 
 [[eval.subeval]]
 id = "memorybench.answer"
