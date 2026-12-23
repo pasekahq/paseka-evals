@@ -1,0 +1,30 @@
+{
+ "run": {
+  "id": "synthetic-people-live-s8-20261224",
+  "at": "2026-12-23T22:24:57Z",
+  "class": "replay",
+  "source": "Hive card h_6460c6f6: night recorded live through the qb gateway, then replayed",
+  "url": null
+ },
+ "models": {
+  "night": "claude-sonnet-5-5"
+ },
+ "embedder": {
+  "id": "e5-small",
+  "name": "multilingual-e5-small, native engine",
+  "sha256": "d067657400a175297b0cfa916ab28d2e04841c5194ec194e0239c8e2efe5c787"
+ },
+ "search_setting": {
+  "k": 30,
+  "no_miss": true,
+  "private": true,
+  "method": "C7 search"
+ },
+ "runs": {
+  "synthetic": {
+   "dataset": "paseka-synthetic-people",
+   "subset": "people",
+   "selection": null
+  }
+ }
+}
