@@ -186,13 +186,14 @@ visibility = "public"
 [[eval.subeval]]
 id = "gardener-schema.parse"
 stage = "night"
-input = "418 synthetic sessions through the night's stage c and the strict reader"
-metrics = ["gardener.lost_share", "cost.tokens_in", "cost.tokens_out"]
+input = "418 synthetic sessions through stage c of the real night on a throwaway stack (gardener-schema/night.py)"
+metrics = ["gardener.lost_share", "gardener.accepted_facts", "cost.tokens_in", "cost.tokens_out"]
 model = "live"
-scorer = {id = "strict-reader", version = "1"}
+scorer = {id = "engine-night-report", version = "1"}
 epochs = 1
 placement = "bitlaunch"
-cost_estimate = 6260000
+# in and out of one real stage-c night over the set (gardener-schema/night.py), the mean of the run of 2026-12-24
+cost_estimate = 2217000
 launch = "host"
 
 [[eval.subeval]]
@@ -362,6 +363,12 @@ metric = ["e2e_errors.not_searched", "e2e_errors.not_found", "e2e_errors.gardene
 subeval = "junk-week.chain"
 dataset = ["paseka-synthetic-junk"]
 run_class = ["model-chain"]
+
+[[mapping]]
+subeval = "gardener-schema.parse"
+dataset = ["gardener-schema-sessions"]
+run_class = ["model-stage"]
+stage = ["night"]
 
 [[mapping]]
 subeval = "judge-eval.merge"
