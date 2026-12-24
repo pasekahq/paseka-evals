@@ -462,12 +462,14 @@ def from_judge_eval(result: dict, bank_sha256: str, run: dict, producer: dict, s
     prompt = judge.split()[-1] if len(judge.split()) > 1 else None
     setting = {"prompt": prompt} if prompt else {}
     models = {"night_judge": model} if model else {}
+    # the judge reads a case bank and no stage snapshot: the bank's sha256 names the run's input
+    bank = f"reconcile-eval-{bank_sha256[:12]}"
     out = []
 
     def add(metric, value, unit, n, slice_=None):
         out.append(record(metric, value, unit=unit, n=n, dataset=dataset, stage="night", run=run,
                           producer=producer, subject=subject, slice_=slice_, setting=setting,
-                          models=models, status=status))
+                          models=models, status=status, input_snapshot=bank))
 
     if acc.get("all") is not None:
         add("gardener.judge_accuracy", acc["all"], "share", acc.get("scored"))
@@ -483,5 +485,5 @@ def from_judge_eval(result: dict, bank_sha256: str, run: dict, producer: dict, s
         if usage.get(key) is not None:
             out.append(record(metric, usage[key], unit=unit, n=usage.get("calls"), dataset=dataset, stage="night",
                               run=run, producer=producer, subject=subject, slice_={"stage": "night", "part": "judge"},
-                              setting=setting, models=models, status=cost_status))
+                              setting=setting, models=models, status=cost_status, input_snapshot=bank))
     return out

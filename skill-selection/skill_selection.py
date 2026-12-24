@@ -413,7 +413,9 @@ def build_records(results: list[Result], skipped: list[dict], total: int, names:
     def add(metric, value, unit, n, n_total, slice_=None, st=status):
         rec = records.record(metric, value, unit=unit, n=n, dataset=dataset, stage=STAGE, run=run,
                              producer=dict(PRODUCER), slice_=slice_, setting=setting, subject=subject,
-                             models=model_map, status=st)
+                             models=model_map, status=st,
+                             # no stage snapshot is read: the case bank's sha256 names the run's input
+                             input_snapshot=f"skill-selection-cases-{dataset['sha256'][:12]}")
         rec.update(version=records.V11, eval=EVAL, subeval=SUBEVAL, n_total=n_total, epochs=1,
                    scorer=dict(SCORER))
         out.append(rec)

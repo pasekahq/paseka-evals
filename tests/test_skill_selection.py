@@ -225,15 +225,16 @@ class Scorer(unittest.TestCase):
 
     def test_records_are_valid_and_map_to_the_subeval(self):
         results = [result("a", "a"), result("none", "a"), result("b", None, error=True)]
-        run = {"id": "r1", "at": "2026-12-20T10:00:00Z", "class": "model-stage", "source": None, "url": None}
+        run = {"id": "r1", "at": "2026-12-21T00:00:00Z", "class": "model-stage", "source": None, "url": None}
         recs = ss.build_records(results, [{"id": "x", "gold": "d"}], 4, self.NAMES,
-                                dataset={"id": ss.DATASET_ID, "sha256": None, "subset": "without d",
+                                dataset={"id": ss.DATASET_ID, "sha256": "ab" * 32, "subset": "without d",
                                          "origin": "synthetic"},
                                 run=run, subject={"release": None, "commit": None}, setting={"model": "opus"})
         registry = records.load_registry()
         self.assertEqual([e for r in recs for e in records.validate(r, registry)], [])
         regs = registries.load()
         self.assertEqual({registries.subeval_of(r, regs) for r in recs}, {ss.SUBEVAL})
+        self.assertEqual({r["input_snapshot"] for r in recs}, {"skill-selection-cases-abababababab"})
         by = {(r["metric"], r["slice"].get("skill")): r for r in recs}
         self.assertEqual(by[("skills.selection_recall", None)]["value"], 1.0)
         self.assertEqual(by[("skills.selection_precision", None)]["value"], 0.5)
