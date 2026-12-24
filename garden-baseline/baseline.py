@@ -517,7 +517,7 @@ def call_model(a, d, stage, system, user, model, max_tokens=4000):
             r = json.load(urllib.request.urlopen(rq, timeout=900))
             u = r.get("usage", {})
             with open(os.path.join(d, "calls.jsonl"), "a") as f:
-                f.write(json.dumps({"stage": stage, "model": model, "answered_by": r.get("model"), "usage": u,
+                f.write(json.dumps({"stage": stage, "model": model, "usage": u,
                                     "seconds": round(time.time() - t0, 1), "at": time.time()}) + "\n")
             return "".join(b.get("text", "") for b in r.get("content", []) if b.get("type") == "text")
         except urllib.error.HTTPError as e:
