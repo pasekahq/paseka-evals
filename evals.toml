@@ -350,6 +350,14 @@ dataset = ["locomo", "longmemeval"]
 run_class = ["model-chain", "model-stage"]
 stage = ["answer", "judge"]
 
+# an answer rerun attributes its wrong answers to the links before it, on the S3 and S2 it read
+[[mapping]]
+subeval = "memorybench.answer"
+dataset = ["locomo", "longmemeval"]
+run_class = ["model-stage"]
+stage = ["search", "night"]
+metric = ["e2e_errors.not_searched", "e2e_errors.not_found", "e2e_errors.gardener_lost"]
+
 [[mapping]]
 subeval = "junk-week.chain"
 dataset = ["paseka-synthetic-junk"]
