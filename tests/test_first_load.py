@@ -143,6 +143,10 @@ class Score(unittest.TestCase):
         order = self.out["order"]["whole"]
         self.assertLess(order["queue"], order["ideal"])
         self.assertEqual(self.out["what_if"]["service files last"]["reach"]["0.5"], 300)
+        # the label call, then the call of the group's own best in the place of its first
+        self.assertEqual(self.out["what_if"]["each group's best calls first"]["reach"]["0.95"], 200)
+        # both groups are whole, the one with both things for the fewer tokens first
+        self.assertEqual(self.out["what_if"]["best groups first"]["reach"]["0.5"], 500)
         ideal = first_load.ideal(first_load.steps_of(self.ROWS, tuple(first_load.SERVICE), {"a", "b"}))
         best = first_load.area(ideal, 2)
         self.assertAlmostEqual(best, 800 * 2 / (2 * 900))

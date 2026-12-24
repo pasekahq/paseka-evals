@@ -399,7 +399,7 @@ def steps_of(rows, service, known):
                 hits = [h for h in u["hits"] if h in known]
                 klass = "important" if hits else "service" if (r["group"] or "").startswith(service) else "trivia"
                 parts.append((klass, cost(r) * u.get("tokens", u["est"]) / total, hits))
-            out.append({"cost": cost(r), "parts": parts})
+            out.append({"cost": cost(r), "parts": parts, "group": r["group"]})
     return out
 
 
@@ -500,7 +500,15 @@ def what_if(steps, known, marks):
         return all(p[0] == "service" for p in s["parts"])
     label = [s for s in steps if s["parts"][0][0] == "labels"]
     calls = [s for s in steps if s["parts"][0][0] != "labels"]
+    groups = {}
+    for s in calls:
+        groups.setdefault(s.get("group"), []).append(s)
+    inside = {g: iter(ideal(ss)) for g, ss in groups.items()}
+    whole = ideal([{"cost": sum(s["cost"] for s in ss), "parts": [p for s in ss for p in s["parts"]], "group": g}
+                   for g, ss in groups.items()])
     variants = {
+        "each group's best calls first": [s if s["parts"][0][0] == "labels" else next(inside[s.get("group")]) for s in steps],
+        "best groups first": label[:1] + [s for g in whole for s in groups[g["group"]]],
         "service files last": [s for s in steps if not service(s)] + [s for s in steps if service(s)],
         "labels free": calls,
         "smallest calls first": label[:1] + sorted(calls, key=lambda s: s["cost"]),

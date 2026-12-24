@@ -94,7 +94,9 @@ Two layers:
 
 "Sent" is mechanical: the prompt holds the thing's anchor text. Spend is split per unit: `important` holds a thing,
 `service` is a working file or a coding session without one, `trivia` anything else, `labels` the calls that rate
-groups. "Same calls reordered" sorts the calls of the same run another way; it is a bound, not a run.
+groups. "Same calls reordered" sorts the calls of the same run another way; it is a bound, not a run. "Each group's best
+calls first" keeps the queue's turns of the groups and is what ranking the units inside a group could win at most;
+"best groups first" sends whole groups, the richest first, and is what perfect labels without any quota would win.
 
 ```sh
 B=garden-baseline/first_load.py
@@ -121,3 +123,66 @@ synthetic archive, the meter and the score.
 
 The first baseline (stock night of main, `v0.1.1-nightly.20261215` = `65b2d9c8`, 3M tokens on two
 owners' archives) is in the Hive card h_502a193b report; only aggregate numbers, no owner data.
+
+### First load, main `cbc69cdd`, 2026-12-25
+
+Synthetic archive, 1.0M stage-c tokens a night, tokens in the count of claude-sonnet-5-6 (`VENDOR`). The
+cheap layer over three label sets, the mean (the least to the most where they differ):
+
+| Spent | Important sent | Top sent | On important | On service files | On trivia | On labels |
+|---|---|---|---|---|---|---|
+| 0.50M | 29% (29% to 30%) | 43% | 18% (17% to 19%) | 11% (9% to 13%) | 61% (59% to 63%) | 10% |
+| 1.00M | 40% (40% to 42%) | 44% (43% to 48%) | 12% | 9% (7% to 11%) | 74% (72% to 76%) | 5% |
+| 2.00M | 70% | 76% | 12% | 11% (10% to 13%) | 72% (70% to 73%) | 5% |
+| 3.00M | 76% | 81% | 9% | 15% (14% to 16%) | 71% (70% to 73%) | 5% |
+| 5.00M | 80% | 81% | 6% | 25% (24% to 27%) | 64% (63% to 66%) | 5% |
+| 10.00M | 89% (89% to 90%) | 95% | 3% | 44% (44% to 45%) | 47% (47% to 48%) | 5% |
+| 20.00M | 98% | 100% | 2% | 65% | 28% | 5% |
+| whole queue | 100% | 100% | 1% | 79% | 15% | 5% |
+
+| Sent by category | documents | health | money | moves | people | preferences | work |
+|---|---|---|---|---|---|---|---|
+| 0.50M | 8% | 39% (33% to 42%) | 8% | 33% | 47% | 15% | 42% |
+| 1.00M | 8% | 58% | 26% (23% to 31%) | 67% | 53% | 18% (15% to 23%) | 54% |
+| 2.00M | 62% | 67% | 62% | 100% | 82% | 46% | 79% |
+| 3.00M | 62% | 67% | 69% | 100% | 94% | 54% | 83% |
+| 5.00M | 62% | 75% | 77% | 100% | 100% | 54% | 88% |
+| 10.00M | 92% | 83% | 92% | 100% | 100% | 67% (62% to 69%) | 92% |
+| 20.00M | 100% | 100% | 100% | 100% | 100% | 85% | 100% |
+| whole queue | 100% | 100% | 100% | 100% | 100% | 100% | 100% |
+
+| Budget for | queue | queue, top | ideal order | random order |
+|---|---|---|---|---|
+| 50% of the important | 1.24M (1.23M to 1.25M) | 1.08M (1.06M to 1.09M) | 0.10M | 14.18M (14.07M to 14.26M) |
+| 80% of the important | 5.54M (5.25M to 6.11M) | 2.17M (2.16M to 2.18M) | 0.17M | 26.33M (26.16M to 26.43M) |
+| 95% of the important | 15.83M (15.09M to 16.37M) | 8.13M (7.17M to 8.99M) | 0.26M | 34.49M (34.40M to 34.54M) |
+
+| Order quality (0 random, 1 ideal) | |
+|---|---|
+| whole | 0.80 (0.80 to 0.81) |
+| first tenth | 0.56 |
+
+| Same calls reordered | 0.50M | 1.00M | 2.00M | 3.00M | 5.00M | 10.00M | 20.00M | whole queue | 80% at |
+|---|---|---|---|---|---|---|---|---|---|
+| each group's best calls first | 45% (44% to 46%) | 63% (60% to 67%) | 83% | 86% | 93% (90% to 97%) | 100% | 100% | 100% | 1.77M (1.74M to 1.79M) |
+| best groups first | 76% | 84% | 90% | 93% | 97% | 100% | 100% | 100% | 0.67M |
+| service files last | 30% | 43% (40% to 47%) | 73% (72% to 73%) | 77% | 87% (85% to 89%) | 100% | 100% | 100% | 4.01M (3.82M to 4.34M) |
+| labels free | 30% | 45% (44% to 47%) | 70% | 77% | 80% (80% to 81%) | 90% | 98% (98% to 99%) | 100% | 5.23M (4.95M to 5.77M) |
+| smallest calls first | 24% (22% to 24%) | 52% | 74% | 84% | 90% | 92% | 100% | 100% | 2.41M |
+
+The full layer, two runs to 3M tokens:
+
+| Garden after | Important sent | Important in the garden | Top in the garden | Facts |
+|---|---|---|---|---|
+| 1.00M | 50% (49% to 51%) | 44% (44% to 45%) | 55% (52% to 57%) | 194 (192 to 197) |
+| 2.05M (2.01M to 2.08M) | 70% | 62% | 74% (71% to 76%) | 308 (305 to 310) |
+| 3.05M (3.01M to 3.09M) | 76% | 69% (68% to 69%) | 79% (76% to 81%) | 346 (340 to 351) |
+
+- The loss is in the order: about nine in ten of the important things sent are in the garden (86 to 92%).
+- 80% of the important takes 5.5M tokens where the ideal order takes 0.17M; from 1M on, over 80% of the spend holds
+  nothing important.
+- What comes last: preferences said in passing to the assistant or in coding sessions, documents, and papers inside
+  `life/work/`.
+- Service files last wins 1.4 times on the way to 80% (4.0M); ranking the units inside each group wins up to 3 times
+  (1.8M), the right groups first up to 8 (0.7M). The last two know where the things are, so they are ceilings.
+- The labels, asked again every night, cost 5 to 6%.
