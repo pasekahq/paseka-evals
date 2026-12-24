@@ -1,5 +1,6 @@
-"""The stage c system prompts. `main` is QUEUE_SYSTEM of paseka main be81760b (PR #1100,
-crates/engine/src/night/extract.rs), copied verbatim into prompt_main.txt; `7cd8fffc` is the
+"""The stage c system prompts. `main` is QUEUE_SYSTEM of paseka main cbc69cdd (PR #1131,
+crates/engine/src/night/extract.rs), copied verbatim into prompt_main.txt; `be81760b` is the
+one before it (PR #1100, prompt_be81760b.txt); `7cd8fffc` is the
 QUEUE_SYSTEM of v0.1.4-nightly.20261224 before #1098 (prompt_7cd8fffc.txt); `d8aa01e3` is the
 HISTORY_SYSTEM of the 2026-12-13 run (prompt_d8aa01e3.txt), whose answers the reader of today
 no longer takes (other keys); `fixed` is the eval-only variant of that prompt with two
@@ -20,6 +21,7 @@ def _read(name):
 
 
 QUEUE_SYSTEM = _read('prompt_main.txt')
+QUEUE_SYSTEM_BE81760B = _read('prompt_be81760b.txt')
 QUEUE_SYSTEM_7CD8FFFC = _read('prompt_7cd8fffc.txt')
 HISTORY_SYSTEM = _read('prompt_d8aa01e3.txt')
 
@@ -33,7 +35,8 @@ _TTL_NEW = ('opening_hours, contacts, product, law, place; leave ttl_kind out wh
 assert _MSG_OLD in HISTORY_SYSTEM and _TTL_OLD in HISTORY_SYSTEM
 FIXED = HISTORY_SYSTEM.replace(_MSG_OLD, _MSG_NEW).replace(_TTL_OLD, _TTL_NEW)
 
-SYSTEMS = {'main': QUEUE_SYSTEM, '7cd8fffc': QUEUE_SYSTEM_7CD8FFFC, 'd8aa01e3': HISTORY_SYSTEM, 'fixed': FIXED}
+SYSTEMS = {'main': QUEUE_SYSTEM, 'be81760b': QUEUE_SYSTEM_BE81760B,
+           '7cd8fffc': QUEUE_SYSTEM_7CD8FFFC, 'd8aa01e3': HISTORY_SYSTEM, 'fixed': FIXED}
 
 RUST = os.path.join('crates', 'engine', 'src', 'night', 'extract.rs')
 

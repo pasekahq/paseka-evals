@@ -23,6 +23,7 @@ import os
 import re
 import sys
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -30,6 +31,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'gardener-schema'))
 import gw  # noqa: E402
 import parse  # noqa: E402
 
+TRIES = 20
+RETRY_WAIT_S = 20  # a busy gateway: the owner's own turns go first
 LINE = re.compile(r'\[(\d+)\] \d{4}-\d\d-\d\d')
 UNIT = re.compile(r'Unit: (.+)')
 SYSTEM = """You compare facts that a night job wrote from one chat of a personal archive with a list of items the chat holds. "owner" is the person whose archive it is; the facts call them the owner, владелец or by a name.
@@ -98,7 +101,7 @@ def judge(args):
         listed = '\n'.join(f'{n}. {t}' for n, t in enumerate(texts, 1))
         prompt = f'Chat:\n{chat}\n\nItems:\n{items}\n\nFacts:\n{listed}'
         ids = {i['item'] for i in s['items']}
-        for attempt in range(5):
+        for attempt in range(TRIES):
             r = gw.turn(args.route, SYSTEM, [('user', prompt)], 6000, f"trivia-{s['id']}-{attempt}-{os.getpid()}")
             try:
                 got = {int(v['fact']): v for v in json.loads(re.search(r'\[.*\]', r['text'], re.S).group(0))}
@@ -107,12 +110,13 @@ def judge(args):
                 break
             except (AttributeError, KeyError, TypeError, ValueError):
                 print(f"{s['id']}: attempt {attempt + 1}: {r['error'] or r['text'][:80]!r}", file=sys.stderr)
+                time.sleep(RETRY_WAIT_S)
         else:
             raise SystemExit(f"{s['id']}: no verdict")
         with lock, open(args.verdicts, 'a', encoding='utf-8') as f:
             f.writelines(json.dumps(x, ensure_ascii=False) + '\n' for x in rows)
 
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(2) as pool:
         list(pool.map(ask, sorted(todo.items())))
     print(f'{sum(map(len, todo.values()))} facts judged', file=sys.stderr)
 
@@ -125,7 +129,9 @@ def count(sessions, verdicts, rows, least):
         if parse.screen(c, least=least) is not None:
             continue
         kept += 1
-        v = verdicts[(c['session'], c['fact'])]
+        v = verdicts.get((c['session'], c['fact']))
+        if v is None:
+            raise SystemExit(f"{c['session']}: a fact without a verdict: run `score.py judge` on this run first")
         good = [i for i in v['items'] if keep[i]]
         stated.update(good)
         if not good and (v['items'] or not v['lasting']):

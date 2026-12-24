@@ -42,7 +42,7 @@ addresses at `.example` domains, written by a model from the briefs in `gen.py`.
 | `data/sessions.jsonl` | The set: 418 sessions (338 of 5 shapes plus 80 `library`; 218 ru, 200 en) |
 | `night.py` | The real engine's stage c over the set on a throwaway stack, resumed after a gateway failure, and its scores |
 | `records.py` | The `paseka-metric` records of a run of `night.py` or `score.py` |
-| `prompt_main.txt` | `QUEUE_SYSTEM` of paseka main `be81760b`, copied verbatim; `prompt_7cd8fffc.txt` and `prompt_d8aa01e3.txt` are the earlier ones |
+| `prompt_main.txt` | `QUEUE_SYSTEM` of paseka main `cbc69cdd`, copied verbatim; `prompt_be81760b.txt`, `prompt_7cd8fffc.txt` and `prompt_d8aa01e3.txt` are the earlier ones |
 | `prompt.py` | The prompts by name, `fixed` (eval-only: two sentences of `d8aa01e3` made explicit, see below), and `--check` against a paseka checkout |
 | `parse.py` | A port of the stage c reader of `crates/engine/src/night/extract.rs` (a bad candidate is dropped alone), with switches that bring back the rules of `d8aa01e3`; `tests/test_gardener_schema.py` holds it to the Rust tests |
 | `gw.py` | Stdlib client of the qb gateway (C4G over its unix socket) |

@@ -13,7 +13,8 @@ and still keep what matters: documents, ties to people, moves, work, health, mon
 | `chats.py` | The text form of a chat, and its reader into the sessions of `gardener-schema/night.py` |
 | `gen.py` | Writes a new labelled set through the qb gateway |
 | `score.py` | `judge` matches each fact to the labelled items; `table` counts both errors |
-| `results/` | The run of 2026-12-24 |
+| `records.py` | The `paseka-metric` records of a run |
+| `results/` | [The run of 2026-12-24](results/2026-12-24.md) |
 
 In a chat, `+ KIND: ...` labels the message above it as a thing the garden must keep, `- KIND: ...` as a trifle.
 Important things are said in passing, in the middle of errands. Some chats hold none.
