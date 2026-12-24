@@ -14,3 +14,7 @@ paths:
     ignore:
       # The same false positive as in evals-snapshot.yml.
       - 'property "workflow_(repository|sha)" is not defined in object type'
+  .github/workflows/first-load.yml:
+    ignore:
+      # The same false positive as in evals-snapshot.yml.
+      - 'property "workflow_(repository|sha)" is not defined in object type'
