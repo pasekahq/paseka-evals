@@ -1,0 +1,38 @@
+# Rebuilds the site (vladmesh/paseka-site, Cloudflare Pages) as soon as main of this repository changes: the site
+# reads the registries, results/metrics, the case rows, the snapshot sets and the site-runs records of this repository,
+# and its own schedule showed a new record hours late. The site's deploy.yml starts on a repository_dispatch
+# (paseka-release, the event the release of pasekahq/paseka sends too); a dispatch always builds.
+# Debounce: a newer push cancels the run of the older one while it waits, so a series of merges sends one dispatch.
+# The secret PASEKA_SITE_DISPATCH_TOKEN is a token of vladmesh/paseka-site that may run its workflows; without it the run
+# only says so and the site rebuilds on its own schedule. This workflow reaches no environment and no other secret.
+name: site-rebuild
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: site-rebuild
+  cancel-in-progress: true
+
+jobs:
+  dispatch:
+    name: dispatch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Wait for a newer push
+        run: sleep 60
+      - name: Rebuild the site
+        env:
+          GH_TOKEN: ${{ secrets.PASEKA_SITE_DISPATCH_TOKEN }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice title=site::no secret PASEKA_SITE_DISPATCH_TOKEN, the site rebuilds on its own schedule"
+            exit 0
+          fi
+          gh api repos/vladmesh/paseka-site/dispatches -f event_type=paseka-release -f "client_payload[evals_sha]=$SHA"
