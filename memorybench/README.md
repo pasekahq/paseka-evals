@@ -739,7 +739,9 @@ and the connectors keep the real clock), one offset for the whole job: the
 garden reads the wall clock, a fact is current between its `valid_from` and `valid_to`, and a fact
 date the clock passes changes a night's request and a search's results, so a cassette recorded
 before it misses after it (the week's night 2026-11-01 from 2026-12-20 on, when a fact of a trip on
-2026-12-20 joined a merge pair; another fact ends on 2027-01-17). It records the nights against the stub (artifact
+2026-12-20 joined a merge pair; another fact ends on 2027-01-17). The pin needs dynamically linked binaries, as these
+are: a release's are static, no loader preloads the library for them, and `pstack.py` and `search_rerun.py`
+stop when a pinned clock meets one. It records the nights against the stub (artifact
 `junk-nights-recorded`; when `tests/same_lines.py` finds that a cassette's lines, in any order,
 differ from the committed ones, a warning and the job log carry them as a base64 tar.gz), then
 replays the committed cassettes on
@@ -754,6 +756,14 @@ that `paseka-evals records validate` refuses, a `retrieval.n` other than the fix
 with gold, an `answer.accuracy` whose `n` is not 10, or a record that is not `harness-only`. Once
 the nights replayed, it uploads `WORK/set/` as far as the stages got, with `nights.jsonl` and the
 metric records and their attribution when written, as artifact `junk-nights-set`.
+
+A live run on a release takes `paseka-memory`, `paseka-engine`, `paseka-garden` and `paseka-garden-embed` from
+the release's tarball and the five connector binaries of `slice_import.BINARIES` from `junk-paseka-bin`, all in one
+`--bin`: the release's `paseka-connectors-https` is built without `connectors-loopback-http`, so its token
+refresh goes to the real Google and fails with `auth_failed`. Such a run has the real clock, so its cassettes
+do not replay under `CLOCK`. Its routes are aliases of the gateway it asks: the week's `sonnet` and `opus` are of the
+gateway that recorded it, a stock paseka gateway has `small` (Sonnet) and `main` (Opus). The alias is in every
+turn's key, so a cassette replays only under the route it was recorded with.
 
 The committed week `synth/junk/junk-week-2026-10-30/` holds the record of its model chain, run id
 `junk-week-2026-10-30-chain`: `nights/<day>.jsonl` (7 nights, route `sonnet`), `answers/answers.jsonl`

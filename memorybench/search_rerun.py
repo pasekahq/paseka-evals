@@ -109,9 +109,10 @@ class Garden:
             cfg = self.dir / "paseka.toml"
             cfg.write_text(config(self.dir, self.bin_dir.resolve(), self.dir / "model"))
             with open(self.dir / "garden.log", "wb") as log:
-                self.proc = subprocess.Popen([self.bin_dir / "paseka-garden", "serve", "--config", cfg],
+                binary = self.bin_dir / "paseka-garden"
+                self.proc = subprocess.Popen([binary, "serve", "--config", cfg],
                                              stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                             start_new_session=True, env=paseka_env())
+                                             start_new_session=True, env=paseka_env(binary))
             self.health = self.wait_ready()
         except BaseException:
             self.stop()
