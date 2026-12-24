@@ -27,10 +27,11 @@ night state and sockets (`pstack.py`). Models: the night calls the qb gateway so
 | Path | What |
 |---|---|
 | `provider/paseka/index.ts` | The provider: copy to `src/providers/paseka/index.ts` of MemoryBench |
-| `harness.patch` | Changes to MemoryBench 5d50af45 (`git apply`): registers the provider, adds `sonnet-5.5`, `LONGMEMEVAL_FILE` (e.g. `longmemeval_oracle.json`), `MEMORYBENCH_QUESTION_IDS_FILE` (explicit selection), `MEMORYBENCH_SKIP_LLM_RETRIEVAL=1` (skips the LLM relevance pass, which doubles judge calls; retrieval is scored against evidence by `analyze.py` instead) |
+| `harness.patch` | Changes to MemoryBench 5d50af45 (`git apply`): registers the provider, adds the models `sonnet-5.5` and `route:<gateway route>`, `LONGMEMEVAL_FILE` (e.g. `longmemeval_oracle.json`), `MEMORYBENCH_QUESTION_IDS_FILE` (explicit selection), `MEMORYBENCH_SKIP_LLM_RETRIEVAL=1` (skips the LLM relevance pass, which doubles judge calls; retrieval is scored against evidence by `analyze.py` instead) |
 | `scripts/dump-prompts.ts` | Rebuilds the exact answer and judge prompts of a run (MemoryBench does not store them) |
 | `pstack.py` | The isolated stack: `up [--services memory] [--route R] [--sources S]` (the night's route, default `small`, and archive sources, default `bench`, `*` every source), `down`, `put`, `night [--record CASSETTE \| --replay CASSETTE]`, `search` |
-| `run.sh` | One MemoryBench run on the provider with the gateway's credentials |
+| `run.sh` | One MemoryBench run on the provider with the gateway's credentials. `MB_ANSWER` and `MB_JUDGE`, each `ROUTE=MODEL` (default `small=claude-sonnet-5-6`), name the answering model and the judge |
+| `route_model.py` | Checks over C4G that a gateway route runs the model `run.sh` names. The HTTP front only echoes the name it was asked for |
 | `pipeline.py` | The card's sequence: quota watchdog, projection after the first dialogue, the remaining runs, prompts, metrics, latency, snapshots |
 | `analyze.py` | No-LLM metrics: accuracy by type, hit@N / recall@N against LoCoMo `evidence` and LongMemEval `has_answer` turns, search latency, context tokens, night tokens |
 | `results-2026-12-12.md` | The first run: LoCoMo conv-26 + conv-41, LongMemEval oracle 30, paseka v0.1.0; findings |
@@ -86,9 +87,14 @@ mkdir -p src/providers/paseka scripts
 cp /path/to/paseka-evals/memorybench/provider/paseka/index.ts src/providers/paseka/
 cp /path/to/paseka-evals/memorybench/scripts/dump-prompts.ts scripts/
 bun install --frozen-lockfile
+# this checkout is $PASEKA_EVAL_ROOT/src/memorybench, bun is in $PASEKA_EVAL_ROOT/src/tools (npm install bun), and
+# the adapter is a link into a whole paseka-evals checkout, whose evals/c4g_proxy.py records the nights
+ln -s /path/to/paseka-evals/memorybench "$PASEKA_EVAL_ROOT/adapter"
+export PSTACK_ROOT=$PASEKA_EVAL_ROOT
 # paseka binaries (paseka-garden, paseka-garden-embed, paseka-memory, paseka-engine) of the release
 # under test in $PASEKA_EVAL_ROOT/bin; the embedder model dir in PSTACK_EMBED_MODEL
 run.sh <run-id> locomo selection.txt          # selection: one question id per line
+MB_ANSWER=main=claude-opus-5-6 run.sh <run-id> locomo selection.txt   # answers on another route
 python3 -I analyze.py <run-id> > metrics.json
 ```
 

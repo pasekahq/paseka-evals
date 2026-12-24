@@ -61,7 +61,7 @@ def watchdog():
 
 
 def running(run_id):
-    pat = f"sonnet-5.5 -r {run_id}( |$)"
+    pat = f"run -p paseka .* -r {run_id}( |$)"
     return subprocess.run(["pgrep", "-f", "--", pat], capture_output=True).returncode == 0
 
 

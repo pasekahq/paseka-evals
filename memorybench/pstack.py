@@ -29,7 +29,7 @@ GATEWAY = os.environ.get("PSTACK_GATEWAY", "/run/user/%d/qb-gateway/gateway.sock
 EMBED_MODEL = os.environ.get("PSTACK_EMBED_MODEL", os.path.expanduser("~/.local/share/paseka/garden/e5-small"))
 ORT = os.environ.get("PSTACK_ORT", os.path.expanduser("~/.local/share/paseka/garden/onnxruntime/libonnxruntime.so"))
 C4G_PROXY = os.environ.get("PSTACK_C4G_PROXY", os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "evals", "c4g_proxy.py"))
+    os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "evals", "c4g_proxy.py"))
 SOURCE = "bench"
 ROUTE = "small"
 # A pinned clock for the paseka processes of a record or a replay (junk-nights.yml): the garden reads the wall
