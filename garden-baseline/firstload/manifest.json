@@ -1,0 +1,31 @@
+{
+ "seed": 21763,
+ "scale": 1.0,
+ "entries": 17103,
+ "tokens_by_source": {
+  "ai-chats": 174230,
+  "brain": 15588603,
+  "calendar": 9792,
+  "coding": 1878316,
+  "dialogue": 123732,
+  "gmail": 134626
+ },
+ "work_tokens": 13369185,
+ "items": 120,
+ "important": 98,
+ "top": 21,
+ "important_only_in_work": 20,
+ "by_category": {
+  "documents": 13,
+  "people": 17,
+  "work": 24,
+  "health": 12,
+  "money": 13,
+  "moves": 6,
+  "preferences": 13
+ },
+ "sha256": {
+  "put.jsonl": "24d08f0ac294744fec6e0153912551dfbcc28a4dd0d2cf4d119cedb358f08967",
+  "items.jsonl": "57ae5705dd92a17e6636a09a2bfe3880e0d865c26c195f552bf560ab47902647"
+ }
+}
