@@ -1,5 +1,5 @@
 # Calls night-replay.yml as a caller would, with the static musl binaries of a published paseka
-# release: on the synthetic set, whose committed cassettes were recorded with that release, it must
+# release: on the synthetic set, whose cassettes the build records with that release, it must
 # replay and upload records; on the public snapshot set, which has no cassette, given by the
 # checked-in pin and by its pin line, each must end in the model-stage notice.
 name: night-replay-selftest
@@ -40,9 +40,9 @@ jobs:
     steps:
       - name: Release tarball
         env:
-          RELEASE: v0.1.3
+          RELEASE: v0.1.4-nightly.20261224
           TARBALL: paseka-x86_64-unknown-linux-musl.tar.gz
-          TARBALL_SHA256: 561356ea5f1fe3439a47fa6f31d68ea5b8cdc1daf2a7270de210bee2fee3aab0
+          TARBALL_SHA256: dfd3f4cfae5c47ffa88f0015ad0029f0fce5d04754dc669a660f16361bd473de
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 \

@@ -41,7 +41,7 @@ night state and sockets (`pstack.py`). Models: the night calls the qb gateway so
 | `figures.py` | Free figures of a snapshot set as metric records: hit@N, recall@N, MRR, search latency, context tokens at k 5 and 30, evidence coverage, wrong fact dates, night tokens, and the attribution of the wrong answers; `--selection` restricts them to a selection file |
 | `search_rerun.py` | Stage S3 rerun from a set's S2 with any paseka build's binaries, on the whole set or a selection file |
 | `night_replay.py` | Stage S2 replayed from a set's S1 and the night cassettes of its S2 with any paseka build's binaries, no model call |
-| `synthetic.py`, `synthetic/` | The synthetic set for the night replay: corpus, run meta and the committed night cassettes |
+| `synthetic.py`, `synthetic/` | The synthetic set for the night replay: corpus, run meta; its night cassettes are recorded when it is built |
 | `slice_export.py`, `slice_google.py`, `stash_seal.py`, `slice_import.py`, `slice/` | A raw export slice of a fictional life into S0 and S1 through Paseka's connector runner: the `--kind cli` program, its recipes, the loopback fake Google, the stash writer, the pinned paseka commit, the import; see Raw export slices |
 | `junk.py`, `junk/` | A model-written junk slice of `synth/world.json`: the ledger, the slice and its side file, the eval questions, the plan, render and questions prompts; see Junk slice generator |
 | `junk_chain.py` | Stages S1 and S2 of a junk slice, one connector import and one night per day, each night recorded or replayed from its own cassette; see Junk nights |
@@ -300,17 +300,16 @@ python3 -I memorybench/snapshots.py extract --index assets/index.json --assets a
 
 `build` writes S0 (the corpus and its questions), S1 (the turns put through `pstack.py put` with
 the caller's binaries; the archive's `put_at`, the only field of the put's clock, set to each
-item's `at`, so a rebuild with the same binaries gives the same sha256) and an S2 holding only the
-cassettes `synthetic/cassettes/<container>.jsonl`. `synthetic.py record --bin DIR --model FILE`
-rewrites those cassettes: it builds S1 and records the nights of each container through
-`pstack.py night --record` against its stub gateway, night after night until one asks nothing.
-The cassettes are recorded with the binaries of paseka `v0.1.3` (2026-12-20; they replay with
-`v0.1.4-nightly.20261220` too); another release whose prompts differ replays them as `miss`. The stub
-answers each extraction turn with the corpus's facts as candidates in the release's schema (since
-v0.1.3 every candidate names its `about`, here `person`; a candidate without it is dropped and the
-night accepts nothing). After a new recording, compare the replay's gardener figures with the old
-ones: with v0.1.3 they are those of v0.1.1-nightly.20261213 on the old cassettes (evidence coverage
-1.0 of 7, fact date wrong share 0.125 of 8, 9 accepted facts, 0 stalled sessions).
+item's `at`, so a rebuild with the same binaries gives the same sha256) and an S2 holding only a night
+cassette per container. It records them itself, with the caller's binaries, through `pstack.py night
+--record` against its stub gateway, night after night until one asks nothing. No model answers, so a
+committed cassette would only pin the prompts of one release and miss on the next. The stub reads the
+session prompt of v0.1.3 and the unit prompt of v0.1.4 (packed units, lines numbered across the
+input) and answers each numbered line with the corpus's facts as candidates in that schema. A prompt
+it cannot read fails the build and shows the turn: teach `StubGateway` the new layout. The gardener
+figures of the replay do not move with the prompt: v0.1.3, v0.1.4-nightly.20261224 and paseka
+`f03b7289` all give evidence coverage 1.0 of 7, fact date wrong share 0.125 of 8, 9 accepted facts, 0
+stalled sessions. A change of them is a change of the engine or the garden.
 
 ### The night-replay workflow
 
@@ -341,7 +340,7 @@ failed step fails the job. The workflow output `outcome` is `replayed` or `model
 `.github/workflows/night-replay-selftest.yml` calls it on pull requests and pushes to main that
 touch `memorybench/**`, `snapshots/**`, `evals/c4g_proxy.py` or the two workflows, and on
 `workflow_dispatch`, with the four binaries of the paseka release tarball
-`v0.1.3` (sha256 checked): on the synthetic set, which must replay and upload
+`v0.1.4-nightly.20261224` (sha256 checked): on the synthetic set, which must replay and upload
 `replay` records, and on the published set, which has no cassette, by the checked-in pin (`set`)
 and by its pin line (`pin-line`): each must end in the notice with every container `no-cassette`,
 the same containers in both.
