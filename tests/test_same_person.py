@@ -4,8 +4,11 @@ import copy
 import hashlib
 import importlib.util
 import json
+import socketserver
 import tempfile
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 from evals_fixtures import WRAPPER  # puts the checkout root on sys.path
@@ -39,14 +42,20 @@ class CommittedSet(unittest.TestCase):
 
     def test_every_mixed_card_holds_a_second_person_under_another_name(self):
         for c in self.cases:
-            if c["class"] in ("namesake-mixed", "two-in-one", sp.HIDDEN):
+            if c["class"] in ("namesake-mixed", "two-in-one", "two-in-one-soft", *sp.OUT_OF_SIGHT):
                 self.assertGreater(len(sp.names_of(c["a"])), 1, c["id"])
 
-    def test_the_first_set_opens_this_one_unchanged(self):
+    def test_the_kept_cases_of_the_second_set_open_this_one_unchanged(self):
+        # 118 cases without undecidable-ru-04, which was dropped, and the two whose class and id changed
         with open(sp.CASES, "rb") as f:
-            first = b"".join(f.readline() for _ in range(70))
-        self.assertEqual(hashlib.sha256(first).hexdigest(),
-                         "7f65828d7627dfb9523994112955232cd7c4362dcfb216fdfead1e6c7896d624")
+            kept = b"".join(line for line in (f.readline() for _ in range(117)) if b'-hidden-new-' not in line)
+        self.assertEqual(hashlib.sha256(kept).hexdigest(), "74ea435597601f94ac9b2c4bd4108a786c55cef2e72d7770d1d79671adc001b5")
+
+    def test_both_people_of_a_soft_case_are_in_sight(self):
+        for c in self.cases:
+            if c["class"] == "two-in-one-soft":
+                self.assertEqual({f.get("as") for f in sp.newest(c["a"])}, {f.get("as") for f in c["a"]["facts"]}, c["id"])
+                self.assertLessEqual(len(c["a"]["facts"]), sp.SHOWN_FACTS, c["id"])
 
     def test_no_name_stands_on_two_cards(self):
         names = [n for c in self.cases for side in "ab" for n in sp.names_of(c[side])]
@@ -84,6 +93,49 @@ class LoadCases(unittest.TestCase):
         self.rejects(lambda c: c["b"]["facts"][0].update({"from": "2026-13-01"}), "YYYY-MM-DD")
 
 
+class Order(unittest.TestCase):
+    ITEMS = [{"a": {"entity": f"a{n}"}, "b": {"entity": f"b{n}"}} for n in range(30)]
+
+    def test_a_seed_fixes_the_order_whatever_the_garden_s_was(self):
+        first = sp.reordered(self.ITEMS, 1)
+        self.assertEqual(first, sp.reordered(self.ITEMS[::-1], 1))
+        self.assertNotEqual(first, sp.reordered(self.ITEMS, 2))
+        self.assertNotEqual(first, self.ITEMS)
+        self.assertCountEqual([i["a"]["entity"] for i in first], [i["a"]["entity"] for i in self.ITEMS])
+
+    def test_the_relay_reorders_merge_take_and_passes_the_rest(self):
+        class Garden(BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                known = self.path == "/v1/merge_take"
+                data = json.dumps({"items": Order.ITEMS} if known else {"error": self.path}).encode()
+                self.send_response(200 if known else 404)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *args):
+                pass
+        with tempfile.TemporaryDirectory() as tmp:
+            servers = [socketserver.ThreadingUnixStreamServer(f"{tmp}/g", Garden), sp.Reorder(f"{tmp}/r", f"{tmp}/g", 7)]
+            for s in servers:
+                s.daemon_threads = True
+                threading.Thread(target=s.serve_forever, daemon=True).start()
+            try:
+                got = []
+                for path in ("/v1/merge_take", "/v1/other"):
+                    conn = sp.UnixHTTP(f"{tmp}/r", 10)
+                    conn.request("POST", path, "{}", {"Content-Type": "application/json"})
+                    answer = conn.getresponse()
+                    got.append((answer.status, json.loads(answer.read())))
+                    conn.close()
+            finally:
+                for s in servers:
+                    s.shutdown()
+                    s.server_close()
+        self.assertEqual(got, [(200, {"items": sp.reordered(self.ITEMS, 7)}), (404, {"error": "/v1/other"})])
+
+
 class Scoring(unittest.TestCase):
     def setUp(self):
         self.cases = sp.load_cases(sp.CASES)
@@ -116,11 +168,12 @@ class Scoring(unittest.TestCase):
         registry = records.load_registry()
         self.assertEqual([e for r in recs for e in records.validate(r, registry)], [])
         value = {(r["metric"], json.dumps(r["slice"])): (r["value"], r["n"]) for r in recs}
-        separate = sum(c["gold"] == "separate" and c["class"] != sp.HIDDEN for c in self.cases)
+        separate = sum(c["gold"] == "separate" and c["class"] not in sp.OUT_OF_SIGHT for c in self.cases)
         mixed = sum(c["class"] == "two-in-one" for c in self.cases)
         self.assertEqual(value["gardener.false_merge_share", "{}"], (round(mixed / (2 * separate), 6), 2 * separate))
         self.assertEqual(value["gardener.false_merge_share", '{"class": "two-in-one"}'], (0.5, 2 * mixed))
         self.assertEqual(value["gardener.false_merge_share", '{"class": "two-in-one-hidden"}'][0], 1.0)
+        self.assertEqual(value["gardener.false_merge_share", '{"class": "two-in-one-hidden-new"}'][0], 0.0)
         self.assertEqual(value["gardener.duplicate_found_share", "{}"][0], 1.0)
         self.assertEqual(value["gardener.undecidable_unsure_share", "{}"][0], 0.0)
         self.assertEqual({r["status"] for r in recs}, {"measured"})

@@ -239,7 +239,7 @@ visibility = "public"
 [[eval.subeval]]
 id = "same-person.judge"
 stage = "night"
-input = "same-person/cases.jsonl: 118 pairs of cards of fictional people (ru and en), 80 to keep apart (namesakes against a mixed card, two people on one card, also with the second one out of the judge's sight, related people, plain namesakes), 28 true duplicates, 14 of them hard, and 10 pairs the facts cannot decide, each with its gold and why; judged by the engine's own merge pass over a garden loaded from the set"
+input = "same-person/cases.jsonl: 127 pairs of cards of fictional people (ru and en), 90 to keep apart (namesakes against a mixed card, two people on one card, also with no outright clash between them or with the second one out of the judge's sight, related people, plain namesakes), 28 true duplicates, 14 of them hard, and 9 pairs the facts cannot decide, each with its gold and why; judged by the engine's own merge pass over a garden loaded from the set"
 metrics = ["gardener.false_merge_share", "gardener.duplicate_found_share", "gardener.undecidable_unsure_share", "cost.tokens_in", "cost.tokens_out"]
 model = "live"
 scorer = {id = "same-person-gold", version = "2"}
