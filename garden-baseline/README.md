@@ -68,13 +68,54 @@ check that route once over the gateway's socket, where `stop.model` is the vendo
 assumes Sonnet 5.5 on route `small`. For v1, rerun the same steps with the
 v1 binaries in `--bin` on a fresh copy of the same archive and the same `gold.jsonl` (`gold-eval --gold`).
 
+## First load
+
+How much of what matters the gardener has reached after each budget, when a large archive is loaded for the first time
+(`first_load.py`, on top of `baseline.py`'s stack). The other figures of this directory look at one night; these follow
+one queue over many.
+
+`firstload/build.py` builds the archive from `firstload/items.txt` and a seed: a fictional owner, 2016 to 2026, ru and en,
+six sources, 17,103 entries, 18M tokens by the engine's estimate, 13.4M of them agents' working files under `life/work/`.
+Its 98 important things (documents, people, work, health, money, moves, preferences; 21 of them `top`) each have a
+known place, 20 only inside `life/work/`; `manifest.json` pins the build's sha256, and it was frozen before the first
+measured run. `first_load.py` runs the real `paseka-engine night` again and again on one state and puts a gateway of its
+own between the engine and the model, which logs every call with its tokens and the things its prompt holds.
+
+Two layers:
+
+- **order** (`first_load.py order`, workflow `first-load.yml`): no model. Labels of the groups come from
+  `firstload/labels-*.json`, recorded once from the model; an extraction answers no facts. The whole queue drains in
+  about two minutes per label set. It shows the order alone: share of the important sent, what the tokens went on, the
+  budget for 50, 80 and 95%, and the order's quality between a random one (0) and the ideal one (1). A gardener change
+  that alters the label prompt still takes the recorded labels; a change of the groups' names needs new ones
+  (`run --mode labels`).
+- **full** (`run --mode full --until 3`, then `garden`): real extraction to a chosen budget, the garden kept after
+  each night, and a judge that says which of the sent things the garden holds.
+
+"Sent" is mechanical: the prompt holds the thing's anchor text. Spend is split per unit: `important` holds a thing,
+`service` is a working file or a coding session without one, `trivia` anything else, `labels` the calls that rate
+groups. "Same calls reordered" sorts the calls of the same run another way; it is a bound, not a run.
+
+```sh
+B=garden-baseline/first_load.py
+python3 -I $B order --bin <dir of paseka-engine, -memory, -garden> --out out --work /dev/shm   # the cheap layer
+python3 garden-baseline/firstload/build.py --out /tmp/set                                           # the full one
+python3 -I $B up --dir $D --set /tmp/set --bin <bin> --embed-model <paseka-garden-e5-small.paseka-infer>
+python3 -I $B run --dir $D --mode full --until 3 && python3 -I $B garden --dir $D && python3 -I $B score --dir $D
+python3 -I $B down --dir $D
+```
+
+`firstload/slice.py` cuts a slice of an owner's archive copy in the same format, with the gold questions as the
+things of known place; it and all it writes stay on the owner's host.
+
 ## Fixture and test
 
 `synthetic/` is a fictional owner: `archive.jsonl` (nine archive entries over three sources),
 `garden-facts.jsonl` (five garden facts, one of them junk), `gold.jsonl` (four questions, one about a
 file the stock night never reads). `tests/test_garden_baseline.py` builds an archive and a garden
 from them and runs config, coverage, facts, judge-facts, gold-eval and report against a stub model
-front and a stub garden socket: no paseka, no model.
+front and a stub garden socket: no paseka, no model. `tests/test_first_load.py` checks the pinned
+synthetic archive, the meter and the score.
 
 ## Results
 

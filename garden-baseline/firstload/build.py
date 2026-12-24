@@ -102,10 +102,15 @@ def stamp(day, hour=12, minute=0):
     return dt.datetime.fromisoformat(day).replace(hour=hour, minute=minute, tzinfo=dt.timezone.utc).timestamp()
 
 
+def read(*path):
+    with open(os.path.join(*path), encoding="utf-8") as f:
+        return f.read()
+
+
 def read_items(path):
     """items.txt as {id, category, level, date, place, fact, text}."""
     out = []
-    for block in re.split(r"(?m)^@ ", open(path, encoding="utf-8").read())[1:]:
+    for block in re.split(r"(?m)^@ ", read(path))[1:]:
         head, fact, text = block.split("\n", 2)
         i, category, level, date, place = head.split(" ", 4)
         assert category in CATEGORIES and level in ("top", "main") and fact.startswith("= "), head
@@ -252,10 +257,10 @@ class Archive:
 
 def event_items():
     """The events of synth/ as items, each document a place of its own."""
-    world = json.load(open(os.path.join(SYNTH, "world.json"), encoding="utf-8"))
+    world = json.loads(read(SYNTH, "world.json"))
     names, docs = {p["id"]: p["en"] for p in world["people"]}, {}
     for part in "abc":
-        for line in open(os.path.join(SYNTH, f"docs-{part}.jsonl"), encoding="utf-8"):
+        for line in read(SYNTH, f"docs-{part}.jsonl").splitlines():
             doc = json.loads(line)
             docs.setdefault(doc["event"], []).append(doc)
     for event in world["events"]:

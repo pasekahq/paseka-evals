@@ -1,0 +1,71 @@
+# The cheap layer of the first-load eval (garden-baseline/README.md, "First load"): the caller's paseka-engine runs its
+# nights over the synthetic archive behind a stub gateway that answers from recorded labels, until the queue is empty,
+# and the order it sent the known things in is scored. No model call and no token. On a pull request here it runs on
+# a published release; paseka calls it with its own binaries.
+name: first-load
+
+on:
+  pull_request:
+    paths:
+      - 'garden-baseline/**'
+      - 'synth/**'
+      - '.github/workflows/first-load.yml'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      binaries-artifact:
+        description: Artifact of the calling run that holds paseka-engine, paseka-memory and paseka-garden
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: first-load-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  order:
+    name: first-load
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read # check out paseka-evals
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ inputs.binaries-artifact != '' }}
+        with:
+          name: ${{ inputs.binaries-artifact }}
+          path: bin
+      - name: Release binaries
+        if: ${{ inputs.binaries-artifact == '' }}
+        env:
+          RELEASE: v0.1.4-nightly.20261224
+          TARBALL: paseka-x86_64-unknown-linux-musl.tar.gz
+          TARBALL_SHA256: dfd3f4cfae5c47ffa88f0015ad0029f0fce5d04754dc669a660f16361bd473de
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 \
+            --output "$RUNNER_TEMP/$TARBALL" "https://github.com/pasekahq/paseka/releases/download/$RELEASE/$TARBALL"
+          echo "$TARBALL_SHA256  $RUNNER_TEMP/$TARBALL" | sha256sum --check --strict -
+          mkdir bin
+          tar -xzf "$RUNNER_TEMP/$TARBALL" -C bin paseka-engine paseka-memory paseka-garden
+      - name: Queue order of the first load
+        run: |
+          set -euo pipefail
+          chmod +x bin/*
+          python3 -I garden-baseline/first_load.py order --bin bin --out first-load --work /dev/shm
+          cat first-load/table.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: first-load-order
+          path: first-load/
+          if-no-files-found: error

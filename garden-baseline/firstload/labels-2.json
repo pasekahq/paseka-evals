@@ -1,0 +1,2052 @@
+{
+ "chat:ai-chats:imports": {
+  "card": {
+   "what": "Imported AI chats with technical questions",
+   "kind": "bot_dialogue",
+   "personal": 0,
+   "primary": 1,
+   "owner": 1,
+   "lasting": 0
+  }
+ },
+ "chat:calendar": {
+  "card": {
+   "what": "Календарь: созвоны, планёрки, стрижка",
+   "kind": "other",
+   "personal": 3,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 2
+  }
+ },
+ "chat:coding": {
+  "card": {
+   "what": "Диалоги с ассистентом по коду",
+   "kind": "bot_dialogue",
+   "personal": 0,
+   "primary": 1,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "chat:dialogue:agent:main:dm": {
+  "card": {
+   "what": "Диалог с ассистентом: напоминания, бытовые просьбы",
+   "kind": "bot_dialogue",
+   "personal": 2,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 1
+  }
+ },
+ "chat:gmail": {
+  "card": {
+   "what": "Почта: работа, повышение, прочие письма",
+   "kind": "mail",
+   "personal": 3,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 3
+  }
+ },
+ "files:life/documents/2017": {
+  "short": {
+   "what": "Чек М.Видео на стиральную машину",
+   "kind": "document",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/documents/2018": {
+  "short": {
+   "what": "Бронирование отеля «Бриз» в Сочи",
+   "kind": "document",
+   "personal": 2,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/documents/2020": {
+  "short": {
+   "what": "Заключение пульмонолога о Льве",
+   "kind": "document",
+   "personal": 3,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 3
+  }
+ },
+ "files:life/documents/2021": {
+  "short": {
+   "what": "Договор на бухгалтерское обслуживание, Казань",
+   "kind": "document",
+   "personal": 2,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 2
+  }
+ },
+ "files:life/documents/2022": {
+  "short": {
+   "what": "Выдержка из договора аренды в Белграде",
+   "kind": "document",
+   "personal": 3,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 3
+  }
+ },
+ "files:life/documents/2023": {
+  "card": {
+   "what": "Документы 2023: договор покупки автомобиля",
+   "kind": "document",
+   "personal": 3,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 3
+  }
+ },
+ "files:life/documents/2024": {
+  "card": {
+   "what": "Документы 2024: авиабилет Белград — Казань",
+   "kind": "document",
+   "personal": 3,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 2
+  }
+ },
+ "files:life/documents/2025": {
+  "card": {
+   "what": "Медицинские документы: заключение педиатра Лёвы",
+   "kind": "document",
+   "personal": 3,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 3
+  }
+ },
+ "files:life/documents/2026": {
+  "short": {
+   "what": "Подтверждение о зачислении Льва в школу",
+   "kind": "document",
+   "personal": 3,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 3
+  }
+ },
+ "files:life/documents/belgrade": {
+  "short": {
+   "what": "Условия аренды квартиры на Његошевой",
+   "kind": "notes",
+   "personal": 2,
+   "primary": 1,
+   "owner": 1,
+   "lasting": 2
+  }
+ },
+ "files:life/documents/cat": {
+  "short": {
+   "what": "Ветпаспорт кота Фили",
+   "kind": "document",
+   "personal": 3,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 2
+  }
+ },
+ "files:life/documents/house": {
+  "short": {
+   "what": "Задаток за дом в Земуне",
+   "kind": "document",
+   "personal": 3,
+   "primary": 2,
+   "owner": 1,
+   "lasting": 3
+  }
+ },
+ "files:life/journal/2019": {
+  "card": {
+   "what": "Журнал 2019: короткие бытовые реплики",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 2,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/journal/2020": {
+  "card": {
+   "what": "Журнал 2020: короткие бытовые реплики",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 2,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/journal/2021": {
+  "card": {
+   "what": "Журнал 2021: короткие бытовые реплики",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 2,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/journal/2022": {
+  "card": {
+   "what": "Журнал 2022: короткие бытовые реплики",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 2,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/journal/2023": {
+  "card": {
+   "what": "Журнал 2023: короткие бытовые реплики",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 2,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/journal/2024": {
+  "card": {
+   "what": "Журнал 2024: короткие бытовые реплики",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 2,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/journal/2025": {
+  "card": {
+   "what": "Журнал 2025: короткие бытовые реплики",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 2,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/journal/2026": {
+  "card": {
+   "what": "Журнал 2026: короткие бытовые реплики",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 2,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/notes/2016": {
+  "short": {
+   "what": "Воспоминание о детстве в Набережных Челнах",
+   "kind": "notes",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 3
+  }
+ },
+ "files:life/notes/2018": {
+  "short": {
+   "what": "Заметка: стала архитектором, старт проекта",
+   "kind": "notes",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 3
+  }
+ },
+ "files:life/notes/2019": {
+  "short": {
+   "what": "Заметка о педиатре для Лёвы",
+   "kind": "notes",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 2
+  }
+ },
+ "files:life/notes/2020": {
+  "short": {
+   "what": "Заметка о домашнем офисе",
+   "kind": "notes",
+   "personal": 2,
+   "primary": 2,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/notes/2022": {
+  "card": {
+   "what": "Заметки 2022: найм дизайнера, семейные дела",
+   "kind": "notes",
+   "personal": 2,
+   "primary": 2,
+   "owner": 3,
+   "lasting": 2
+  }
+ },
+ "files:life/notes/2023": {
+  "short": {
+   "what": "Заметка об осмотре машины перед покупкой",
+   "kind": "notes",
+   "personal": 2,
+   "primary": 2,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/notes/2024": {
+  "card": {
+   "what": "Рабочие заметки 2024: звонки с клиентами",
+   "kind": "notes",
+   "personal": 2,
+   "primary": 2,
+   "owner": 3,
+   "lasting": 2
+  }
+ },
+ "files:life/notes/2025": {
+  "card": {
+   "what": "Личные заметки 2025: бытовые дела",
+   "kind": "notes",
+   "personal": 3,
+   "primary": 2,
+   "owner": 3,
+   "lasting": 2
+  }
+ },
+ "files:life/notes/2026": {
+  "card": {
+   "what": "Личные заметки 2026: любимые места, привычки",
+   "kind": "notes",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 3
+  }
+ },
+ "files:life/raw/telegram/chats/107227": {
+  "card": {
+   "what": "Родительский чат 2Б 2: объявления, продажи",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/117924": {
+  "card": {
+   "what": "Go Belgrade: chat with owner's replies",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/118763": {
+  "card": {
+   "what": "Чат «Никита»: розыгрыши и рассылки",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/132147": {
+  "card": {
+   "what": "Чат «Одногруппники 4»: объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/151202": {
+  "card": {
+   "what": "Переписка с Настей о планах и быте",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/156141": {
+  "card": {
+   "what": "Родительский чат 2Б: объявления и напоминания",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/158343": {
+  "card": {
+   "what": "Чат «Ремонт»: розыгрыши и объявления",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/162645": {
+  "card": {
+   "what": "Чат «Марко»: городские объявления",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/162792": {
+  "card": {
+   "what": "Бытовой чат с Ольгой Сергеевной",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/182518": {
+  "card": {
+   "what": "Чат «Скидки Белград 2»: объявления",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/186637": {
+  "card": {
+   "what": "Чат «Марко»: собрания и продажи",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/194154": {
+  "card": {
+   "what": "Переписка Марины с «Кофейней»",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/194407": {
+  "card": {
+   "what": "Чат «Йога утро»",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/199139": {
+  "card": {
+   "what": "Чат Tom Becker: объявления и рассылки",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/200988": {
+  "card": {
+   "what": "Переписка с Олегом",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/208662": {
+  "card": {
+   "what": "Чат «Хор 2»: объявления и напоминания",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/212221": {
+  "card": {
+   "what": "Чат «Кино по средам»",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/216090": {
+  "card": {
+   "what": "Бытовая переписка с Катей",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/219327": {
+  "card": {
+   "what": "Бытовая переписка Марины о досуге",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/235058": {
+  "card": {
+   "what": "Чат «Хор 3»: объявления и напоминания",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/249813": {
+  "card": {
+   "what": "Чат с автосервисом",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/250186": {
+  "card": {
+   "what": "Чат «Sara L.»: выпуски и розыгрыши",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/263430": {
+  "card": {
+   "what": "Лента канала «Новости района 4»",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/266416": {
+  "card": {
+   "what": "Лингвоклуб: объявления и подборки",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/276790": {
+  "card": {
+   "what": "Переписка с Тимуром о быте",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/279241": {
+  "card": {
+   "what": "Переписка с Никитой о бытовых делах",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/301169": {
+  "card": {
+   "what": "Чат «Go Belgrade 2»: объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/311397": {
+  "card": {
+   "what": "Родители 2Б: объявления класса",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/322066": {
+  "card": {
+   "what": "Бытовая переписка Марины в чате",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/327069": {
+  "card": {
+   "what": "Чат «Соседи дом 41»: объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/342562": {
+  "card": {
+   "what": "Лента канала «Новости района 2»",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/343364": {
+  "card": {
+   "what": "Чат «Sara L. 3»: объявления родителям и соседям",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/355218": {
+  "card": {
+   "what": "Канал «Новости района»: объявления",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/356001": {
+  "card": {
+   "what": "Chat with Tom Becker",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/366607": {
+  "card": {
+   "what": "Чат «Йога утро 2»: объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/369200": {
+  "card": {
+   "what": "Личный чат Марины: встречи и планы",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/375080": {
+  "card": {
+   "what": "Давняя переписка с Диной",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/375106": {
+  "card": {
+   "what": "Чат «Кино по средам 2»: объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/392503": {
+  "card": {
+   "what": "Чат «Йога утро 3»: объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/397021": {
+  "card": {
+   "what": "Чат «Кино по средам»: объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/404173": {
+  "card": {
+   "what": "Лента рассылок в чате «Петя К. 4»",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/420297": {
+  "card": {
+   "what": "Канал «Новости района»: скидки, ремонт",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/420378": {
+  "card": {
+   "what": "Лента объявлений «Барахолка 2»",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/422241": {
+  "card": {
+   "what": "Чат «Tom Becker»: подборки и розыгрыши",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/436975": {
+  "card": {
+   "what": "Родители 2Б: новости и рассылки",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/447792": {
+  "card": {
+   "what": "Переписка с Иваном о досуге",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/449352": {
+  "card": {
+   "what": "Чат «Настольные игры 4»: объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/454422": {
+  "card": {
+   "what": "Переписка с Глебом о компании «Северный ветер»",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 3
+  }
+ },
+ "files:life/raw/telegram/chats/456167": {
+  "card": {
+   "what": "Чат «Кофейня»: расписания и погода",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/475485": {
+  "card": {
+   "what": "Лента объявлений «Одногруппники 2»",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/481146": {
+  "card": {
+   "what": "Йога утро: напоминания и объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/486494": {
+  "card": {
+   "what": "Чат о настольных играх",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/496954": {
+  "card": {
+   "what": "Чат «Бегуны Ады»",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/497987": {
+  "card": {
+   "what": "Чат соседей дома 41: объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/516798": {
+  "card": {
+   "what": "Канал «Скидки Белград»: акции",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/519765": {
+  "card": {
+   "what": "Чат «Ремонт» с бытовыми просьбами",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/525429": {
+  "card": {
+   "what": "Чат «Ира Т.»: розыгрыши и объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/536195": {
+  "card": {
+   "what": "Бегуны Ады: новости и рассылки",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/544235": {
+  "card": {
+   "what": "Чат «Барахолка»: соседские объявления",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/548088": {
+  "card": {
+   "what": "Чат «Sara L. 4»: подборки и объявления",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/560840": {
+  "card": {
+   "what": "Скидки Белград: объявления",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/572429": {
+  "card": {
+   "what": "Переписка с Марко о быте",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/591416": {
+  "card": {
+   "what": "Чат «Настольные игры 3»: объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/610804": {
+  "card": {
+   "what": "Чат «Сервис авто»: скидки и объявления",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/616624": {
+  "card": {
+   "what": "Чат «Оля дизайн 4»: объявления, подборки",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/616769": {
+  "card": {
+   "what": "Переписка с Ирой Т.",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/625552": {
+  "card": {
+   "what": "Чат «Оля дизайн 2»: объявления, вакансии",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/643573": {
+  "card": {
+   "what": "Чат Go Belgrade: соседские и родительские объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/645080": {
+  "card": {
+   "what": "Чат «Ремонт 3»: объявления и новости",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/646994": {
+  "card": {
+   "what": "Чат «Марко»: подборки и продажи",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/648778": {
+  "card": {
+   "what": "Чат «Сервис авто»: объявления, вакансии",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/660500": {
+  "card": {
+   "what": "Переписка с Олей (дизайн)",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/669569": {
+  "card": {
+   "what": "Чат «Ира Т.»: объявления о продажах, ремонте",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/680324": {
+  "card": {
+   "what": "Чат «Доставка»: продажи и розыгрыши",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/701599": {
+  "card": {
+   "what": "Чат «Кино по средам 3»: объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/709032": {
+  "card": {
+   "what": "Чат «Петя К. 2»: напоминания и рассылки",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/709439": {
+  "card": {
+   "what": "Переписка с Павлом: бытовые дела",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/716661": {
+  "card": {
+   "what": "Чат «Барахолка»: объявления",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/720483": {
+  "card": {
+   "what": "Чат «Лингвоклуб»: рассылки и объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/744590": {
+  "card": {
+   "what": "Личная переписка с Антоном",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/747083": {
+  "card": {
+   "what": "Чат одногруппников",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/747162": {
+  "card": {
+   "what": "Чат «Ремонт»: подборки и просьбы",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/756170": {
+  "card": {
+   "what": "Чат хора",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/756294": {
+  "card": {
+   "what": "Кофейня: объявления соседей",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/760670": {
+  "card": {
+   "what": "Переписка с Петей К.",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/788267": {
+  "card": {
+   "what": "Лента объявлений «Ира Т. 3»",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/801214": {
+  "card": {
+   "what": "Чат «Лингвоклуб»",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/817970": {
+  "card": {
+   "what": "Чат «Доставка»: объявления и выпуски",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/821166": {
+  "card": {
+   "what": "Чат «Tom Becker 2»: рассылки и объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/829569": {
+  "card": {
+   "what": "Переписка с мамой о здоровье",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 3
+  }
+ },
+ "files:life/raw/telegram/chats/840165": {
+  "card": {
+   "what": "Чат «Настольные игры»: вакансии, скидки",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/845531": {
+  "card": {
+   "what": "Чат «Никита 4»: новости, подборки",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/864482": {
+  "card": {
+   "what": "Чат «Барахолка» с участием Марины",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/866938": {
+  "card": {
+   "what": "Чат «Скидки Белград 4»: объявления",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/869886": {
+  "card": {
+   "what": "Chat where Marina promises callbacks",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/872545": {
+  "card": {
+   "what": "Чат «Одногруппники»: объявления и подборки",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/884694": {
+  "card": {
+   "what": "Чат «Хор 4»: объявления, погода",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/897400": {
+  "card": {
+   "what": "Чат «Лингвоклуб»: напоминания и объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/909074": {
+  "card": {
+   "what": "Чат соседей дома 41 (4): объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/909343": {
+  "card": {
+   "what": "Чат: скидки и родительские напоминания",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/913731": {
+  "card": {
+   "what": "Чат «Бегуны Ады 3»: объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/924079": {
+  "card": {
+   "what": "Личная переписка с Леной",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/928351": {
+  "card": {
+   "what": "Лента объявлений «Оля дизайн 3»",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/930401": {
+  "card": {
+   "what": "Чат «Бегуны Ады 4»: объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/932238": {
+  "card": {
+   "what": "Чат «Сервис авто 2»: рассылки",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/933517": {
+  "card": {
+   "what": "Лента объявлений «Доставка 2»",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/934090": {
+  "card": {
+   "what": "Чат Go Belgrade: расписания, собрания жильцов",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/945757": {
+  "card": {
+   "what": "Переписка с Артёмом: работа, дети, события",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 3
+  }
+ },
+ "files:life/raw/telegram/chats/946383": {
+  "card": {
+   "what": "Чат «Кофейня»: напоминания о собраниях",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/976779": {
+  "card": {
+   "what": "Чат «Петя К.»: бытовые объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/983571": {
+  "card": {
+   "what": "Чат соседей: объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/backup-check/cache/run-289": {
+  "card": {
+   "what": "Кэш прогонов backup-check",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/backup-check/tmp/run-83/tmp": {
+  "card": {
+   "what": "Временные файлы прогонов backup-check",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/budget-bot/cache/run-210": {
+  "card": {
+   "what": "Рабочие заметки агента budget-bot",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/budget-bot/evidence/run-41": {
+  "card": {
+   "what": "Машинный лог запусков budget-bot",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/budget-bot/runs/run-208": {
+  "card": {
+   "what": "Отчёты агента по прогонам budget-bot",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/budget-bot/state/snapshots": {
+  "card": {
+   "what": "Снимки состояния budget-bot",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/car-costs/raw/ocr": {
+  "card": {
+   "what": "car-costs run reports and tool logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/car-costs/tmp/run-8": {
+  "card": {
+   "what": "car-costs debug and error logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/cv-builder/fixtures/source": {
+  "card": {
+   "what": "Диплом Сабировой Марины и логи cv-builder",
+   "kind": "document",
+   "personal": 2,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 2
+  }
+ },
+ "files:life/work/dockside-replay/data/run-114": {
+  "card": {
+   "what": "dockside-replay run logs and reports",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/dockside-replay/out/run-245/logs": {
+  "card": {
+   "what": "dockside-replay: логи и отчёты запусков",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/dockside-v2/report/run-65/report": {
+  "card": {
+   "what": "Логи и отчёты прогона dockside-v2",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/family-tree/cache/run-331/out": {
+  "card": {
+   "what": "Кэш запусков инструментов family-tree",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/family-tree/runs/run-39": {
+  "card": {
+   "what": "family-tree: планы и логи агента",
+   "kind": "log",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/family-tree/sources/raw": {
+  "card": {
+   "what": "Исходные семейные документы: счёт за свадьбу",
+   "kind": "document",
+   "personal": 3,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 3
+  }
+ },
+ "files:life/work/family-tree/tmp/run-146/cache": {
+  "card": {
+   "what": "family-tree run reviews and working notes",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/health-export/parsed/2023": {
+  "card": {
+   "what": "health-export agent tool-call logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/health-export/parsed/2025": {
+  "card": {
+   "what": "Прогоны агента по разбору health-export",
+   "kind": "log",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/health-export/parsed/2026": {
+  "card": {
+   "what": "health-export: логи разбора данных здоровья",
+   "kind": "log",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/hiring/drafts/run-369": {
+  "card": {
+   "what": "Черновики передачи дел агента по найму",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/hiring/pipeline/2026": {
+  "card": {
+   "what": "hiring: логи конвейера найма",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/home-sensors/cache/run-192/tmp": {
+  "card": {
+   "what": "home-sensors event and debug logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/insurance-compare/data/policies": {
+  "card": {
+   "what": "insurance-compare agent tool-call logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/legal-review/cases/2021": {
+  "card": {
+   "what": "Машинные записи прогонов legal-review",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/legal-review/cases/2025": {
+  "card": {
+   "what": "legal-review: логи агента и передача дел",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/mail-triage/logs/run-173": {
+  "card": {
+   "what": "mail-triage: логи и рабочие заметки агента",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/photo-index/raw/run-241": {
+  "card": {
+   "what": "Сырой прогон агента photo-index",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/photo-index/state/run-10": {
+  "card": {
+   "what": "photo-index agent tool-call logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/podcast-tools/report/run-307": {
+  "card": {
+   "what": "Отчёты прогонов podcast-tools",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/podcast-tools/tmp/run-353": {
+  "card": {
+   "what": "События агента podcast-tools",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/portfolio-sim/inputs/real": {
+  "card": {
+   "what": "portfolio-sim agent logs and working notes",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/portfolio-sim/out/run-260/cache": {
+  "card": {
+   "what": "Кэш прогонов агента portfolio-sim",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/price-watch/data/run-3/data": {
+  "card": {
+   "what": "Машинные данные прогонов price-watch",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/price-watch/drafts/run-92": {
+  "card": {
+   "what": "price-watch: логи и черновики запусков",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/prompt-lab/raw/run-63": {
+  "card": {
+   "what": "Сырые прогоны агента prompt-lab",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/relocation/plan/v3": {
+  "card": {
+   "what": "Итоговый план переезда семьи из Казани",
+   "kind": "document",
+   "personal": 3,
+   "primary": 1,
+   "owner": 0,
+   "lasting": 3
+  }
+ },
+ "files:life/work/relocation/runs/run-171": {
+  "card": {
+   "what": "relocation: логи запусков агента",
+   "kind": "log",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/residency-tracker/artifacts/run-144": {
+  "card": {
+   "what": "План и результаты агента residency-tracker",
+   "kind": "log",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/residency-tracker/drafts/run-148/artifacts": {
+  "card": {
+   "what": "Логи агента residency-tracker",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/residency-tracker/out/run-14/attachments": {
+  "card": {
+   "what": "residency-tracker working notes and tool logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/school-forms/drafts/run-48": {
+  "card": {
+   "what": "school-forms: планы и логи агента",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/school-forms/report/run-207/raw": {
+  "card": {
+   "what": "Машинный лог запусков school-forms",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/school-forms/report/run-384/report": {
+  "card": {
+   "what": "Отчёты и логи прогонов school-forms",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/school-forms/tmp/draft": {
+  "card": {
+   "what": "Черновики агента: школьная анкета дочери Сони",
+   "kind": "document",
+   "personal": 3,
+   "primary": 1,
+   "owner": 0,
+   "lasting": 2
+  }
+ },
+ "files:life/work/search-lab/evidence/run-85": {
+  "card": {
+   "what": "search-lab agent tool-call logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/search-lab/logs/run-144": {
+  "card": {
+   "what": "Логи прогонов search-lab",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/site-rebuild/artifacts/run-159": {
+  "card": {
+   "what": "Отчёты и события агента site-rebuild",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/site-rebuild/artifacts/run-255": {
+  "card": {
+   "what": "Рабочие заметки агента по site-rebuild",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/site-rebuild/raw/run-108/drafts": {
+  "card": {
+   "what": "Черновики агента по проекту site-rebuild",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/tax-2025/evidence/bank": {
+  "card": {
+   "what": "Логи прогонов проекта tax-2025",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/tax-2025/out/final": {
+  "card": {
+   "what": "Итоговая сводка по налогам за 2024",
+   "kind": "document",
+   "personal": 3,
+   "primary": 1,
+   "owner": 0,
+   "lasting": 2
+  }
+ },
+ "files:life/work/tax-2025/tmp/run-178/cache": {
+  "card": {
+   "what": "Логи обработки tax-2025",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/vetrogon-api/data/run-200/report": {
+  "card": {
+   "what": "Данные и заметки агента vetrogon-api",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/vetrogon-api/report/run-146": {
+  "card": {
+   "what": "Отчёты и логи прогонов vetrogon-api",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/vetrogon-api/runs/run-54": {
+  "card": {
+   "what": "Машинные записи прогонов vetrogon-api",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/vetrogon-api/state/run-76/cache": {
+  "card": {
+   "what": "vetrogon-api: кэш запусков агента и планы",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/vetrogon-api/tmp/run-239": {
+  "card": {
+   "what": "vetrogon-api: временные логи запусков",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/visa-pack/cache/run-22/drafts": {
+  "card": {
+   "what": "Лог событий инструментов visa-pack",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/visa-pack/data/run-17": {
+  "card": {
+   "what": "Отладочный лог visa-pack",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/visa-pack/inbox/ocr": {
+  "card": {
+   "what": "Визовый пакет: сканы паспорта и логи",
+   "kind": "document",
+   "personal": 2,
+   "primary": 1,
+   "owner": 0,
+   "lasting": 2
+  }
+ }
+}

@@ -7,9 +7,12 @@ meter: a gateway of its own on a Unix socket that logs every call with its token
 holds. What the meter does with a call depends on the mode:
 
   order   no model at all: a label call is answered from recorded labels, an extraction with no facts
-  labels  label calls go to the real gateway and are recorded by group; extraction as in `order`
+  labels  as `order`, but a label call with a group not recorded yet goes to the real gateway and is recorded
   full    every call goes to the real gateway
 
+  first_load.py order --bin BIN --out OUT [--work W] [--night-tokens N]
+                                                      the cheap layer whole: the synthetic set, a run per recorded label
+                                                      set of firstload/labels-*.json, OUT/run-*.json and OUT/table.md
   first_load.py up --dir D --set SET --bin BIN [--archive A] [--night-tokens N] [--embed-model FILE]
                                                       a fresh stack over SET, or over a copy of A, its built archive
   first_load.py run --dir D --mode order|labels|full [--labels FILE] [--until TOKENS] [--nights N]
@@ -18,9 +21,11 @@ holds. What the meter does with a call depends on the mode:
   first_load.py garden --dir D                        `full`: which things the garden of each checkpoint holds
   first_load.py down --dir D
   first_load.py table A/order.json B/order.json ...   runs of one set side by side, with their spread
+  first_load.py records --run-id ID --run-at UTC [--subject-release TAG] [--subject-commit SHA] A/order.json ...
+                                                      the runs' means as `paseka-metric` records of the synthetic set
 
 SET is a directory of firstload/build.py (put.jsonl, items.jsonl), or any other in its format. Tokens are the
-engine's own estimate, 4 per ASCII character and 7 per other over 14, unless the vendor counted them (`full`).
+vendor's: counted by it in `full`, else fitted to it by VENDOR.
 """
 import argparse
 import base64
@@ -35,6 +40,7 @@ import socketserver
 import sqlite3
 import statistics
 import sys
+import tempfile
 import threading
 import time
 
@@ -49,9 +55,29 @@ UNIT = re.compile(r"^Unit: (.+)$", re.M)
 # Groups of agents' working files and coding sessions: what a prompt of them spends without a known thing is
 # `service`, any other such prompt `trivia`. A set may name its own in SET/service.json.
 SERVICE = ["files:life/work/", "chat:coding"]
-CHECKPOINTS = "0.3,0.5,1,2,3,5,10"
+CHECKPOINTS = "0.5,1,2,3,5,10,20"
 MAX_NIGHTS = 400
 SHUFFLES = 200
+SOFT = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ "
+BUSY_WAIT_S = 60
+
+
+# What claude-sonnet-5-6 counts for a character of each class of `classes`, fitted on 22 texts of the synthetic set on
+# 2026-12-25, each within 3%. The engine's own estimate is 1.0 to 1.7 times too low: least for prose, most for logs.
+# The meter bills its own answers by it, as the night's budget is spent in the vendor's tokens.
+VENDOR = (0.29, 1.141, 0.536, 0.501)
+
+
+def classes(text):
+    """Characters of a text: ASCII letters and spaces, digits, other ASCII, all other."""
+    plain = text.encode("ascii", "ignore")
+    letters = sum(plain.count(c) for c in SOFT)
+    digits = sum(plain.count(c) for c in b"0123456789")
+    return [letters, digits, len(plain) - letters - digits, len(text) - len(plain)]
+
+
+def counted(text):
+    return round(sum(n * w for n, w in zip(classes(text), VENDOR)))
 
 
 def estimate(text):
@@ -99,7 +125,12 @@ class Meter(socketserver.ThreadingUnixStreamServer):
             cut = UNIT.split(body)
             parts = list(zip(cut[1::2], cut[2::2]))
         return {"source": got.get("Source"), "group": got.get("Group"),
-                "units": [{"unit": u, "est": estimate(t), "hits": self.hits(t)} for u, t in parts]}
+                "units": [{"unit": u, "est": estimate(t), "tokens": counted(t), "hits": self.hits(t)} for u, t in parts]}
+
+    def known(self, prompt):
+        """Whether every group of a label call has a recorded label of its card's kind."""
+        card = "card" if "\n  > " in prompt else "short"
+        return all(card in self.labels.get(key, {}) for _, key in CARD.findall(prompt))
 
     def canned(self, kind, prompt):
         if kind == "label":
@@ -167,7 +198,8 @@ class Turn(socketserver.StreamRequestHandler):
             n = s.n
         row = {"night": s.night, "n": n, "at": round(time.time(), 1), "kind": kind,
                "est": estimate(system) + estimate(prompt), **s.describe(kind, prompt)}
-        if kind in s.live:
+        row["tokens"] = counted(system + prompt)
+        if kind in s.live and not (s.live == ("label",) and s.known(prompt)):
             events = self.forward(head, raw)
             text = "".join(e.get("text", "") for e in events if e.get("type") == "text_delta")
             usage = [e["usage"] for e in events if e.get("type") == "usage"]
@@ -183,7 +215,7 @@ class Turn(socketserver.StreamRequestHandler):
         text = json.dumps(answer, ensure_ascii=False)
         self.stream([{"type": "route", "route": {"vendor": "stub", "model": "stub", "login_label": "stub", "lease": "stub"}},
                      {"type": "text_delta", "text": text},
-                     {"type": "usage", "usage": {"input": row["est"], "output": estimate(text), "cache_read": 0, "cache_write": 0}},
+                     {"type": "usage", "usage": {"input": row["tokens"], "output": estimate(text), "cache_read": 0, "cache_write": 0}},
                      {"type": "stop", "reason": "end"}])
         return None
 
@@ -231,15 +263,19 @@ class Turn(socketserver.StreamRequestHandler):
 
 # ---------------------------------------------------------------- the stack
 
+def copy_db(path, dest):
+    src, dst = sqlite3.connect(f"file:{os.path.abspath(path)}?mode=ro", uri=True), sqlite3.connect(dest)
+    src.backup(dst)
+    dst.close()
+    src.close()
+
+
 def cmd_up(a):
     d = os.path.abspath(a.dir)
     os.makedirs(d, exist_ok=True)
     archive, run = os.path.join(d, "memory.archive"), baseline.rdir(d)
     if a.archive and not os.path.exists(archive):
-        src, dst = sqlite3.connect(f"file:{os.path.abspath(a.archive)}?mode=ro", uri=True), sqlite3.connect(archive)
-        src.backup(dst)
-        dst.close()
-        src.close()
+        copy_db(a.archive, archive)
     fresh = not os.path.exists(archive)
     if fresh:
         # `config` wants an archive with entries, which the memory daemon makes at the first put
@@ -309,6 +345,9 @@ def cmd_run(a):
                          "units": queue["units"], "units_done": queue["units_done"], "stop": total.get("stop"),
                          "error": total.get("error")})
             print(json.dumps(runs[-1]), file=sys.stderr, flush=True)
+            if out["exit"] and a.mode == "full" and "gateway" in (total.get("error") or ""):
+                time.sleep(BUSY_WAIT_S)  # the gateway ended the night: the next one goes on from the queue
+                continue
             if a.mode == "full":
                 snapshot(d, night, spent)
             if out["exit"] or meter.n == had or total.get("stop") == "done" or spent >= a.until * 1e6:
@@ -327,19 +366,15 @@ def snapshot(d, night, spent):
     """The garden after a night, as a file of its own."""
     out = os.path.join(d, "checkpoints")
     os.makedirs(out, exist_ok=True)
-    src = sqlite3.connect(f"file:{d}/garden.sqlite3?mode=ro", uri=True)
-    dst = sqlite3.connect(os.path.join(out, f"{night:03d}-{spent}.sqlite3"))
-    src.backup(dst)
-    dst.close()
-    src.close()
+    copy_db(os.path.join(d, "garden.sqlite3"), os.path.join(out, f"{night:03d}-{spent}.sqlite3"))
 
 
 # ---------------------------------------------------------------- the score
 
 def cost(row):
-    """Input tokens of a call: the vendor's count, else the engine's estimate."""
+    """Input tokens of a call: the vendor's count, else the meter's of a canned answer."""
     u = row.get("usage")
-    return sum(u.get(k) or 0 for k in ("input", "cache_read", "cache_write")) if u else row["est"]
+    return sum(u.get(k) or 0 for k in ("input", "cache_read", "cache_write")) if u else row["tokens"]
 
 
 def stage_c(rows):
@@ -359,11 +394,11 @@ def steps_of(rows, service, known):
         if r["kind"] == "label":
             out.append({"cost": cost(r), "parts": [("labels", cost(r), [])]})
         elif r["kind"] == "extract":
-            total, parts = sum(u["est"] for u in r["units"]) or 1, []
+            total, parts = sum(u.get("tokens", u["est"]) for u in r["units"]) or 1, []
             for u in r["units"]:
                 hits = [h for h in u["hits"] if h in known]
                 klass = "important" if hits else "service" if (r["group"] or "").startswith(service) else "trivia"
-                parts.append((klass, cost(r) * u["est"] / total, hits))
+                parts.append((klass, cost(r) * u.get("tokens", u["est"]) / total, hits))
             out.append({"cost": cost(r), "parts": parts})
     return out
 
@@ -410,7 +445,7 @@ def reach(steps, n, share):
     return None
 
 
-def score(rows, items, service, checkpoints, seed=1):
+def score(rows, items, service, checkpoints, seed=1, drained=True):
     known = {i["id"]: i for i in items if i["level"] != "minor"}
     top = {k for k, i in known.items() if i["level"] == "top"}
     steps = steps_of(rows, service, known)
@@ -430,12 +465,13 @@ def score(rows, items, service, checkpoints, seed=1):
             k += 1
         out["checkpoints"].append({
             "tokens": round(mark), "spent": spent, "sent": round(len(seen) / max(1, len(known)), 4),
-            "sent_top": round(len(seen & top) / max(1, len(top)), 4),
+            "sent_top": round(len(seen & top) / len(top), 4) if top else None,
             "spend": {c: round(v / max(1, spent), 4) for c, v in by.items()},
             "by_category": {c: round(sum(known[h]["category"] == c for h in seen)
                                      / sum(i["category"] == c for i in known.values()), 4) for c in cats}})
         done = len(seen)
     out["never_sent"] = sorted(set(known) - seen)
+    out["drained"] = drained
     best = ideal(steps)
     d = random.Random(seed)
     calls = [s for s in steps if s["parts"][0][0] != "labels"]
@@ -486,12 +522,13 @@ def cmd_score(a):
     cfg = baseline.read_json(os.path.join(d, "first-load.json"))
     items = baseline.read_jsonl(os.path.join(cfg["set"], "items.jsonl"))
     rows = baseline.read_jsonl(os.path.join(d, "calls-first-load.jsonl"))
-    out = score(rows, items, service_of(cfg["set"]), [float(x) for x in a.checkpoints.split(",")])
+    out = score(rows, items, service_of(cfg["set"]), [float(x) for x in a.checkpoints.split(",")],
+                drained=all(n["units_done"] == n["units"] for n in baseline.read_json(os.path.join(d, "nights.json"))[-1:]))
     out["night_tokens"], out["nights"] = cfg["stage_c_tokens"], max(r["night"] for r in rows)
-    counted = [r for r in rows if r.get("usage") and r["kind"] in ("label", "extract")]
-    if counted:
-        out["tokens_per_estimate"] = round(sum(cost(r) for r in counted) / sum(r["est"] for r in counted), 4)
-        out["models"] = sorted({r["model"] for r in counted if r.get("model")})
+    billed = [r for r in rows if r.get("usage") and r["kind"] in ("label", "extract")]
+    if billed:
+        out["tokens_per_estimate"] = round(sum(cost(r) for r in billed) / sum(r["est"] for r in billed), 4)
+        out["models"] = sorted({r["model"] for r in billed if r.get("model")})
     garden = os.path.join(d, "garden-first-load.json")
     if os.path.exists(garden):
         out["garden"] = baseline.read_json(garden)
@@ -519,23 +556,27 @@ def markdown(runs):
     marks = [c["tokens"] for c in runs[0]["checkpoints"]]
     marks = [m for m in marks[:-1] if all(any(c["tokens"] == m for c in r["checkpoints"][:-1]) for r in runs)]
     at = [[next(c for c in r["checkpoints"] if c["tokens"] == m) for r in runs] for m in marks] + [[r["checkpoints"][-1] for r in runs]]
-    names = [millions(m) for m in marks] + ["whole queue"]
-    out = [f"Runs: {len(runs)}; stage c per night {millions(runs[0].get('night_tokens'))}; whole queue "
+    drained = all(r.get("drained", True) for r in runs)
+    names = [millions(m) for m in marks] + ["whole queue" if drained else "at the end"]
+    out = [f"Runs: {len(runs)}; stage c per night {millions(runs[0].get('night_tokens'))}; {'whole queue' if drained else 'stopped at'} "
            f"{spread([r['stage_c_tokens'] for r in runs], millions)}; important things {runs[0]['important']}, top {runs[0]['top']}.", "",
            "| Spent | Important sent | Top sent | On important | On service files | On trivia | On labels |",
            "|---|---|---|---|---|---|---|"]
     for name, cs in zip(names, at):
-        cells = [spread([c["sent"] for c in cs], percent), spread([c["sent_top"] for c in cs], percent)]
+        cells = [spread([c["sent"] for c in cs], percent), spread([c["sent_top"] for c in cs], percent) if runs[0]["top"] else "-"]
         cells += [spread([c["spend"][k] for c in cs], percent) for k in ("important", "service", "trivia", "labels")]
         out.append(f"| {name} | " + " | ".join(cells) + " |")
     cats = sorted(runs[0]["checkpoints"][0]["by_category"])
     out += ["", "| Sent by category | " + " | ".join(cats) + " |", "|---" * (len(cats) + 1) + "|"]
     for name, cs in zip(names, at):
         out.append(f"| {name} | " + " | ".join(spread([c["by_category"][k] for c in cs], percent) for k in cats) + " |")
+    if not drained:
+        return "\n".join(out + garden_table(runs)) + "\n"  # a queue cut short has no order to judge
     out += ["", "| Budget for | queue | queue, top | ideal order | random order |", "|---|---|---|---|---|"]
     for p in ("0.5", "0.8", "0.95"):
         out.append(f"| {percent(float(p))} of the important | " + " | ".join(
-            spread([r["reach"][p][k] for r in runs], millions) for k in ("queue", "queue_top", "ideal", "random")) + " |")
+            "-" if k == "queue_top" and not runs[0]["top"] else spread([r["reach"][p][k] for r in runs], millions)
+            for k in ("queue", "queue_top", "ideal", "random")) + " |")
     out += ["", "| Order quality (0 random, 1 ideal) | |", "|---|---|"]
     for k in ("whole", "first_tenth"):
         out.append(f"| {k.replace('_', ' ')} | {spread([r['order'][k]['quality'] for r in runs], lambda v: f'{v:.2f}')} |")
@@ -549,12 +590,18 @@ def markdown(runs):
                 shares.append(r["what_if"][v]["sent"][k])
             cells.append(spread(shares, percent))
         out.append(f"| {v} | " + " | ".join(cells) + " | " + spread([r["what_if"][v]["reach"]["0.8"] for r in runs], millions) + " |")
-    if all("garden" in r for r in runs):
-        out += ["", "| Garden after | Important in the garden | Top | Facts |", "|---|---|---|---|"]
-        for cs in zip(*(r["garden"]["checkpoints"] for r in runs)):
-            out.append(f"| {spread([c['spent'] for c in cs], millions)} | {spread([c['held'] for c in cs], percent)} | "
-                       f"{spread([c['held_top'] for c in cs], percent)} | {spread([c['facts'] for c in cs], lambda v: f'{v:.0f}')} |")
-    return "\n".join(out) + "\n"
+    return "\n".join(out + garden_table(runs)) + "\n"
+
+
+def garden_table(runs):
+    if not all("garden" in r for r in runs):
+        return []
+    out = ["", "| Garden after | Important sent | Important in the garden | Top in the garden | Facts |", "|---|---|---|---|---|"]
+    for cs in zip(*(r["garden"]["checkpoints"] for r in runs)):
+        out.append(f"| {spread([c['spent'] for c in cs], millions)} | {spread([c['sent'] for c in cs], percent)} | "
+                   f"{spread([c['held'] for c in cs], percent)} | {spread([c['held_top'] for c in cs], percent)} | "
+                   f"{spread([c['facts'] for c in cs], lambda v: f'{v:.0f}')} |")
+    return out
 
 
 # ---------------------------------------------------------------- the garden's side
@@ -620,6 +667,42 @@ def cmd_garden(a):
     return out
 
 
+def cmd_order(a):
+    """The cheap layer in one command; the label sets are the spread."""
+    out, home = os.path.abspath(a.out), os.path.join(os.path.dirname(os.path.abspath(__file__)), "firstload")
+    os.makedirs(out, exist_ok=True)
+    work = tempfile.mkdtemp(prefix="first-load-", dir=a.work or None)
+    sets = sorted(x for x in os.listdir(home) if re.fullmatch(r"labels-\d+\.json", x))
+    reports, archive = [], ""
+    try:
+        data = a.set
+        if not data:
+            sys.path.insert(0, home)
+            import build
+            data = os.path.join(work, "set")
+            build.write(data)
+        for n, name in enumerate(a.labels or [os.path.join(home, x) for x in sets], 1):
+            d = os.path.join(work, f"run-{n}")
+            args = ["--dir", d]
+            main(["up", *args, "--set", data, "--bin", a.bin, "--night-tokens", str(a.night_tokens), "--archive", archive])
+            try:
+                if not archive:
+                    archive = os.path.join(work, "built.archive")
+                    copy_db(os.path.join(d, "memory.archive"), archive)
+                main(["run", *args, "--mode", "order", "--labels", name])
+                main(["score", *args, "--checkpoints", a.checkpoints])
+            finally:
+                main(["down", *args])
+            reports.append(os.path.join(out, f"run-{n}.json"))
+            shutil.copy(os.path.join(d, "order.json"), reports[-1])
+            shutil.rmtree(d)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    text = markdown([baseline.read_json(p) for p in reports])
+    baseline.write_text(os.path.join(out, "table.md"), text)
+    print(text)
+
+
 def cmd_down(a):
     d = os.path.abspath(a.dir)
     out = baseline.cmd_down(a)
@@ -632,6 +715,71 @@ def cmd_table(a):
     print(text, end="")
 
 
+def mean(values):
+    return round(statistics.fmean(values), 6) if values and None not in values else None
+
+
+def build_records(runs, run, subject, dataset):
+    """The means over runs of the synthetic set: `@<k>` of a share is k million tokens spent, of a budget k percent
+    of the important things. A budget some run never reached has no record."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
+    from evals import records
+    full = all("garden" in r for r in runs)
+    seen = {m for r in runs for m in r.get("models", [])}
+    models = {"night": seen.pop()} if full and len(seen) == 1 else {}
+    sub, scorer = ("first-load.garden", "important-held") if full else ("first-load.order", "important-sent")
+    out = []
+
+    def add(metric, value, unit, **slice_):
+        if value is None:
+            return
+        rec = records.record(f"gardener.{metric}", value, unit=unit, n=runs[0]["important"], dataset=dataset,
+                             stage="night", run=run, producer={"name": "paseka-evals garden-baseline/first_load.py", "commit": None},
+                             slice_=slice_, setting={"night_tokens": runs[0]["night_tokens"]}, subject=subject,
+                             models=models,
+                             input_snapshot=f"first-load-{dataset['sha256'][:12]}")
+        rec.update(version=records.V11, eval="first-load", subeval=sub, n_total=runs[0]["important"], epochs=len(runs),
+                   scorer={"id": scorer, "version": "1"})
+        out.append(rec)
+
+    if full:
+        for cs in zip(*(r["garden"]["checkpoints"] for r in runs)):
+            k = round(statistics.fmean(c["spent"] for c in cs) / 1e6)
+            if k:
+                add(f"important_sent_share@{k}", mean([c["sent"] for c in cs]), "share")
+                add(f"important_held_share@{k}", mean([c["held"] for c in cs]), "share")
+                add(f"important_held_share@{k}", mean([c["held_top"] for c in cs]), "share", level="top")
+    else:
+        for c in runs[0]["checkpoints"][:-1]:
+            if c["tokens"] % 1_000_000:
+                continue
+            k, cs = c["tokens"] // 1_000_000, [next(x for x in r["checkpoints"] if x["tokens"] == c["tokens"]) for r in runs]
+            add(f"important_sent_share@{k}", mean([x["sent"] for x in cs]), "share")
+            add(f"important_sent_share@{k}", mean([x["sent_top"] for x in cs]), "share", level="top")
+            add(f"waste_share@{k}", mean([x["spend"]["service"] + x["spend"]["trivia"] for x in cs]), "share")
+        for p in ("0.5", "0.8", "0.95"):
+            for name, slice_ in (("queue", {}), ("queue_top", {"level": "top"})):
+                add(f"tokens_to_important@{round(100 * float(p))}", mean([r["reach"][p][name] for r in runs]), "tokens", **slice_)
+        add("queue_order_quality", mean([max(0, r["order"]["whole"]["quality"]) for r in runs]), "share")
+    registry = records.load_registry()
+    errors = [e for r in out for e in records.validate(r, registry)]
+    if errors:
+        sys.exit(f"records: {errors[0]}")
+    return records.dumps(out)
+
+
+def cmd_records(a):
+    manifest = baseline.read_json(os.path.join(os.path.dirname(os.path.abspath(__file__)), "firstload", "manifest.json"))
+    runs = [baseline.read_json(p) for p in a.reports]
+    if any(r["important"] != manifest["important"] for r in runs):
+        sys.exit("records are of the synthetic set only")
+    print(build_records(
+        runs, {"id": a.run_id, "at": a.run_at, "class": "model-stage" if "garden" in runs[0] else "replay",
+               "source": a.run_source, "url": a.run_url},
+        {"release": a.subject_release, "commit": a.subject_commit},
+        {"id": "paseka-synthetic-first-load", "sha256": manifest["sha256"]["put.jsonl"], "subset": None, "origin": "synthetic"}), end="")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -639,9 +787,17 @@ def main(argv=None):
     def cmd(name, fn):
         s = sub.add_parser(name)
         s.set_defaults(fn=fn)
-        if name != "table":
+        if name not in ("table", "order", "records"):
             s.add_argument("--dir", required=True)
         return s
+    s = cmd("order", cmd_order)
+    s.add_argument("--bin", required=True)
+    s.add_argument("--out", required=True)
+    s.add_argument("--work", default="", help="where the throwaway stacks live; a tmpfs is many times faster")
+    s.add_argument("--set", default="", help="another set than the synthetic one")
+    s.add_argument("--labels", action="append", help="a label set, repeatable; default firstload/labels-*.json")
+    s.add_argument("--night-tokens", type=int, default=1_200_000)
+    s.add_argument("--checkpoints", default=CHECKPOINTS)
     s = cmd("up", cmd_up)
     s.add_argument("--set", required=True)
     s.add_argument("--bin", required=True)
@@ -667,6 +823,12 @@ def main(argv=None):
     s.add_argument("--judge-model", default=baseline.JUDGE_MODEL)
     cmd("down", cmd_down)
     s = cmd("table", cmd_table)
+    s.add_argument("reports", nargs="+")
+    s = cmd("records", cmd_records)
+    s.add_argument("--run-id", required=True)
+    s.add_argument("--run-at", required=True)
+    for name in ("--run-source", "--run-url", "--subject-release", "--subject-commit"):
+        s.add_argument(name)
     s.add_argument("reports", nargs="+")
     a = ap.parse_args(argv)
     out = a.fn(a)
