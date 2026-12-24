@@ -11,7 +11,8 @@ one answer turn given the recall block as the engine gives it and one judge turn
 `search` adds S3 `bench-search` to the set. `answers` adds S4 `bench-answers` and S5
 `bench-verdicts` after it, each turn served by its request key from `answers.jsonl` or
 `verdicts.jsonl` in `--cassettes`; a `--record` asks a turn they lack through junk_chain.py's
-pre-turn guard and appends it once accepted. Exit 0 done, 1 the gateway or the guard failed a
+pre-turn guard and appends it once accepted; a reply that breaks its stage's contract is asked
+again, at most 3 asks a turn, each in the tally. Exit 0 done, 1 the gateway or the guard failed a
 turn or a reply breaks its stage's contract, 2 a usage or input error or a failed search, 3 a
 turn the cassettes lack in `--replay`, 4 the run id's tokens over a cap.
 """
@@ -59,6 +60,8 @@ TODAY = "{today}"
 WHITE_SPACE = re.compile("[\t\n\x0b\x0c\r \x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+")
 ANSWER_MAX_TOKENS = 4000
 JUDGE_MAX_TOKENS = 2000
+# asks of one turn whose reply breaks its stage's contract before the run stops
+ASKS = 3
 LABELS = ("correct", "incorrect")
 # the engine stamps a revised fact's id with the wall-clock second of the night that revised it
 FACT_VERSION = re.compile(r"\[(f\d+)~\d+,")
@@ -196,11 +199,29 @@ def answer_key(request: dict) -> str:
     return c4g_proxy.key_of({**request, "body": {**body, "messages": messages}})
 
 
+def objects_of(text: str) -> list[dict]:
+    """The JSON objects written in `text`, prose around them skipped, an object inside another left out."""
+    out, at = [], 0
+    decoder = json.JSONDecoder()
+    while (at := text.find("{", at)) >= 0:
+        try:
+            value, at = decoder.raw_decode(text, at)
+            out.append(value)
+        except ValueError:
+            at += 1
+    return out
+
+
 def verdict_of(text: str, request_id: str) -> dict:
+    """The verdict of a judge's reply: the reply itself, or the one object with a `label` in a reply that
+    reasons around it. Two such objects of different labels are no verdict."""
     try:
         v = answer_of(text, request_id)
     except CheckError as e:
-        raise ModelError(str(e)) from None
+        labelled = [o for o in objects_of(text) if "label" in o]
+        if len({json.dumps(o["label"]) for o in labelled}) != 1:
+            raise ModelError(str(e)) from None
+        v = labelled[-1]
     if not isinstance(v, dict) or v.get("label") not in LABELS or not isinstance(v.get("explanation"), str):
         raise ModelError(f"{request_id}: the reply is not {{label: {' | '.join(LABELS)}, explanation}}: {text[:300]!r}")
     return v
@@ -242,6 +263,17 @@ class Turns:
             self.missed.append(request_id)
             return None
         self.guard.day = unit
+        for left in reversed(range(ASKS)):
+            try:
+                return self.record(body, data, req, key, accept)
+            except ModelError as e:
+                if not left or isinstance(self.guard.stopped, CapError):
+                    raise
+                print(f"junk_answers.py: asked again: {e}", file=sys.stderr)
+
+    def record(self, body: dict, data: bytes, req: dict, key: str, accept) -> dict:
+        """The turn asked once through `guard`; a `ModelError` when `accept` refuses its reply."""
+        request_id = body["request_id"]
         t0 = time.monotonic()
         try:
             events = turn(str(self.guard.server_address), data, request_id)
