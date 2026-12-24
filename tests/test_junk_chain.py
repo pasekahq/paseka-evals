@@ -14,6 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "memorybench"))
@@ -313,6 +314,51 @@ class PreTurnGuard(unittest.TestCase):
                          [(f"night-judge-{DAYS[0]}-1", self.OUT), (f"night-judge-{DAYS[0]}-2", self.OUT)])
         self.assertEqual(ask(guard.server_address, EXTRACT, 100), 503)
         self.assertEqual(self.upstream.asked, 2)
+
+    def busy_upstream(self, times: int, error: dict, status: int = 200) -> list[float]:
+        """The gateway answers `error` alone `times` times before it answers turns; the guard's waits."""
+        left, waits, real = [times], [], junk_chain.GuardHandler.forward
+
+        def forward(handler, body):
+            if not left[0]:
+                return real(handler, body)
+            left[0] -= 1
+            self.upstream.asked += 1
+            raw = json.dumps(error if status != 200 else {"type": "error", "error": error}).encode() + b"\n"
+            head = b"HTTP/1.1 %d X\r\nContent-Length: %d\r\n\r\n" % (status, len(raw))
+            return head, raw, status, [json.loads(raw)] if status == 200 else []
+        for target, name, new in ((junk_chain.GuardHandler, "forward", forward),
+                                  (junk_chain.time, "sleep", waits.append)):
+            p = mock.patch.object(target, name, new)
+            p.start()
+            self.addCleanup(p.stop)
+        return waits
+
+    def test_a_turn_a_busy_gateway_refused_is_asked_again_and_the_night_goes_on(self):
+        for status in (200, 429):
+            with self.subTest(status=status):
+                waits = self.busy_upstream(2, {"class": "overloaded", "retryable": True, "retry_after": 3}, status)
+                guard = self.guard(max_out=10**6)
+                self.assertEqual(ask(guard.server_address, JUDGE, 100), 200)
+                self.assertEqual(([w for w in waits if w >= 1], guard.stopped), ([3, 4], None))
+                self.assertEqual(len(self.tallied()), 1)
+                guard.__exit__()
+                self.tally_file.unlink()
+                (self.dir / "guard.sock").unlink()
+
+    def test_a_gateway_that_stays_busy_or_an_error_that_is_final_stops_the_night(self):
+        busy = {"class": "overloaded", "retryable": True}
+        for error, asked in ((busy, junk_chain.BUSY_ASKS), ({**busy, "retryable": False}, 1),
+                             ({**busy, "class": "quota_exhausted"}, 1)):
+            with self.subTest(error=error):
+                self.upstream.asked = 0
+                self.busy_upstream(100, error)
+                guard = self.guard(max_out=10**6)
+                ask(guard.server_address, JUDGE, 100)
+                self.assertEqual(self.upstream.asked, asked)
+                self.assertIsNotNone(guard.stopped)
+                guard.__exit__()
+                (self.dir / "guard.sock").unlink()
 
     def test_each_stage_is_tallied_under_its_own_name(self):
         guard = self.guard(max_out=10**6)

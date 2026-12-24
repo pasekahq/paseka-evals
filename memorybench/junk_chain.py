@@ -197,6 +197,27 @@ class Guard(socketserver.ThreadingUnixStreamServer):
                 self.stopped = self.stopped or e
 
 
+# A turn the gateway refuses as busy is asked again this many times, after 2, 4, ... at most 60 s.
+BUSY_ASKS = 8
+
+
+def busy(status: int, events: list | None, raw: bytes) -> dict | None:
+    """The error of an answer that is one retryable error and nothing else, so no output was spent; None for
+    any other answer and for a used-up quota, which outlasts the wait here."""
+    if status == 200:
+        error = events[0].get("error") if events and len(events) == 1 else None
+    else:
+        try:
+            error = json.loads(raw)
+        except ValueError:
+            return None
+        if isinstance(error, dict):
+            error = error.get("error", error)
+    if isinstance(error, dict) and error.get("retryable") is True and error.get("class") != "quota_exhausted":
+        return error
+    return None
+
+
 class GuardHandler(socketserver.StreamRequestHandler):
     server: Guard
 
@@ -210,20 +231,17 @@ class GuardHandler(socketserver.StreamRequestHandler):
         except (CapError, GatewayError) as e:
             self.refuse(f"junk_chain guard: {str(e).splitlines()[0]}")
             return
-        head, raw, events, failure = b"", bytearray(), None, None
+        head, raw, events, failure = b"", b"", None, None
         try:
-            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as up:
-                up.connect(self.server.upstream)
-                up.sendall(b"POST /v1/model/turn HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n"
-                           b"Content-Length: %d\r\nConnection: close\r\n\r\n" % len(body) + body)
-                with up.makefile("rb", buffering=0) as rfile:
-                    head, lines = c4g_proxy.read_head(rfile)
-                    while chunk := rfile.read(64 * 1024):
-                        raw += chunk
-            status = c4g_proxy.status_of(lines[0])
-            chunked = "chunked" in c4g_proxy.headers_of(lines).get("transfer-encoding", "").lower()
-            # an answer other than 200 spent no model output; a 200 that cannot be read stops the guard
-            events = c4g_proxy.complete_events(bytes(raw)) if status == 200 and chunked else []
+            for asked in range(1, BUSY_ASKS + 1):
+                head, raw, status, events = self.forward(body)
+                error = busy(status, events, raw)
+                if error is None or asked == BUSY_ASKS:
+                    break
+                wait = max(min(60, 2 ** asked), error.get("retry_after") or 0)
+                print(f"junk_chain.py: {request_id}: the gateway is busy, asked again in {wait} s: {json.dumps(error)}",
+                      file=sys.stderr)
+                time.sleep(wait)
         except (OSError, c4g_proxy.Refused) as e:
             failure = e
         finally:
@@ -232,6 +250,22 @@ class GuardHandler(socketserver.StreamRequestHandler):
             self.wfile.write(head + raw)
         else:
             self.refuse(f"junk_chain guard: gateway {self.server.upstream}: {failure}")
+
+    def forward(self, body: bytes) -> tuple[bytes, bytes, int, list | None]:
+        """One ask of the gateway: the answer's head, body and status, and its events, [] for an answer other
+        than 200, which spent no model output, and None for a 200 that cannot be read."""
+        raw = bytearray()
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as up:
+            up.connect(self.server.upstream)
+            up.sendall(b"POST /v1/model/turn HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n"
+                       b"Content-Length: %d\r\nConnection: close\r\n\r\n" % len(body) + body)
+            with up.makefile("rb", buffering=0) as rfile:
+                head, lines = c4g_proxy.read_head(rfile)
+                while chunk := rfile.read(64 * 1024):
+                    raw += chunk
+        status = c4g_proxy.status_of(lines[0])
+        chunked = "chunked" in c4g_proxy.headers_of(lines).get("transfer-encoding", "").lower()
+        return head, bytes(raw), status, c4g_proxy.complete_events(bytes(raw)) if status == 200 and chunked else []
 
     def refuse(self, message: str) -> None:
         data = json.dumps({"class": "unavailable", "retryable": False, "message": message}).encode()
