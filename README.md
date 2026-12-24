@@ -478,7 +478,8 @@ A record names two snapshots: `input_snapshot`, the stage the run read (null for
 `output_snapshot`, the snapshot of the run's own stage the figure was computed on (null when nothing was kept).
 `records validate` checks both are null or names and that the output is not before the input; a record of class
 `model-stage` from 2026-12-21 on must name its `input_snapshot` and may not use the one field of older records,
-`snapshot`. `registry check` checks that `input_snapshot` is a snapshot of the sub-eval's `input_stage`. Older
+`snapshot`; a run on a case bank, which no stage snapshot holds, names the bank there, `<bank>-<sha256 prefix>`
+(`records judge-eval`, `skill_selection.py`, `same_person.py`). `registry check` checks that `input_snapshot` is a snapshot of the sub-eval's `input_stage`. Older
 records keep `snapshot` and still read: of a `model-stage` record it is the input, of any other the output
 (`records.snapshots`).
 

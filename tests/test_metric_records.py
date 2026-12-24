@@ -2,6 +2,7 @@
 and `records judge-eval` (paseka ADR-0180 section 6)."""
 
 import copy
+import hashlib
 import json
 import re
 import subprocess
@@ -349,6 +350,14 @@ class JudgeEvalRecords(unittest.TestCase):
             self.assertEqual(by[("gardener.judge_accuracy", '{"relation": "duplicate"}')]["value"], 0.75)
             self.assertEqual(by[("gardener.silent_corruptions", "{}")]["value"], 1)
             self.assertEqual(by[("cost.usd_api_equiv", '{"stage": "night", "part": "judge"}')]["value"], 0.004)
+
+    def test_a_run_of_today_names_the_case_bank_as_its_input(self):
+        with tempfile.TemporaryDirectory() as d:
+            done, out = self.convert(d, "--run-at", records.SNAPSHOT_REQUIRED_FROM)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            bank = hashlib.sha256((Path(d) / "bank.jsonl").read_bytes()).hexdigest()
+            self.assertEqual({json.loads(x)["input_snapshot"] for x in out.read_text().splitlines()},
+                             {f"reconcile-eval-{bank[:12]}"})
 
     def test_replay_is_harness_only(self):
         with tempfile.TemporaryDirectory() as d:
