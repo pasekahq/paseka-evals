@@ -47,7 +47,9 @@ def call(model: str, system: str, prompt: str, timeout: float = 300, retries: in
     if "ANTHROPIC_API_KEY" in os.environ:
         raise RuntimeError("unset ANTHROPIC_API_KEY: these runs use the subscription login only")
     argv = [claude, "-p", "--model", MODELS.get(model, model), "--output-format", "json", "--tools", "",
-            "--system-prompt", system, "--no-session-persistence", "--strict-mcp-config"]
+            "--system-prompt", system, "--no-session-persistence", "--strict-mcp-config",
+            # nothing of the host's own Claude Code setup (user settings, CLAUDE.md, skills) reaches the call
+            "--setting-sources", "", "--disable-slash-commands"]
     last = ""
     for attempt in range(retries + 1):
         t0 = time.perf_counter()

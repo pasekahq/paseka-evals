@@ -15,7 +15,8 @@ on his machine and on the eval server, never in git. Here: the code, the set sch
 
 | Path | What |
 |---|---|
-| `run.py` | CLI: `fast`, `slow`, `judge`, `pool`, `label`, `metrics` |
+| `run.py` | CLI: `fast`, `slow`, `judge`, `judge-set`, `pool`, `label`, `metrics` |
+| `synthetic_set.py` | Builds a synthetic set from `../synth` for the slow path and the judge, no model call: see Synthetic set |
 | `lmeval/textrules.py` | Rule chunks: blocks → sentences, content-word floor, first chunk kept, score, top 3, filler words removed |
 | `lmeval/fusion.py` | RRF of sub-query lists, then MMR over content stems |
 | `lmeval/variants.py` | The five fast variants and the three sending modes |
@@ -57,6 +58,23 @@ daemon serves one connection at a time); `batch` one `search_batch` request.
 Models: Sonnet 5.5 and Opus 5.5 through `claude -p` with `CLAUDE_CODE_OAUTH_TOKEN`
 (`claude setup-token`, a Max subscription), never an API key. `llm.py` refuses to run with
 `ANTHROPIC_API_KEY` set.
+
+## Synthetic set
+
+The owner's labelled set never leaves the owner's host, and `example/` has only 8 messages. `synthetic_set.py`
+builds a larger set from the fictional life of `synth/`: 57 messages of up to three answerable questions, 18 messages
+whose question the store cannot answer, and 3,144 facts (3,000 of them filler). Search is the in-process BM25 fake,
+so its figures compare models with each other and not with the garden daemon.
+
+It also writes 171 judge cases whose reply, later facts and verdict are fixed by construction (`judge.jsonl`), so
+that every model judges the same input:
+
+```sh
+python3 -I synthetic_set.py --out /tmp/syn
+python3 -I run.py slow --set /tmp/syn/set.jsonl --fake /tmp/syn/facts.jsonl --model claude-small --out /tmp/syn/slow.jsonl
+python3 -I run.py judge-set --set /tmp/syn/set.jsonl --cases /tmp/syn/judge.jsonl --model claude-small --out /tmp/syn/judged.jsonl
+python3 -I run.py metrics --set /tmp/syn/set.jsonl --slow /tmp/syn/slow.jsonl --judge /tmp/syn/judged.jsonl
+```
 
 ## Metrics
 

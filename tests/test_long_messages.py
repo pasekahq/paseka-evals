@@ -6,10 +6,12 @@ import sys
 import unittest
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "long-messages")
+SYNTH = os.path.join(ROOT, "..", "synth")
 sys.path.insert(0, ROOT)
 
 from lmeval import fusion, metrics, textrules, variants  # noqa: E402
 from lmeval.garden import Fact, LexicalFake  # noqa: E402
+import synthetic_set  # noqa: E402
 
 RU = ("Давай вообще прикинем, как устроить полив теплицы на даче. Ну короче рассада приезжает в апреле, "
       "а на даче я бываю только по выходным.\n\n"
@@ -92,6 +94,55 @@ class ExampleSet(unittest.TestCase):
             self.assertGreaterEqual(row["q"]["none"]["hit@3"], 0.8, row["variant"])
             self.assertEqual(row["q"]["none"]["n_empty"], 2)
         self.assertIn("| t | v1_full |", metrics.markdown(out))
+
+
+class SyntheticSet(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.facts, cls.msgs, cls.judged = synthetic_set.build(SYNTH, 40, 20261224)
+
+    def test_deterministic_and_every_question_once(self):
+        self.assertEqual(synthetic_set.build(SYNTH, 40, 20261224), (self.facts, self.msgs, self.judged))
+        asked = [q["qid"] for m in self.msgs for q in m["questions"]]
+        self.assertEqual(len(asked), len(set(asked)))
+        self.assertEqual(sorted(asked),
+                         sorted(q["qid"] for q in synthetic_set.jsonl(os.path.join(SYNTH, "questions-*.jsonl"))))
+
+    def test_gold_is_in_the_store_and_empty_messages_have_none(self):
+        ids = {f["fact_id"] for f in self.facts}
+        for m in self.msgs:
+            self.assertEqual(m["kind"] == "garden", bool(m["needed"]))
+            self.assertLessEqual(set(m["needed"]), ids)
+            if m["kind"] == "garden":
+                self.assertTrue(all(q["gold"] for q in m["questions"]))
+
+    def test_the_verdict_of_a_judge_case_follows_from_its_reply_and_facts(self):
+        by = {m["id"]: m for m in self.msgs}
+        for c in self.judged:
+            gold = set(by[c["message"]]["needed"])
+            told = all(f["text"] in c["reply"] for f in c["new"])
+            answers = {f["fact_id"] for f in c["new"]} <= gold
+            self.assertEqual(c["due"], answers and not told, c["id"])
+
+    def test_question_metrics(self):
+        m = next(x for x in self.msgs if x["kind"] == "garden" and len(x["questions"]) == 3)
+        e = next(x for x in self.msgs if x["kind"] == "empty")
+        got = [q["gold"][0] for q in m["questions"][:2]]
+        rows = [{"id": m["id"], "model": "x", "ok": True, "selected": [got[0], "noise"],
+                 "candidates": [{"fact_id": i} for i in got]},
+                {"id": e["id"], "model": "x", "ok": True, "selected": ["noise"], "candidates": []}]
+        r, = metrics.questions(self.msgs, rows)
+        self.assertAlmostEqual(r["selected"], 1 / 3)
+        self.assertAlmostEqual(r["in_candidates"], 2 / 3)
+        self.assertEqual((r["n"], r["selected_precision"], r["junk_empty"]), (3, 0.5, 1.0))
+
+    def test_judge_set_metrics(self):
+        row = {"model": "x", "ok": True}
+        r, = metrics.judge_set([{**row, "case": "gap", "due": True, "correct": True},
+                                {**row, "case": "gap", "due": True, "correct": False},
+                                {**row, "case": "covered", "due": False, "correct": True},
+                                {**row, "case": "covered", "due": False, "correct": False, "ok": False}])
+        self.assertEqual((r["n"], r["failed"], r["caught"], r["false"]), (3, 1, 0.5, 1.0))
 
 
 if __name__ == "__main__":

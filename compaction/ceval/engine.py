@@ -17,6 +17,9 @@ Switches (``Variant``):
                  narratives of each compaction (no PREVIOUS SUMMARY in the prompt), every owner
                  message verbatim under a cap, the anchors of anchors() with message ids, and a
                  line pointing to session_search for everything else.
+  production     P: the summary and stubs paseka main f03b728 ships, at this harness's window: B and the structured summary with the engine's own
+                 narrative prompt, headings, caps and lookup line, pointers also in the stubs of the pre-pass,
+                 and the thinking blocks kept.
   target_ratio   share of the threshold kept as the tail (main: 0.20).
 
 Messages are dicts ``{"role": "user"|"assistant", "content": [blocks], "n": id}``; blocks follow
@@ -674,6 +677,8 @@ class Variant:
     keep_steps: int = 3
     drop_thinking: bool = False
     structured: bool = False
+    production: bool = False
+    narratives_cap_chars: int = 6_000
     target_ratio: float = 0.20
     owner_cap_chars: int = 12_000
     owner_msg_cap_chars: int = 1_200
@@ -686,6 +691,7 @@ VARIANTS = {
     "C": Variant("C", stub_tail=True, drop_thinking=True),
     "D": Variant("D", stub_tail=True, drop_thinking=True, structured=True),
     "E": Variant("E", stub_tail=True, drop_thinking=True, structured=True, target_ratio=0.10),
+    "P": Variant("P", stub_tail=True, structured=True, production=True),
 }
 
 
@@ -706,6 +712,11 @@ class State:
     files: list = field(default_factory=list)
     blockers: list = field(default_factory=list)
     tool_actions: list = field(default_factory=list)
+    # variant P: the lines as rendered, and whether older ones were left out
+    snapshot: str = ""
+    owner_lines: list = field(default_factory=list)
+    owner_omitted: bool = False
+    narratives_omitted: bool = False
 
 
 SummaryFn = Callable[[str, int], Optional[str]]  # (prompt, max_tokens) -> text or None on failure
@@ -724,6 +735,32 @@ D_NARRATIVE_PROMPT = (
 D_SEARCH_LINE = ("Everything else from this conversation (full tool outputs, hive events, earlier details) is "
                  "not in this summary: look it up with session_search(query=...) or, for a message id "
                  "below, session_search(around_message_id=N).")
+
+
+def _tagged(n, text: str) -> str:
+    return text if n is None else f"[#{n}] {text}"
+
+
+def _by_id(items: list) -> list:
+    ids = [re.match(r"\[#(\d+)\] ", x) for x in items]
+    return [x for _, x in sorted(zip((int(m.group(1)) for m in ids), items), key=lambda p: p[0])] if all(ids) else items
+
+
+def _newest(old: list, new: list, limit: int) -> list:
+    for item in new:
+        old = [o for o in old if o != item] + [item]
+    return _by_id(old)[-limit:]
+
+
+def _newest_within(items: list, cap: int, keep_last: bool = False) -> tuple[list, bool]:
+    """The newest items within `cap` characters (the last one always when `keep_last`), and whether any went."""
+    total, kept = 0, len(items)
+    for i in range(len(items) - 1, -1, -1):
+        total += len(items[i])
+        if total > cap and not (keep_last and i == len(items) - 1):
+            break
+        kept = i
+    return items[kept:], kept > 0
 
 
 class Compressor:
@@ -768,7 +805,7 @@ class Compressor:
         calls = tool_calls(rows)
         dedup_tool_results(rows)
         for row in rows[:boundary]:
-            demote_tool_result(row, calls, PRUNE_MIN_CHARS)
+            demote_tool_result(row, calls, PRUNE_MIN_CHARS, pointer=self.v.production)
         for row in rows[:boundary]:
             truncate_tool_arguments(row)
         if budget == 0 or not rows:
@@ -782,7 +819,7 @@ class Compressor:
         if demote_end <= boundary or region() <= soft:
             return
         for i in range(boundary, demote_end):
-            demote_tool_result(rows[i], calls, PRUNE_MIN_CHARS)
+            demote_tool_result(rows[i], calls, PRUNE_MIN_CHARS, pointer=self.v.production)
             truncate_tool_arguments(rows[i])
             if region() <= soft:
                 break
@@ -791,10 +828,10 @@ class Compressor:
             for i in range(boundary, n):
                 if i == last_tool:
                     continue
-                demote_tool_result(rows[i], calls, PRUNE_MIN_CHARS)
+                demote_tool_result(rows[i], calls, PRUNE_MIN_CHARS, pointer=self.v.production)
                 truncate_tool_arguments(rows[i])
             if last_tool is not None and last_tool >= boundary and region() > soft:
-                demote_tool_result(rows[last_tool], calls, PRUNE_MIN_CHARS)
+                demote_tool_result(rows[last_tool], calls, PRUNE_MIN_CHARS, pointer=self.v.production)
 
     def tail_cut(self, rows, head_end, budget):
         n = len(rows)
@@ -939,6 +976,60 @@ class Compressor:
                 + "\n\n## Lookup\n" + D_SEARCH_LINE)
         return with_summary_prefix(body), info
 
+    def production_summary(self, turns) -> tuple[str, dict]:
+        """Variant P: `generate_structured`, `Structured::add` and `Structured::render` of the engine."""
+        st = self.state
+        content = bound_summary_input(serialize_for_summary(turns))
+        has_user = st.summary_has_user_turn
+        if has_user is None:
+            has_user = has_real_user_turn(turns)
+        prompt = P.NARRATIVE.format(
+            words=self.v.narrative_words, content=content,
+            language=P.NARRATIVE_LANG_USER if has_user else P.NARRATIVE_LANG_NOUSER,
+            date=P.NARRATIVE_DATE.format(today=self.today) if self.today else "")
+        info = {"prompt_chars": len(prompt), "prompt_tokens_rough": estimate_tokens_rough(prompt)}
+        narrative = self.summarize(prompt, self.max_tokens)
+        info["fallback"] = not (narrative and narrative.strip())
+        narrative = "(no narrative: the summarizer failed)" if info["fallback"] else _squeeze(narrative)
+        info["narrative_words"] = len(narrative.split())
+        info["narrative"] = narrative
+
+        st.snapshot = latest_user_task_snapshot(turns) or st.snapshot
+        ns = [r.n for r in turns if r.n is not None]
+        label = f"{self.today}, messages {min(ns)}–{max(ns)}" if ns else self.today
+        st.narratives.append(f"[{label}] {narrative}")
+        st.narratives, cut = _newest_within(st.narratives, self.v.narratives_cap_chars, keep_last=True)
+        st.narratives_omitted |= cut
+        for r in turns:
+            if r.kind != "user" or is_synthetic_user(r) or is_hive_event(r):
+                continue
+            text = _squeeze(r.text())
+            if not text:
+                continue
+            if len(text) > self.v.owner_msg_cap_chars:
+                text = text[:self.v.owner_msg_cap_chars - 15].rstrip() + " ...[truncated]"
+            line = f"[#{r.n}] {text}" if r.n is not None else f"- {text}"
+            if line not in st.owner_lines:
+                st.owner_lines.append(line)
+        st.owner_lines = _by_id(st.owner_lines)
+        st.owner_lines, cut = _newest_within(st.owner_lines, self.v.owner_cap_chars)
+        st.owner_omitted |= cut
+        a = anchors(turns)
+        st.files = _newest(st.files, a["relevant_files"], 20)
+        st.blockers = _newest(st.blockers, [_tagged(n, _ellipsis(_squeeze(t), 300)) for n, t in a["blockers"]], 6)
+        st.tool_actions = _newest(st.tool_actions, [_tagged(n, t) for n, t in a["tool_actions"]], 12)
+
+        def items(xs):
+            return "\n".join(f"- {x}" for x in xs) or "None."
+
+        narratives = ([P.NARRATIVES_OMITTED] if st.narratives_omitted else []) + st.narratives
+        owner = ([P.OWNER_OMITTED] if st.owner_omitted else []) + st.owner_lines
+        body = (f"{HISTORICAL_TASK_HEADING}\n{st.snapshot or P.NO_USER_TASK_SENTINEL}\n\n## Narrative\n"
+                + "\n\n".join(narratives) + f"\n\n{P.OWNER_HEADING}\n" + ("\n".join(owner) or "None.")
+                + f"\n\n## Anchors\nRelevant files:\n{items(st.files)}\nErrors and blockers:\n{items(st.blockers)}"
+                + f"\nRecent tool actions:\n{items(st.tool_actions)}\n\n## Lookup\n{P.LOOKUP_LINE}")
+        return with_summary_prefix(body), info
+
     # -- tail transforms of B and C
     def transform_tail(self, rows: list[Row], end: int) -> dict:
         stats = {"stubbed": 0, "thinking_dropped": 0}
@@ -953,7 +1044,8 @@ class Compressor:
             if self.v.stub_tail and i < keep_from:
                 if r.kind == "tool":
                     stats["stubbed"] += demote_tool_result(r, calls, PRUNE_MIN_CHARS, pointer=True)
-                elif is_hive_event(r) and len(r.text()) > PRUNE_MIN_CHARS:
+                elif (is_hive_event(r) and len(r.text()) > PRUNE_MIN_CHARS
+                      and not (self.v.production and i == last_user_index(rows))):
                     first = r.text().strip().splitlines()[0][:200]
                     r.set_text(f"{first} — full text: session_search(around_message_id={r.n})")
                     stats["stubbed"] += 1
@@ -987,7 +1079,9 @@ class Compressor:
         if not turns:
             info["skipped"] = "nothing_new"
             return messages, info
-        if self.v.structured:
+        if self.v.production:
+            summary_text, sinfo = self.production_summary(turns)
+        elif self.v.structured:
             summary_text, sinfo = self.structured_summary(turns)
         else:
             summary_text, sinfo = self.generate_summary(turns, auto_focus_topic(rows))
