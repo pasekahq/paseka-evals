@@ -209,6 +209,26 @@ placement = "runner"
 cost_estimate = 6423
 no_launch = "у подъевала нет команды для раннера"
 
+# what the night keeps of an old chat: one-off trifles out, important things in (gardener-trivia/README.md)
+[[eval]]
+id = "gardener-trivia"
+scenarios = ["s03"]
+cadence = "manual"
+visibility = "public"
+
+[[eval.subeval]]
+id = "gardener-trivia.choice"
+stage = "night"
+input = "70 labelled synthetic chats through stage c of the real night (gardener-trivia/data)"
+metrics = ["gardener.trivial_share", "gardener.lost_share"]
+model = "live"
+scorer = {id = "item-judge", version = "1"}
+epochs = 2
+placement = "bitlaunch"
+# in and out of one stage-c night over the 70 chats, without the judge of the facts
+cost_estimate = 107000
+launch = "host"
+
 [[eval]]
 id = "judge-eval"
 scenarios = ["s04"]
@@ -376,6 +396,12 @@ run_class = ["model-chain"]
 [[mapping]]
 subeval = "gardener-schema.parse"
 dataset = ["gardener-schema-sessions"]
+run_class = ["model-stage"]
+stage = ["night"]
+
+[[mapping]]
+subeval = "gardener-trivia.choice"
+dataset = ["gardener-trivia-chats"]
 run_class = ["model-stage"]
 stage = ["night"]
 

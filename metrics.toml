@@ -154,6 +154,14 @@ stage = "night"
 site_check = "extraction"
 
 [[metric]]
+id = "gardener.trivial_share"
+title = "Share of the facts the gardener kept that are one-off trifles"
+unit = "share"
+direction = "lower"
+stage = "night"
+site_check = "extraction"
+
+[[metric]]
 id = "gardener.invented_share"
 title = "Share of extracted facts with no support in their source"
 unit = "share"
