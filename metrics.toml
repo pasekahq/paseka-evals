@@ -233,6 +233,14 @@ direction = "higher"
 stage = "night"
 site_check = ""
 
+[[metric]]
+id = "gardener.undecidable_unsure_share"
+title = "Share of pairs of cards whose facts cannot tell one person from two that the night's entity merge judge left unsure"
+unit = "share"
+direction = "higher"
+stage = "night"
+site_check = ""
+
 # --- false_premise ---
 
 [[metric]]

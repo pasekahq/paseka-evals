@@ -17,8 +17,10 @@ merges nothing, so every epoch judges the same pairs. Its turns go through `eval
 gateway, which gives the model, the tokens and the system prompt that were really used.
 
 A case of gold `separate` fails when the judge says `same` (attribution `false_merge`); `different` and `unsure`
-both keep the cards apart and pass. A case of gold `same` passes only on `same` (else `missed_duplicate`). A pair
-the engine left undecided is an `error`, outside every share. OUT gets `records.jsonl` (`paseka-metric` v1.1),
+both keep the cards apart and pass. A case of gold `same` passes only on `same` (else `missed_duplicate`), a case of
+gold `unsure`, which the shown facts cannot decide, only on `unsure` (else `guessed_same` or `guessed_different`).
+The class `two-in-one-hidden`, whose second person the judge is not shown, has a figure of its own and is outside the
+false-merge headline. A pair the engine left undecided is an `error`, outside every share. OUT gets `records.jsonl` (`paseka-metric` v1.1),
 `cases.jsonl` (`paseka-case` rows), `summary.md`, the pass reports and the cassettes. Exit 0 whatever the shares
 are, 2 on a failed run. Standard library only.
 """
@@ -48,16 +50,20 @@ from evals import InputError, cases as case_rows, records  # noqa: E402
 CASES = HERE / "cases.jsonl"
 PROXY = HERE.parent / "evals" / "c4g_proxy.py"
 EVAL, SUBEVAL = "same-person", "same-person.judge"
-DATASET, STAGE = "paseka-synthetic-same-person", "night"
-SCORER = {"id": "same-person-gold", "version": "1"}
+# a changed set gets an id of its own, so that no reader joins its figures with those of the set before it: the first,
+# `paseka-synthetic-same-person`, had the 70 cases that open this one
+DATASET, STAGE = "paseka-synthetic-same-person-2", "night"
+SCORER = {"id": "same-person-gold", "version": "2"}
 PRODUCER = {"name": "paseka-evals same-person/same_person.py", "commit": None}
-SEPARATE, SAME = "separate", "same"
+SEPARATE, SAME, UNSURE = "separate", "same", "unsure"
+HIDDEN = "two-in-one-hidden"
 # class -> its gold
-CLASSES = {"namesake-mixed": SEPARATE, "two-in-one": SEPARATE, "related": SEPARATE, "namesake-clear": SEPARATE,
-           "same": SAME}
+CLASSES = {"namesake-mixed": SEPARATE, "two-in-one": SEPARATE, HIDDEN: SEPARATE, "related": SEPARATE,
+           "namesake-clear": SEPARATE, "same": SAME, "same-hard": SAME, "undecidable": UNSURE}
 LANGS = ("ru", "en")
 DECISIONS = ("same", "different", "unsure", "left")
 FALSE_MERGE, MISSED = "false_merge", "missed_duplicate"
+GUESSED = {"same": "guessed_same", "different": "guessed_different"}
 CASE_KEYS = {"id", "class", "lang", "gold", "why", "a", "b"}
 SHOWN_FACTS = 20  # merge.rs MAX_SIDE_FACTS: facts of a side the judge sees, the newest
 MAX_PAIRS = 100  # pairs of one merge_take, all a dry pass judges
@@ -95,6 +101,11 @@ def load_cases(path: Path) -> list[dict]:
                 if not {"from", "text"} <= set(f) <= {"from", "text", "as"}:
                     raise InputError(f"{where}: a fact is {{from, text}} and an optional as")
                 day(f["from"])
+            dates = sorted((f["from"] for f in facts), reverse=True)
+            if len(dates) > SHOWN_FACTS and dates[SHOWN_FACTS - 1] == dates[SHOWN_FACTS]:
+                raise InputError(f"{where}: side {side} has two facts of one day where the judge's view ends")
+        if c["class"] == HIDDEN and any("as" in f for f in newest(c["a"])):
+            raise InputError(f"{where}: a fact of the hidden person is among the {SHOWN_FACTS} newest")
         out.append(c)
     if not out:
         raise InputError(f"{path}: no case")
@@ -113,10 +124,13 @@ def names_of(card: dict) -> list[str]:
     return list(dict.fromkeys([card["name"]] + [f["as"] for f in card["facts"] if "as" in f]))
 
 
-def shown(card: dict) -> list[str]:
+def newest(card: dict) -> list[dict]:
     """The facts of a card the judge sees, newest first; the order within one day is the garden's."""
-    facts = sorted(card["facts"], key=lambda f: f["from"], reverse=True)
-    return [f["text"] for f in facts[:SHOWN_FACTS]]
+    return sorted(card["facts"], key=lambda f: f["from"], reverse=True)[:SHOWN_FACTS]
+
+
+def shown(card: dict) -> list[str]:
+    return [f["text"] for f in newest(card)]
 
 
 # --- the garden ---
@@ -300,6 +314,8 @@ def verdict(gold: str, decision: str) -> tuple[str, str | None]:
         return "error", None
     if gold == SEPARATE:
         return ("fail", FALSE_MERGE) if decision == "same" else ("pass", None)
+    if gold == UNSURE:
+        return ("pass", None) if decision == UNSURE else ("fail", GUESSED[decision])
     return ("pass", None) if decision == "same" else ("fail", MISSED)
 
 
@@ -344,15 +360,20 @@ def row_of(run_id: str, c: dict, epoch: int, line: dict, model: str) -> dict:
     return row
 
 
+# gold -> its metric and the answer the metric counts
+FIGURES = {SEPARATE: ("gardener.false_merge_share", "same"), SAME: ("gardener.duplicate_found_share", "same"),
+           UNSURE: ("gardener.undecidable_unsure_share", "unsure")}
+
+
 def shares(rows: list[dict], cases: dict[str, dict], gold: str, **only) -> tuple[int, int, int]:
-    """Over the rows of cases of `gold` with the fields `only`: how often the judge said `same`, decided, all."""
+    """Over the rows of cases of `gold` with the fields `only`: how often the judge gave the answer the gold's metric
+    counts, decided, all. The hidden class counts only when `only` names it."""
     own = [r for r in rows if cases[r["case"]]["gold"] == gold
+           and (cases[r["case"]]["class"] != HIDDEN or only.get("class") == HIDDEN)
            and all(cases[r["case"]][k] == v for k, v in only.items())]
     decided = [r for r in own if r["verdict"] != "error"]
-    return sum(r["answer"].startswith("same:") for r in decided), len(decided), len(own)
-
-
-FIGURES = ((SEPARATE, "gardener.false_merge_share"), (SAME, "gardener.duplicate_found_share"))
+    counted = FIGURES[gold][1]
+    return sum(r["answer"].startswith(f"{counted}:") for r in decided), len(decided), len(own)
 
 
 def build_records(rows: list[dict], cases: dict[str, dict], turns: list[dict], *, epochs: int, dataset: dict,
@@ -369,7 +390,7 @@ def build_records(rows: list[dict], cases: dict[str, dict], turns: list[dict], *
                    scorer=dict(SCORER))
         out.append(rec)
 
-    for gold, metric in FIGURES:
+    for gold, (metric, _) in FIGURES.items():
         for slice_ in [{}] + [{"class": k} for k, g in CLASSES.items() if g == gold] + [{"lang": x} for x in LANGS]:
             said, decided, total = shares(rows, cases, gold, **slice_)
             if decided:
@@ -385,7 +406,7 @@ def summary(rows: list[dict], cases: dict[str, dict], epochs: int, model: str, p
 
     out = [f"Model `{model}`, prompt `{prompt}`, {len(cases)} cases × {epochs} epochs, {len(turns)} calls, tokens "
            f"{sum(t['in'] for t in turns)} in / {sum(t['out'] for t in turns)} out.", "",
-           "| class | gold | cases | said same | different | unsure | cases ever / always wrong |",
+           "| class | gold | cases | same | different | unsure | cases ever / always wrong |",
            "|---|---|---|---|---|---|---|"]
     for k, gold in CLASSES.items():
         own = [r for r in rows if cases[r["case"]]["class"] == k]
@@ -394,13 +415,13 @@ def summary(rows: list[dict], cases: dict[str, dict], epochs: int, model: str, p
         said = Counter(r["answer"].split(":", 1)[0] for r in own)
         wrong = Counter(r["case"] for r in own if r["verdict"] == "fail")
         n = len({r["case"] for r in own})
-        out.append(f"| {k} | {gold} | {n} | {cell(*shares(rows, cases, gold, **{'class': k}))} | {said['different']} | "
+        decided = sum(said[d] for d in ("same", "different", "unsure"))
+        out.append(f"| {k} | {gold} | {n} | {cell(said['same'], decided, len(own))} | {said['different']} | "
                    f"{said['unsure']} | {len(wrong)} / {sum(v == epochs for v in wrong.values())} |")
-    out += ["", "| epoch | false merges | duplicates found |", "|---|---|---|"]
-    for e in range(epochs):
-        own = [r for r in rows if r["epoch"] == e]
-        out.append(f"| {e} | {cell(*shares(own, cases, SEPARATE))} | {cell(*shares(own, cases, SAME))} |")
-    out.append(f"| all | {cell(*shares(rows, cases, SEPARATE))} | {cell(*shares(rows, cases, SAME))} |")
+    out += ["", f"False merges here are without `{HIDDEN}`.", "",
+            "| epoch | false merges | duplicates found | undecidable left unsure |", "|---|---|---|---|"]
+    for name, own in [(e, [r for r in rows if r["epoch"] == e]) for e in range(epochs)] + [("all", rows)]:
+        out.append(f"| {name} | " + " | ".join(cell(*shares(own, cases, g)) for g in FIGURES) + " |")
     out += ["", "| wrong case | epochs wrong | the judge's reason (first wrong epoch) |", "|---|---|---|"]
     for cid in cases:
         bad = [r for r in rows if r["case"] == cid and r["verdict"] == "fail"]

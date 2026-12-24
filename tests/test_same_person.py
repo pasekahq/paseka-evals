@@ -1,6 +1,7 @@
 """`same-person/same_person.py`: the committed set, the scoring and the records, without a garden or a model."""
 
 import copy
+import hashlib
 import importlib.util
 import json
 import tempfile
@@ -38,8 +39,14 @@ class CommittedSet(unittest.TestCase):
 
     def test_every_mixed_card_holds_a_second_person_under_another_name(self):
         for c in self.cases:
-            if c["class"] in ("namesake-mixed", "two-in-one"):
+            if c["class"] in ("namesake-mixed", "two-in-one", sp.HIDDEN):
                 self.assertGreater(len(sp.names_of(c["a"])), 1, c["id"])
+
+    def test_the_first_set_opens_this_one_unchanged(self):
+        with open(sp.CASES, "rb") as f:
+            first = b"".join(f.readline() for _ in range(70))
+        self.assertEqual(hashlib.sha256(first).hexdigest(),
+                         "7f65828d7627dfb9523994112955232cd7c4362dcfb216fdfead1e6c7896d624")
 
     def test_no_name_stands_on_two_cards(self):
         names = [n for c in self.cases for side in "ab" for n in sp.names_of(c[side])]
@@ -66,6 +73,13 @@ class LoadCases(unittest.TestCase):
         self.rejects(lambda c: c["a"].update(facts=[{"from": "2026-01-01", "text": "x"},
                                                     {"from": "2026-01-01", "text": "y", "as": "Z"}]), "survive")
 
+    def test_a_hidden_person_the_judge_would_see(self):
+        self.rejects(lambda c: c.update({"id": "two-in-one-hidden-ru-01", "class": sp.HIDDEN}), "hidden person")
+
+    def test_a_tie_where_the_judge_s_view_ends(self):
+        self.rejects(lambda c: c["b"].update(facts=[{"from": "2026-01-01", "text": str(i)} for i in range(21)]),
+                     "view ends")
+
     def test_a_bad_date(self):
         self.rejects(lambda c: c["b"]["facts"][0].update({"from": "2026-13-01"}), "YYYY-MM-DD")
 
@@ -80,6 +94,8 @@ class Scoring(unittest.TestCase):
                 ("separate", "same", ("fail", "false_merge")), ("separate", "different", ("pass", None)),
                 ("separate", "unsure", ("pass", None)), ("same", "same", ("pass", None)),
                 ("same", "different", ("fail", "missed_duplicate")), ("same", "unsure", ("fail", "missed_duplicate")),
+                ("unsure", "unsure", ("pass", None)), ("unsure", "same", ("fail", "guessed_same")),
+                ("unsure", "different", ("fail", "guessed_different")), ("unsure", "left", ("error", None)),
                 ("separate", "left", ("error", None)), ("same", "left", ("error", None))):
             self.assertEqual(sp.verdict(gold, decision), want, (gold, decision))
 
@@ -91,7 +107,7 @@ class Scoring(unittest.TestCase):
         def decide(c, epoch):
             if c["class"] == "two-in-one":
                 return "same" if epoch else "unsure"
-            return "same" if c["gold"] == "same" else "different"
+            return "same" if c["gold"] == "same" or c["class"] == sp.HIDDEN else "different"
         rows = case_rows.checked(rows_of(self.cases, decide))
         turns = [{"model": "model-a", "in": 10, "out": 2, "system": "s"}]
         recs = sp.build_records(rows, self.by_id, turns, epochs=2, model="model-a", run=RUN,
@@ -100,11 +116,13 @@ class Scoring(unittest.TestCase):
         registry = records.load_registry()
         self.assertEqual([e for r in recs for e in records.validate(r, registry)], [])
         value = {(r["metric"], json.dumps(r["slice"])): (r["value"], r["n"]) for r in recs}
-        separate = sum(c["gold"] == "separate" for c in self.cases)
+        separate = sum(c["gold"] == "separate" and c["class"] != sp.HIDDEN for c in self.cases)
         mixed = sum(c["class"] == "two-in-one" for c in self.cases)
         self.assertEqual(value["gardener.false_merge_share", "{}"], (round(mixed / (2 * separate), 6), 2 * separate))
         self.assertEqual(value["gardener.false_merge_share", '{"class": "two-in-one"}'], (0.5, 2 * mixed))
+        self.assertEqual(value["gardener.false_merge_share", '{"class": "two-in-one-hidden"}'][0], 1.0)
         self.assertEqual(value["gardener.duplicate_found_share", "{}"][0], 1.0)
+        self.assertEqual(value["gardener.undecidable_unsure_share", "{}"][0], 0.0)
         self.assertEqual({r["status"] for r in recs}, {"measured"})
 
     def test_an_undecided_pair_leaves_the_shares_and_makes_the_run_partial(self):
