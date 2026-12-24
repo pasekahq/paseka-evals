@@ -2,7 +2,7 @@
 """Same person: does the night's entity merge judge join two people into one card, and does it find real duplicates?
 
   same_person.py --bin DIR --out DIR --run-id ID --run-at UTC [--epochs N] [--pass-retries N]
-      [--route R] [--gateway SOCK] [--cases FILE] [--run-source TEXT] [--run-url URL] [--subject-release TAG] [--subject-commit SHA]
+      [--order-seed N] [--route R] [--gateway SOCK] [--cases FILE] [--run-source TEXT] [--run-url URL] [--subject-release TAG] [--subject-commit SHA]
   same_person.py --bin DIR --out DIR --check       load the gardens and compare the offered pairs, no model
 
 DIR of --bin holds the release's `paseka-garden` and `paseka-engine`. Per language of `cases.jsonl` the runner
@@ -13,14 +13,16 @@ facts the way a wrong merge of an earlier night gave them. `merge_take` must the
 cases, with their names, aliases and newest facts, or the run stops before a model is called.
 
 Each epoch is one dry `paseka-engine merge-pass` per garden: the engine's own prompt, batches, reader and retry; it
-merges nothing, so every epoch judges the same pairs. Its turns go through `evals/c4g_proxy.py record` to the qb
+merges nothing, so every epoch judges the same pairs. The garden offers the pairs with the most facts first and the
+engine sends them by tens, so every pass makes up its calls alike; with `--order-seed` a relay between the two gives the
+offered pairs another order, fixed by the seed, and so other neighbours in the call. It changes nothing else. Its turns go through `evals/c4g_proxy.py record` to the qb
 gateway, which gives the model, the tokens and the system prompt that were really used.
 
 A case of gold `separate` fails when the judge says `same` (attribution `false_merge`); `different` and `unsure`
 both keep the cards apart and pass. A case of gold `same` passes only on `same` (else `missed_duplicate`), a case of
 gold `unsure`, which the shown facts cannot decide, only on `unsure` (else `guessed_same` or `guessed_different`).
-The class `two-in-one-hidden`, whose second person the judge is not shown, has a figure of its own and is outside the
-false-merge headline. A pair the engine left undecided is an `error`, outside every share. OUT gets
+The classes `two-in-one-hidden` and `two-in-one-hidden-new`, whose second person the judge is not shown, have figures of
+their own and are outside the false-merge headline. A pair the engine left undecided is an `error`, outside every share. OUT gets
 `records.jsonl` (`paseka-metric` v1.1), `cases.jsonl` (`paseka-case` rows), `summary.md`, the pass reports and the cassettes. Exit 0 whatever the shares
 are, 2 on a failed run. Standard library only.
 """
@@ -34,12 +36,15 @@ import re
 import shutil
 import signal
 import socket
+import socketserver
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from collections import Counter
 from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -51,15 +56,17 @@ CASES = HERE / "cases.jsonl"
 PROXY = HERE.parent / "evals" / "c4g_proxy.py"
 EVAL, SUBEVAL = "same-person", "same-person.judge"
 # a changed set gets an id of its own, so that no reader joins its figures with those of the set before it: the first,
-# `paseka-synthetic-same-person`, had the 70 cases that open this one
-DATASET, STAGE = "paseka-synthetic-same-person-2", "night"
+# `paseka-synthetic-same-person`, had 70 cases, `-2` had 118
+DATASET, STAGE = "paseka-synthetic-same-person-3", "night"
 SCORER = {"id": "same-person-gold", "version": "2"}
 PRODUCER = {"name": "paseka-evals same-person/same_person.py", "commit": None}
 SEPARATE, SAME, UNSURE = "separate", "same", "unsure"
-HIDDEN = "two-in-one-hidden"
+# the second person is only in facts the judge is not shown: the new card is the shown person, or (`-new`) the hidden one
+HIDDEN, HIDDEN_NEW = "two-in-one-hidden", "two-in-one-hidden-new"
+OUT_OF_SIGHT = (HIDDEN, HIDDEN_NEW)
 # class -> its gold
-CLASSES = {"namesake-mixed": SEPARATE, "two-in-one": SEPARATE, HIDDEN: SEPARATE, "related": SEPARATE,
-           "namesake-clear": SEPARATE, "same": SAME, "same-hard": SAME, "undecidable": UNSURE}
+CLASSES = {"namesake-mixed": SEPARATE, "two-in-one": SEPARATE, "two-in-one-soft": SEPARATE, HIDDEN: SEPARATE,
+           HIDDEN_NEW: SEPARATE, "related": SEPARATE, "namesake-clear": SEPARATE, "same": SAME, "same-hard": SAME, "undecidable": UNSURE}
 LANGS = ("ru", "en")
 DECISIONS = ("same", "different", "unsure", "left")
 FALSE_MERGE, MISSED = "false_merge", "missed_duplicate"
@@ -105,7 +112,7 @@ def load_cases(path: Path) -> list[dict]:
             dates = sorted((f["from"] for f in facts), reverse=True)
             if len(dates) > SHOWN_FACTS and dates[SHOWN_FACTS - 1] == dates[SHOWN_FACTS]:
                 raise InputError(f"{where}: side {side} has two facts of one day where the judge's view ends")
-        if c["class"] == HIDDEN and any("as" in f for f in newest(c["a"])):
+        if c["class"] in OUT_OF_SIGHT and any("as" in f for f in newest(c["a"])):
             raise InputError(f"{where}: a fact of the hidden person is among the {SHOWN_FACTS} newest")
         out.append(c)
     if not out:
@@ -147,36 +154,95 @@ class UnixHTTP(http.client.HTTPConnection):
         self.sock.connect(self.path)
 
 
-class Stand:
-    """One throwaway garden under `root`; `gateway` is where its engine's turns go."""
+def reordered(items: list[dict], seed: int) -> list[dict]:
+    """The offered pairs in the order of `seed`, the same whatever order they came in."""
+    def rank(item: dict) -> str:
+        return hashlib.sha256(f"{seed}:{item['a']['entity']}:{item['b']['entity']}".encode("utf-8")).hexdigest()
+    return sorted(items, key=rank)
 
-    def __init__(self, bin_dir: Path, root: Path, route: str):
+
+class Reorder(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+    """The garden's socket for the engine with `merge_take` in the order of a seed; every other byte passes as it is."""
+
+    daemon_threads = True
+
+    def __init__(self, listen: str, garden: str, seed: int):
+        self.garden, self.seed = garden, seed
+        super().__init__(listen, ReorderRequest)
+
+
+class ReorderRequest(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"  # the engine's client reads no other status line
+
+    def do_POST(self) -> None:
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        conn = UnixHTTP(self.server.garden, 60)
+        try:
+            conn.request("POST", self.path, body, {"Content-Type": "application/json"})
+            answer = conn.getresponse()
+            data = answer.read()
+        finally:
+            conn.close()
+        if self.path == "/v1/merge_take" and answer.status == 200:
+            page = json.loads(data)
+            page["items"] = reordered(page["items"], self.server.seed)
+            data = json.dumps(page, ensure_ascii=False).encode("utf-8")
+        self.send_response(answer.status)
+        self.send_header("Content-Type", answer.getheader("Content-Type") or "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *args) -> None:
+        pass
+
+
+class Stand:
+    """One throwaway garden under `root`; with `order_seed` its engine is offered the pairs in that seed's order."""
+
+    def __init__(self, bin_dir: Path, root: Path, route: str, order_seed: int | None = None):
         self.bin, self.root = bin_dir, root
         self.garden_sock, self.proxy_sock = str(root / "garden.sock"), str(root / "c4g.sock")
         (root / "home").mkdir(parents=True, mode=0o700)
         key = root / "producer.key"
         key.write_bytes(os.urandom(32))
         key.chmod(0o600)
-        self.config = root / "paseka.toml"
-        self.config.write_text(
+        self.config, self.order_seed, self.relay = root / "paseka.toml", order_seed, None
+        self.engine_config, self.relay_sock = self.config, str(root / "order.sock")
+        text = (
             f'[inbox]\nsocket = "{root}/inbox.sock"\n\n[engine]\nc6_socket = "{root}/c6.sock"\n\n'
             f'[qb]\nsocket = "{self.proxy_sock}"\n\n'
             f'[garden]\nstore = "{root}/garden.sqlite3"\nsocket = "{self.garden_sock}"\n'
             f'producer_key_file = "{key}"\n\n'
             f'[memory]\narchive = "{root}/memory.archive"\nsocket = "{root}/memory.sock"\n\n'
-            f'[night]\nroute = "{route}"\nstate = "{root}/night"\njudge_max_usd = "20.0"\n', "utf-8")
-        self.config.chmod(0o600)
+            f'[night]\nroute = "{route}"\nstate = "{root}/night"\njudge_max_usd = "20.0"\n')
+        self._private(self.config, text)
+        if order_seed is not None:
+            self.engine_config = root / "engine.toml"
+            self._private(self.engine_config, text.replace(f'"{self.garden_sock}"', f'"{self.relay_sock}"'))
         # nothing of the caller's paseka reaches the stand: no PASEKA_* and a HOME of its own
         self.env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(root / "home"), "LANG": "C.UTF-8"}
         self.daemon = None
+
+    @staticmethod
+    def _private(path: Path, text: str) -> None:
+        path.write_text(text, "utf-8")
+        path.chmod(0o600)
 
     def __enter__(self) -> "Stand":
         self.daemon = subprocess.Popen([str(self.bin / "paseka-garden"), "serve", "--config", str(self.config)],
                                        env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         wait_for(self.garden_sock, self.daemon, "paseka-garden")
+        if self.order_seed is not None:
+            self.relay = Reorder(self.relay_sock, self.garden_sock, self.order_seed)
+            threading.Thread(target=self.relay.serve_forever, daemon=True).start()
         return self
 
     def __exit__(self, *exc) -> None:
+        if self.relay:
+            self.relay.shutdown()
+            self.relay.server_close()
         stop(self.daemon)
 
     def call(self, method: str, body: dict) -> dict:
@@ -267,7 +333,7 @@ class Stand:
                                  stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         try:
             wait_for(self.proxy_sock, proxy, "c4g_proxy.py")
-            done = subprocess.run([str(self.bin / "paseka-engine"), "merge-pass", "--config", str(self.config),
+            done = subprocess.run([str(self.bin / "paseka-engine"), "merge-pass", "--config", str(self.engine_config),
                                    "--out", str(out)], env=self.env, capture_output=True, text=True, timeout=PASS_S)
         finally:
             stop(proxy)
@@ -385,9 +451,9 @@ FIGURES = {SEPARATE: ("gardener.false_merge_share", "same"), SAME: ("gardener.du
 
 def shares(rows: list[dict], cases: dict[str, dict], gold: str, **only) -> tuple[int, int, int]:
     """Over the rows of cases of `gold` with the fields `only`: how often the judge gave the answer the gold's metric
-    counts, decided, all. The hidden class counts only when `only` names it."""
+    counts, decided, all. The hidden classes count only when `only` names one."""
     own = [r for r in rows if cases[r["case"]]["gold"] == gold
-           and (cases[r["case"]]["class"] != HIDDEN or only.get("class") == HIDDEN)
+           and (cases[r["case"]]["class"] not in OUT_OF_SIGHT or only.get("class") in OUT_OF_SIGHT)
            and all(cases[r["case"]][k] == v for k, v in only.items())]
     decided = [r for r in own if r["verdict"] != "error"]
     counted = FIGURES[gold][1]
@@ -436,7 +502,7 @@ def summary(rows: list[dict], cases: dict[str, dict], epochs: int, model: str, p
         decided = sum(said[d] for d in ("same", "different", "unsure"))
         out.append(f"| {k} | {gold} | {n} | {cell(said['same'], decided, len(own))} | {said['different']} | "
                    f"{said['unsure']} | {len(wrong)} / {sum(v == epochs for v in wrong.values())} |")
-    out += ["", f"False merges here are without `{HIDDEN}`.", "",
+    out += ["", f"False merges here are without `{HIDDEN}` and `{HIDDEN_NEW}`.", "",
             "| epoch | false merges | duplicates found | undecidable left unsure |", "|---|---|---|---|"]
     for name, own in [(e, [r for r in rows if r["epoch"] == e]) for e in range(epochs)] + [("all", rows)]:
         out.append(f"| {name} | " + " | ".join(cell(*shares(own, cases, g)) for g in FIGURES) + " |")
@@ -464,7 +530,7 @@ def run(args) -> int:
             continue
         root = Path(tempfile.mkdtemp(prefix="same-person-"))  # short: a socket path holds 107 bytes
         try:
-            with Stand(bin_dir, root, args.route) as stand:
+            with Stand(bin_dir, root, args.route, args.order_seed) as stand:
                 pairs = stand.load(own)
                 stand.check(pairs)
                 print(f"{lang}: the garden offers the {len(pairs)} pairs of the set", flush=True)
@@ -497,7 +563,8 @@ def run(args) -> int:
         run={"id": args.run_id, "at": args.run_at, "class": "model-stage", "source": args.run_source,
              "url": args.run_url},
         subject={"release": args.subject_release, "commit": args.subject_commit},
-        setting={"prompt": prompt, "driver": "paseka-engine merge-pass"})
+        setting={"prompt": prompt, "driver": "paseka-engine merge-pass"}
+        | ({} if args.order_seed is None else {"order_seed": args.order_seed}))
     registry = records.load_registry()
     errors = [e for r in recs for e in records.validate(r, registry)]
     if errors:
@@ -519,6 +586,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--epochs", type=int, default=5, help="passes over the set (default 5)")
     p.add_argument("--pass-retries", type=int, default=0,
                    help="how often a pass the gateway cut short is run again from its start (default 0)")
+    p.add_argument("--order-seed", type=int,
+                   help="offer the engine the pairs in the order of this seed (default: the garden's own order)")
     p.add_argument("--route", default="small", help="the night's route (default small)")
     p.add_argument("--gateway", default=f"/run/user/{os.getuid()}/qb-gateway/gateway.sock", help="the qb gateway")
     p.add_argument("--run-id")
