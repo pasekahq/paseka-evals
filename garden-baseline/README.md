@@ -88,7 +88,7 @@ Two layers:
   about two minutes per label set. It shows the order alone: share of the important sent, what the tokens went on, the
   budget for 50, 80 and 95%, and the order's quality between a random one (0) and the ideal one (1). A gardener change
   that alters the label prompt still takes the recorded labels; a change of the groups' names needs new ones
-  (`run --mode labels`).
+  (`run --mode labels`). It takes every answer as good: a pack of units whose real answer would hit `max_tokens` counts as sent.
 - **full** (`run --mode full --until 3`, then `garden`): real extraction to a chosen budget, the garden kept after
   each night, and a judge that says which of the sent things the garden holds.
 
@@ -186,3 +186,10 @@ The full layer, two runs to 3M tokens:
 - Service files last wins 1.4 times on the way to 80% (4.0M); ranking the units inside each group wins up to 3 times
   (1.8M), the right groups first up to 8 (0.7M). The last two know where the things are, so they are ceilings.
 - The labels, asked again every night, cost 5 to 6%.
+- The extraction prompt is about 2,300 tokens, sent whole with every call and never read from the cache: with 1.4 units a
+  call it is about a third of the spend of the first 3M.
+
+`v0.1.4-nightly.20261224`, the release the workflow takes on a pull request here, sends 58% after 0.5M and 64% after 1M
+where main sends 29% and 40%, and 80% after 1.8M where main takes 5.5M. The likely cause is paseka `f9c131e5`: a pack of small units (mail, short dialogues) holds
+2 at most, before it 16, so the prompt is paid for more often. The nightly's figure is a ceiling: its large packs hit
+`max_tokens` in real nights and their units were left (paseka#1097), which this layer does not see.
