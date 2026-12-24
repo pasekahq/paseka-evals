@@ -238,14 +238,14 @@ visibility = "public"
 [[eval.subeval]]
 id = "same-person.judge"
 stage = "night"
-input = "same-person/cases.jsonl: 70 pairs of cards of fictional people (ru and en), 56 to keep apart (namesakes against a mixed card, two people on one card, related people, plain namesakes) and 14 true duplicates, each with its gold and why; judged by the engine's own merge pass over a garden loaded from the set"
-metrics = ["gardener.false_merge_share", "gardener.duplicate_found_share", "cost.tokens_in", "cost.tokens_out"]
+input = "same-person/cases.jsonl: 118 pairs of cards of fictional people (ru and en), 80 to keep apart (namesakes against a mixed card, two people on one card, also with the second one out of the judge's sight, related people, plain namesakes), 28 true duplicates, 14 of them hard, and 10 pairs the facts cannot decide, each with its gold and why; judged by the engine's own merge pass over a garden loaded from the set"
+metrics = ["gardener.false_merge_share", "gardener.duplicate_found_share", "gardener.undecidable_unsure_share", "cost.tokens_in", "cost.tokens_out"]
 model = "live"
-scorer = {id = "same-person-gold", version = "1"}
+scorer = {id = "same-person-gold", version = "2"}
 epochs = 5
 placement = "bitlaunch"
-# in and out of one epoch, the mean of the run of 2026-12-24
-cost_estimate = 43184
+# in and out of one epoch, the mean of the run same-person-judge-h07c-sonnet56-20261224
+cost_estimate = 76301
 launch = "host"
 
 [[eval]]
