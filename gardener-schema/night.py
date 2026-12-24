@@ -2,6 +2,7 @@
 """Stage c of the real night gardener over the synthetic sessions, on a throwaway stack.
 
     night.py run --bin DIR --work DIR [--sessions FILE] [--route small] [--every N] [--concurrency N]
+                 [--system FILE]
     night.py score WORK [WORK ...] [--json OUT.json]
 
 `run.py` renders the engine's prompt in Python; this runs `paseka-engine night --stage c` itself, so
@@ -14,6 +15,9 @@ The engine ends its night when the gateway fails (overloaded, unavailable, a cut
 next night goes on from the queue. `run` does that at once: it repeats the night while the report's
 `total` names an error of the gateway, at most MAX_RESUMES times, and records each run. A unit the
 model's answer lost is not such an error: the night ends without it, as it does for an owner.
+
+`--system` puts the text of FILE in place of the engine's stage c prompt on the way to the gateway, to
+try a prompt before a build has it.
 
 `score` prints one JSON object per WORK. The model is the one the vendor names in its answers
 (`stop.model`), never the route's name: a cassette of more than one model is refused.
@@ -91,20 +95,21 @@ def run(args):
 
     pstack.config = without_embedder
     d, proxy, runs = pstack.cdir(TAG), None, []
-    env = dict(pstack.paseka_env(), PASEKA_NIGHT_CONCURRENCY=str(args.concurrency))
+    engine = os.path.join(pstack.BIN, 'paseka-engine')
+    env = dict(pstack.paseka_env(engine), PASEKA_NIGHT_CONCURRENCY=str(args.concurrency))
     try:
         pstack.up(TAG, None, route=args.route, sources=','.join(sorted({r['source'] for r in picked})))
         pstack.put(TAG, items)
         logs = os.path.join(d, 'logs')
         proxy = pstack.C4GProxy('record', os.path.join(work, 'cassette.jsonl'), pstack.proxy_socket(TAG),
                                 os.path.join(logs, 'unrecorded.jsonl'), os.path.join(logs, 'c4g-proxy.log'),
-                                pstack.GATEWAY)
+                                pstack.GATEWAY, system=args.system)
         night_cfg = os.path.join(d, 'paseka.night.toml')
         with open(night_cfg, 'w', encoding='utf-8') as f:
             f.write(pstack.proxied_config(os.path.join(d, 'paseka.toml'), proxy.sock))
         while True:
             t0 = time.time()
-            p = subprocess.run([os.path.join(pstack.BIN, 'paseka-engine'), 'night', '--config', night_cfg,
+            p = subprocess.run([engine, 'night', '--config', night_cfg,
                                 '--stage', 'c'], capture_output=True, text=True, env=env)
             error = gateway_error(last_total(d))
             runs.append({'exit': p.returncode, 'seconds': round(time.time() - t0, 1), 'gateway_error': error,
@@ -211,6 +216,7 @@ def main():
     r.add_argument('--route', default='small')
     r.add_argument('--every', type=int, default=1, help='take every N-th session of the set')
     r.add_argument('--concurrency', type=int, default=4, help='calls in flight; 4 is the default of the engine')
+    r.add_argument('--system', help='a file whose text replaces the stage c prompt of the engine')
     s = sub.add_parser('score')
     s.add_argument('work', nargs='+')
     s.add_argument('--json')

@@ -1,0 +1,865 @@
+=== t01 ru telegram chat-766
+@2012-10-16 11:42
+Вадим Горелов: привет, ты в офисе уже?
+owner: привет, да, с девяти сижу
+Вадим Горелов: я в пробке застрял, буду минут через 40
+- once: Вадим Горелов застрял в пробке и опаздывал в офис минут на 40.
+Вадим Горелов: скинь плиз Жанне накладные за сентябрь, она с утра просит
+- errand: Вадим Горелов попросил owner отправить Жанне накладные за сентябрь.
+owner: ок, ща отправлю
+Вадим Горелов: спасибо! тебе кофе взять внизу? там капучино по акции 60 руб
+- once: Вадим Горелов написал, что внизу капучино продаётся по акции за 60 рублей.
+owner: не, я кофе вообще не пью, со студенчества только зеленый чай без сахара)
++ taste: owner со студенческих лет не пьёт кофе, а пьёт только зелёный чай без сахара.
+Вадим Горелов: ок, тогда себе возьму
+owner: отчет по складу я доделываю, осталась одна таблица
+- worktask: owner доделывал отчёт по складу, оставалась одна таблица.
+Вадим Горелов: супер. совещание перенесли на 15:30 если что
+- once: Вадим Горелов сообщил, что совещание в этот день перенесли на 15:30.
+owner: а обедать куда идем?
+Вадим Горелов: давай в столовку, там сегодня солянка
+- once: Вадим Горелов предложил пообедать в столовой, где в тот день была солянка.
+owner: давай, в час у лифта
+- once: owner договорился встретиться с Вадимом Гореловым в час у лифта, чтобы пойти на обед.
+
+=== t02 ru telegram chat-474
+@2021-03-18 18:07
+Тимур Лаптев: ты домой скоро?
+owner: через час где-то, еще в магазин зайду
+- once: owner собирался зайти в магазин и быть дома примерно через час.
+Тимур Лаптев: о, возьми губки для посуды и мешки мусорные
+- errand: Тимур Лаптев попросил owner купить губки для посуды и мусорные мешки.
+owner: ок. молоко есть?
+Тимур Лаптев: полпакета осталось
+- once: Тимур Лаптев сообщил, что дома осталось полпакета молока.
+Тимур Лаптев: я макароны с сыром сварил, тебе оставил на плите
+- once: Тимур Лаптев сварил макароны с сыром и оставил порцию для owner на плите.
+owner: ты лучший 😄
+Тимур Лаптев: Соня звонила, у нее сегодня пару отменили, сидит довольная
+- close: Тимур Лаптев рассказал, что у Сони в тот день отменили пару и она довольна.
+owner: повезло ей)
+owner: взял все, вышло 312 р
+- once: owner купил всё нужное в магазине на 312 рублей.
+Тимур Лаптев: ща переведу половину
+- once: Тимур Лаптев пообещал перевести owner половину суммы за покупки.
+Тимур Лаптев: кино вечером глянем?
+owner: давай, сегодня что-нибудь про космос хочу
+- once: owner в тот вечер захотел посмотреть какой-нибудь фильм про космос.
+Тимур Лаптев: ок. а на той неделе во вторник давай окна помоем
+- staleplan: Тимур Лаптев предложил помыть окна во вторник на следующей неделе.
+owner: договорились
+=== t03 ru telegram chat-188
+@2018-10-17 18:42
+Тимур Валеев: привет! ты сегодня в клуб идёшь?
+owner: привет, да, буду к половине восьмого
+- once: owner собирается прийти в клуб настольных игр сегодня к половине восьмого
+Тимур Валеев: я застрял на работе, приеду минут на 20 позже
+- once: Тимур Валеев задержался на работе и опоздает в клуб минут на двадцать
+owner: ок, займу стол у окна
+- once: owner обещает занять в клубе стол у окна
+Тимур Валеев: захвати плиз протекторы для карт, у меня кончились
+- errand: Тимур Валеев просит owner захватить в клуб протекторы для карт
+owner: возьму. они кстати подорожали, 180 р за пачку
+- once: owner говорит, что пачка протекторов подорожала до 180 рублей
+Тимур Валеев: жесть)) а что с питером, тебе же там место предлагали?
+owner: отказался насовсем, остаюсь в Туле: папа после смерти мамы один, не хочу жить от него далеко
++ decision: owner окончательно отказался от работы в Петербурге и остался жить в Туле, чтобы быть рядом с отцом, который после смерти мамы живёт один
+Тимур Валеев: понимаю тебя. правильно сделал
+owner: ага. слушай, пиццу будем заказывать?
+Тимур Валеев: давай, мне сегодня с грибами, пепперони в этот раз не хочу
+- once: Тимур Валеев на этот вечер выбрал пиццу с грибами вместо пепперони
+owner: принято, закажу на восемь
+- errand: owner закажет пиццу в клуб к восьми вечера
+Тимур Валеев: в следующую среду хочу партию на шестерых собрать, Лёня вроде тоже придёт
+- staleplan: Тимур Валеев планирует собрать в следующую среду партию на шестерых, возможно с Лёней
+owner: отлично, я за
+Тимур Валеев: всё, вызвал такси, обещают 25 минут ехать
+- once: Тимур Валеев вызвал такси до клуба, ехать двадцать пять минут
+
+=== t04 en telegram chat-664
+@2018-03-06 17:15
+Imogen Tarrway: hey are you home yet?
+owner: nope, still on the bus, stuck in traffic by the bridge
+- once: owner is on the bus, stuck in traffic by the bridge
+Imogen Tarrway: ugh. can you grab bin bags on the way? we're out
+- errand: Imogen Tarrway asks owner to buy bin bags on the way home
+owner: sure. milk too?
+Imogen Tarrway: no I got milk this morning, it was 95p
+- once: Imogen Tarrway bought milk this morning for 95p
+Dev Kolstrand: I'm making lentil soup tonight, there's enough for three
+- once: Dev Kolstrand is making lentil soup for the three flatmates tonight
+owner: amazing, I only had a sad cheese sandwich for lunch
+- once: owner had a cheese sandwich for lunch today
+Dev Kolstrand: haha. ready about 7
+- once: Dev Kolstrand says the soup will be ready at about seven
+Imogen Tarrway: film after? I vote something silly, not in the mood for a thriller tonight
+- once: Imogen Tarrway wants a silly film rather than a thriller this evening
+owner: fine by me, but I have to send my boss the March rota first, 10 mins max
+- worktask: owner has to send the March rota to their boss before the film
+Dev Kolstrand: my sister's been on the phone for an hour moaning about her late train lol
+- close: Dev Kolstrand's sister spent an hour on the phone complaining about her late train
+Imogen Tarrway: poor her 😂
+Imogen Tarrway: also I'm thinking we clean the oven next Sunday, all three of us
+- staleplan: Imogen Tarrway suggests that all three flatmates clean the oven next Sunday
+owner: ok ok, I'll get oven spray with the bin bags then
+- errand: owner will buy oven spray together with the bin bags
+Dev Kolstrand: legend. see you in a bit
+=== t05 ru telegram chat-328
+@2022-10-12 17:42
+Лиза Воронцова: привет! ты завтра на семинар идёшь?
+owner: привет, да, но опоздаю минут на 10, автобус теперь в объезд
+- once: Владелец архива предупредил, что опоздает на завтрашний семинар минут на 10 из-за объезда автобуса
+Лиза Воронцова: ок, займу тебе место у окна
+- once: Лиза Воронцова пообещала занять владельцу архива место у окна на завтрашнем семинаре
+Лиза Воронцова: я щас распечатала билеты на всех, вышло 140 руб
+- once: Лиза Воронцова распечатала билеты для учебной группы за 140 рублей
+owner: ого, подорожало. скину тебе свою часть вечером
+- errand: Владелец архива собирался вечером перевести Лизе Воронцовой свою часть за распечатку билетов
+Лиза Воронцова: да не горит)
+Лиза Воронцова: Тимур взял вопросы с 1 по 8, нам остались 9-16
+- worktask: Тимур взял для подготовки вопросы с 1 по 8, а Лизе Воронцовой и владельцу архива остались вопросы 9-16
+owner: тогда я до пятницы набросаю конспект по 9-12
+- worktask: Владелец архива взялся до пятницы набросать конспект по вопросам 9-12
+Лиза Воронцова: супер, остальное за мной
+- worktask: Лиза Воронцова взяла на себя конспект по вопросам 13-16
+owner: в субботу собираемся?
+Лиза Воронцова: да, в 12 в читалке на втором этаже
+- staleplan: Учебная группа договорилась собраться в субботу в 12 в читалке на втором этаже
+owner: 👍 я сегодня в столовке взял гречку с котлетой, вообще холодная была
+- once: Владелец архива взял в столовой гречку с котлетой, и еда оказалась холодной
+Лиза Воронцова: ахах, а я булкой с маком обошлась
+- once: Лиза Воронцова в этот день обошлась на обед булкой с маком
+owner: сегодня вечером под конспект включу джаз вместо тишины, посмотрим как пойдёт
+- once: Владелец архива решил в этот вечер включить джаз, пока пишет конспект
+Лиза Воронцова: давай, удачи, до завтра!
+
+=== t06 ru telegram chat-690
+@2021-09-16 19:08
+Глеб Самойленко: всем привет, клуб в субботу в силе?
+owner: привет! да, в 15:00, как в прошлый раз
+- staleplan: Встреча клуба настольных игр назначена на субботу в 15:00
+Глеб Самойленко: отлично. я кубики новые заказал, 320 р за набор
+- once: Глеб Самойленко заказал новый набор кубиков за 320 рублей
+owner: о, а какого цвета?
+Глеб Самойленко: зелёные, синих не было
+- once: Глеб Самойленко взял зелёные кубики, потому что синих не было в наличии
+owner: норм. я по дороге куплю протекторы для карт, старые порвались
+- errand: Владелец архива собирался по дороге купить протекторы для карт взамен порванных
+Глеб Самойленко: возьми две пачки плиз, я верну
+- errand: Глеб Самойленко попросил владельца архива купить две пачки протекторов и обещал вернуть деньги
+owner: ок
+Глеб Самойленко: Рита задержится где-то на полчаса, у неё маникюр
+- once: Рита задержится на субботнюю встречу клуба примерно на полчаса из-за маникюра
+owner: ничего, пока поле разложим
+- once: Владелец архива предложил разложить игровое поле, пока Рита не придёт
+Глеб Самойленко: что по еде? в прошлый раз пицца приехала через полтора часа
+- once: В прошлый раз пиццу на встречу клуба везли полтора часа
+owner: давай в эту субботу роллы закажем, для разнообразия
+- once: Владелец архива предложил на одну субботнюю встречу заказать роллы вместо пиццы
+Глеб Самойленко: идёт. я ещё вчера глянул детектив про маяк, концовка слитая
+- once: Глеб Самойленко накануне посмотрел детектив про маяк и остался недоволен концовкой
+owner: ахах, спасибо, вычёркиваю. ладно, я побежал, такси уже внизу
+- once: Владелец архива закончил переписку, потому что внизу его ждало такси
+=== t07 en telegram chat-670
+@2014-09-18 18:42
+Callum Brayford: mate I just walked past our old school, they've painted the gates bright green
+- once: Callum Brayford walked past the old school and saw its gates had been painted bright green.
+owner: haha no way, green??
+Callum Brayford: like a frog. anyway you still on for saturday?
+owner: yeah, 7 at the station, I'll be by the ticket machines
+- staleplan: The owner planned to meet Callum Brayford on Saturday at 7 by the station ticket machines.
+Callum Brayford: cool. Imogen's coming too but she'll be half an hour late
+- staleplan: Imogen was going to join the Saturday meet-up half an hour late.
+owner: classic Imogen
+Callum Brayford: what you up to now
+owner: eating beans on toast, too knackered to cook
+- once: The owner had beans on toast that evening because of being too tired to cook.
+owner: was on the phone to the uni all lunch, I've quit medicine for good, realised I was only ever doing it for my dad and it was making me ill. starting joinery training instead
++ decision: The owner quit medical school for good to train as a joiner, because they had only been studying medicine for their father and it was making them ill.
+Callum Brayford: wow. honestly good for you, you were always happiest in the woodwork room
+owner: cheers mate, means a lot
+Callum Brayford: right I've got to finish the stock spreadsheet for my boss before 8
+- worktask: Callum Brayford had to finish a stock spreadsheet for his boss before 8 that evening.
+owner: go go. I'm sticking a western on tonight, fancied something slow for once
+- once: The owner chose to watch a western that evening because they fancied something slow for once.
+Callum Brayford: oh and bring my umbrella saturday, you've had it since the barbecue
+- errand: Callum Brayford asked the owner to bring back his umbrella on Saturday.
+owner: will do, see ya
+
+=== t08 ru telegram chat-684
+@2016-11-12 13:07
+Алёна Верескова: привет, ты дома?
+owner: привет, не, в магазине стою, очередь человек десять
+- once: Владелец архива стоит в магазине в очереди примерно из десяти человек.
+Алёна Верескова: о, возьми маме батон и кефир плиз, я не успеваю
+- errand: Алёна Верескова попросила владельца архива купить маме батон и кефир.
+owner: ок возьму
+Алёна Верескова: она с утра окна моет, говорит спина устала, сидит чай пьёт
+- close: Мама Алёны Вересковой с утра мыла окна, устала и села пить чай.
+owner: в ноябре окна?? ну мама даёт
+Алёна Верескова: ахах да. я на обед суп гороховый доела вчерашний
+- once: Алёна Верескова доела на обед вчерашний гороховый суп.
+owner: а я такси сюда взял, 180 рублей за пять минут езды, грабёж
+- once: Владелец архива заплатил 180 рублей за пятиминутную поездку на такси до магазина.
+Алёна Верескова: пешком ходи)) мне ещё до вечера презентацию доделать, три слайда осталось
+- worktask: Алёне Вересковой нужно до вечера доделать три слайда презентации.
+owner: успеешь. вечером кино глянем?
+Алёна Верескова: давай, только сегодня комедию, на серьёзное сил нет
+- once: Алёна Верескова выбрала на этот вечер комедию, потому что на серьёзное кино не было сил.
+owner: ок, буду к восьми
+- staleplan: Владелец архива собирался прийти к Алёне Вересковой к восьми вечера смотреть кино.
+Алёна Верескова: и в среду надо стол на балкон вынести, поможешь?
+- staleplan: Алёна Верескова планировала в среду вынести стол на балкон и попросила владельца архива помочь.
+owner: помогу, куда ж я денусь
+=== t09 ru telegram chat-695
+@2021-10-14 17:42
+Лиза Корнеева: привет! ты завтра на семинар идёшь?
+owner: привет, иду, но опоздаю минут на 15, автобус
+- once: Владелец архива опоздает на завтрашний семинар минут на 15 из-за автобуса.
+Лиза Корнеева: ок, займу тебе место у окна
+- once: Лиза Корнеева займёт владельцу архива место у окна на завтрашнем семинаре.
+owner: спс) ты вторую задачу по статистике сделала?
+Лиза Корнеева: наполовину, вечером дорешаю и скину фотку в группу
+- worktask: Лиза Корнеева вечером дорешает вторую задачу по статистике и скинет фото в группу.
+owner: супер. я пока в столовке, взял гречку с котлетой, 140 р
+- once: Владелец архива взял в столовой гречку с котлетой за 140 рублей.
+Лиза Корнеева: ахах опять столовка
+owner: ну а что делать. кстати бегал сегодня в мфц, забрал новый загранпаспорт, действует до октября 2031, так что к паре не готовился вообще
++ docs: Владелец архива 14 октября 2021 года получил в МФЦ новый загранпаспорт, который действует до октября 2031 года.
+Лиза Корнеева: ничего, там только первые 20 страниц спросят
+- once: Лиза Корнеева сказала, что на завтрашней паре спросят только первые 20 страниц.
+owner: распечатаешь мне методичку? у меня краска кончилась
+- errand: Владелец архива попросил Лизу Корнееву распечатать ему методичку, потому что у него кончилась краска.
+Лиза Корнеева: да, там 12 листов, с тебя кофе
+- errand: Лиза Корнеева согласилась распечатать владельцу архива методичку на 12 листов за кофе.
+owner: договорились
+Лиза Корнеева: в среду тогда собираемся всей группой в библиотеке в 16:00, повторяем к контрольной
+- staleplan: Лиза Корнеева сообщила, что учебная группа собирается в среду в 16:00 в библиотеке повторять материал к контрольной.
+owner: ок буду. сегодня вечером под конспекты джаз включу, для разнообразия
+- once: Владелец архива решил этим вечером включить джаз под конспекты для разнообразия.
+Лиза Корнеева: давай, до завтра!
+
+=== t10 en telegram chat-660
+@2023-03-21 11:08
+Martin Hale: morning, are you in the office today?
+owner: yep, 3rd floor, by the printer. my usual desk was taken
+- once: The archive owner is sitting by the printer on the 3rd floor today because the usual desk was taken.
+Martin Hale: lol ok. can you resend me the slides from yesterday? can't find the email
+- worktask: Martin Hale asked the archive owner to resend yesterday's slides.
+owner: sent. slide 7 still has the old chart, I'll swap it after lunch
+- worktask: The archive owner will replace the old chart on slide 7 after lunch.
+Martin Hale: cheers. standup got moved to 11:45 btw
+- once: Martin Hale said today's standup was moved to 11:45.
+owner: ugh fine. what are you doing for lunch?
+Martin Hale: burrito van, it's 8.50 now, was 7 last month
+- once: Martin Hale is having lunch from the burrito van, where a burrito now costs 8.50 instead of 7.
+owner: robbery. I'll get the lentil soup tonight at the team dinner, can't be bothered with anything heavy today
+- once: The archive owner plans to order lentil soup at tonight's team dinner, not wanting anything heavy today.
+Martin Hale: fair. Priya's booked the table for 7, taxi from reception at 6:40
+- once: Martin Hale said Priya booked tonight's table for 7 and a taxi leaves reception at 6:40.
+owner: nice, save me a seat in it
+Martin Hale: will do. can you grab a pack of AA batteries if you pass the shop? the clicker's dead
+- errand: Martin Hale asked the archive owner to buy AA batteries for the dead presentation clicker.
+owner: sure, going down in 10 min
+- errand: The archive owner is going down to the shop in 10 minutes to get the batteries.
+Martin Hale: legend. and next tuesday we do the stockroom count, 2pm?
+- staleplan: Martin Hale suggested doing the stockroom count next Tuesday at 2pm.
+owner: works for me
+=== t11 ru telegram chat-796
+@2020-09-17 18:42
+Тимур Валеев: привет! ты сегодня на настолки идёшь?
+owner: привет, да, но опоздаю минут на 20, стою в пробке на мосту
+- once: owner опаздывает на встречу клуба настольных игр минут на 20 из-за пробки на мосту
+Тимур Валеев: ок, мы пока поле разложим. Лена принесла пирог с капустой
+- once: Лена принесла на встречу клуба пирог с капустой
+owner: ооо, оставьте кусок
+Тимур Валеев: не обещаю)) захвати по дороге батарейки ААА, таймер сдох
+- errand: Тимур просит owner купить по дороге батарейки ААА для таймера
+owner: куплю. с меня за аренду сколько в этот раз?
+Тимур Валеев: по 250 с человека, нас шестеро
+- once: за аренду зала в этот вечер вышло по 250 рублей с человека на шестерых
+owner: скинул. кстати я в понедельник уволился из банка и вышел главным аналитиком в логистическую компанию, так что теперь по четвергам буду успевать
++ work: owner в сентябре 2020 года уволился из банка и вышел на работу главным аналитиком в логистическую компанию
+Тимур Валеев: ого, поздравляю! то-то ты пропал
+owner: ага. во что играем-то?
+Тимур Валеев: народ хочет про поезда, Лена голосует за детектив
+- once: в этот вечер участники клуба хотели игру про поезда, а Лена голосовала за детектив
+owner: давай сегодня детектив, голова не варит вагоны считать
+- once: owner в этот вечер выбрал детектив, потому что устал и не хотел считать вагоны
+Тимур Валеев: принято. в следующий четверг хотим мини-турнир на 8 человек устроить
+- staleplan: клуб собирался провести в следующий четверг мини-турнир на 8 человек
+owner: я за. всё, припарковался, бегу за батарейками
+
+=== t12 ru telegram chat-406
+@2015-11-11 17:56
+Марина Лужина: ты скоро?
+owner: минут через 40, доделываю табличку по складу для шефа
+- worktask: owner вечером доделывал для шефа таблицу по складу
+Марина Лужина: купи хлеб и молоко пж, дома пусто
+- errand: Марина просит owner купить хлеб и молоко по дороге домой
+owner: ок. на ужин что?
+Марина Лужина: гречка с котлетами, уже жарю
+- once: Марина приготовила на ужин гречку с котлетами
+owner: ммм. может печенья к чаю взять? с арахисом было по акции за 60 р
+- once: owner видел в магазине печенье с арахисом по акции за 60 рублей
+Марина Лужина: только не с арахисом, у меня же на него аллергия, в детстве на скорой увозили. возьми овсяное
++ health: у Марины Лужиной аллергия на арахис, в детстве из-за неё её увозили на скорой
+owner: блин точно, прости. беру овсяное
+Марина Лужина: я сегодня зонт в маршрутке забыла, пришла мокрая как мышь
+- close: Марина забыла зонт в маршрутке и пришла домой промокшая
+owner: бедная. грейся, чай поставь
+Марина Лужина: уже) а, и я сегодня подписала договор, с 1 декабря я заведующая библиотекой, представляешь
++ work: Марина Лужина подписала договор и с 1 декабря 2015 года становится заведующей библиотекой
+owner: ничего себе!! умница моя! кино вечером посмотрим?
+Марина Лужина: давай, только сегодня что-нибудь глупое, комедию, думать не хочу
+- once: Марина в этот вечер захотела посмотреть глупую комедию, чтобы не думать
+owner: договорились. в субботу к маме заедем за банками?
+Марина Лужина: да, часам к 12, я ей уже сказала
+- staleplan: Марина и owner собирались в субботу часам к 12 заехать к маме за банками
+=== t13 ru telegram chat-688
+@2016-10-13 18:42
+Лена Рябцева: привет, ты дома уже?
+owner: не, в маршрутке стою на мосту, пробка жуткая
+- once: owner стоит в пробке на мосту в маршрутке
+Лена Рябцева: а я борща наварила, целую кастрюлю
+- once: Лена Рябцева сварила кастрюлю борща
+owner: везет, я сегодня только шаурму перехватил
+- once: owner за день съел только шаурму
+Лена Рябцева: Тёмка из садика пришел весь в краске, еле отмыла
+- close: Тёмка, сын Лены Рябцевой, пришел из садика весь в краске
+owner: ахаха художник растет
+Лена Рябцева: слушай купи маме лампочки по дороге, две штуки, у нее в коридоре перегорела
+- errand: Лена Рябцева просит owner купить маме две лампочки в коридор
+owner: ок, зайду в хозяйственный у метро
+- errand: owner зайдет в хозяйственный у метро за лампочками для мамы
+Лена Рябцева: я кстати сегодня от нотариуса, мама завещание оформила, квартиру пополам нам с тобой, оригинал у меня в синей папке лежит
++ docs: мама Лены Рябцевой и owner оформила завещание на квартиру пополам им двоим, оригинал хранится у Лены в синей папке
+owner: понял. такси туда дорого вышло?
+Лена Рябцева: 340 р, по дождю накрутили
+- once: Лена Рябцева заплатила за такси 340 рублей из-за дождя
+owner: я сегодня вечером комедию какую-нибудь включу, на серьезное сил нет
+- once: owner решил сегодня вечером посмотреть комедию, потому что устал
+Лена Рябцева: давай) в субботу к маме часам к двум подъедем?
+owner: да, в субботу к двум буду, торт с меня
+- staleplan: owner собирается в субботу к двум приехать к маме с тортом
+
+=== t14 ru telegram chat-723
+@2013-04-16 12:17
+Игорь Савушкин: ты на обед идешь?
+owner: минут через 10, отчет по складу доделаю
+- worktask: owner доделывает отчет по складу перед обедом
+Игорь Савушкин: в столовке сегодня рыбные котлеты и гречка
+- once: Игорь Савушкин сообщил, что в столовой сегодня рыбные котлеты с гречкой
+owner: возьму сегодня суп, чето не хочется второго
+- once: owner решил сегодня взять на обед суп вместо второго
+Игорь Савушкин: только спроси из чего он, а то помню как ты в том году
+owner: да спрошу, у меня ж аллергия на арахис, тогда на скорой увезли с отеком
++ health=peanut: у owner аллергия на арахис, из-за нее был отек и его увозили на скорой
+Игорь Савушкин: жесть конечно. кстати принтер на 3 этаже опять жует бумагу
+- once: Игорь Савушкин сообщил, что принтер на третьем этаже снова жует бумагу
+owner: печатай у бухгалтерии, я утром там печатал
+- once: owner утром печатал на принтере у бухгалтерии
+Игорь Савушкин: ок. накладные Оле до трех скинешь?
+owner: скину, там две штуки осталось
+- worktask: owner отправит Оле до трех две оставшиеся накладные
+Игорь Савушкин: я кстати заявление написал, с мая ухожу от нас, открываю свою мастерскую по ремонту велосипедов
++ work: Игорь Савушкин увольняется с мая 2013 года и открывает свою мастерскую по ремонту велосипедов
+owner: ого, ну ты даешь! поздравляю
+Игорь Савушкин: спасибо) в пятницу после работы в боулинг с отделом, ты с нами?
+owner: да, в пятницу пойду, только к семи подтянусь
+- staleplan: owner собирается в пятницу к семи прийти в боулинг с отделом
+Игорь Савушкин: отлично, по 400 р скидываемся за дорожку
+- once: Игорь Савушкин сообщил, что за дорожку в боулинге скидываются по 400 рублей
+=== t15 ru telegram chat-255
+@2019-10-17 18:42
+Тимур Веденин: привет! ты сегодня в клуб идёшь?
+owner: привет, да, выезжаю через десять минут
+- once: owner выезжает в настольный клуб через десять минут
+Тимур Веденин: я уже тут, взял нам стол у окна
+- once: Тимур Веденин занял в клубе стол у окна
+owner: супер. захвати у админа коробку с кубиками, наши я дома забыл
+- errand: owner попросил Тимура Веденина взять у админа коробку с кубиками
+Тимур Веденин: взял. с нас по 300 за вечер, подняли на полтинник
+- once: вечер в клубе стоит 300 рублей с человека, цену подняли на 50 рублей
+owner: ок, переведу с дороги
+- errand: owner обещал перевести деньги за вечер в клубе с дороги
+Тимур Веденин: кто ещё будет? Глеб придёт?
+owner: Глеб опоздает на полчаса, у него машина в сервисе
+- once: Глеб опоздает в клуб на полчаса, потому что его машина в сервисе
+Тимур Веденин: понял. а новенькая, Лариса Огнева, которая в прошлый раз у всех выиграла, она с тобой едет?
+owner: со мной, мы с Ларисой в августе поженились, так что теперь всегда вместе ездим)) пиццу заказывать?
++ relation: Лариса Огнева — жена owner, они поженились в августе 2019 года
+Тимур Веденин: ого, ничего себе! поздравляю вас!!
+owner: спасибо)) так что с пиццей?
+Тимур Веденин: давай одну большую, сегодня хочу с грибами
+- once: Тимур Веденин в этот вечер захотел большую пиццу с грибами
+owner: заказал, привезут к 19:40
+- errand: owner заказал пиццу в клуб с доставкой к 19:40
+Тимур Веденин: отлично. в следующий четверг думаю раскрасить пару фигурок до игры
+- staleplan: Тимур Веденин собирался в следующий четверг раскрасить пару фигурок до игры
+
+=== t16 en telegram chat-882
+@2020-07-11 10:14
+Maureen Tidwick: morning! is your water off too or is it just me
+owner: morning, off here as well. notice downstairs says back on by noon
+- once: The notice downstairs says the water will be back on by noon
+Maureen Tidwick: ah ok, didn't see it. good thing I filled the kettle last night
+- once: Maureen Tidwick filled her kettle the night before the water was shut off
+owner: haha lucky. btw a parcel for you got left at my door
+- errand: owner has a parcel for Maureen Tidwick that was left at owner's door
+Maureen Tidwick: oh that'll be the curtain hooks! can I grab it around 1?
+- errand: Maureen Tidwick wants to pick up her parcel of curtain hooks around 1
+owner: sure, I'll leave it on the mat if I'm on a call
+- errand: owner will leave Maureen Tidwick's parcel on the mat if owner is on a call at pickup time
+Maureen Tidwick: perfect. working on a saturday?
+owner: just fixing two slides for monday, half an hour tops
+- worktask: owner is fixing two slides for Monday
+Maureen Tidwick: poor you. I'm making courgette soup, there's far too much of it
+- once: Maureen Tidwick is making too much courgette soup today
+owner: I won't say no to a bowl
+Maureen Tidwick: I'll bring one down when I come. did you watch anything good last night?
+- errand: Maureen Tidwick will bring owner a bowl of soup when she collects her parcel
+owner: put on an old western for a change, dozed off halfway through
+- once: owner put on an old western last night and dozed off halfway through
+Maureen Tidwick: lol. I'm going to sweep the landing on tuesday if it's dry
+- staleplan: Maureen Tidwick plans to sweep the landing on Tuesday if it is dry
+owner: I'll move my bike out of the way monday evening then
+- staleplan: owner plans to move the bike off the landing on Monday evening
+Maureen Tidwick: thanks love, see you at 1
+=== t17 ru telegram chat-458
+@2021-08-14 10:12
+Лида Корнеева: привет! ну как вы там, коробки собрали?
+owner: привет, 14 штук уже стоит в коридоре, пройти нельзя
+- once: У owner в коридоре стоит 14 собранных для переезда коробок.
+Лида Корнеева: ого. а газель на сколько заказал?
+owner: на завтра на 9 утра, 3500 с двумя грузчиками
+- errand: Owner заказал газель с двумя грузчиками на 9 утра следующего дня за 3500.
+Лида Корнеева: нормальная цена, мы весной 5 отдали
+- once: Лида Корнеева весной заплатила за перевозку 5 тысяч.
+owner: скотч опять кончился, сейчас в хозяйственный сбегаю
+- errand: Owner собирается сбегать в хозяйственный за скотчем.
+Лида Корнеева: возьми сразу два)) а Вера где, помогает?
+owner: Вера посуду в газеты заворачивает, мы ж с ней в июне расписались, так что теперь половина коробок официально женины 😄
++ relation: Owner и Вера поженились в июне 2021 года.
+Лида Корнеева: ааа и молчал!! поздравляю вас!!!
+owner: спасибо)) она сегодня не выспалась, третий кофе пьёт
+- close: Вера, жена owner, в день сборов не выспалась и пьёт третий кофе.
+Лида Корнеева: я бы приехала помочь, но до шести отчёт по складу доделываю
+- worktask: Лида Корнеева до шести вечера доделывает отчёт по складу.
+owner: в субботу и отчёт? сочувствую
+Лида Корнеева: да это последний, я уволилась с базы, с сентября иду главбухом в частную клинику
++ work: Лида Корнеева уволилась с базы и с сентября 2021 года выходит главным бухгалтером в частную клинику.
+owner: вот это новости! обмоем. мы сегодня вечером роллы закажем, плиту уже отключили
+- once: Owner с Верой вечером перед переездом закажут роллы, потому что плита уже отключена.
+Лида Корнеева: давайте в следующую субботу заеду к вам на новую квартиру, часам к пяти
+- staleplan: Лида Корнеева предлагает заехать к owner на новую квартиру в следующую субботу часам к пяти.
+
+=== t18 ru telegram chat-195
+@2016-04-22 18:35
+Глеб Рябинин: здорово, ты ключи от новой забрал?
+owner: забрал в обед, один замок заедает
+- once: Owner в обед забрал ключи от новой квартиры, и один замок там заедает.
+Глеб Рябинин: брызни вэдэшкой, у меня в гараже есть баллончик, завтра захвачу
+- errand: Глеб Рябинин завтра захватит из гаража баллончик смазки для замка owner.
+owner: о, спасибо. диван в лифт не лезет, замерил, придётся пешком на пятый
+- once: Диван owner не помещается в лифт, и его придётся нести на пятый этаж пешком.
+Глеб Рябинин: ну ё-моё)) во сколько начинаем?
+owner: давай к 10, Тимур тоже подъедет
+- staleplan: Owner зовёт Глеба Рябинина к 10 утра таскать вещи, Тимур тоже подъедет.
+Глеб Рябинин: ок. я сегодня на работе прайс на плитку до ночи правлю, но встану
+- worktask: Глеб Рябинин сегодня до ночи правит на работе прайс на плитку.
+owner: я пока бумаги разбирал, нашёл свой диплом, лежит теперь в синей папке вместе с договором на квартиру
++ docs: Диплом owner и договор на квартиру лежат вместе в синей папке.
+Глеб Рябинин: папку вези сам, не в газели
+owner: само собой. мама звонила, пирог с капустой печёт нам на завтра
+- close: Мама owner печёт пирог с капустой ко дню переезда.
+Глеб Рябинин: мама у тебя золото! чайник только не упакуй далеко
+owner: чайник сверху, и заварка. я ж кофе вообще не пью, со школы только чёрный чай без сахара
++ taste: Owner со школьных лет не пьёт кофе, а пьёт только чёрный чай без сахара.
+Глеб Рябинин: а мне тогда растворимого купи пакетик
+owner: куплю. сегодня вечером какую-нибудь комедию включу под коробки, голова уже не варит
+- once: Owner сегодня вечером включит комедию, пока собирает коробки, потому что устал.
+Глеб Рябинин: давай, до завтра!
+=== t19 ru telegram chat-162
+@2023-05-16 19:42
+Рената Лужина: привет из Лиссабона)) сижу в кафе, ем третью булочку с кремом за день
+- once: Рената Лужина в отпуске в Лиссабоне съела за день три булочки с кремом
+owner: ахаха привет! как долетела?
+Рената Лужина: норм, только рейс на 2 часа задержали и чемодан последним выехал
+- once: У Ренаты Лужиной рейс в Лиссабон задержали на два часа, а чемодан выдали последним
+owner: а у нас дождь с утра, я зонт на работе забыл
+- once: владелец архива забыл зонт на работе в дождливый день
+Рената Лужина: сочувствую) тут +26, я уже нос сожгла
+- once: Рената Лужина обгорела на солнце в Лиссабоне при +26
+owner: цветы твои полил, кстати. фикус живой
+- errand: владелец архива полил цветы Ренаты Лужиной, пока она в отпуске
+Рената Лужина: ты золото!! магнит или сардины?
+owner: сардины давай, две банки
+- errand: владелец архива попросил Ренату Лужину привезти из отпуска две банки сардин
+Рената Лужина: ок. завтра хочу в Синтру на электричке, если встану
+- staleplan: Рената Лужина собиралась на следующий день съездить на электричке в Синтру
+owner: во сколько прилетаешь в воскресенье?
+Рената Лужина: в 21:15, такси сама возьму, не встречай
+- staleplan: Рената Лужина прилетает из отпуска в воскресенье в 21:15 и поедет домой на такси
+owner: ок. я сегодня пельмени сварил и ромашковый чай вместо кофе, лень было в магазин идти
+- once: владелец архива в этот вечер поужинал пельменями и выпил ромашковый чай вместо кофе, потому что не хотел идти в магазин
+Рената Лужина: гурман)) всё, побежала, трамвай идёт
+
+=== t20 ru telegram chat-495
+@2022-06-08 20:17
+Тимур Залесов: ну что, на Алтай в июле едем или опять поболтали и забыли?
+owner: едем! я сегодня глянул билеты, туда около 14 тысяч
+- once: владелец архива посмотрел билеты на Алтай, они стоили около 14 тысяч в одну сторону
+Тимур Залесов: терпимо. я тогда палатку у соседа попрошу, на троих
+- errand: Тимур Залесов собирался попросить у соседа трёхместную палатку для поездки
+owner: бери на четверых, Лёва тоже хочет
+- staleplan: Лёва хотел присоединиться к июльской поездке на Алтай, поэтому понадобилась палатка на четверых
+Тимур Залесов: о, супер. даты какие, с 16 по 24?
+owner: да, только билеты мне бери из Казани, я в конце июня туда насовсем переезжаю, квартиру уже снял
++ move: владелец архива в конце июня 2022 года насовсем переезжает в Казань, где уже снял квартиру
+Тимур Залесов: ого, понял. тогда встречаемся в Барнауле в аэропорту, часов в 11
+- staleplan: Тимур Залесов предложил встретиться с владельцем архива в аэропорту Барнаула около 11 часов
+owner: договорились. горелку я возьму, газ купим на месте
+- errand: владелец архива берёт в поездку горелку, а газ решили купить на месте
+Тимур Залесов: котелок с меня. Дашу не зову, мы с ней в мае развелись, так что я теперь вольный турист
++ relation: Тимур Залесов и его жена Даша развелись в мае 2022 года
+owner: блин, Тим, сочувствую. ты как?
+Тимур Залесов: да нормально, спасибо. сижу вот, отчёт за май доделываю, две таблицы осталось
+- worktask: Тимур Залесов вечером доделывал отчёт за май, ему оставалось две таблицы
+owner: а я пиццу с ананасами заказал, другие в пиццерии закончились
+- once: владелец архива в этот вечер заказал пиццу с ананасами, потому что другие закончились
+Тимур Залесов: ахах, позор) созвон в четверг в 8 вечера, маршрут накидаем?
+- staleplan: Тимур Залесов предложил созвониться в четверг в 8 вечера, чтобы обсудить маршрут
+owner: ага, давай
+=== t21 en telegram chat-725
+@2013-08-17 09:42
+Callum Brackley: morning! still alive under all those boxes?
+owner: barely. ive packed 14 boxes since 7am and the kitchen isnt even started
+- once: The owner packed 14 boxes since 7am and had not started the kitchen.
+Callum Brackley: lol. van is booked for 10 tomorrow, 65 quid for the half day
+- errand: Callum Brackley booked a van for 10 the next morning at 65 pounds for half a day.
+owner: perfect. can you grab two rolls of brown tape on the way over
+- errand: The owner asked Callum Brackley to buy two rolls of brown tape on the way over.
+Callum Brackley: yep. is anyone else helping or just us two and my bad back
+owner: just us, Joanna and I signed the divorce papers in june so she's staying out of it. mind the sofa tho, it only fits through the door sideways
++ relation: The owner and Joanna signed their divorce papers in June 2013.
+Callum Brackley: fair enough mate. sofa goes in first then
+- worktask: Callum Brackley said the sofa would be loaded into the van first.
+owner: found a box of old cables, a dead torch and my passport, which ran out in march btw, so thats another thing to renew. chucking the cables
++ docs: The owner's passport expired in March 2013 and needs to be renewed.
+Callum Brackley: keep one scart lead, you always need one the day after you bin it
+owner: haha ok one. what do you want for dinner tonight, im ordering in
+Callum Brackley: whatever's quick
+owner: going for a pepperoni pizza tonight then, the place downstairs does it in 20 min
+- once: The owner chose a pepperoni pizza for dinner that evening because the place downstairs makes it in 20 minutes.
+Callum Brackley: sound. im on the bus, stuck in traffic by the roundabout, there about 6
+- once: Callum Brackley was on a bus stuck in traffic and expected to arrive about 6.
+owner: no rush. next weekend i want to paint the new hallway if youre bored
+- staleplan: The owner planned to paint the hallway of the new place the following weekend.
+Callum Brackley: ask me again when my back has recovered 😂
+
+=== t22 en telegram chat-353
+@2018-10-04 18:11
+Merryn Tolgate: hiya, are you coming to board game club tonight?
+owner: yes! leaving work in 10, got to send one spreadsheet to my manager first
+- worktask: The owner had to send one spreadsheet to their manager before leaving work.
+Merryn Tolgate: good, we're in the small room upstairs this time, starts at 7
+- once: Merryn Tolgate said that evening's board game club was in the small room upstairs at 7.
+owner: ok. shall i bring snacks? theres a shop by the station
+Merryn Tolgate: please, crisps or something. Desmond brought flapjacks last week and they were like bricks
+- once: Merryn Tolgate said the flapjacks Desmond brought to the club the week before were hard as bricks.
+owner: lol poor Desmond. i'll get crisps and grapes, nothing with nuts since im allergic to peanuts and dont fancy an ambulance tonight
++ health=peanut: The owner is allergic to peanuts.
+Merryn Tolgate: noted! crisps and grapes it is. subs are 3 quid tonight, cash only
+- once: Merryn Tolgate said the club subs were 3 pounds that evening, cash only.
+owner: ill stop at the cash machine then
+- errand: The owner was going to stop at a cash machine before the club.
+Merryn Tolgate: what do you want to play first?
+owner: lets do the train game tonight, its short and i have to be up at 6
+- once: The owner chose the train game for that evening because it is short and they had to be up at 6.
+Merryn Tolgate: fine by me. my little one has painted the cat's tail green btw, so i may be 5 min late
+- close: Merryn Tolgate's child painted the cat's tail green that day.
+owner: hahaha send pics. my sister Isolde had her baby on tuesday, a boy called Rafferty, so ive got about 200 photos to show you in return
++ relation: The owner's sister Isolde gave birth to a boy named Rafferty in October 2018.
+Merryn Tolgate: aww congrats!! 
+owner: ta 😊 train's just pulled in, see you at 7
+- once: The owner's train had just pulled in on the way to the club.
+Merryn Tolgate: see you! next thursday we're sorting the games cupboard, so wear old clothes
+- staleplan: Merryn Tolgate said the club would sort out the games cupboard the following Thursday.
+=== t23 ru telegram chat-559
+@2018-10-16 18:42
+Лера Мокшина: привет, ты живой там?
+owner: живой, только с работы приполз. в маршрутке полтора часа стоял
+- once: Владелец архива полтора часа простоял в пробке в маршрутке по дороге с работы
+Лера Мокшина: ужас. а я борщ сварила, на три дня хватит
+- once: Лера Мокшина сварила борща на три дня
+owner: завидую, у меня пельмени из пачки
+- once: Владелец архива ужинает магазинными пельменями
+Лера Мокшина: слушай, забери завтра мамины очки из оптики, я не успеваю
+- errand: Лера Мокшина просит владельца архива забрать завтра мамины очки из оптики
+owner: ок, заскочу после шести
+- errand: Владелец архива обещает зайти завтра в оптику после шести
+Лера Мокшина: там доплатить 400 рублей надо, я тебе скину
+- once: Лера Мокшина переведёт владельцу архива 400 рублей на доплату за мамины очки
+owner: да ладно, свои люди. я кстати сегодня разбирал ящик, завещание деда лежит у меня в синей папке вместе с бумагами на дачу, оригинал
++ docs: Оригинал завещания деда хранится у владельца архива в синей папке вместе с бумагами на дачу
+Лера Мокшина: о, хорошо, а то мама весь вечер сегодня по шкафам шарила, устала, спать легла
+- close: Мама Леры Мокшиной и владельца архива весь вечер искала бумаги по шкафам и рано легла спать
+owner: а ты чего так рано дома?
+Лера Мокшина: так я из банка уволилась, с понедельника работаю бухгалтером в ветклинике, до неё десять минут пешком
++ work: Лера Мокшина уволилась из банка и в октябре 2018 года стала бухгалтером в ветклинике
+owner: ничего себе, и молчит! поздравляю
+Лера Мокшина: спасибо)) в субботу думаю к маме съездить, окна ей помыть
+- staleplan: Лера Мокшина собирается в субботу съездить к маме и помыть окна
+owner: я тоже подъеду, часам к двенадцати
+- staleplan: Владелец архива собирается в субботу приехать к маме часам к двенадцати
+
+=== t24 ru telegram chat-984
+@2020-08-21 20:15
+Гоша Велижанин: здорово! чё делаешь
+owner: здорово, сижу отчёт доделываю, завтра до обеда сдать надо
+- worktask: Владелец архива доделывает отчёт, который надо сдать завтра до обеда
+Гоша Велижанин: в пятницу вечером, сочувствую. я пиццу с ананасами заказал, захотелось чего-то странного
+- once: Гоша Велижанин в этот вечер заказал пиццу с ананасами
+owner: ахах ну ты даёшь
+Гоша Велижанин: 590 руб, и везли час с лишним
+- once: Гоша Велижанин заплатил за пиццу 590 рублей и ждал доставку больше часа
+owner: я вчера на такси 700 отдал, ливень был, цены взлетели
+- once: Владелец архива накануне отдал 700 рублей за такси из-за ливня
+Гоша Велижанин: жесть. слушай, Динара зовёт в следующую субботу на шашлыки, человек шесть наших будет
+- staleplan: Динара зовёт одноклассников на шашлыки в следующую субботу, будет человек шесть
+owner: я за. во сколько?
+Гоша Велижанин: к трём, у станции встречаемся
+- staleplan: Одноклассники договариваются встретиться у станции к трём в следующую субботу перед шашлыками
+owner: давай я овощи и угли возьму, только на меня мясо не считайте, я ж со студенчества его не ем
++ taste: Владелец архива не ест мясо со студенческих лет
+Гоша Велижанин: точно, грибов тебе пожарим. я тогда мангал у соседа попрошу
+- errand: Гоша Велижанин попросит у соседа мангал для шашлыков
+owner: супер. а твои как?
+Гоша Велижанин: нормально, мелкий сегодня коленку ободрал на самокате, поревел и дальше гонять
+- close: Сын Гоши Велижанина сегодня ободрал коленку, катаясь на самокате
+owner: боец)) ладно, пошёл добивать отчёт
+=== t25 ru telegram chat-254
+@2013-10-17 18:42
+Марина Белозёрова: ты где? я уже дома
+owner: в маршрутке, стою в пробке у моста, буду минут через сорок
+- once: Владелец архива застрял в маршрутке в пробке у моста и будет дома минут через сорок.
+Марина Белозёрова: купи по дороге батон и сметану, у нас кончились
+- errand: Марина попросила владельца архива купить по дороге батон и сметану.
+owner: ок. а на ужин что?
+Марина Белозёрова: гречка с котлетами, котлеты вчерашние
+- once: Марина на ужин подаёт гречку со вчерашними котлетами.
+owner: мне чай сразу поставь, только без сахара, я ж с армии сахар в чай вообще не кладу, а ты вчера опять насыпала))
++ taste: Владелец архива со времён армии всегда пьёт чай без сахара.
+Марина Белозёрова: ой прости, на автомате ))
+Марина Белозёрова: я сегодня на работе до пяти накладные перебирала, глаза в кучку
+- worktask: Марина сегодня до пяти перебирала на работе накладные.
+owner: бедная. кино вечером посмотрим?
+Марина Белозёрова: давай, только сегодня комедию хочу, без стрельбы
+- once: Марина в этот вечер захотела посмотреть комедию без стрельбы.
+Марина Белозёрова: кстати искала пульт и нашла твой диплом, он за комодом валялся. убрала в синюю папку к свидетельству о браке, на верхней полке в шкафу
++ docs: Марина убрала диплом владельца архива в синюю папку к свидетельству о браке, на верхнюю полку шкафа.
+owner: ого, а я думал он у мамы. спасибо
+owner: сметана 38 рублей, взял две
+- once: Владелец архива купил две сметаны по 38 рублей.
+Марина Белозёрова: куда нам две )) ладно, в субботу блинов напеку
+- staleplan: Марина собирается в субботу напечь блинов.
+owner: всё, вышел на остановке, ставь чайник
+
+=== t26 en telegram chat-596
+@2021-03-09 17:56
+Tessa Wainfleet: hey, you still at work?
+owner: yeah, just finishing the slides for tomorrow's standup, 20 more min
+- worktask: The archive owner is finishing slides for the next day's standup.
+Tessa Wainfleet: ok. i'm getting takeaway, can't face cooking
+- once: Tessa is getting takeaway tonight because she doesn't feel like cooking.
+owner: yes please. get me the green curry tonight, fancy something hot for a change
+- once: The archive owner asked for green curry for dinner this evening.
+Tessa Wainfleet: done, £23 for both, they said 45 min
+- once: Tessa ordered takeaway for two for £23 with a 45 minute wait.
+owner: did the parcel turn up?
+Tessa Wainfleet: nope, it's at the depot now. can you grab it tomorrow on your way home
+- errand: Tessa asked the archive owner to collect a parcel from the depot tomorrow.
+owner: sure. oh and i rang the head office at lunch, turned down the Singapore job for good. dad can't manage on his own since the stroke and i'm not going to be 13 hours away from him
++ decision: The archive owner turned down the job in Singapore for good in order to stay near his father, who can't manage alone since his stroke.
+Tessa Wainfleet: oh love. i think that's right. big hug when you're in
+Tessa Wainfleet: also the washing machine is doing that rattle again, turned out to be a coin lol
+- once: Tessa found that a coin was making the washing machine rattle.
+owner: haha keep it, that's our holiday fund
+Tessa Wainfleet: film later? i started that submarine one on my break, first half hour is so slow
+- once: Tessa found the first half hour of a submarine film very slow.
+owner: something shorter maybe, i've got a dentist checkup at 8:30 tomorrow
+- once: The archive owner has a dentist checkup at 8:30 tomorrow morning.
+Tessa Wainfleet: fine, one episode then bed. and we're doing the garden shed sunday, don't forget
+- staleplan: Tessa and the archive owner plan to sort out the garden shed on Sunday.
+owner: ugh ok. leaving now x
+=== t27 ru telegram chat-249
+@2018-10-13 12:20
+Лиза Карпенко: привет, ты живой вообще?
+owner: привет) только проснулся, доедаю вчерашнюю гречку
+- once: owner в субботу утром доедал вчерашнюю гречку
+Лиза Карпенко: фу. а я сырники сделала, правда половина подгорела
+- close: Лиза, сестра owner, сделала сырники, и половина подгорела
+owner: ахаха классика
+Лиза Карпенко: слушай ты у мамы сегодня будешь?
+owner: да, часам к четырем заеду, завезу ей лампочки
+- errand: owner собирался к четырем заехать к маме и завезти лампочки
+Лиза Карпенко: захвати у нее мой синий зонт плиз, я в среду забыла
+- errand: Лиза попросила owner забрать у мамы её синий зонт
+owner: ок. я кстати вчера на такси 480 отдал, ливень был жуткий
+- once: owner вчера заплатил 480 рублей за такси из-за ливня
+Лиза Карпенко: ничего себе, я за 210 доехала
+- once: Лиза доехала на такси за 210 рублей
+owner: везучая. вечером кино глянем? только давай комедию, на ужасы сегодня нет настроения
+- once: owner на этот вечер выбрал комедию вместо ужасов
+Лиза Карпенко: давай, приезжай к 8, пиццу закажу
+- once: Лиза позвала owner к восьми вечера на кино и пиццу
+owner: мне только до этого таблицу по складу доделать, там строк 40 осталось
+- worktask: owner должен был до вечера доделать таблицу по складу, оставалось строк 40
+Лиза Карпенко: в субботу?? сочувствую
+owner: да ерунда, на час работы. на след неделе хочу шины поменять, а то все откладываю
+- staleplan: owner планировал на следующей неделе поменять шины
+Лиза Карпенко: ага, ты и в прошлом году так говорил)) все, жду, зонт не забудь
+
+=== t28 ru telegram chat-979
+@2020-07-21 18:42
+Тамара Белозёрова: Добрый вечер! У вас горячая вода есть?
+owner: добрый) нет, с утра отключили
+- once: у owner с утра не было горячей воды
+Тамара Белозёрова: И у меня нет. Звонила диспетчеру, обещают к девяти дать
+- once: Тамара узнала у диспетчера, что горячую воду обещают дать к девяти вечера
+owner: ну ладно, чайником обойдемся. вам в магазине что-нибудь взять? я как раз выхожу
+- errand: owner собирался в магазин и предложил Тамаре что-нибудь купить
+Тамара Белозёрова: Ой, возьмите кефир и батон, если не трудно
+- errand: Тамара попросила owner купить кефир и батон
+owner: возьму. печенье к чаю тоже могу, только скажите какое, а то мне с арахисом нельзя, у меня на него аллергия, в детстве на скорой увозили
++ health=peanut: у owner аллергия на арахис, в детстве из-за неё увозили на скорой
+Тамара Белозёрова: Батюшки! Тогда простое овсяное берите
+- errand: Тамара попросила owner взять простое овсяное печенье
+owner: ок. в пятерке сейчас черешня по 190, брать?
+- once: owner написал, что черешня в магазине стоит 190 рублей
+Тамара Белозёрова: Полкило возьмите, я пирог затеяла на вечер
+- once: Тамара попросила полкило черешни и собиралась вечером печь пирог
+owner: о, тогда я к вам на чай) Оля все равно до десяти на работе
+- close: Оля в тот вечер была на работе до десяти
+Тамара Белозёрова: Заходите конечно. А Оля это та девушка с рыжей собакой?
+owner: да, только она мне уже жена, мы в июне расписались, тихо, без гостей. хлеб белый или серый?
++ relation: Оля — жена owner, они расписались в июне 2020 года без гостей
+Тамара Белозёрова: Ой, поздравляю вас обоих!! Белый. И на пирог приходите к восьми
+- once: Тамара позвала owner на пирог к восьми вечера
+owner: спасибо)) буду. чай мне сегодня зеленый, если есть, черного уже напился на работе
+- once: owner в этот вечер попросил зелёный чай, потому что напился чёрного на работе
+Тамара Белозёрова: Найдем)
+=== t29 ru telegram chat-567
+@2022-03-17 18:42
+Лиза Корнеева: привет, ты дома уже?
+owner: не, в автобусе еду, пробка на мосту
+- once: Владелец архива вечером 17 марта 2022 ехал в автобусе и стоял в пробке на мосту.
+Лиза Корнеева: ясно) я сегодня борщ сварила, получился кислючий
+- close: Лиза Корнеева, сестра владельца, 17 марта 2022 сварила слишком кислый борщ.
+owner: сахару кинь ложку
+Лиза Корнеева: кинула уже, теперь кисло-сладкий ахах
+- close: Лиза Корнеева положила в борщ сахар, и он стал кисло-сладким.
+owner: 😂😂
+Лиза Корнеева: слушай захвати по дороге батарейки пальчиковые, 4 шт, у меня пульт сдох
+- errand: Лиза Корнеева попросила владельца купить по дороге четыре пальчиковые батарейки для пульта.
+owner: ок, зайду в магаз у остановки
+- errand: Владелец пообещал зайти за батарейками в магазин у остановки.
+Лиза Корнеева: и мои ножницы верни, братец, третий день жду
+- errand: Лиза Корнеева попросила брата-владельца вернуть ей ножницы, которые ждёт третий день.
+owner: блин точно. в субботу завезу часов в 12
+- staleplan: Владелец собирался завезти Лизе ножницы в субботу около 12 часов.
+Лиза Корнеева: а батарейки тогда тоже в субботу, сегодня не гони ко мне
+- staleplan: Лиза Корнеева предложила брату привезти батарейки тоже в субботу, а не сегодня.
+owner: договорились. я сегодня роллы закажу, готовить лень
+- once: Владелец вечером 17 марта 2022 решил заказать роллы, потому что было лень готовить.
+Лиза Корнеева: везёт, а я с борщом сериал досматриваю, серия скучная жуть
+- close: Лиза Корнеева в тот вечер ела борщ и досматривала скучную серию сериала.
+owner: ладно, моя остановка, до субботы
+Лиза Корнеева: давай, пока!
+
+=== t30 ru telegram chat-593
+@2022-10-05 19:16
+Глеб Русанов: всем привет, кто в четверг на клуб идёт?
+owner: привет! я буду, но к семи, раньше не успею
+- staleplan: Владелец собирался прийти в клуб настольных игр в четверг к семи вечера.
+Инна Мельчакова: я тоже, принесу печенье овсяное
+- staleplan: Инна Мельчакова собиралась принести в клуб в четверг овсяное печенье.
+Глеб Русанов: супер. за аренду зала в этот раз по 250 с человека
+- once: Глеб Русанов сообщил, что аренда зала на этот раз стоит по 250 рублей с человека.
+owner: скинул тебе только что
+- once: Владелец перевёл Глебу Русанову свою долю за аренду зала.
+Глеб Русанов: ага вижу, спс. чай на всех я куплю, чёрный пойдёт?
+- errand: Глеб Русанов взялся купить чай на всех к встрече клуба.
+owner: мне пакетик зелёного кинь, я чёрный лет с двадцати не пью вообще, только зелёный без сахара
++ taste: Владелец примерно с двадцати лет совсем не пьёт чёрный чай, а пьёт только зелёный без сахара.
+Инна Мельчакова: а мне любой)) кстати я в прошлый раз кубик у вас забыла, синий
+- once: Инна Мельчакова забыла в клубе на прошлой встрече синий кубик.
+Глеб Русанов: лежит в коробке с фишками, отдам
+- errand: Глеб Русанов нашёл синий кубик Инны в коробке с фишками и обещал его отдать.
+owner: во что играем? я бы в этот раз что-то короткое, башка после отчёта не варит
+- once: Владелец в этот раз хотел короткую игру, потому что устал после отчёта.
+Глеб Русанов: давайте тогда карточную про пиратов, она на 40 минут
+- staleplan: Глеб Русанов предложил сыграть в четверг в карточную игру про пиратов на 40 минут.
+Инна Мельчакова: я за! только поле большое не тащи, стол в зале занят будет
+- once: Инна Мельчакова попросила Глеба не приносить большое поле, потому что стол в зале будет занят.
+owner: ок, коробку с пиратами я захвачу, она у меня. по пятницам теперь тоже могу, я из фирмы ушёл насовсем и учусь на столяра, хочу руками работать, а не в таблицах сидеть
++ decision: Владелец в 2022 году насовсем ушёл из фирмы и стал учиться на столяра, потому что хочет работать руками, а не сидеть в таблицах.
+Глеб Русанов: ого, круто! ладно, до четверга, я побежал, такси приехало
+- once: Глеб Русанов закончил переписку, потому что за ним приехало такси.
+Инна Мельчакова: до четверга 👋
+=== t31 en telegram chat-313
+@2019-03-12 17:42
+Megan Holloway: hey you still at work?
+owner: yeah, finishing the slides for thursdays meeting, 20 more min
+- worktask: The owner was finishing the slides for a Thursday meeting and needed 20 more minutes.
+Megan Holloway: ok im at the shop, we're out of milk and bin bags so getting both
+- errand: Megan Holloway was at the shop buying milk and bin bags.
+owner: can you grab onions too pls
+- errand: The owner asked Megan Holloway to pick up onions at the shop.
+Megan Holloway: got them. salmon was 9 quid for two bits, put it straight back lol
+- once: Megan Holloway put the salmon back because two pieces cost 9 pounds.
+owner: haha fair. so whats for dinner then
+Megan Holloway: leftover chilli, theres enough for two
+- once: Megan Holloway planned leftover chilli for the two of them for dinner that evening.
+owner: actually can we do thai tonight instead, chilli can wait til tmrw
+- once: The owner wanted Thai food instead of the leftover chilli that evening.
+Megan Holloway: omg yes. ordering now, says 45 min
+- once: Megan Holloway ordered Thai food with a 45 minute delivery time.
+owner: train's stuck outside the station again, prob home 7ish
+- once: The owner's train was held up outside the station and the owner expected to be home around 7.
+Megan Holloway: no rush. my 3 o'clock call ran an hour over so ive only just sat down
+- close: Megan Holloway's 3 o'clock call ran an hour over that day.
+owner: ugh poor you. film later?
+Megan Holloway: that submarine one? tom at work said its slow but the ending is good
+- once: Megan Holloway passed on a remark from Tom at work that the submarine film is slow but ends well.
+owner: ok lets try it, and saturday we can finally clear out the hall cupboard
+- staleplan: The owner suggested clearing out the hall cupboard with Megan Holloway on Saturday.
+Megan Holloway: deal 😂
+
+=== t32 en telegram chat-204
+@2012-10-06 10:14
+Derek Lindqvist: Morning! Did a parcel for me end up at yours by any chance?
+owner: morning, yep the courier left it with me about 9
+- once: The owner took in a parcel for Derek Lindqvist from the courier at about 9 that morning.
+Derek Lindqvist: Brilliant, thanks. I'll pop round for it after lunch
+- errand: Derek Lindqvist said he would collect his parcel from the owner after lunch.
+owner: no probs, im in till 3 then off to get the car washed
+- errand: The owner was home until 3 and then going to get the car washed.
+Derek Lindqvist: The place by the roundabout is £6 this week, went yesterday
+- once: Derek Lindqvist said the car wash by the roundabout cost 6 pounds that week.
+owner: oh nice, was gonna pay 10
+- once: The owner had been expecting to pay 10 pounds for the car wash.
+Derek Lindqvist: Was the drilling this morning you or number 12?
+owner: number 12, they're putting shelves up. stopped now i think
+- once: The owner said the drilling that morning came from number 12, where they were putting up shelves.
+Derek Lindqvist: Thank goodness. Joan's trying to nap, she was up till 1 watching some detective thing
+- close: Joan was trying to nap that morning after staying up until 1 watching a detective show.
+owner: haha worth it?
+Derek Lindqvist: She says she guessed the killer in ten minutes
+- close: Joan told Derek Lindqvist she guessed the killer in the detective show within ten minutes.
+owner: lol. btw could i borrow your ladder for an hour tmrw, gutter's full of leaves
+- errand: The owner asked to borrow Derek Lindqvist's ladder for an hour the next day to clear leaves from the gutter.
+Derek Lindqvist: Course, it's by the side gate. I'm sweeping the drive next weekend if you want to do both together
+- staleplan: Derek Lindqvist planned to sweep the drive the following weekend and offered to do both drives together.
+owner: sounds good, see you after lunch

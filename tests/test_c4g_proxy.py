@@ -421,6 +421,18 @@ class RecordFailures(unittest.TestCase):
                          ["new", "kept", "refuse me"])
         self.assertEqual([x["answer"]["events"] for x in self.lines(self.cassette)], [e for _, e in got])
 
+    def test_a_system_prompt_of_the_night_is_replaced_and_any_other_is_kept(self):
+        opening = "You sort a personal archive into a garden of facts. "
+        prompt = self.dir / "prompt.txt"
+        prompt.write_text(opening + "New rules.")
+        proxy = self.record(str(self.dir / "gw.sock"), "--system", str(prompt))
+        for system in (opening + "Old rules.", "You judge facts."):
+            post_turn(str(proxy.listen), dict(turn("kept"), system=system))
+        self.assertEqual(proxy.stop()[0], 0)
+        self.assertEqual([x["system"] for x in self.stub.seen], [opening + "New rules.", "You judge facts."])
+        self.assertEqual([x["request"]["body"]["system"] for x in self.lines(self.cassette)],
+                         [opening + "New rules.", "You judge facts."])
+
 
 if __name__ == "__main__":
     unittest.main()

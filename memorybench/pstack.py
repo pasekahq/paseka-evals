@@ -298,7 +298,7 @@ class C4GProxy:
     """evals/c4g_proxy.py listening on `sock` in `mode` on `cassette`, recording from the gateway
     `upstream`; its unrecorded or missed turns go to `failed`, its output to `log`."""
 
-    def __init__(self, mode, cassette, sock, failed, log, upstream=None, resume=None):
+    def __init__(self, mode, cassette, sock, failed, log, upstream=None, resume=None, system=None):
         self.mode, self.cassette = mode, os.path.abspath(cassette)
         self.sock, self.failed, self.log = sock, failed, log
         if os.path.exists(self.sock):
@@ -306,6 +306,7 @@ class C4GProxy:
         argv = [sys.executable, "-I", C4G_PROXY, mode, "--listen", self.sock, "--cassette", self.cassette]
         argv += ["--upstream", upstream, "--unrecorded", self.failed] if mode == "record" else ["--misses", self.failed]
         argv += ["--resume", os.path.abspath(resume)] if resume else []
+        argv += ["--system", os.path.abspath(system)] if system else []
         with open(self.log, "ab") as log:
             self.p = subprocess.Popen(argv, stdout=log, stderr=log, stdin=subprocess.DEVNULL)
         for _ in range(100):

@@ -34,6 +34,7 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `results/problems/` | Public projections of the live problems (`.jsonl`) and their per-scenario aggregates (`.json`), nothing else; see Live problems and privacy below |
 | `results/attribution/` | Per-question attribution of a run's wrong answers, one JSON Lines file per run (`memorybench/figures.py --per-question`, `memorybench/junk_metrics.py --attribution`) |
 | `snapshots/` | Indexes of published snapshot sets (names, sha256, sizes, parents; the blobs are release assets) |
+| `gardener-trivia/` | What the night's stage c keeps of old chats: 70 synthetic chats with every trifle and every important thing labelled, both errors counted (trifles kept, important things lost); see `gardener-trivia/README.md` |
 | `gardener-schema/` | The night gardener's stage c against answers out of the schema (ummanu issue `d96e37a0200050bbe270`): 418 synthetic sessions, the runner on the qb gateway, a port of the reader and its variants, effort and prompt comparison; see `gardener-schema/README.md` |
 | `fast-path-750/` | Fast-path retrieval of the garden under 750 ms on a 3-core bench (2026-12-09, paseka `da7f328`): pool ceiling, person cards, history weight, RRF k, rerankers, cosine threshold, tools; scripts, synthetic fixtures and aggregated results, the owner's sets stay on the host; see `fast-path-750/results/README.md` |
 | `memorybench/` | Provider for [MemoryBench](https://github.com/supermemoryai/memorybench) (MIT): end-to-end memory metrics (LoCoMo, LongMemEval) of the garden through the stock night gardener; isolated stacks, no owner data; see `memorybench/README.md` |
@@ -426,7 +427,7 @@ the rules, `registry check` refuses a `launch` that does not fit:
 
 Only a sub-eval of a public eval may have `launch`. Today: `memorybench.search-rerun` and
 `memorybench.night-replay` (runner), `judge-eval.merge` and `skill-selection.pick` (subscription),
-`memorybench.answer`, `junk-week.chain`, `gardener-schema.parse` and `same-person.judge` (host).
+`memorybench.answer`, `junk-week.chain`, `gardener-schema.parse`, `gardener-trivia.choice` and `same-person.judge` (host).
 `memorybench.night-replay` replays the synthetic set in `site-run.yml` with the newest release's binaries;
 `memorybench/synthetic.py build` records its cassettes in the same run with those binaries, against its stub, no
 model. A changed prompt text needs nothing; a prompt whose layout the stub cannot read fails the build. Its night figures on the benchmark sets come with a host run of the chain

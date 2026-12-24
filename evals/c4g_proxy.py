@@ -3,7 +3,7 @@
 names as `qb.socket`; it serves `POST /v1/model/turn` only, the one C4G request of the night.
 
   c4g_proxy.py record --listen SOCK --upstream SOCK --cassette FILE [--unrecorded FILE]
-                      [--upstream-idle-s S] [--resume FILE]
+                      [--upstream-idle-s S] [--resume FILE] [--system FILE]
   c4g_proxy.py replay --listen SOCK --cassette FILE [--misses FILE]
 
 `record` forwards each turn to the gateway at `--upstream`, passes its answer through to the
@@ -15,6 +15,8 @@ request it does not record (one it refuses, a gateway that cannot be reached, is
 `{"key", "reason"}` in `--unrecorded` (default `<cassette>.unrecorded.jsonl`) and on stderr.
 With `--resume`, a request whose key an earlier cassette answered with a 200 is served that answer,
 each answer of a key once in cassette order, and appended to the cassette with no gateway call.
+With `--system`, a turn whose system prompt opens with the first 40 characters of FILE
+is forwarded, and recorded, with FILE as its system prompt: a prompt the engine does not have yet.
 `replay` opens no socket but `--listen`:
 it serves the answers of a key in cassette order, and a key it does not hold, or asked more often
 than recorded, is a miss: a 503 `unavailable` C4G `Error`, which the night takes as a failed turn,
@@ -50,6 +52,7 @@ EXIT_INCOMPLETE = 3
 MAX_HEAD = 8 * 1024
 MAX_SUN_PATH = 107
 UPSTREAM_IDLE_S = 900
+SAME_PROMPT = 40  # characters: two versions of one prompt of the night open alike
 REASONS = {400: "Bad Request", 404: "Not Found", 411: "Length Required", 503: "Service Unavailable"}
 
 
@@ -77,6 +80,19 @@ def normalize(method: str, path: str, body: bytes) -> dict:
 
 def key_of(request: dict) -> str:
     return hashlib.sha256(canonical(request)).hexdigest()
+
+
+def with_system(body: bytes, system: str | None) -> bytes:
+    """`body` with `system` in place of a system prompt that opens as it does, else `body`."""
+    if system is None:
+        return body
+    try:
+        turn = json.loads(body)
+    except ValueError:
+        return body
+    if not isinstance(turn, dict) or not str(turn.get("system", "")).startswith(system[:SAME_PROMPT]):
+        return body
+    return json.dumps(dict(turn, system=system), ensure_ascii=False).encode()
 
 
 def view(obj, path: str = "") -> list[str]:
@@ -158,10 +174,10 @@ def status_of(status_line: str) -> int:
 
 class Proxy(socketserver.ThreadingUnixStreamServer):
     def __init__(self, listen: str, cassette: str, upstream: str | None, failed: str, idle_s: float | None,
-                 resume: str | None):
+                 resume: str | None, system: str | None = None):
         """`failed` takes one JSON line per missed (replay) or unrecorded (record) request; a record
         serves the 200 answers of `resume` by key."""
-        self.upstream, self.idle_s = upstream, idle_s
+        self.upstream, self.idle_s, self.system = upstream, idle_s, system
         self.lock = threading.Lock()
         self.failures = 0
         self.recorded: dict[str, list] = {}
@@ -242,7 +258,7 @@ class Handler(socketserver.StreamRequestHandler):
             length = headers["content-length"]
             if not (length.isascii() and length.isdigit()):
                 raise Refused(400, "bad_request", f"c4g_proxy: Content-Length is not a byte count: {length[:40]!r}")
-            body = self.rfile.read(int(length))
+            body = with_system(self.rfile.read(int(length)), self.server.system)
             request = normalize(method, path, body)
             key = key_of(request)
             if self.server.upstream is None:
@@ -338,6 +354,7 @@ def main(argv: list[str]) -> int:
     rec.add_argument("--unrecorded")
     rec.add_argument("--upstream-idle-s", type=float, default=UPSTREAM_IDLE_S)
     rec.add_argument("--resume", help="an earlier cassette whose 200 answers are served by key")
+    rec.add_argument("--system", help="a file whose text replaces the system prompt that opens as it does")
     rep = sub.add_parser("replay")
     rep.add_argument("--listen", required=True)
     rep.add_argument("--cassette", required=True)
@@ -349,8 +366,12 @@ def main(argv: list[str]) -> int:
         ap.error(f"--listen exists: {a.listen}")
     stem = os.path.splitext(a.cassette)[0]
     if a.mode == "record":
+        system = None
+        if a.system:
+            with open(a.system, encoding="utf-8") as f:
+                system = f.read()
         server = Proxy(a.listen, a.cassette, a.upstream, a.unrecorded or stem + ".unrecorded.jsonl", a.upstream_idle_s,
-                       a.resume)
+                       a.resume, system)
     else:
         server = Proxy(a.listen, a.cassette, None, a.misses or stem + ".misses.jsonl", None, None)
     stop = lambda *_: threading.Thread(target=server.shutdown).start()  # noqa: E731
