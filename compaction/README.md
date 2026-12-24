@@ -44,7 +44,12 @@ engine's own `crates/engine/tests/compress.rs`.
 | C | B, plus no thinking blocks of turns before the newest owner message |
 | D | C, plus a summary without retelling: the deterministic task snapshot; a short LLM narrative per compaction (≤ 250 words, no PREVIOUS SUMMARY in the prompt); every owner message verbatim (1,200 characters each, 12,000 total); `anchors()` (paths, errors, tool actions) with message ids; a line pointing to `session_search` for everything else |
 | E | D with `target_ratio` 0.10 instead of 0.20 (tail half as long) |
-| P | What paseka ships since ADR-0179 (mirrors main `f03b728`): B plus the engine's structured summary, with its own narrative prompt, headings, caps and lookup line. Pointers also in the stubs of the pre-pass; thinking blocks of the tail kept. Not in the default `--variants` |
+| P | The summary and the stubs paseka ships since ADR-0179 (main `f03b728`), at this harness's sizes: B plus the engine's structured summary, with its own narrative prompt, headings, caps and lookup line. Pointers also in the stubs of the pre-pass; thinking blocks of the tail kept. Not in the default `--variants` |
+
+P is not the engine at its default settings. The harness compacts at a threshold of 150k tokens, so the tail budget is
+30k; the engine's default is 300k (about 295k after the output reserve), a tail of about 59k. The engine's prune
+between compactions (`Compressor::prune`, from 120k tokens) is not mirrored. The setting here is the tighter one: use
+it to compare models or variants with each other, not as a forecast of the live engine.
 
 To compare models rather than variants, run P alone and name the gateway's routes. The judge stays the same for both:
 

@@ -17,7 +17,7 @@ Switches (``Variant``):
                  narratives of each compaction (no PREVIOUS SUMMARY in the prompt), every owner
                  message verbatim under a cap, the anchors of anchors() with message ids, and a
                  line pointing to session_search for everything else.
-  production     P: the compressor paseka main f03b728 ships: B and the structured summary with the engine's own
+  production     P: the summary and stubs paseka main f03b728 ships, at this harness's window: B and the structured summary with the engine's own
                  narrative prompt, headings, caps and lookup line, pointers also in the stubs of the pre-pass,
                  and the thinking blocks kept.
   target_ratio   share of the threshold kept as the tail (main: 0.20).
