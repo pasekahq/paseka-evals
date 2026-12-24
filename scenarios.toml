@@ -52,7 +52,7 @@ id = "s05"
 group = "garden"
 title = "The night reaches what matters in the archive: queue, budget, progress carried over"
 kind = "capability"
-primary = ""
+primary = "first-load.order"
 adr_ids = []
 sources = ["paseka#946", "paseka#945"]
 

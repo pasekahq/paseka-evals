@@ -171,6 +171,40 @@ scenarios = ["s03", "s04", "s05"]
 cadence = "manual"
 visibility = "private"
 
+# the first load of a large archive (garden-baseline/first_load.py): the engine's own nights over a synthetic
+# archive behind a meter, the order of the queue against the known importance of 98 things
+[[eval]]
+id = "first-load"
+scenarios = ["s05"]
+cadence = "pr"
+visibility = "public"
+
+[[eval.subeval]]
+id = "first-load.order"
+stage = "night"
+input = "garden-baseline/firstload: a synthetic archive of 17,103 entries and 18M estimated tokens, 98 important things of known place, 20 of them only inside agents' working files; group labels recorded three times from the model"
+metrics = ["gardener.important_sent_share@3", "gardener.waste_share@3", "gardener.tokens_to_important@80",
+           "gardener.queue_order_quality"]
+model = "replay"
+scorer = {id = "important-sent", version = "1"}
+epochs = 3
+placement = "runner"
+cost_estimate = 0
+no_launch = "свой workflow first-load.yml: на каждый PR и по кнопке GitHub"
+
+[[eval.subeval]]
+id = "first-load.garden"
+stage = "night"
+input = "the archive of first-load.order, extracted for real until 3M stage-c tokens are spent"
+metrics = ["gardener.important_sent_share@3", "gardener.important_held_share@3"]
+model = "live"
+scorer = {id = "important-held", version = "1"}
+epochs = 2
+placement = "bitlaunch"
+# in and out of one run: stage c, the night's judges and the scorer (2026-12-25)
+cost_estimate = 3500000
+no_launch = "полный прогон дорог: его запускают вручную на контрольных точках бюджета"
+
 [[eval]]
 id = "garden-live"
 scenarios = ["s07"]

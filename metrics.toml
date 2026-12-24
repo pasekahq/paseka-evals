@@ -249,6 +249,46 @@ direction = "higher"
 stage = "night"
 site_check = ""
 
+[[metric]]
+id = "gardener.important_sent_share@<k>"
+title = "Share of the important things sent to the model after k million tokens of a first load"
+unit = "share"
+direction = "higher"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "gardener.important_held_share@<k>"
+title = "Share of the important things in the garden after k million tokens of a first load"
+unit = "share"
+direction = "higher"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "gardener.waste_share@<k>"
+title = "Share of the first k million tokens of a first load spent on service files and trivia"
+unit = "share"
+direction = "lower"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "gardener.tokens_to_important@<k>"
+title = "Tokens of a first load until k percent of the important things are sent"
+unit = "tokens"
+direction = "lower"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "gardener.queue_order_quality"
+title = "Order of a first load's queue between random (0) and ideal (1)"
+unit = "share"
+direction = "higher"
+stage = "night"
+site_check = ""
+
 # --- false_premise ---
 
 [[metric]]
