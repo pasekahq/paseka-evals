@@ -217,9 +217,18 @@ class Mapping(unittest.TestCase):
     def test_two_entries_matching_one_record_are_rejected(self):
         second = '\n[[mapping]]\nsubeval = "e1.answer"\ndataset = ["d1", "d2"]\nstage = ["judge"]\n'
         with self.assertRaisesRegex(InputError, r"mapping 2: a record of dataset d1, run_class model-chain, "
-                                                r"stage judge matches mapping 1 too"):
+                                                r"stage judge, metric any matches mapping 1 too"):
             self.load(MAPPINGS + second)
         self.assertEqual(len(self.load(MAPPINGS + second.replace('"d1", "d2"', '"d2"')).mappings), 2)
+
+    def test_an_entry_of_a_metric_takes_that_metric_alone(self):
+        entry = ('\n[[mapping]]\nsubeval = "e1.answer"\ndataset = ["d1"]\nrun_class = ["model-stage"]\n'
+                 'metric = ["e2e_errors.not_found"]\n')
+        regs = self.load(MAPPINGS + entry)
+        self.assertEqual(registries.subeval_of(rec("d1", "model-stage", "e2e_errors.not_found", "search"), regs), "e1.answer")
+        self.assertIsNone(registries.subeval_of(rec("d1", "model-stage", "retrieval.mrr", "search"), regs))
+        with self.assertRaisesRegex(InputError, r"mapping 2: metric 'e2e_errors.lost' is not in metrics.toml"):
+            self.load(MAPPINGS + entry.replace("not_found", "lost"))
 
     def test_subeval_of_v1_v11_and_unmatched_records(self):
         regs = self.load()
@@ -273,6 +282,15 @@ class Mapping(unittest.TestCase):
 
 
 class Committed(unittest.TestCase):
+    def test_every_link_of_an_answer_rerun_maps_to_the_answer_eval(self):
+        regs = registries.load()
+        for link, stage in (("total", "judge"), ("no_evidence", "judge"), ("model_ignored", "answer"),
+                            ("not_searched", "search"), ("not_found", "search"), ("gardener_lost", "night")):
+            with self.subTest(link=link):
+                r = rec("locomo", "model-stage", f"e2e_errors.{link}", stage)
+                self.assertEqual(registries.subeval_of(r, regs), "memorybench.answer")
+        self.assertIsNone(registries.subeval_of(rec("locomo", "model-stage", "retrieval.mrr", "search"), regs))
+
     def test_committed_registries_pass_the_check(self):
         out = subprocess.run([str(WRAPPER), "registry", "check"], capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stderr)

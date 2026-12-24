@@ -33,7 +33,7 @@ SUBEVAL_KEYS = ("id", "stage", "input", "metrics", "model", "scorer", "epochs", 
 SUBEVAL_OPTIONAL = ("cost_estimate", "command", "launch", "input_stage", "output_stages", "default_pin", "fresh",
                     "snapshot_launch", "no_launch")
 SCORER_KEYS = ("id", "version")
-MAPPING_MATCH = ("dataset", "run_class", "stage")
+MAPPING_MATCH = ("dataset", "run_class", "stage", "metric")
 
 ID = re.compile(r"[a-z0-9][a-z0-9-]*")
 SUBEVAL_ID = re.compile(r"[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*")
@@ -148,7 +148,7 @@ def _subeval(u, where: str, metrics: records.Registry) -> None:
             raise InputError(f"{where}: command is one line without tabs")
 
 
-def _mapping(m, where: str, subeval_ids: dict) -> None:
+def _mapping(m, where: str, subeval_ids: dict, metrics: records.Registry) -> None:
     check_keys(m, where, ("subeval",), MAPPING_MATCH)
     if check_text(m, "subeval", where) not in subeval_ids:
         raise InputError(f"{where}: subeval {m['subeval']!r} is not a sub-eval of the eval registry")
@@ -163,6 +163,9 @@ def _mapping(m, where: str, subeval_ids: dict) -> None:
         bad = [v for v in values if k in allowed and v not in allowed[k]]
         if bad:
             raise InputError(f"{where}: {k} {bad[0]!r} is not one of {', '.join(allowed[k])}")
+    for name in m.get("metric", []):
+        if metrics.get(name) is None:
+            raise InputError(f"{where}: metric {name!r} is not in metrics.toml")
 
 
 def _overlap(a: dict, b: dict) -> dict | None:
@@ -177,7 +180,8 @@ def _overlap(a: dict, b: dict) -> dict | None:
 
 
 def _match_fields(rec: dict) -> dict:
-    return {"dataset": rec["dataset"]["id"], "run_class": rec["run"]["class"], "stage": rec["stage"]}
+    return {"dataset": rec["dataset"]["id"], "run_class": rec["run"]["class"], "stage": rec["stage"],
+            "metric": rec["metric"]}
 
 
 def subeval_of(rec: dict, regs: Registries) -> str | None:
@@ -294,7 +298,7 @@ def load(scenarios_path: str | Path = SCENARIOS, evals_path: str | Path = record
             raise InputError(f"{where}: primary {s['primary']} belongs to eval {owner['id']}, "
                              f"whose scenarios do not list {s['id']}")
     for i, m in enumerate(mappings, 1):
-        _mapping(m, f"registry {evals_path}: mapping {i}", subeval_ids)
+        _mapping(m, f"registry {evals_path}: mapping {i}", subeval_ids, metrics)
     for (i, a), (j, b) in itertools.combinations(enumerate(mappings, 1), 2):
         both = _overlap(a, b)
         if both is not None:

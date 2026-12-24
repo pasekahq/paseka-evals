@@ -350,13 +350,13 @@ violation, naming the file and the table's index:
 - a sub-eval metric not in `metrics.toml`; a duplicate scenario, eval or sub-eval id;
 - `epochs` below 1, a negative `cost_estimate`, or a `cost_estimate` of 0 with a `live` model
   (leave it out when the run's tokens were not measured);
-- a `[[mapping]]` entry naming no sub-eval, with no match field, or a `run_class` or `stage` outside
-  its enum; two entries that both match some record (the error names such a record's fields);
+- a `[[mapping]]` entry naming no sub-eval, with no match field, a `run_class` or `stage` outside
+  its enum or a `metric` not in `metrics.toml`; two entries that both match some record (the error names such a record's fields);
 - a case set of `live-cases/` breaking a rule of Live cases below (the error names the file and case).
 
 The sub-eval of a record (`registries.subeval_of`) is its own `subeval` in version 1.1; a version 1
 record gets the `subeval` of the one `[[mapping]]` entry whose match fields (`dataset` id,
-`run_class`, `stage`) all list the record's values, or none. After the registries, the check
+`run_class`, `stage`, `metric`) all list the record's values, or none. After the registries, the check
 validates each record file (default `results/metrics/*.jsonl`, or every `--records FILE`) and
 prints per file the records of each sub-eval and `none`. A record mapping to none fails the check
 (exit 2, one line per record) unless no sub-eval measures its stage, a segment `<first>..<last>`
