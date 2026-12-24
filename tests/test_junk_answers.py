@@ -12,6 +12,7 @@ import tarfile
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "memorybench"))
@@ -193,6 +194,38 @@ class Answers(unittest.TestCase):
         s4 = member(set_dir, "S4", "snapshot.json")
         self.assertEqual((s4["mode"], s4["turns"]), ("record", {"replayed": 1, "recorded": 2}))
         self.assertEqual([r["questionId"] for r in member(set_dir, "S4", "answers.jsonl")], ids)
+
+    def test_a_verdict_is_read_from_a_reply_that_reasons_around_it(self):
+        verdict = {"label": "correct", "explanation": "The set {Mon, Tue} matches."}
+        said = json.dumps(verdict)
+        for text in (said, f"```json\n{said}\n```", f"It matches {{the gold}}.\n\nSo it is correct.\n\n{said}",
+                     f"{said}\n\nThe date is right.", f"First:\n```json\n{said}\n```\nAgain: {said}"):
+            with self.subTest(text=text):
+                self.assertEqual(junk_answers.verdict_of(text, "judge-q"), verdict)
+        other = json.dumps({"label": "incorrect", "explanation": "No."})
+        for text in ("It is correct.", f"{said}\n\nWait, it is wrong.\n\n{other}", 'So {"label": "partly", "explanation": ""}',
+                     'So {"verdict": {"label": "correct", "explanation": ""}}'):
+            with self.subTest(text=text), self.assertRaises(junk_answers.ModelError):
+                junk_answers.verdict_of(text, "judge-q")
+
+    def test_a_refused_reply_is_asked_again_at_most_three_times(self):
+        qid = QUESTIONS[1]["id"]
+        accept, refused = junk_answers.verdict_of, []
+
+        def refusing(times):
+            def verdict_of(text, request_id):
+                if request_id == f"judge-{qid}" and len(refused) < times:
+                    refused.append(request_id)
+                    raise junk_answers.ModelError(f"{request_id}: refused")
+                return accept(text, request_id)
+            return verdict_of
+        for times, exit_code, asks in ((2, 0, 3), (3, 1, 3)):
+            with self.subTest(times=times), mock.patch.object(junk_answers, "verdict_of", refusing(times)):
+                refused.clear()
+                shutil.rmtree(self.cassettes, ignore_errors=True)
+                self.tally.unlink(missing_ok=True)
+                self.assertEqual(self.record(self.fresh_set())[0], exit_code)
+                self.assertEqual(sum(f"-verdict-{qid}-" in r for _, r in self.tallied()), asks)
 
     def test_a_judge_reply_that_is_not_a_verdict_exits_1(self):
         qid = QUESTIONS[1]["id"]
