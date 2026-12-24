@@ -36,10 +36,10 @@ The owner confirms the set (`confirmed` in `gold.jsonl`) before it is used to co
 
 ```sh
 B=garden-baseline/baseline.py; D=<stack dir on the owner's host>
-cp <owner archive> $D/memory.archive            # a copy; never the live file
+sqlite3 <owner archive> ".backup '$D/memory.archive'"   # a copy, never the live file; a plain cp misses the rows still in -wal
 python3 -I $B config --dir $D --archive $D/memory.archive --bin <dir of paseka-engine, -memory, -garden, -garden-embed> \
   --gateway <qb gateway socket> --sources <the night's sources, in order> --message-chars 1500 \
-  --budget-tokens 3000000 --embed-model <e5-small dir> --ort <libonnxruntime.so>
+  --budget-tokens 3000000 --embed-model <paseka-garden-e5-small.paseka-infer>
 python3 -I $B up --dir $D
 python3 -I $B night --dir $D                    # hours for 3M tokens; run it detached
 python3 -I $B coverage --dir $D --archive-total
@@ -51,14 +51,18 @@ python3 -I $B down --dir $D
 python3 -I $B table <set1>/report.json <set2>/report.json   # one table, a column per set
 ```
 
-A stack configured with `--sources '*'` (a night over the whole archive, paseka ADR-0185) gets its
-coverage from the night's `entries.tsv` and `queue.json`: sent / partial / cut / screened (a
+`--embed-model` is the release's embedder file, or a directory holding `model.paseka-infer`; `--ort` is
+only for a directory with the old ONNX model.
+
+A night since v0.1.4 writes `entries.tsv`, the fate of every entry of its sources, and `coverage` reads it
+with `queue.json` (the `**screened**` and `**not reached**` above are the older nights' cursor): sent / partial / cut / screened (a
 failed unit included) / not reached of every entry it took stock of, the share the stock covers,
 the queue's groups labelled and touched.
 
 Model calls of the measurement go to the qb gateway's loopback Messages front (`--api`, default
 `http://127.0.0.1:18790/v1/messages`) with the bearer in `--token-file` (or `BASELINE_TOKEN_FILE`),
-so they are billed to the login of the gateway on that host. For v1, rerun the same steps with the
+so they are billed to the login of the gateway on that host. The gateway may answer a model name with a newer
+model: `calls.jsonl` keeps the name asked and `answered_by`, so compare the judges of two runs there. For v1, rerun the same steps with the
 v1 binaries in `--bin` on a fresh copy of the same archive and the same `gold.jsonl` (`gold-eval --gold`).
 
 ## Fixture and test
