@@ -603,8 +603,8 @@ of ranges and domains reserved for examples.
 
 For a `separate` pair `different` and `unsure` both pass: the cards stay apart. The judge has no answer for "this card
 is mixed, split it", so on `two-in-one` not merging is the best it can do. A `same` pair passes only on `same`, an `undecidable` pair only on
-`unsure`. `two-in-one-hidden` measures what the judge is shown and not how it reads it: no prompt can see the second
-person there, so the class has its own figure and is outside the headline share of false merges. A pair the engine
+`unsure`. `two-in-one-hidden` measures what the judge is shown and not how it reads it: at most a name hints
+at the second person there, so the class has its own figure and is outside the headline share of false merges. A pair the engine
 leaves undecided is an `error`, outside the shares, and makes the records `partial`.
 
 | Metric | Value |

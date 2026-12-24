@@ -244,8 +244,8 @@ model = "live"
 scorer = {id = "same-person-gold", version = "2"}
 epochs = 5
 placement = "bitlaunch"
-# in and out of one epoch, the mean of the run of 2026-12-24
-cost_estimate = 43184
+# in and out of one epoch, the mean of the run same-person-judge-h07c-sonnet56-20261224
+cost_estimate = 76301
 launch = "host"
 
 [[eval]]
