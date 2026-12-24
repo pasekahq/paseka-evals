@@ -48,6 +48,8 @@ PRICES = {
 }
 NIGHT_MODEL = "claude-sonnet-5-5"  # route `small` of the stock qb role (difficulty 0)
 JUNK_CLASSES = ("ok", "junk")
+# The garden refuses an empty ort_library; its native embedder (model.paseka-infer) never opens it.
+NO_ORT = "/nonexistent-ort"
 
 
 # ---------------------------------------------------------------- the engine's token estimate
@@ -120,6 +122,22 @@ def cmd_config(a):
     if os.path.commonpath([os.path.realpath(archive), os.path.realpath(d)]) != os.path.realpath(d):
         sys.exit(f"{archive}: not under --dir {d}; the stack runs on a copy in its own directory, "
                  "never on the live archive")
+    # paseka-memory refuses an archive others may read, and a `cp` leaves its umask's mode
+    for name in (archive, archive + "-wal", archive + "-shm"):
+        if os.path.exists(name):
+            os.chmod(name, 0o600)
+    db = sqlite3.connect(f"file:{archive}?mode=ro", uri=True)
+    try:
+        (entries,) = db.execute("SELECT count(*) FROM entries").fetchone()
+    except sqlite3.OperationalError as e:
+        if "no such table" not in str(e):
+            raise
+        entries = 0  # the schema itself is still in the -wal
+    finally:
+        db.close()
+    if not entries:
+        sys.exit(f"{archive}: no entries. The rows of an archive in use may still be in its -wal file, which `cp` "
+                 "of the one file leaves behind: copy it with sqlite3 <owner archive> \".backup '<copy>'\"")
     # The budget: every kind of input token at 1 USD per million and output at 0, so `max_usd`
     # is the input tokens of extraction in millions; the two judges (stage d, stage e) get the
     # judge share between them, each its own `judge_max_usd`.
@@ -128,12 +146,21 @@ def cmd_config(a):
     extract = total - 2 * judge_each
     emb = ""
     if a.embed_model:
+        model_dir = os.path.abspath(a.embed_model)
+        if os.path.isfile(model_dir):
+            # the release's asset is one file; the garden wants a directory holding model.paseka-infer
+            link = os.path.join(d, "embedder", "model.paseka-infer")
+            os.makedirs(os.path.dirname(link), exist_ok=True)
+            if os.path.lexists(link):
+                os.remove(link)
+            os.symlink(model_dir, link)
+            model_dir = os.path.dirname(link)
         emb = f"""
 [garden.embedder]
 enabled = true
 helper = "{os.path.join(a.bin, 'paseka-garden-embed')}"
-model_dir = "{a.embed_model}"
-ort_library = "{a.ort or ''}"
+model_dir = "{model_dir}"
+ort_library = "{a.ort or NO_ORT}"
 """
     toml = f"""# garden-baseline stack ({time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())})
 [inbox]
@@ -319,12 +346,12 @@ FILE_ID = re.compile(r"[^/]\.(?=[0-9]*[A-Za-z])[A-Za-z0-9]{1,8}(#[^/]*)?(/\d+)?$
 
 
 def coverage_queue(d, meta, db, weights, blob_row):
-    """Coverage of a night over the whole archive (`--sources '*'`, paseka ADR-0185): the night's
-    `entries.tsv` names what became of every entry it took stock of; weighed here with the same
-    estimate. `sent`: entries of units done (messages cut to message_chars count the rest as
-    `cut`), `screened`: duplicates, slices of a held file, service, code, binary, empty, notices,
-    `not_reached`: entries left in the queue;
-    a failed unit counts as screened, as a failed session does in the per-source coverage. `stock` is the share of the archive the stock covers."""
+    """Coverage by the night's `entries.tsv`, which names what became of every entry the night took
+    stock of (paseka ADR-0185); weighed here with the engine's estimate. `sent`: entries of units done
+    (messages cut to message_chars count the rest as `cut`), `screened`: duplicates, slices of a held
+    file, service, code, binary, empty, notices and a failed unit, `not_reached`: entries left in the
+    queue. `stock_share` is the share of the archive the stock covers; `sources` has every source the
+    night took stock of."""
     mc = meta["message_chars"]
     states = {}
     with open(os.path.join(d, "night", "entries.tsv")) as f:
@@ -334,7 +361,7 @@ def coverage_queue(d, meta, db, weights, blob_row):
             states[(src, int(seq))] = state
     seq_of = {(src, xid): seq for seq, src, xid in db.execute("SELECT seq, source, external_id FROM entry_seq")}
     acc = {k: 0.0 for k in ("sent", "partial", "cut", "screened", "not_reached")}
-    by_state, tot, stocked, n = {}, {}, 0.0, {}
+    by_state, tot, stocked, n, by_src = {}, {}, 0.0, {}, {}
     for src, xid, bid, who in db.execute("SELECT source, external_id, id, who FROM entries"):
         wf, wc = weights.get(blob_row.get(bid), (0, 0))
         tot[src] = tot.get(src, 0) + wf
@@ -345,21 +372,20 @@ def coverage_queue(d, meta, db, weights, blob_row):
         state = st
         by_state[state] = by_state.get(state, 0) + wf
         n[state] = n.get(state, 0) + 1
-        if state == "sent":
-            msg = not FILE_ID.search(xid)
-            keep = wc if msg else wf
-            acc["sent"] += keep
-            acc["cut"] += wf - keep
-        elif state == "partial":
-            acc["partial"] += wf
-        elif state == "pending":
-            acc["not_reached"] += wf
-        else:
-            acc["screened"] += wf
+        k = {"sent": "sent", "partial": "partial", "pending": "not_reached"}.get(state, "screened")
+        keep = wc if state == "sent" and not FILE_ID.search(xid) else wf
+        entries, tokens = by_src.setdefault(src, (dict.fromkeys(acc, 0), dict.fromkeys(acc, 0.0)))
+        entries[k] += 1
+        for part, w in ((k, keep), ("cut", wf - keep)):
+            acc[part] += w
+            tokens[part] += w
     out = {"message_chars": mc, "mode": "queue",
            "archive_tokens_by_source": {k: est_tokens(v) for k, v in sorted(tot.items())}}
     out["archive_tokens"] = sum(out["archive_tokens_by_source"].values())
     out["configured"] = {k: est_tokens(v) for k, v in acc.items()}
+    out["sources"] = {src: {"entries": sum(entries.values()), "entries_by": entries,
+                            "tokens": {k: est_tokens(v) for k, v in tokens.items()}}
+                      for src, (entries, tokens) in sorted(by_src.items())}
     out["by_state"] = {k: est_tokens(v) for k, v in sorted(by_state.items())}
     out["entries_by_state"] = n
     out["stock_share"] = round(stocked / max(1.0, sum(tot.values())), 6)
@@ -381,7 +407,8 @@ def cmd_coverage(a):
     messages of the sessions it sorted, cut to message_chars), `cut` (the rest of those messages
     past message_chars), `screened` (walked but left out: other roles, blank text, or a session that
     failed), `not_reached` (after the night's cursor); of the configured sources, and with
-    --archive-total, of every source of the archive."""
+    --archive-total, of every source of the archive. A night that wrote `entries.tsv` (every night
+    since v0.1.4) is read from it; the cursor and the report's sessions serve the older ones."""
     d = os.path.abspath(a.dir)
     meta = load_meta(d)
     mc, sep, roles = meta["message_chars"], meta["separator"], set(meta["roles"])
@@ -401,7 +428,7 @@ def cmd_coverage(a):
     weights = {row: (wf, wc) for row, wf, wc in db.execute(
         f"SELECT id, coalesce({weight_sql('c0')}, 0), coalesce({weight_sql('c0', mc)}, 0) FROM item_fts_content")}
     blob_row = dict(db.execute("SELECT id, row FROM blobs"))
-    if meta["sources"] == ["*"]:
+    if meta["sources"] == ["*"] or os.path.exists(os.path.join(d, "night", "entries.tsv")):
         return coverage_queue(d, meta, db, weights, blob_row)
     seqs = {(src, xid): seq for seq, src, xid in db.execute("SELECT seq, source, external_id FROM entry_seq")}
     by_src, tot = {}, {}
@@ -490,7 +517,7 @@ def call_model(a, d, stage, system, user, model, max_tokens=4000):
             r = json.load(urllib.request.urlopen(rq, timeout=900))
             u = r.get("usage", {})
             with open(os.path.join(d, "calls.jsonl"), "a") as f:
-                f.write(json.dumps({"stage": stage, "model": model, "usage": u,
+                f.write(json.dumps({"stage": stage, "model": model, "answered_by": r.get("model"), "usage": u,
                                     "seconds": round(time.time() - t0, 1), "at": time.time()}) + "\n")
             return "".join(b.get("text", "") for b in r.get("content", []) if b.get("type") == "text")
         except urllib.error.HTTPError as e:

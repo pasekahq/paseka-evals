@@ -13,6 +13,7 @@ import sqlite3
 import sys
 import tempfile
 import threading
+import tomllib
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -262,6 +263,55 @@ class GardenBaseline(unittest.TestCase):
             sum(est(by[k]["text"]) for k in (("dialogue", "s1/2"), ("dialogue", "s3/1"), ("notes", "n/0")))))
         self.assertEqual(cov["queue"]["labelled_token_share"], 0.9)
         self.assertEqual(cov["queue"]["groups_touched"], 2)
+
+    def test_coverage_of_listed_sources_counts_packed_units_and_files(self):
+        # one call packed the units s1, s2 and s3: its report line names only s1 (issue #82)
+        runs = os.path.join(self.d, "night", "runs")
+        with open(os.path.join(runs, "1-1.jsonl"), "w") as f:
+            f.write(json.dumps({"type": "session", "source": "dialogue", "session": "s1", "units": 3,
+                                "outcome": "done", "tokens_in": 900, "tokens_out": 100}) + "\n")
+            f.write(json.dumps({"type": "session", "source": "files", "session": "chat/2025-12.jsonl",
+                                "outcome": "done", "tokens_in": 500, "tokens_out": 50}) + "\n")
+        os.remove(os.path.join(self.d, "night", "cursor.json"))
+        states = ["sent", "sent", "service", "sent", "sent", "sent", "sent", None, "sent"]
+        with open(os.path.join(self.d, "night", "entries.tsv"), "w") as f:
+            f.write("source\tseq\tstate\trank\n")
+            for i, (it, st) in enumerate(zip(self.items, states), 1):
+                if st:
+                    f.write(f"{it['source']}\t{i}\t{st}\t1\n")
+        cov = run("coverage", "--dir", self.d, "--archive-total")
+        self.assertEqual(cov["sources"]["dialogue"]["entries_by"],
+                         {"sent": 6, "partial": 0, "cut": 0, "screened": 1, "not_reached": 0})
+        self.assertEqual(cov["sources"]["files"]["entries_by"]["sent"], 1)
+        self.assertEqual(cov["configured"]["not_reached"], 0)
+        self.assertNotIn("notes", cov["sources"])
+
+    def config(self, archive, *extra):
+        return ["config", "--dir", self.d, "--archive", archive, "--bin", self.tmp, "--gateway",
+                "/nonexistent/gateway.sock", "--sources", "dialogue,notes", *extra]
+
+    def test_config_takes_the_release_embedder_file_and_never_writes_an_empty_ort_library(self):
+        model = os.path.join(self.tmp, "e5.paseka-infer")
+        Path(model).write_text("weights")
+        run(*self.config(os.path.join(self.d, "memory.archive"), "--embed-model", model))
+        embedder = tomllib.loads(Path(self.d, "paseka.toml").read_text())["garden"]["embedder"]
+        self.assertTrue(embedder["ort_library"])
+        self.assertEqual(Path(embedder["model_dir"], "model.paseka-infer").read_text(), "weights")
+        run(*self.config(os.path.join(self.d, "memory.archive"), "--embed-model", self.tmp, "--ort", "/x/ort.so"))
+        embedder = tomllib.loads(Path(self.d, "paseka.toml").read_text())["garden"]["embedder"]
+        self.assertEqual((embedder["model_dir"], embedder["ort_library"]), (self.tmp, "/x/ort.so"))
+
+    def test_config_refuses_a_copy_whose_rows_stayed_in_the_wal_and_closes_the_copys_mode(self):
+        archive = os.path.join(self.d, "memory.archive")
+        os.chmod(archive, 0o664)
+        run(*self.config(archive))
+        self.assertEqual(os.stat(archive).st_mode & 0o777, 0o600)
+        for sql in ("DELETE FROM entries", "DROP TABLE entries"):
+            with contextlib.closing(sqlite3.connect(archive)) as db, db:
+                db.execute(sql)
+            with self.assertRaises(SystemExit) as cm:
+                baseline.main(self.config(archive))
+            self.assertIn(".backup", str(cm.exception.code))
 
     def test_file_ids_are_told_from_message_ids(self):
         for xid in ("chat/2025-12.jsonl", "docs/report.pdf/3", "notes/plan.md#todo", "a.tar.gz"):
