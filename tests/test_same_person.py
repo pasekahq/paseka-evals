@@ -134,6 +134,23 @@ class Scoring(unittest.TestCase):
         self.assertEqual({r["status"] for r in recs}, {"partial"})
         self.assertNotIn('{"class": "two-in-one"}', {json.dumps(r["slice"]) for r in recs})
 
+    def test_a_cut_pass_is_set_aside_whole_and_run_again(self):
+        calls = []
+
+        def one(report, cassette):
+            calls.append(report.name)
+            report.write_text("half" if len(calls) == 1 else "whole", "utf-8")
+            if len(calls) == 1:
+                raise InputError("gateway overloaded")
+            return ["whole"]
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(sp.whole_pass(one, Path(tmp), "ru-0", 1, wait_s=0), ["whole"])
+            self.assertEqual({p.name: p.read_text("utf-8") for p in Path(tmp).iterdir()},
+                             {"failed-pass-ru-0-0.jsonl": "half", "pass-ru-0.jsonl": "whole"})
+            calls.clear()
+            with self.assertRaises(InputError):
+                sp.whole_pass(one, Path(tmp), "ru-1", 0, wait_s=0)
+
     def test_an_unknown_prompt_is_named_by_its_hash_and_two_prompts_are_refused(self):
         self.assertRegex(sp.prompt_name([{"system": "x"}]), r"^sha256:[0-9a-f]{12}$")
         with self.assertRaises(InputError):

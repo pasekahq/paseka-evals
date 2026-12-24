@@ -625,8 +625,11 @@ The set changed once. The run of 2026-12-24 `had12` judged the first 70 cases un
 # on the host, with the binaries of a paseka release; the owner's subscription through the qb gateway
 python3 -I same-person/same_person.py --bin DIR --out /tmp/check --check          # no model
 python3 -I same-person/same_person.py --bin DIR --out OUT --run-id ID --run-at 2026-12-24T00:00:00Z \
-    [--run-source TEXT] [--subject-release TAG] [--subject-commit SHA]
+    [--run-source TEXT] [--subject-release TAG] [--subject-commit SHA] [--route ALIAS] [--pass-retries N]
 ```
+
+`--route` names another route of the gateway, for a run on a model that is not the night's. `--pass-retries` runs a pass
+the gateway cut short again from its start; the cut one is kept as `failed-…` and counts for nothing.
 
 `OUT/records.jsonl` goes to `results/metrics/`, `OUT/cases.jsonl` (one `paseka-case` row per case and epoch, its
 `explanation` the gold, why and both cards) to `same-person/results/` and to a release asset the site lists.

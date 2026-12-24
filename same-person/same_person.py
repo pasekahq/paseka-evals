@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Same person: does the night's entity merge judge join two people into one card, and does it find real duplicates?
 
-  same_person.py --bin DIR --out DIR --run-id ID --run-at UTC [--epochs N] [--route R] [--gateway SOCK]
-      [--cases FILE] [--run-source TEXT] [--run-url URL] [--subject-release TAG] [--subject-commit SHA]
+  same_person.py --bin DIR --out DIR --run-id ID --run-at UTC [--epochs N] [--pass-retries N]
+      [--route R] [--gateway SOCK] [--cases FILE] [--run-source TEXT] [--run-url URL] [--subject-release TAG] [--subject-commit SHA]
   same_person.py --bin DIR --out DIR --check       load the gardens and compare the offered pairs, no model
 
 DIR of --bin holds the release's `paseka-garden` and `paseka-engine`. Per language of `cases.jsonl` the runner
@@ -20,8 +20,8 @@ A case of gold `separate` fails when the judge says `same` (attribution `false_m
 both keep the cards apart and pass. A case of gold `same` passes only on `same` (else `missed_duplicate`), a case of
 gold `unsure`, which the shown facts cannot decide, only on `unsure` (else `guessed_same` or `guessed_different`).
 The class `two-in-one-hidden`, whose second person the judge is not shown, has a figure of its own and is outside the
-false-merge headline. A pair the engine left undecided is an `error`, outside every share. OUT gets `records.jsonl` (`paseka-metric` v1.1),
-`cases.jsonl` (`paseka-case` rows), `summary.md`, the pass reports and the cassettes. Exit 0 whatever the shares
+false-merge headline. A pair the engine left undecided is an `error`, outside every share. OUT gets
+`records.jsonl` (`paseka-metric` v1.1), `cases.jsonl` (`paseka-case` rows), `summary.md`, the pass reports and the cassettes. Exit 0 whatever the shares
 are, 2 on a failed run. Standard library only.
 """
 
@@ -70,6 +70,7 @@ MAX_PAIRS = 100  # pairs of one merge_take, all a dry pass judges
 # sha256 of the engine's merge_judge.txt -> MERGE_PROMPT_VERSION
 PROMPTS = {"e13026b966427b4d68686fd9e1435ec315bb05389e65a97fe6c6bc53f4636a22": "merge-v1"}
 READY_S, PASS_S = 30, 1800
+RETRY_S = 90  # above qbd's rate_limit_backoff_s
 
 
 # --- the set ---
@@ -280,6 +281,23 @@ class Stand:
         return [x for x in lines if x["type"] == "pair"]
 
 
+def whole_pass(one, out: Path, name: str, retries: int, wait_s: float = RETRY_S) -> list[dict]:
+    """The lines of `one(report, cassette)`, a pass that a full gateway may cut short. A cut pass is kept as
+    `failed-<name>-<n>` and counts for nothing, whatever it had judged; then the whole pass runs again."""
+    for attempt in range(retries + 1):
+        report, cassette = out / f"pass-{name}.jsonl", out / f"cassette-{name}.jsonl"
+        try:
+            return one(report, cassette)
+        except InputError as e:
+            if attempt == retries:
+                raise
+            print(f"{name}: attempt {attempt} dropped: {e}", flush=True)
+            for path in (report, cassette):
+                if path.exists():
+                    path.rename(out / f"failed-{path.stem}-{attempt}.jsonl")
+            time.sleep(wait_s)
+
+
 def wait_for(sock: str, proc: subprocess.Popen, what: str) -> None:
     end = time.monotonic() + READY_S
     while time.monotonic() < end:
@@ -452,7 +470,8 @@ def run(args) -> int:
                 print(f"{lang}: the garden offers the {len(pairs)} pairs of the set", flush=True)
                 for epoch in range(0 if args.check else args.epochs):
                     cassette = out / f"cassette-{lang}-{epoch}.jsonl"
-                    lines = stand.merge_pass(args.gateway, out / f"pass-{lang}-{epoch}.jsonl", cassette)
+                    lines = whole_pass(lambda report, tape: stand.merge_pass(args.gateway, report, tape), out,
+                                       f"{lang}-{epoch}", args.pass_retries)
                     got = {frozenset((x["a"]["entity"], x["b"]["entity"])): x for x in lines}
                     if got.keys() != pairs.keys() or len(lines) != len(pairs):
                         raise InputError(f"{lang} epoch {epoch}: the pass judged {len(lines)} of {len(pairs)} pairs")
@@ -498,6 +517,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--cases", default=str(CASES), help="the set (default: cases.jsonl beside this script)")
     p.add_argument("--check", action="store_true", help="load the gardens and check the pairs, call no model")
     p.add_argument("--epochs", type=int, default=5, help="passes over the set (default 5)")
+    p.add_argument("--pass-retries", type=int, default=0,
+                   help="how often a pass the gateway cut short is run again from its start (default 0)")
     p.add_argument("--route", default="small", help="the night's route (default small)")
     p.add_argument("--gateway", default=f"/run/user/{os.getuid()}/qb-gateway/gateway.sock", help="the qb gateway")
     p.add_argument("--run-id")
