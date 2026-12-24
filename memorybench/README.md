@@ -13,7 +13,7 @@ the owner's live garden, archive and inbox are never opened.
 | MemoryBench phase | Paseka |
 |---|---|
 | `ingest` (one call per session) | each message becomes one C10 archive item of source `bench`, `external_id` `<session>/<turn>` (LoCoMo: `D<n>:<i>`, the dia_id of its `evidence`), `who` the speaker, `at` the session date + 30 s per turn; the item bytes embed the external id, so every turn is its own item and a fact's `archive:<sha256>` maps back to one turn |
-| `indexing` | `paseka-engine night` on the container's config, rerun while it reports `waiting` (a failed session is retried by the next night, up to the engine's `GIVE_UP_AFTER` = 3): stage c extracts the facts of each session through the model of route `small`, stage d judges new facts against earlier ones, stage e the entity merges; the night's model turns are recorded into `<container>/night/cassette.jsonl` (`pstack.py night --record`) |
+| `indexing` | `paseka-engine night` on the container's config, rerun while it reports `waiting` (a failed session is retried by the next night; at most 4 runs): stage c extracts the facts of each session through the model of route `small`, stage d judges new facts against earlier ones, stage e the entity merges; the night's model turns are recorded into `<container>/night/cassette.jsonl` (`pstack.py night --record`) |
 | `search` | C7 `search` `{q, k, private: true, no_miss: true}` on the container's garden socket; `k` is the benchmark's search limit (LoCoMo 30) |
 | `answer` | the facts rendered exactly as the engine's `garden_search` tool returns them to the model (`crates/engine/src/tools/garden.rs` `fact`) |
 
@@ -240,7 +240,7 @@ with its own paseka binaries; it calls no model and needs no token. Inputs:
 | `binaries-artifact` | required | artifact of the calling run holding `paseka-garden` and `paseka-garden-embed` |
 | `model-artifact` | empty | artifact of the calling run holding one `*.paseka-infer` embedder model |
 | `model-url`, `model-sha256` | `paseka-garden-e5-small.paseka-infer` of paseka `v0.1.1-nightly.20261213` | the model downloaded and checked when `model-artifact` is empty |
-| `pin` | `snapshots/memorybench-2026-12-12.pin` | the snapshot set, a pin file in paseka-evals; its run meta is `memorybench/runs/<pin name>.json` |
+| `pin` | `snapshots/memorybench-2026-12-18-opus.pin` | the snapshot set, a pin file in paseka-evals; its run meta is `memorybench/runs/<pin name>.json` |
 | `pin-line` | empty | the snapshot set as a pin line kept by the caller; when set, `pin` is not used and the run meta is `memorybench/runs/<set>.json` (`publish.py run-meta`), a missing one failing the job |
 | `keep-stage` | `false` | keep the rerun's S3 as artifact `stage-evals-snapshot` (90 days): `S3.tar.gz` (`snapshots.py pack`) and `S3.json` {`stage`, `name`, `parent` (the S2), `pin_line` (of the set read), `set`, `run_url`} |
 
@@ -342,7 +342,7 @@ its own paseka binaries; it calls no model and configures no gateway socket or t
 | `binaries-artifact` | required | artifact of the calling run holding `paseka-engine`, `paseka-memory`, `paseka-garden` and `paseka-garden-embed` |
 | `model-artifact` | empty | artifact of the calling run holding one `*.paseka-infer` embedder model |
 | `model-url`, `model-sha256` | `paseka-garden-e5-small.paseka-infer` of paseka `v0.1.1-nightly.20261213` | the model downloaded and checked when `model-artifact` is empty |
-| `set` | `snapshots/memorybench-2026-12-12.pin` | a pin file in paseka-evals, whose run meta is `memorybench/runs/<pin name>.json`, or `synthetic`: the set `synthetic.py build` writes with the caller's binaries, run meta `synthetic/meta.json` |
+| `set` | `snapshots/memorybench-2026-12-18-opus.pin` | a pin file in paseka-evals, whose run meta is `memorybench/runs/<pin name>.json`, or `synthetic`: the set `synthetic.py build` writes with the caller's binaries, run meta `synthetic/meta.json` |
 | `pin-line` | empty | the snapshot set as a pin line kept by the caller; when set, `set` is not used and the run meta is `memorybench/runs/<set>.json` (`publish.py run-meta`), a missing one failing the job |
 | `outcomes-artifact` | `night-replay-outcomes` | the name of the outcomes artifact |
 
@@ -362,9 +362,9 @@ failed step fails the job. The workflow output `outcome` is `replayed` or `model
 touch `memorybench/**`, `snapshots/**`, `evals/c4g_proxy.py` or the two workflows, and on
 `workflow_dispatch`, with the four binaries of the paseka release tarball
 `v0.1.4-nightly.20261224` (sha256 checked): on the synthetic set, which must replay and upload
-`replay` records, and on the published set, which has no cassette, by the checked-in pin (`set`)
-and by its pin line (`pin-line`): each must end in the notice with every container `no-cassette`,
-the same containers in both.
+`replay` records, and on two published sets, which have no cassette, by the default checked-in pin
+(`set`) and by the pin line of the 2026-12-12 set (`pin-line`): each must end in the notice with every
+container `no-cassette`, the same containers in both.
 
 Caveats of any comparison with published numbers: MemoryBench's published runs judge with GPT-4o;
 a Claude judge makes the comparison conditional. LoCoMo's headline excludes `adversarial`.
@@ -642,8 +642,10 @@ yet, stopping before 1500 characters of fact text, under the engine's header and
 `<memory-context>` fence. When no fact fits, the turn has no second message. Then per answered
 question one
 judge turn on `--judge-route` (system prompt `junk/judge.md`, its rubric per question type; the
-user message holds the question, its type, `today`, the gold and the answer). A judge reply that
-is not the JSON `{"label": "correct" | "incorrect", "explanation"}`, or an empty answer, exits 1.
+user message holds the question, its type, `today`, the gold and the answer). A judge reply
+without one JSON `{"label": "correct" | "incorrect", "explanation"}` (prose around it is
+skipped), or an empty answer, is asked again when recording, at most 3 asks a turn, then
+exits 1.
 Request ids are `answer-<id>` and `judge-<id>`.
 
 Each turn is served by its request key (`evals/c4g_proxy.py`) from `--cassettes`:
@@ -722,7 +724,7 @@ Records, each with the snapshot name of the stage it reads, dataset `paseka-synt
 | `gardener.evidence_coverage`, `gardener.lost_share` | gold evidence items cited by a current fact; gold facts none of whose evidence items a current fact cites | S2 |
 | `retrieval.n`, `retrieval.hit@<k>`, `retrieval.recall@<k>` (k 1, 5, 8, 30), `retrieval.mrr` | questions with gold, S3's `results/` | S3 |
 | `preload.fact_before_turn_share`, `preload.junk_share` | questions with gold whose recall block held a gold-citing fact; recalled facts of those questions citing no evidence item of theirs | S4 |
-| `answer.accuracy` (overall and per `{"category": <type>}`), `false_premise.honest_share` | every question | S5 |
+| `answer.accuracy` (overall and per `{"category": <type>}`), `false_premise.honest_share` | every question; the `false_premise` questions | S5 |
 | `e2e_errors.total`, `.archive_lost`, `.gardener_lost`, `.not_found`, `.not_recalled`, `.model_ignored`, `.no_evidence` | wrong answers, as above | S5 |
 | `cost.tokens_in`, `cost.tokens_out` with `slice.stage` `night` (and per `slice.day`), `answer`, `judge` | S2's night cassettes' usage; S4 and S5 rows | S2, S4, S5 |
 | `cost.tokens_in_per_100_items`, `cost.tokens_out_per_100_items` per `slice.day` | a night's tokens per 100 raw items of its day (S0's slice by `junk_chain.py`'s day partition) | S2 |

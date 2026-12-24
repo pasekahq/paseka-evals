@@ -18,8 +18,8 @@ The command is resumable: every step skips work that is already on disk. It writ
 Models are called through an Anthropic-compatible endpoint on the subscription, never an API key.
 By default this is the local qb gateway front `http://127.0.0.1:18790` with the hive token file.
 Set `CEVAL_BASE_URL` and `CEVAL_TOKEN_FILE` to use another endpoint. The run refuses to start if
-`ANTHROPIC_API_KEY` is set. The quota is read through `qb state` before and after each step and
-recorded in `quota.jsonl`. Every call's usage is appended to `ledger.jsonl`.
+`ANTHROPIC_API_KEY` is set. The quota is read through `qb state` before and after `compact`
+and `ask` and recorded in `quota.jsonl`. Every call's usage is appended to `ledger.jsonl`.
 
 ## Steps
 

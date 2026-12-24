@@ -19,7 +19,7 @@ on his machine and on the eval server, never in git. Here: the code, the set sch
 | `synthetic_set.py` | Builds a synthetic set from `../synth` for the slow path and the judge, no model call: see Synthetic set |
 | `lmeval/textrules.py` | Rule chunks: blocks → sentences, content-word floor, first chunk kept, score, top 3, filler words removed |
 | `lmeval/fusion.py` | RRF of sub-query lists, then MMR over content stems |
-| `lmeval/variants.py` | The five fast variants and the three sending modes |
+| `lmeval/variants.py` | The six fast variants and the three sending modes |
 | `lmeval/garden.py` | Daemon client (Unix socket) and an in-process BM25 fake for tests |
 | `lmeval/slow.py`, `lmeval/llm.py` | Slow path, correction judge, labeller; LLM through `claude -p` on a subscription login |
 | `lmeval/metrics.py` | The metrics and the Markdown table |
