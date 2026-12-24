@@ -345,6 +345,15 @@ dataset = ["locomo", "longmemeval"]
 run_class = ["model-chain"]
 stage = ["night"]
 
+# the night of a set run live with another model (memorybench/night_live.py)
+[[mapping]]
+subeval = "memorybench.night-replay"
+dataset = ["locomo", "longmemeval"]
+run_class = ["model-stage"]
+stage = ["night"]
+metric = ["gardener.evidence_coverage", "gardener.fact_date_wrong_share", "gardener.accepted_facts",
+          "gardener.stalled_sessions", "cost.tokens_in", "cost.tokens_out"]
+
 [[mapping]]
 subeval = "memorybench.answer"
 dataset = ["locomo", "longmemeval"]
