@@ -426,10 +426,9 @@ the rules, `registry check` refuses a `launch` that does not fit:
 Only a sub-eval of a public eval may have `launch`. Today: `memorybench.search-rerun` and
 `memorybench.night-replay` (runner), `judge-eval.merge` and `skill-selection.pick` (subscription),
 `memorybench.answer`, `junk-week.chain`, `gardener-schema.parse` and `same-person.judge` (host).
-`memorybench.night-replay` replays the synthetic set in `site-run.yml` with the newest release's binaries; its
-cassettes were recorded with v0.1.3 (`memorybench/synthetic.py record`, against its stub, no model). A
-release whose night prompts differ ends that run in a model stage (`publish` fails, no point) until the cassettes
-are recorded again. Its night figures on the benchmark sets come with a host run of the chain
+`memorybench.night-replay` replays the synthetic set in `site-run.yml` with the newest release's binaries;
+`memorybench/synthetic.py build` records its cassettes in the same run with those binaries, against its stub, no
+model. A changed prompt text needs nothing; a prompt whose layout the stub cannot read fails the build. Its night figures on the benchmark sets come with a host run of the chain
 (`memorybench.answer`, records of class `model-chain`, stage `night`).
 
 Every path ends with the run's `paseka-metric` records, checked by `records validate` and `registry check`, as the

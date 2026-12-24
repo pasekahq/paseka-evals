@@ -125,7 +125,7 @@ jobs:
       pin-line: ${{ needs.route.outputs.pin_line }}
       keep-stage: true
 
-  # The synthetic set: its night cassettes are committed, so the replay needs no model.
+  # The synthetic set: its night cassettes are recorded against a stub, so the replay needs no model.
   night-replay:
     needs: [route, binaries]
     if: needs.route.outputs.subeval == 'memorybench.night-replay'

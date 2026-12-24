@@ -84,8 +84,8 @@ scorer = {id = "gold-evidence", version = "1"}
 epochs = 1
 placement = "runner"
 cost_estimate = 0
-# the site's run replays the synthetic set, whose night cassettes were recorded against its stub with v0.1.3
-# (memorybench/synthetic.py record); a release whose night prompts differ ends in a model stage, not a point
+# the site's run replays the synthetic set, whose night cassettes memorybench/synthetic.py build records
+# against its stub with the same release, so a changed prompt text still gives a point
 launch = "runner"
 input_stage = "S1"
 output_stages = ["S2"]

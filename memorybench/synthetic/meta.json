@@ -3,7 +3,7 @@
   "id": "synthetic-people",
   "at": "2026-12-20T00:00:00Z",
   "class": "ci",
-  "source": "memorybench/synthetic.py record",
+  "source": "memorybench/synthetic.py build",
   "url": null
  },
  "models": {
