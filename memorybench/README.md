@@ -41,6 +41,7 @@ night state and sockets (`pstack.py`). Models: the night calls the qb gateway so
 | `figures.py` | Free figures of a snapshot set as metric records: hit@N, recall@N, MRR, search latency, context tokens at k 5 and 30, evidence coverage, wrong fact dates, night tokens, and the attribution of the wrong answers; `--selection` restricts them to a selection file |
 | `search_rerun.py` | Stage S3 rerun from a set's S2 with any paseka build's binaries, on the whole set or a selection file |
 | `night_replay.py` | Stage S2 replayed from a set's S1 and the night cassettes of its S2 with any paseka build's binaries, no model call |
+| `night_live.py` | S2 run live from S1 with any binaries and a gateway route: a new model or prompt of the night |
 | `synthetic.py`, `synthetic/` | The synthetic set for the night replay: corpus, run meta; its night cassettes are recorded when it is built |
 | `slice_export.py`, `slice_google.py`, `stash_seal.py`, `slice_import.py`, `slice/` | A raw export slice of a fictional life into S0 and S1 through Paseka's connector runner: the `--kind cli` program, its recipes, the loopback fake Google, the stash writer, the pinned paseka commit, the import; see Raw export slices |
 | `junk.py`, `junk/` | A model-written junk slice of `synth/world.json`: the ledger, the slice and its side file, the eval questions, the plan, render and questions prompts; see Junk slice generator |
@@ -286,6 +287,20 @@ cassette: every container is `no-cassette`.
 `figures.py` refuses a replayed S2 under a run of another class than `replay`. Its garden
 figures are `harness-only`, except `gardener.fact_date_wrong_share` (`measured`: the dates come
 from the code after the model); it writes no `cost.*` record for it.
+
+A new model or prompt of the night needs a live one:
+
+```sh
+python3 -I memorybench/night_live.py --set set --bin paseka/bin --model paseka-garden-e5-small.paseka-infer \
+  --route <gateway route> --meta memorybench/runs/<set>.json --out runs/<model>-0
+python3 -I memorybench/figures.py --set runs/<model>-0 --meta runs/<model>-0/meta.json --input-stage S1 --out r.jsonl
+```
+
+It runs one night per container (more only while units wait), resumes a night the gateway ended, and when cut
+short goes on with the containers left. The model is the one the vendor names in its answers, never the
+route's name: a gateway may answer an old name with a new model. `meta.json` carries it, and `figures.py`
+refuses a meta that names another model than the garden's snapshot. For two models, run them at the same time,
+three or more nights each.
 
 The synthetic set exercises the replay with no benchmark data. `synthetic/corpus.json` holds two
 containers of sessions about fictional people (every turn with its `at`), five questions with

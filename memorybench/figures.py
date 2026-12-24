@@ -331,6 +331,10 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
     meta_run = {k: meta["run"].get(k) for k in RUN_FIELDS}
     run = meta_run if run is None else run
     replayed = snap.dir("bench-garden") is not None and snap.info("bench-garden").get("replay", False)
+    grown_by = snap.info("bench-garden").get("model") if snap.dir("bench-garden") else None
+    if grown_by not in (None, meta["models"]["night"]):
+        raise SystemExit(f"the set's garden was grown by {grown_by}, the run meta says {meta['models']['night']}: "
+                         "its records would name the wrong model")
     if replayed and run["class"] != "replay":
         raise SystemExit(f"the set's S2 is replayed: its records need a run of class replay, not {run['class']!r}")
     night_spent_in_run = run["id"] == meta_run["id"] and not replayed
