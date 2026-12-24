@@ -19,6 +19,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(TESTS))
 
 import figures  # noqa: E402
+import night_live  # noqa: E402
 import night_replay  # noqa: E402
 from evals import c4g_proxy, records  # noqa: E402
 from test_c4g_proxy import ROUTE, STOP, StubGateway, answer_by_text, short_dir  # noqa: E402
@@ -285,6 +286,46 @@ class NightReplay(unittest.TestCase):
                                  f"outcomes in {self.dir / 'out' / 'outcomes'}"])
         self.assertEqual([self.outcome(t)["outcome"] for t in ("c-a", "c-b")], ["no-cassette", "no-cassette"])
         self.assertEqual(self.seen(), [])
+
+    def test_figures_refuse_a_meta_that_names_another_model_than_the_garden_was_grown_by(self):
+        set_dir = self.make_set({"c-a": TURNS}, {"c-a": cassette_lines(asked(TURNS))})
+        meta = self.dir / "meta.json"
+        meta.write_text(json.dumps({"run": {"id": "rec", "at": "2026-01-01T00:00:00Z", "class": "ci",
+                                            "source": None, "url": None}, "models": {"night": "model-other"},
+                                    "embedder": {"id": "e5-small"}, "search_setting": {"k": 30}}))
+        self.assertEqual(self.replay(set_dir)[0], 0)
+        with self.assertRaises(SystemExit) as refused:
+            figures.main(["--set", str(self.dir / "out"), "--meta", str(meta), "--out", str(self.dir / "r.jsonl"),
+                          "--run-id", "x", "--run-class", "replay", "--run-at", "2026-01-02T00:00:00Z"])
+        self.assertIn("grown by model-small", str(refused.exception))
+
+    def live(self, set_dir: Path, *extra: str) -> int:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            return night_live.main(["--set", str(set_dir), "--bin", str(self.bin), "--model", str(self.model),
+                                    "--route", "small", "--out", str(self.dir / "live"), "--gateway",
+                                    str(self.dir / "gw.sock"), *extra])
+
+    def test_a_live_night_names_the_model_that_answered_and_figures_read_its_set(self):
+        def answer(body: dict):
+            status, events = answer_by_text(body)
+            return status, [{**e, "model": "model-new"} if e.get("type") == "stop" else e for e in events]
+
+        self.gateway.close()
+        (self.dir / "gw.sock").unlink(missing_ok=True)
+        self.gateway = StubGateway(str(self.dir / "gw.sock"), answer)
+        set_dir = self.make_set({"c-a": TURNS}, {})
+        meta = self.dir / "meta.json"
+        meta.write_text(json.dumps({"run": {"id": "rec", "at": "2026-01-01T00:00:00Z", "class": "ci", "source": None,
+                                            "url": None}, "models": {"night": "model-small"},
+                                    "embedder": {"id": "e5-small"}, "search_setting": {"k": 30}}))
+        self.assertEqual(self.live(set_dir, "--meta", str(meta), "--run-id", "live-1"), 0)
+        out, recs = self.dir / "live", self.dir / "r.jsonl"
+        with contextlib.redirect_stdout(io.StringIO()):
+            figures.main(["--set", str(out), "--meta", str(out / "meta.json"), "--out", str(recs), "--input-stage", "S1"])
+        got = [json.loads(x) for x in recs.read_text().splitlines()]
+        self.assertEqual({(r["models"]["night"], r["run"]["id"], r["run"]["class"]) for r in got},
+                         {("model-new", "live-1", "model-stage")})
+        self.assertIn("cost.tokens_in", {r["metric"] for r in got})
 
     def test_figures_of_the_replayed_set_run_under_a_replay_run(self):
         set_dir = self.make_set({"c-a": TURNS}, {"c-a": cassette_lines(asked(TURNS))})
