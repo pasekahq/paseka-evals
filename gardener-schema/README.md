@@ -46,7 +46,7 @@ addresses at `.example` domains, written by a model from the briefs in `gen.py`.
 | `prompt.py` | The prompts by name, `fixed` (eval-only: two sentences of `d8aa01e3` made explicit, see below), and `--check` against a paseka checkout |
 | `parse.py` | A port of the stage c reader of `crates/engine/src/night/extract.rs` (a bad candidate is dropped alone), with switches that bring back the rules of `d8aa01e3`; `tests/test_gardener_schema.py` holds it to the Rust tests |
 | `gw.py` | Stdlib client of the qb gateway (C4G over its unix socket) |
-| `run.py` | Stage c's calls rendered in Python (route `small`, `max_tokens` 8192, one unit per call or `--pack`): the first call, and, when the strict reader rejects it, both second calls: the same prompt again (`A2same`, what main does) and the prompt with the error (`A2err`). Every raw answer is kept |
+| `run.py` | Stage c's calls rendered in Python (route `small`, `max_tokens` 8192, one unit per call or `--pack`): the first call, and, when the strict reader rejects it, both second calls: the same prompt again (`A2same`, what main did on 2026-12-13) and the prompt with the error (`A2err`, what main does now). Every raw answer is kept |
 | `runall.sh` | Several runs in parallel |
 | `score.py` | Scores the recorded calls under every variant; one table |
 | `engine-experiment.patch` | The issue's code changes on paseka main, as tried (local branch, not for merge: code reaches main through a sprint) |
@@ -82,9 +82,10 @@ ttl_kind out when none of these fits, never write another value".
 python3 -I gardener-schema/gen.py gen.jsonl 170 claude-large 4
 python3 -I gardener-schema/gen.py gen-library.jsonl 40 claude-large 2 library
 python3 -I gardener-schema/build.py gen.jsonl gen-library.jsonl sessions.jsonl
+mkdir -p gardener-schema/raw
 gardener-schema/runall.sh main:default:0 main:default:1 main:medium:0 main:medium:1
-python3 -I gardener-schema/run.py sessions.jsonl raw/unit-main-0.jsonl --system main --effort default --rep 0
-python3 -I gardener-schema/score.py raw/main-*.jsonl --sessions sessions.jsonl
+python3 -I gardener-schema/run.py sessions.jsonl gardener-schema/raw/unit-main-0.jsonl --system main --effort default --rep 0
+python3 -I gardener-schema/score.py gardener-schema/raw/main-*.jsonl --sessions sessions.jsonl
 ```
 
 `runall.sh` reads `data/sessions.jsonl` next to it and writes `raw/` there. The model calls need a qb gateway with routes `small` and `claude-large`

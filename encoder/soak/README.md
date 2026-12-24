@@ -8,8 +8,10 @@ vector is still byte-exact at the end.
 
 Everything is stdlib Python 3.10+. The harness uses the product repository's own e2e helpers
 (`ci/garden_e2e.py`, `ci/garden_e2e_lib.py`, `ci/garden_run.py`, `ci/inbox_load.py`) at the
-commit under test. Pass their directory with `--ci` (or `ULEI_CI`). Nothing here reads a host
-name, an IP or a fixed path. All data is synthetic: the corpus is built from the kit's
+commit under test. It uses the names from before the rename to paseka (`ulei-garden`,
+`model.ulei-infer`), so that commit must be older than paseka `ad841564` (2026-11-29). Pass their
+directory with `--ci` (or `ULEI_CI`). Nothing here reads a host name, an IP or a fixed
+path. All data is synthetic: the corpus is built from the kit's
 `synthetic-664.jsonl`.
 
 ## Files
@@ -142,7 +144,7 @@ The binaries must be the static musl release of the commit under test: `ulei-gar
 `ulei-garden-embed` built with `--features native`. One source is the `garden-musl` artifact of
 that commit's `assurance` workflow. Another is a release build:
 `cargo build --release --locked -p ulei-garden --bin ulei-garden --target x86_64-unknown-linux-musl`
-and `cargo build --release --locked -p ulei-garden --features native --bin ulei-garden-embed --target x86_64-unknown-linux-musl`.
+and `cargo build --release --locked -p ulei-garden-embed --features native --target x86_64-unknown-linux-musl`.
 A debug build or an older helper skews latency and memory.
 
 ```sh

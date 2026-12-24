@@ -29,8 +29,8 @@ screenshots rendered from HTML by headless Chrome, 132 noise garden facts about 
 
 Every variant gets the same stub tools (`terminal`, `read_file`, `garden_search`,
 `session_search`, which answer "not available"); the tool variants also get `view_image(id)`.
-C4G `tool_result` carries text only, so `view_image` answers with a text result and the image block
-right after it in the same user message.
+C4G `tool_result` carried text only then, so `view_image` answers with a text result and the
+image block right after it in the same user message.
 
 | Variant | Images in the request | Prompt |
 |---|---|---|

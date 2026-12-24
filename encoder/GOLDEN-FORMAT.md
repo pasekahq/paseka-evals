@@ -1,4 +1,4 @@
-# Golden dump format (E0 of ADR-0071) — contract between the Python dumper and the Rust tests
+# Golden dump format (E0 of ADR-0087) — contract between the Python dumper and the Rust tests
 
 Directory: `$ENCODER_WORK_DIR/golden/<model>/` (first model: `e5-small`).
 

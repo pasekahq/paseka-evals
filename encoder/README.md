@@ -1,18 +1,19 @@
 # Encoder port: measurements, soak harness, judge eval
 
-The paseka's own int8 encoder engine, `ulei-infer` (Rust; BERT / XLM-R; e5-small and bge-m3),
-replaced ONNX Runtime in the garden's embedder helper `ulei-garden-embed`. Then came the
+The paseka's own int8 encoder engine, `paseka-infer` (Rust; BERT / XLM-R; e5-small and bge-m3),
+replaced ONNX Runtime in the garden's embedder helper `paseka-garden-embed`. Then came the
 night judge for related facts. This directory holds the reports of every experiment
-along the way, the 24 h soak harness for the `ulei-garden` daemon, the scripts of the memory
+along the way, the 24 h soak harness for the `paseka-garden` daemon, the scripts of the memory
 diagnosis, the judge eval outputs and the report from the owner's Mac.
 
-- Design: ADR-0087 *encoder engine* in `pasekahq/ulei`. During the spike it was ADR-0071 and was
-  renumbered at the rebase (`reports/e16-rebase.md`). Reports up to E16 still say ADR-0071. ADR-0090
-  is the fuzz crate, ADR-0091 the hardware profiles (spike numbers 0073 and 0070).
+- Design: ADR-0087 *encoder engine* in `pasekahq/paseka`. During the spike it was ADR-0071 and was
+  renumbered at the rebase (`reports/e16-rebase.md`). Reports up to E16 still say ADR-0071. ADR-0090,
+  the fuzz crate, and ADR-0091, the hardware profiles (spike numbers 0073 and 0070), are now parts
+  of ADR-0087.
 - Night judge: ADR-0096 *reconcile judge* (`reports/e17-reconcile-judge.md`). The engine's stage d
   shows a model each new fact with its 5 nearest earlier facts of the same entity. The model
   says `duplicate`, `supersedes`, `contradiction` or nothing.
-- Where the results landed in `pasekahq/ulei`:
+- Where the results landed in `pasekahq/paseka`:
   - #248: the port, merged as one chain with #215, #216, #223, #244, #245, #251, #249 and #254
     (`reports/e16-rebase.md`);
   - #280: the reconcile judge (ADR-0096);
