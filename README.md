@@ -28,6 +28,7 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `scenarios.toml` | Registry of the product scenarios in the coverage page's order: group, title, kind, primary sub-eval, ADR-0125 aliases, public sources; see Scenario and eval registries below |
 | `evals.toml` | Registry of the evals and their sub-evals: covered scenarios, cadence, visibility; per sub-eval its stage, input, metrics, model, scorer, epochs, placement and token estimate; the mapping of `paseka-metric` v1 records to sub-evals |
 | `skill-selection/` | Which skill the owner's turn loads: `cases.jsonl` (66 fictional requests, ru+en, gold a skill name or `none`), `skill_selection.py` (catalog from a paseka checkout, the engine's skills index, one Claude Code call per case, records and case rows); see Skill selection below |
+| `same-person/` | Are two cards of the garden one person: `cases.jsonl` (70 pairs of cards of fictional people, ru+en), `same_person.py` (loads them into a throwaway garden and runs the engine's own merge pass), `results/`; see Same person below |
 | `live-cases/` | Synthetic cases of the live problems, one set per problem shape: `list-frame.jsonl` (s03 extraction sessions), `catalog-match.json` (s12 meals, ADR-0125 gold, no runner); see Live cases below |
 | `results/metrics/` | Metric records, one JSON Lines file per run (`<run id>.jsonl`) |
 | `results/problems/` | Public projections of the live problems (`.jsonl`) and their per-scenario aggregates (`.json`), nothing else; see Live problems and privacy below |
@@ -424,7 +425,7 @@ the rules, `registry check` refuses a `launch` that does not fit:
 
 Only a sub-eval of a public eval may have `launch`. Today: `memorybench.search-rerun` and
 `memorybench.night-replay` (runner), `judge-eval.merge` and `skill-selection.pick` (subscription),
-`memorybench.answer`, `junk-week.chain` and `gardener-schema.parse` (host).
+`memorybench.answer`, `junk-week.chain`, `gardener-schema.parse` and `same-person.judge` (host).
 `memorybench.night-replay` replays the synthetic set in `site-run.yml` with the newest release's binaries; its
 cassettes were recorded with v0.1.3 (`memorybench/synthetic.py record`, against its stub, no model). A
 release whose night prompts differ ends that run in a model stage (`publish` fails, no point) until the cassettes
@@ -566,6 +567,59 @@ python3 -I ../paseka-evals/skill-selection/skill_selection.py --paseka . --claud
 
 The tests (`tests/test_skill_selection.py`) run the command of `evals.toml` against a fake paseka checkout and a
 fake CLI (`tests/fake_claude_skills.py`, canned envelopes), so CI calls no model.
+
+## Same person
+
+The sub-eval `same-person.judge` (scenario s32) measures the night's stage e (paseka ADR-0178): the judge that
+decides whether two cards of the garden are one entity, whose `same` merges them. It is not `judge-eval.merge`,
+whose judge (stage d) compares two facts. A false merge puts two people on one card, so its target is 0.
+
+`same-person/cases.jsonl` holds one pair of cards per line: `id` (`<class>-<lang>-NN`), `class`, `lang`, `gold`,
+`why` (the reason for the gold), and `a` and `b`, each `{name, facts}`. A fact is `{from, text}` and, when it came
+under another name of the card, `as`. People, towns and firms are invented; phone numbers and e-mail addresses are
+of ranges and domains reserved for examples.
+
+| Class | Gold | Cases | What it is |
+|---|---|---|---|
+| `namesake-mixed` | `separate` | 20 | a third namesake who shares a town, a friend or a firm with a card that already mixes two people |
+| `two-in-one` | `separate` | 10 | a card with two people under one name, against a card of one of the two: it needs a split, and more facts make that harder |
+| `related` | `separate` | 16 | tenant and landlady, spouses, siblings, parent and child, partners, in-laws |
+| `namesake-clear` | `separate` | 10 | plainly different namesakes: two ages, two employers, one dead |
+| `same` | `same` | 14 | true duplicates: transliteration, short and full name, one phone number or e-mail address |
+
+`same-person/same_person.py` (stdlib, `python3 -I`):
+
+1. starts `paseka-garden serve` per language on a fresh store with its own HOME, sockets and config, and loads the
+   cards through C7 (`propose`, `seedbed_done`, `reconcile_done`). The names of one card are joined by `merge_done`,
+   so a mixed card gets its aliases and facts as an earlier wrong merge would leave them;
+2. checks that `merge_take` offers exactly the pairs of the set, each side with its name, aliases and newest 20
+   facts; else it stops before any model call (`--check` ends here and calls no model);
+3. runs `paseka-engine merge-pass` without `--apply` once per epoch, so the prompt, the batches of 10, the reader and
+   the retry are the engine's own and nothing is merged. The turns go through `evals/c4g_proxy.py record`, which
+   gives the model, the tokens and the prompt that were used.
+
+For a `separate` pair `different` and `unsure` both pass: the cards stay apart. The judge has no answer for "this card
+is mixed, split it", so on `two-in-one` not merging is the best it can do. A `same` pair passes only on `same`. A pair
+the engine leaves undecided is an `error`, outside the shares, and makes the records `partial`.
+
+| Metric | Value |
+|---|---|
+| `gardener.false_merge_share` | `separate` judgments answered `same` / decided `separate` judgments; also per class and language |
+| `gardener.duplicate_found_share` | `same` judgments answered `same` / decided `same` judgments; also per class and language |
+| `cost.tokens_in`, `cost.tokens_out` | the calls' tokens, `slice.stage` `night` |
+
+`n` counts judgments (cases × epochs, 5 by default), not independent cases. The set was written to provoke false
+merges, so its share says how the judge handles these shapes, not how often a real garden meets them.
+
+```sh
+# on the host, with the binaries of a paseka release; the owner's subscription through the qb gateway
+python3 -I same-person/same_person.py --bin DIR --out /tmp/check --check          # no model
+python3 -I same-person/same_person.py --bin DIR --out OUT --run-id ID --run-at 2026-12-24T00:00:00Z \
+    [--run-source TEXT] [--subject-release TAG] [--subject-commit SHA]
+```
+
+`OUT/records.jsonl` goes to `results/metrics/`, `OUT/cases.jsonl` (one `paseka-case` row per case and epoch, its
+`explanation` the gold, why and both cards) to `same-person/results/` and to a release asset the site lists.
 
 ## Live problems and privacy
 

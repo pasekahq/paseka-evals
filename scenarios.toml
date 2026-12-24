@@ -289,3 +289,12 @@ kind = "capability"
 primary = "skill-selection.pick"
 adr_ids = []
 sources = []
+
+[[scenario]]
+id = "s32"
+group = "garden"
+title = "Two cards of one person merge at night; two people never end up on one card"
+kind = "capability"
+primary = "same-person.judge"
+adr_ids = []
+sources = ["adr:0178"]

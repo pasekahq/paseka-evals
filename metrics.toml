@@ -217,6 +217,22 @@ direction = "zero"
 stage = "night"
 site_check = "reconcile-judge"
 
+[[metric]]
+id = "gardener.false_merge_share"
+title = "Share of pairs of two people the night's entity merge judge called one person"
+unit = "share"
+direction = "zero"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "gardener.duplicate_found_share"
+title = "Share of true duplicate cards of one person the night's entity merge judge called one person"
+unit = "share"
+direction = "higher"
+stage = "night"
+site_check = ""
+
 # --- false_premise ---
 
 [[metric]]
