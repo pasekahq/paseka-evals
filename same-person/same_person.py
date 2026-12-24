@@ -172,6 +172,8 @@ class Reorder(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
 
 
 class ReorderRequest(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"  # the engine's client reads no other status line
+
     def do_POST(self) -> None:
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         conn = UnixHTTP(self.server.garden, 60)
@@ -188,6 +190,7 @@ class ReorderRequest(BaseHTTPRequestHandler):
         self.send_response(answer.status)
         self.send_header("Content-Type", answer.getheader("Content-Type") or "application/json")
         self.send_header("Content-Length", str(len(data)))
+        self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(data)
 

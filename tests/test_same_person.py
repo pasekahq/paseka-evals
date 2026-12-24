@@ -127,13 +127,14 @@ class Order(unittest.TestCase):
                     conn = sp.UnixHTTP(f"{tmp}/r", 10)
                     conn.request("POST", path, "{}", {"Content-Type": "application/json"})
                     answer = conn.getresponse()
-                    got.append((answer.status, json.loads(answer.read())))
+                    got.append((answer.version, answer.status, json.loads(answer.read())))
                     conn.close()
             finally:
                 for s in servers:
                     s.shutdown()
                     s.server_close()
-        self.assertEqual(got, [(200, {"items": sp.reordered(self.ITEMS, 7)}), (404, {"error": "/v1/other"})])
+        self.assertEqual(got, [(11, 200, {"items": sp.reordered(self.ITEMS, 7)}),
+                               (11, 404, {"error": "/v1/other"})])
 
 
 class Scoring(unittest.TestCase):
