@@ -137,6 +137,61 @@ def compute(msg_list, fast, slows, judges, taus, deadline=750.0, ref_variant="v2
     return out
 
 
+def questions(msg_list: list[dict], slows: list[dict]) -> list[dict]:
+    """Per slow-path model, over the messages that name their ``questions``: the share of questions one of whose
+    gold facts the slow path selected and had among its candidates, the share of selected facts that are gold,
+    and ``junk``, the share of messages without an answer in the store that still got a fact. A failed row
+    counts as nothing selected."""
+    msgs = {m["id"]: m for m in msg_list if m.get("questions")}
+    by_model = defaultdict(list)
+    for r in slows:
+        if r["id"] in msgs:
+            by_model[r["model"]].append(r)
+    out = []
+    for model, rows in sorted(by_model.items()):
+        sel, cand, cats, picked, right = [], [], defaultdict(list), 0, 0
+        for r in rows:
+            m = msgs[r["id"]]
+            if m["kind"] != "garden":
+                continue
+            chosen, had = set(r["selected"]), {c["fact_id"] for c in r["candidates"]}
+            picked += len(chosen)
+            right += len(chosen & set(m["needed"]))
+            for q in m["questions"]:
+                hit = 1.0 if chosen & set(q["gold"]) else 0.0
+                sel.append(hit)
+                cand.append(1.0 if had & set(q["gold"]) else 0.0)
+                cats[q["category"]].append(hit)
+        out.append({"model": model, "n": len(sel), "failed": sum(1 for r in rows if not r["ok"]),
+                    "selected": mean(sel), "in_candidates": mean(cand),
+                    "selected_of_candidates": sum(sel) / sum(cand) if sum(cand) else None,
+                    "selected_precision": right / picked if picked else None,
+                    "by_category": {k: mean(v) for k, v in sorted(cats.items())},
+                    "junk_empty": mean(1.0 if r["selected"] else 0.0 for r in rows
+                                       if msgs[r["id"]]["kind"] == "empty")})
+    return out
+
+
+def judge_set(rows: list[dict]) -> list[dict]:
+    """Per judge model over cases with a fixed verdict: accuracy, corrections caught of those due, false
+    corrections of those not due, and the accuracy per case. A failed call is left out and counted."""
+    by_model = defaultdict(list)
+    for r in rows:
+        by_model[r["model"]].append(r)
+    out = []
+    for model, rs in sorted(by_model.items()):
+        ok = [r for r in rs if r["ok"]]
+        cases = defaultdict(list)
+        for r in ok:
+            cases[r["case"]].append(1.0 if r["correct"] == r["due"] else 0.0)
+        out.append({"model": model, "n": len(ok), "failed": len(rs) - len(ok),
+                    "accuracy": mean(1.0 if r["correct"] == r["due"] else 0.0 for r in ok),
+                    "caught": mean(1.0 if r["correct"] else 0.0 for r in ok if r["due"]),
+                    "false": mean(1.0 if r["correct"] else 0.0 for r in ok if not r["due"]),
+                    "by_case": {k: mean(v) for k, v in sorted(cases.items())}})
+    return out
+
+
 def _f(x, nd=2):
     if x is None:
         return "–"
@@ -177,4 +232,16 @@ def markdown(out: dict) -> str:
             lines.append(f"| {r['model']} | {r['slow_model']} | {r['fast_variant']} | {r['n']} | {r['judge_calls']} | "
                          f"{r['corrections']} | {r['false_corrections']} | {_f(r['false_share_of_messages'])} | "
                          f"{r['warranted']} | {r['caught']} |")
+    if out.get("questions"):
+        lines += ["", "| slow path, questions | n | failed messages | selected | in candidates | selected facts that are"
+                  " gold | junk (empty) |", "|---|---|---|---|---|---|---|"]
+        for r in out["questions"]:
+            lines.append(f"| {r['model']} | {r['n']} | {r['failed']} | {_f(r['selected'])} | {_f(r['in_candidates'])} | "
+                         f"{_f(r['selected_precision'])} | {_f(r['junk_empty'])} |")
+    if out.get("judge_set"):
+        lines += ["", "| judge, fixed cases | n | failed | accuracy | due caught | false corrections |",
+                  "|---|---|---|---|---|---|"]
+        for r in out["judge_set"]:
+            lines.append(f"| {r['model']} | {r['n']} | {r['failed']} | {_f(r['accuracy'])} | {_f(r['caught'])} | "
+                         f"{_f(r['false'])} |")
     return "\n".join(lines)

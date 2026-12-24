@@ -4,6 +4,7 @@
     run.py fast    --set S --socks A[,B,C] --out F [--variants ..] [--modes ..] [--tag T] [--fake FACTS]
     run.py slow    --set S --sock A --model sonnet|opus --out F [--workers N]
     run.py judge   --set S --fast F --slow F --model M --out F [--variant v] [--workers N]
+    run.py judge-set --set S --cases JUDGE.jsonl --model M --out F [--workers N]
     run.py pool    --set S --fast F [--slow F ...] --out POOL
     run.py label   --set S --pool POOL --model opus --out LABELS [--workers N]
     run.py metrics --set S --fast F [F ...] [--slow F ...] [--judge F ...] [--tau a,b,..] [--out M.json]
@@ -108,6 +109,21 @@ def cmd_judge(args) -> None:
         _parallel(one, todo, args.workers)
 
 
+def cmd_judge_set(args) -> None:
+    """The judge on cases whose reply, later facts and verdict are fixed (synthetic_set.py's judge.jsonl), so
+    that models are compared on the same input."""
+    msgs = {m["id"]: m for m in load(args.set)}
+    done = {r["id"] for r in load(args.out)} if os.path.exists(args.out) else set()
+    todo = [c for c in load(args.cases) if c["id"] not in done]
+    with open(args.out, "a", encoding="utf-8") as fh:
+        def one(c):
+            r = slow.judge(msgs[c["message"]], c["reply"], c["fast"], c["new"], args.model)
+            r.update({"id": c["id"], "case": c["case"], "due": c["due"]})
+            fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+            fh.flush()
+        _parallel(one, todo, args.workers)
+
+
 def cmd_pool(args) -> None:
     msgs = load(args.set)
     pool: dict[str, dict[str, str]] = {m["id"]: {} for m in msgs}
@@ -142,7 +158,9 @@ def cmd_metrics(args) -> None:
     fast = [r for p in args.fast for r in load(p)]
     slows = [r for p in (args.slow or []) for r in load(p)]
     judges = [r for p in (args.judge or []) for r in load(p)]
-    out = metrics.compute(msgs, fast, slows, judges, taus, args.deadline_ms, args.ref)
+    out = metrics.compute(msgs, fast, slows, [r for r in judges if "due" not in r], taus, args.deadline_ms, args.ref)
+    out["questions"] = metrics.questions(msgs, slows)
+    out["judge_set"] = metrics.judge_set([r for r in judges if "due" in r])
     print(metrics.markdown(out))
     if args.out:
         with open(args.out, "w", encoding="utf-8") as fh:
@@ -179,6 +197,12 @@ def main() -> None:
     j.add_argument("--model", required=True)
     j.add_argument("--workers", type=int, default=3)
     j.add_argument("--out", required=True)
+    js = sub.add_parser("judge-set")
+    js.add_argument("--set", required=True)
+    js.add_argument("--cases", required=True)
+    js.add_argument("--model", required=True)
+    js.add_argument("--workers", type=int, default=3)
+    js.add_argument("--out", required=True)
     p = sub.add_parser("pool")
     p.add_argument("--set", required=True)
     p.add_argument("--fast", nargs="+", required=True)
@@ -192,7 +216,7 @@ def main() -> None:
     lb.add_argument("--out", required=True)
     mt = sub.add_parser("metrics")
     mt.add_argument("--set", required=True)
-    mt.add_argument("--fast", nargs="+", required=True)
+    mt.add_argument("--fast", nargs="*", default=[])
     mt.add_argument("--slow", nargs="*")
     mt.add_argument("--judge", nargs="*")
     mt.add_argument("--tau", default="")
@@ -200,7 +224,7 @@ def main() -> None:
     mt.add_argument("--ref", default="v2_noquote", help="fast variant the catch-up gain is measured against")
     mt.add_argument("--out")
     args = ap.parse_args()
-    {"fast": cmd_fast, "slow": cmd_slow, "judge": cmd_judge, "pool": cmd_pool, "label": cmd_label,
+    {"fast": cmd_fast, "slow": cmd_slow, "judge": cmd_judge, "judge-set": cmd_judge_set, "pool": cmd_pool, "label": cmd_label,
      "metrics": cmd_metrics}[args.cmd](args)
 
 

@@ -136,6 +136,32 @@ class Variants(unittest.TestCase):
         self.assertIn(engine.D_SEARCH_LINE, summary)
         self.assertIn("narrative", summary)
 
+    def test_p_is_the_engine_s_structured_summary(self):
+        prompts = []
+
+        def summarize(prompt, max_tokens):
+            prompts.append((prompt, max_tokens))
+            return f"narrative\nnumber {len(prompts)}"
+        comp = engine.Compressor(engine.VARIANTS["P"], summarize, today="2027-01-15", window=engine.Window())
+        cut = len(self.live) * 2 // 3
+        first, _ = comp.compress(self.live[:cut])
+        second, info = comp.compress(first + self.live[cut:])
+        self.assertIn("The current date is 2027-01-15;", prompts[0][0])
+        self.assertNotIn("PREVIOUS SUMMARY", prompts[1][0])
+        self.assertEqual(prompts[0][1], 16_384)
+        self.assertFalse(info["fallback"])
+        summary = next(text_of(m) for m in second if engine.is_summary_content(text_of(m)))
+        self.assertIn("] narrative number 1\n\n[2027-01-15, messages ", summary)
+        self.assertIn(engine.P.OWNER_HEADING, summary)
+        self.assertIn(engine.P.LOOKUP_LINE, summary)
+        # unlike C and D, the engine keeps the thinking blocks of the tail
+        self.assertTrue(any(b["type"] == "thinking" for m in second for b in m["content"]))
+
+    def test_p_caps_keep_the_newest(self):
+        self.assertEqual(engine._newest_within(["aaaa", "bbbb", "cc"], 6), (["bbbb", "cc"], True))
+        self.assertEqual(engine._newest_within(["aaaa", "b" * 9], 6, keep_last=True), (["b" * 9], True))
+        self.assertEqual(engine._newest(["[#1] a", "[#5] b"], ["[#3] c", "[#1] a"], 2), ["[#3] c", "[#5] b"])
+
 
 class SearchShape(unittest.TestCase):
     def test_live_messages_are_not_searchable_and_archived_ones_are(self):
