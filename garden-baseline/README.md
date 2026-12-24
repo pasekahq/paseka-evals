@@ -61,8 +61,11 @@ the queue's groups labelled and touched.
 
 Model calls of the measurement go to the qb gateway's loopback Messages front (`--api`, default
 `http://127.0.0.1:18790/v1/messages`) with the bearer in `--token-file` (or `BASELINE_TOKEN_FILE`),
-so they are billed to the login of the gateway on that host. The gateway may answer a model name with a newer
-model: `calls.jsonl` keeps the name asked and `answered_by`, so compare the judges of two runs there. For v1, rerun the same steps with the
+so they are billed to the login of the gateway on that host. The front may answer
+an old model name with a newer model, and its reply repeats the name asked (issue #99), so `calls.jsonl` does not
+prove which model judged. To compare two runs, give `--judge-model` a route of the gateway pinned to one model and
+check that route once over the gateway's socket, where `stop.model` is the vendor's own name. The night's $ line
+assumes Sonnet 5.5 on route `small`. For v1, rerun the same steps with the
 v1 binaries in `--bin` on a fresh copy of the same archive and the same `gold.jsonl` (`gold-eval --gold`).
 
 ## Fixture and test
