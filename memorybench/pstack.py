@@ -20,7 +20,7 @@ qb gateway socket of this account.
                                     or a request left unrecorded
   pstack.py search TAG K < query    C7 search, prints JSON with latency_ms
 """
-import base64, hashlib, re, http.client, json, os, signal, socket, subprocess, sys, time
+import base64, hashlib, re, http.client, json, os, signal, socket, struct, subprocess, sys, time
 
 ROOT = os.environ.get("PSTACK_ROOT", os.path.expanduser("~/.local/state/paseka/evals/memory-v0.2-2026-12"))
 BIN = os.path.join(ROOT, "bin")
@@ -39,11 +39,27 @@ ROUTE = "small"
 # sleep fails under the library).
 CLOCK_OFFSET, FAKETIME_LIB = "PSTACK_CLOCK_OFFSET", "PSTACK_FAKETIME_LIB"
 SERVICES = ("memory", "garden")
+PT_INTERP = 3  # the ELF program header that names the dynamic loader
 SETTLE_TIMEOUT_S = 120.0
 
 
-def paseka_env(env=None):
-    """The environment of a paseka process: `env` (default os.environ), with the pinned clock when it names one."""
+def static_elf(path):
+    """Whether `path` is a 64-bit little-endian ELF without a program interpreter: no dynamic loader runs for it,
+    so LD_PRELOAD does nothing. A file of another kind (a script) is not."""
+    with open(path, "rb") as f:
+        head = f.read(64)
+        if len(head) < 64 or head[:6] != b"\x7fELF\x02\x01":
+            return False
+        phoff, = struct.unpack_from("<Q", head, 32)
+        phentsize, phnum = struct.unpack_from("<HH", head, 54)
+        f.seek(phoff)
+        table = f.read(phentsize * phnum)
+    return all(struct.unpack_from("<I", table, i * phentsize)[0] != PT_INTERP for i in range(phnum))
+
+
+def paseka_env(binary, env=None):
+    """The environment of the paseka process `binary`: `env` (default os.environ), with the pinned clock when it
+    names one. A static binary, as a release's are, cannot be pinned: it stops instead of running on the real clock."""
     env = dict(os.environ if env is None else env)
     offset, lib = env.get(CLOCK_OFFSET), env.get(FAKETIME_LIB)
     if offset is None and lib is None:
@@ -51,6 +67,9 @@ def paseka_env(env=None):
     if offset is None or lib is None or not re.fullmatch(r"[+-]?[0-9]+", offset) or not os.path.isfile(lib):
         raise SystemExit(f"pstack.py: a pinned clock needs {CLOCK_OFFSET} (whole seconds) and {FAKETIME_LIB} "
                          f"(a file), got {offset!r} and {lib!r}")
+    if static_elf(binary):
+        raise SystemExit(f"pstack.py: {binary} is statically linked, so libfaketime cannot pin its clock: run "
+                         f"dynamically linked (CI) binaries, or leave {CLOCK_OFFSET} and {FAKETIME_LIB} unset")
     env.update(LD_PRELOAD=lib, FAKETIME=offset)
     return env
 
@@ -165,9 +184,10 @@ def up(tag, roles, services=SERVICES, route=None, sources=None):
         if alive(pidfile) and os.path.exists(os.path.join(r, sock)):
             continue
         log = open(os.path.join(d, "logs", name + ".log"), "ab")
-        p = subprocess.Popen([os.path.join(BIN, "paseka-" + name), "serve", "--config", cfg],
+        binary = os.path.join(BIN, "paseka-" + name)
+        p = subprocess.Popen([binary, "serve", "--config", cfg],
                              stdout=log, stderr=log, stdin=subprocess.DEVNULL,
-                             start_new_session=True, env=paseka_env())
+                             start_new_session=True, env=paseka_env(binary))
         open(pidfile, "w").write(str(p.pid))
         for _ in range(600):
             if os.path.exists(os.path.join(r, sock)):
@@ -257,8 +277,8 @@ def night_runs(tag, cfg, max_runs, missed=lambda: False):
         # a recorded night and its replay ask the same turns only from the same settled garden
         settle(tag)
         t0 = time.time()
-        p = subprocess.run([os.path.join(BIN, "paseka-engine"), "night", "--config", cfg],
-                           capture_output=True, text=True, env=paseka_env())
+        engine = os.path.join(BIN, "paseka-engine")
+        p = subprocess.run([engine, "night", "--config", cfg], capture_output=True, text=True, env=paseka_env(engine))
         with open(os.path.join(d, "logs", "night.log"), "a") as f:
             f.write(f"=== run {i} at {time.strftime('%FT%TZ', time.gmtime())} exit {p.returncode} "
                     f"{time.time()-t0:.1f}s\n{p.stdout}\n--- stderr\n{p.stderr}\n")
