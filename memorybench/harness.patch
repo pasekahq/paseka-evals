@@ -113,7 +113,7 @@ index 8ac1268..7c68d66 100644
        return { apiKey: config.openaiApiKey } // RAG provider uses OpenAI for embeddings
      default:
 diff --git a/src/utils/models.ts b/src/utils/models.ts
-index b29ac80..02d5445 100644
+index b29ac80..eca1655 100644
 --- a/src/utils/models.ts
 +++ b/src/utils/models.ts
 @@ -140,6 +140,15 @@ export const MODEL_CONFIGS: Record<string, ModelConfig> = {
@@ -132,3 +132,23 @@ index b29ac80..02d5445 100644
    "sonnet-4.5": {
      id: "claude-sonnet-4-5-20250929",
      provider: "anthropic",
+@@ -241,6 +250,19 @@ export function getModelConfig(alias: string): ModelConfig {
+     return MODEL_CONFIGS[lowerAlias]
+   }
+ 
++  // route:<alias>: a route of the qb gateway behind ANTHROPIC_BASE_URL
++  if (alias.startsWith("route:")) {
++    return {
++      id: alias.slice("route:".length),
++      provider: "anthropic",
++      displayName: alias,
++      supportsTemperature: true,
++      defaultTemperature: 0,
++      maxTokensParam: "maxTokens",
++      defaultMaxTokens: 1000,
++    }
++  }
++
+   // Fallback for unknown models - try to infer from prefix
+   if (
+     alias.startsWith("gpt-5") ||
