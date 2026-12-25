@@ -277,9 +277,9 @@ class Arm:
     """One order: `value` of a unit over its cost to the power `thrift`, times what its group has shown."""
 
     def __init__(self, data, weights=None, off=(), thrift=0.6, labels=0.0, learn=None, explore=0.0, miss=0.0, false=0.0,
-                 seed=1, pack=2, across=False):
+                 seed=1, pack=2):
         self.d, self.learn, self.explore, self.r = data, learn, explore, random.Random(seed)
-        self.miss, self.false, self.pack, self.uses_labels, self.across = miss, false, pack, bool(labels), across
+        self.miss, self.false, self.pack, self.uses_labels = miss, false, pack, bool(labels)
         self.weights = WEIGHTS if weights is None else weights
         self.units = data["units"]
         self.p = [chance(u, self.weights, off) for u in self.units]
@@ -432,10 +432,10 @@ def walk(data, inside=None, pack=2, small=0, last=False, learn=0.0, near=False, 
         rate = (1 + sum(good.values())) / (10 + sum(read.values()))
         factor[g] = min(5.0, max(0.05, (learn * rate + good[g]) / (learn + read[g]) / rate))
 
-    def send(call):
+    def send(call, lucky=False):
         total = sum(units[j]["tokens"] for j in call) or 1
         cost = total + data["fixed"]
-        steps.append({"cost": cost, "group": units[call[0]]["group"], "units": call,
+        steps.append({"cost": cost, "group": units[call[0]]["group"], "random": lucky, "units": call,
                       "parts": [(klass(units[j], service), cost * units[j]["tokens"] / total, units[j]["hits"]) for j in call]})
         if learn:
             heed(call)
@@ -460,7 +460,7 @@ def walk(data, inside=None, pack=2, small=0, last=False, learn=0.0, near=False, 
                 quota[g] += add
                 given += add
             left -= given
-        for g in slow & open_:
+        for g in sorted(slow & open_):
             quota[g] *= 0.01
         used, spent = dict.fromkeys(open_, 0.0), c
         while asked and spent < c + 0.15 * NIGHT:
@@ -471,19 +471,21 @@ def walk(data, inside=None, pack=2, small=0, last=False, learn=0.0, near=False, 
             spent += cost
         open_ = {g for g in open_ if of[g]}
         while spent < NIGHT and open_:
-            if explore and rnd.random() < explore:
+            lucky = rnd.random() < explore
+            if lucky:
                 g = units[rnd.choice(sorted(i for g in open_ for i in of[g]))]["group"]
                 i = rnd.choice(of[g])
                 of[g].remove(i)
                 of[g].insert(0, i)
             else:
-                g = min(early & open_ or open_, key=lambda g: (used[g] + units[of[g][0]]["est"]) / max(1, quota[g] * factor[g]))
+                g = min(early & open_ or open_, key=lambda g: (
+                    (used[g] + units[of[g][0]]["est"]) / max(1, quota[g] * factor[g]), -score[g], g))
             call, est = [of[g].pop(0)], 0
             est = units[call[0]]["est"]
             while (of[g] and len(call) < pack and est < SMALL and not units[call[0]]["remember"] and units[of[g][0]]["est"] < SMALL
                    and not units[of[g][0]]["remember"]):
                 call.append(of[g].pop(0))
-            cost = send(call)
+            cost = send(call, lucky)
             used[g] += cost
             spent += cost
             if not of[g]:
@@ -519,6 +521,16 @@ def figures(steps, data, shuffles=SHUFFLES):
                 by[key][1] += 1
                 by[key][0] += i["id"] in seen
         out["by"][m] = {k: round(a / b, 3) for k, (a, b) in sorted(by.items())}
+    if any(s.get("random") for s in steps):
+        at, seen, out["random"] = 0, set(), {m: {"found": 0, "tokens": 0} for m in MARKS}
+        for s in steps:
+            at += s["cost"]
+            new = {h for _, _, hits in s["parts"] for h in hits} - seen
+            seen |= new
+            for m in MARKS:
+                if s.get("random") and at <= m * 1e6:
+                    out["random"][m]["found"] += len(new)
+                    out["random"][m]["tokens"] += s["cost"]
     out["reach"] = {p: first_load.reach(steps, n, p) for p in (0.5, 0.8, 0.95)}
     r = random.Random(1)
     calls = [s for s in steps if s["parts"][0][0] != "labels"]
@@ -560,6 +572,7 @@ ARMS = {
     "queue + 10% random": lambda d: walk(d, explore=0.1),
     "chosen": lambda d: walk(d, Arm(d).value, learn=4),
     "chosen, noisy": lambda d: walk(d, Arm(d).value, learn=4, miss=0.1, false=0.15),
+    "chosen, measured noise": lambda d: walk(d, Arm(d).value, learn=4, miss=0.18, false=0.01),
     "chosen + 10% random": lambda d: walk(d, Arm(d).value, learn=4, explore=0.1),
     "chosen, pack 4": lambda d: walk(d, Arm(d).value, learn=4, pack=4),
     **{f"chosen without {f}": (lambda f: lambda d: walk(d, Arm(d, off=(f,)).value, learn=4))(f) for f in FAMILIES},

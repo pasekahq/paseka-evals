@@ -49,7 +49,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import baseline  # noqa: E402
 
 KINDS = (("You take stock", "label"), ("You sort a personal archive", "extract"), ("You sort the history", "extract"),
-         ("You check new facts", "judge"), ("You check whether two entities", "merge"), ("You sort notes", "seedbed"))
+         ("You check new facts", "judge"), ("You check whether two entities", "merge"), ("You sort notes", "seedbed"),
+         ("You write short summaries", "summary"))
 CARD = re.compile(r"^#(\d+) (.+?) \| ", re.M)
 UNIT = re.compile(r"^Unit: (.+)$", re.M)
 # Groups of agents' working files and coding sessions: what a prompt of them spends without a known thing is
@@ -159,7 +160,7 @@ class Meter(socketserver.ThreadingUnixStreamServer):
                     self.unknown.append(key)
             return {"groups": out}
         return {"extract": {"summary": "-", "candidates": []}, "judge": {"items": []}, "merge": {"items": []},
-                "seedbed": {"records": []}}.get(kind)
+                "seedbed": {"records": []}, "summary": {"people": []}}.get(kind)
 
     def learn(self, prompt, text):
         """Records the answer of a real label call by group key and card."""
