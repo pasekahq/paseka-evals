@@ -1,0 +1,26 @@
+{
+ "seed": 52117,
+ "scale": 1.0,
+ "entries": 43995,
+ "tokens_by_source": {
+  "brain": 11764279,
+  "coding": 1817077,
+  "dialogue": 332470
+ },
+ "important": 7103,
+ "top": 404,
+ "said_twice_or_more": 273,
+ "by_category": {
+  "documents": 335,
+  "people": 1000,
+  "work": 1641,
+  "health": 1068,
+  "money": 1332,
+  "moves": 1313,
+  "preferences": 414
+ },
+ "sha256": {
+  "put.jsonl": "b97c4fddd5fc7418140344e13073ff063f4e426f642f144c33f9f1140ecaab4d",
+  "items.jsonl": "e85cde0ef5fe3534d4d8e3113ae204018720cd738d6bdbbb24048a2a9694a7ef"
+ }
+}

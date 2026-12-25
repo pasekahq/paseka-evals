@@ -139,6 +139,29 @@ python3 $F/priority.py --set /tmp/held --calls $D/calls-first-load.jsonl --texts
 
 `queue.json` must be the first night's: the last night fits its budget, asks for no label and scores without them.
 
+### The dense archive
+
+`firstload/dense.py` builds the archive to judge an order on. build.py's and heldout.py's promise a real owner gains he does not
+get, because of where their important things are: most of them in units under 1,000 tokens, which any order that takes the
+cheap ones first finds at once. In a slice of a real owner's archive a lasting fact stands in four units of five, agents'
+working files included, and nearly all of them are long. The sizes of dense.py's chats and files and the number of things in
+them follow one half of that slice (aggregate figures alone); its phrases, `dense.json`, are written by claude-opus-5-5 from a
+brief that names no mark of priority.py, on each subject both what lasts and what is of no use in a year, and their levels are
+checked by a second reader that does not see what the author meant.
+
+`firstload/likeness.py` is the check: the same model labels 240 random units of the slice and of the archive, and the orders are
+compared by those labels. On the slice it runs on the owner's host only.
+
+```sh
+F=garden-baseline/firstload
+python3 $F/dense.py --out /tmp/dense      # then up and run --mode order --texts, as above, with $F/dense-labels-1.json
+python3 $F/likeness.py label --set /tmp/dense --calls C --texts T --queue Q --out labels.jsonl
+python3 $F/likeness.py table --set /tmp/dense --calls C --texts T --queue Q --labels labels.jsonl --level top
+```
+
+An order that gains on build.py's archive and not on this one is not a gain. The reverse does not hold for orders without the
+engine's quotas: see the results.
+
 ## Fixture and test
 
 `synthetic/` is a fictional owner: `archive.jsonl` (nine archive entries over three sources),
@@ -253,10 +276,8 @@ also needs, 5% more):
 | chosen | 0.88M | 70% | 57% | 76% |
 | chosen | 1.78M | 95% | 83% | 95% |
 
-- **Not a change to port as it is.** On a slice of a real owner's archive the chosen order gains nothing over main. Inside a
-  group the marks tell a unit with a known thing from another at an AUC of 0.81 on the tuning set and 0.84 on the held-out one,
-  and at 0.49, a coin, on the slice: a real month of a chat holds a telling word nearly always. A generated held-out
-  archive shows that the marks did not learn one generator's phrases, not that they work on a real one.
+- **Not a change to port as it is.** On a slice of a real owner's archive the chosen order gains nothing like this over main;
+  why, and an archive that shows it, is in "The dense archive" below.
 - **Why main is slower than the nightly of 2026-12-24**: `f9c131e5`, confirmed. Main with packs of up to 16 (`max_tokens` 56,000)
   reaches 80% at 1.8M, as the nightly does; packs of 4 at 3.5M, of 9 at 2.2M, of 2 at 5.5M. With answers of the size ADR-0186
   measured (2,549 tokens a unit) the nightly never drains: over a third of its first 3M goes to cut answers.
@@ -265,3 +286,43 @@ also needs, 5% more):
 - Small folders first and agents' folders last change little by themselves; the labels already do most of it.
 - A tenth of the calls at random costs 10 to 15% on the way to 80% and finds one to four things of 98 in the first 2M.
 - What the gardener sees of a unit is clean on synthetic data: 82% of the units with a known thing gave a fact, 1% of the others.
+
+### The dense archive, main `e381960c`, 2026-12-25
+
+By the model's labels of 240 random units; `top` is what a new assistant should know first, `main` also what else lasts. The
+orders on build.py's archive go by its own 98 things; asked about 210 of its units, the model found the thing in 55 of 56
+and named one in two of the 154 others. dense.py's orders are the mean of three label sets, and a rerun moves a figure by up
+to 0.07.
+
+| | Slice | build.py | dense.py |
+|---|---|---|---|
+| Units with a thing of `main`, of `top` | 79%, 34% | 5%, 3% | 89%, 40% |
+| Agents' files with a thing of `main` | 77% | 1% | 92% |
+| Things in units under 1,000 tokens | 4% | 70% | 1% |
+| The unit a thing stands in, median | 14,500 tokens | 260 | 13,400 |
+| Said in passing | 31% | 43% | 28% |
+| Lines with a telling word: things of `top`, of `main`, other lines | 68%, 48%, 9% (one half) | 32%, 32%, 13% | 71%, 50%, 6% |
+
+| 80% of the important at, share of the queue; to main's queue | Slice, `main` | Slice, `top` | build.py | dense.py, `main` | dense.py, `top` |
+|---|---|---|---|---|---|
+| main's queue | 72% | 70% | 13% | 76% | 80% |
+| packs of 16 | 0.99 | 0.99 | 0.37 | 0.99 | 0.99 |
+| queue + learning | 0.96 | 0.87 | 0.45 | 0.99 | 0.98 |
+| best units of a group first | 0.96 | 0.99 | 0.32 | 1.01 | 0.94 |
+| chosen | 0.95 | 0.90 | 0.24 | 1.02 | 0.93 |
+| marks alone, no quotas | 0.84 | 0.84 | 0.19 | 1.00 | 0.97 |
+| marks + learning, no quotas | 0.90 | 0.74 | 0.08 | 1.04 | 0.97 |
+
+- **What it reproduces**: no order that gains little on the slice gains on dense.py; main's queue is about as good as a
+  random one on both. The rule of likeness was written before the build, dense.py was set by one half of the slice's groups
+  and compared with the other half once.
+- **What it does not**: the rule as written failed. Two orders missed where one was allowed: marks without the engine's
+  quotas gain 17 to 45% on that other half and 3% at most here (10 to 23% if all its things count, not a sample), so this
+  archive cannot be used to turn such an order down. The AUC inside groups missed too (0.36 against 0.59 on `top`), but two
+  samples of 240 units of this one archive give 0.36 and 0.56: 240 units do not measure it.
+- **What makes the gap**, by building dense.py with one property changed: with 119 things instead of thousands the chosen
+  order still gains nothing (0.94 of the queue), nor without any idle line on the same subjects (1.03); with 81 things put
+  in short units alone the old picture is back (the queue reaches 80% at 12% of itself, chosen 0.37, marks 0.19). With no
+  life of the owner in the agents' files the queue gets there at 36% of itself and marks gain 26%: the second cause.
+- Telling words do mark the lines that matter in a real archive. A unit has hundreds of lines, so nearly every long one has
+  both.
