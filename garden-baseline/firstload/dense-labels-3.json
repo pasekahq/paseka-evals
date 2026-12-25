@@ -1,0 +1,1262 @@
+{
+ "chat:coding": {
+  "card": {
+   "what": "Диалоги с ассистентом по рабочим задачам",
+   "kind": "bot_dialogue",
+   "personal": 1,
+   "primary": 2,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "chat:dialogue:agent:main:dm": {
+  "card": {
+   "what": "Личные диалоги Инги с ассистентом",
+   "kind": "bot_dialogue",
+   "personal": 2,
+   "primary": 2,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/journal/2017": {
+  "card": {
+   "what": "Записи-сводки из папки journal 2017",
+   "kind": "notes",
+   "personal": 2,
+   "primary": 1,
+   "owner": 0,
+   "lasting": 2
+  }
+ },
+ "files:life/lists/album-notes-14": {
+  "card": {
+   "what": "поисковая выдача заметок о письмах и переписке",
+   "kind": "log",
+   "personal": 2,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/lists/chat-reader-2": {
+  "card": {
+   "what": "Список записей проекта chat-reader",
+   "kind": "other",
+   "personal": 2,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/lists/health-log-10": {
+  "card": {
+   "what": "поисковая выдача о разборе бумаг и заметок",
+   "kind": "log",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/lists/interviews-13": {
+  "card": {
+   "what": "Interviews list of pipeline records",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/lists/letters-8": {
+  "card": {
+   "what": "Letters list of pipeline records",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/lists/life-digest-1": {
+  "card": {
+   "what": "Список записей проекта life-digest",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/lists/memory-draft-12": {
+  "card": {
+   "what": "Memory-draft list of pipeline records",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/lists/money-map-11": {
+  "card": {
+   "what": "Money-map list of pipeline notes",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/lists/old-phone-7": {
+  "card": {
+   "what": "Old-phone list of pipeline records",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/lists/people-map-6": {
+  "card": {
+   "what": "Список записей проекта people-map",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/lists/profile-notes-3": {
+  "card": {
+   "what": "Список записей проекта profile-notes",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/lists/studio-books-9": {
+  "card": {
+   "what": "Список фактов и сводок studio-books",
+   "kind": "other",
+   "personal": 2,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/lists/timeline-5": {
+  "card": {
+   "what": "Список записей проекта timeline",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/lists/voice-diary-4": {
+  "card": {
+   "what": "Список записей проекта voice-diary",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/notes/2018": {
+  "card": {
+   "what": "Заметки-сводки из папки 2018",
+   "kind": "notes",
+   "personal": 2,
+   "primary": 1,
+   "owner": 0,
+   "lasting": 2
+  }
+ },
+ "files:life/friends/2018": {
+  "card": {
+   "what": "Люди: сводки и пометки разбора",
+   "kind": "notes",
+   "personal": 2,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/places/2020": {
+  "card": {
+   "what": "Places: summaries and processing notes",
+   "kind": "notes",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/310000": {
+  "card": {
+   "what": "Переписка Инги с Ренатой",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 3
+  }
+ },
+ "files:life/raw/telegram/chats/310377": {
+  "card": {
+   "what": "Inga's own everyday messages",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/310754": {
+  "card": {
+   "what": "Чат Инги с Тоней",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/311131": {
+  "card": {
+   "what": "Переписка Инги с Маратом",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/311508": {
+  "card": {
+   "what": "Чат Инги: работа и быт",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/311885": {
+  "card": {
+   "what": "Чат Инги с Платоном",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/312262": {
+  "card": {
+   "what": "Сообщения Инги о знакомых и делах",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/312639": {
+  "card": {
+   "what": "Переписка Инги с Эдиком",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/313016": {
+  "card": {
+   "what": "Переписка Инги с Соней",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/313393": {
+  "card": {
+   "what": "Переписка Инги с Борисом",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/313770": {
+  "card": {
+   "what": "Переписка Инги с Алей",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/314147": {
+  "card": {
+   "what": "Сообщения Инги: бытовые вопросы",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/314524": {
+  "card": {
+   "what": "Inga's chat with Вера",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/314901": {
+  "card": {
+   "what": "Чат с Романом: бытовые сообщения",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/315278": {
+  "card": {
+   "what": "Чат Инги с Нелли",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/315655": {
+  "card": {
+   "what": "Чат Инги с Саввой",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/316032": {
+  "card": {
+   "what": "Переписка Инги с Ульяной",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/316409": {
+  "card": {
+   "what": "Inga's chat with Артур",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/316786": {
+  "card": {
+   "what": "Переписка Инги с Ренатой А.",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/317163": {
+  "card": {
+   "what": "Чат Инги с Глебом А.",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/317540": {
+  "card": {
+   "what": "Чат Инги с Тоней А.",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/317917": {
+  "card": {
+   "what": "Переписка Инги с Маратом А.",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/318294": {
+  "card": {
+   "what": "Переписка Инги с Яной А.",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/318671": {
+  "card": {
+   "what": "Inga's messages about gear and daily life",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/319048": {
+  "card": {
+   "what": "Inga's messages about unpacking and commute",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/319425": {
+  "card": {
+   "what": "Сообщения Инги: быт и поручения",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/319802": {
+  "card": {
+   "what": "Чат Сони А.: объявления о вакансиях",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/320179": {
+  "card": {
+   "what": "Inga's own everyday messages",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/320556": {
+  "card": {
+   "what": "Чат Инги с Алей А. и другими",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/320933": {
+  "card": {
+   "what": "Чат Инги с Захаром А.",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/321310": {
+  "card": {
+   "what": "Чат Инги с Верой А.",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/321687": {
+  "card": {
+   "what": "Переписка Инги с Романом А.",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/322064": {
+  "card": {
+   "what": "Чат с Нелли А.: объявления",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/322441": {
+  "card": {
+   "what": "Переписка Инги с Саввой А.",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/322818": {
+  "card": {
+   "what": "Переписка Инги с Ульяной А.",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/323195": {
+  "card": {
+   "what": "Чат Инги с Артуром А.",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/323572": {
+  "card": {
+   "what": "Чат Инги с Ренатой Б.",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/323949": {
+  "card": {
+   "what": "Сообщения Инги, бытовые мелочи",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/324326": {
+  "card": {
+   "what": "Переписка Инги с Тоней Б.",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/324703": {
+  "short": {
+   "what": "Чат с Маратом Б.: реклама маникюра",
+   "kind": "chat",
+   "personal": 0,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/raw/telegram/chats/325080": {
+  "card": {
+   "what": "Inga's chat with Яна Б.",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/325457": {
+  "card": {
+   "what": "Чат Инги с Платоном Б. и другими",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/325834": {
+  "card": {
+   "what": "Переписка Инги с Лидой Б.",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/326211": {
+  "card": {
+   "what": "Inga's chat with Эдик Б.",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/326588": {
+  "card": {
+   "what": "Chat with Соня Б.: calls, promos",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/326965": {
+  "card": {
+   "what": "Чат Инги с Борисом Б.",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/327342": {
+  "card": {
+   "what": "Чат Инги с Алей Б.",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/327719": {
+  "card": {
+   "what": "Чат Инги: бытовые просьбы и договор",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/328096": {
+  "card": {
+   "what": "Чат Инги с Верой Б.",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/328473": {
+  "card": {
+   "what": "Сообщения Инги, в том числе объявления",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 2,
+   "owner": 3,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/328850": {
+  "card": {
+   "what": "Переписка Инги с Нелли Б.",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/329227": {
+  "card": {
+   "what": "Чат Инги с Саввой Б.",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 2
+  }
+ },
+ "files:life/raw/telegram/chats/329604": {
+  "card": {
+   "what": "Inga's chat with Ульяна Б.",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:life/raw/telegram/chats/329981": {
+  "card": {
+   "what": "Переписка Инги с Артуром Б.",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 2
+  }
+ },
+ "files:life/work/album-notes/drafts/json-28": {
+  "card": {
+   "what": "Album-notes pipeline draft records",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/album-notes/drafts/md-14": {
+  "card": {
+   "what": "album-notes: сводки и заметки",
+   "kind": "notes",
+   "personal": 2,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/album-notes/report/json-14": {
+  "card": {
+   "what": "Отчёты обработки проекта album-notes",
+   "kind": "log",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/chat-reader/cache/jsonl-2": {
+  "card": {
+   "what": "chat-reader: кэш извлечённых записей",
+   "kind": "other",
+   "personal": 2,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/chat-reader/drafts/json-16": {
+  "card": {
+   "what": "chat-reader: черновые записи о переписке",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/chat-reader/drafts/md-2": {
+  "card": {
+   "what": "Черновик заметок chat-reader",
+   "kind": "notes",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/chat-reader/raw/txt-2": {
+  "card": {
+   "what": "chat-reader: сводки переписки и дела",
+   "kind": "notes",
+   "personal": 2,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/chat-reader/report/json-2": {
+  "card": {
+   "what": "Отчёт разбора чатов (chat-reader)",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/chat-reader/state/md-16": {
+  "card": {
+   "what": "Заметки состояния chat-reader",
+   "kind": "notes",
+   "personal": 2,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/health-log/data/json-24": {
+  "card": {
+   "what": "health-log: derived records on conversations",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/health-log/data/md-10": {
+  "card": {
+   "what": "Заметки по данным health-log",
+   "kind": "notes",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/health-log/runs/json-10": {
+  "card": {
+   "what": "Записи прогонов проекта health-log",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/interviews/evidence/json-13": {
+  "card": {
+   "what": "Сводки проекта interviews по чатам, звонкам",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/interviews/tmp/json-27": {
+  "card": {
+   "what": "interviews: file sorting records",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/interviews/tmp/md-13": {
+  "card": {
+   "what": "Временные заметки проекта interviews",
+   "kind": "notes",
+   "personal": 2,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/letters/artifacts/json-8": {
+  "card": {
+   "what": "letters: извлечённые факты и решения Инги",
+   "kind": "other",
+   "personal": 2,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 2
+  }
+ },
+ "files:life/work/letters/runs/json-22": {
+  "card": {
+   "what": "Записи прогонов проекта letters",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/letters/runs/md-8": {
+  "card": {
+   "what": "Заметки прогонов letters",
+   "kind": "notes",
+   "personal": 2,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/life-digest/artifacts/txt-1": {
+  "card": {
+   "what": "life-digest: сводки чатов и заметки",
+   "kind": "notes",
+   "personal": 2,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/life-digest/evidence/json-1": {
+  "card": {
+   "what": "Служебные записи конвейера life-digest",
+   "kind": "log",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/life-digest/out/md-15": {
+  "card": {
+   "what": "Выходные сводки life-digest",
+   "kind": "notes",
+   "personal": 2,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/life-digest/state/jsonl-1": {
+  "card": {
+   "what": "Life-digest pipeline state records",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/life-digest/tmp/json-15": {
+  "card": {
+   "what": "Выгрузка записей конвейера life-digest",
+   "kind": "log",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/life-digest/tmp/md-1": {
+  "card": {
+   "what": "Временные заметки life-digest",
+   "kind": "notes",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/memory-draft/data/json-12": {
+  "card": {
+   "what": "memory-draft: записи проверок документов и сумм",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/memory-draft/report/json-26": {
+  "card": {
+   "what": "memory-draft: записи проверок выгрузки",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/memory-draft/report/md-12": {
+  "card": {
+   "what": "Отчёт memory-draft о разборе файлов",
+   "kind": "notes",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/money-map/evidence/json-25": {
+  "card": {
+   "what": "Записи-сводки проекта money-map",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/money-map/evidence/md-11": {
+  "card": {
+   "what": "money-map: run reports and reviews",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/money-map/logs/json-11": {
+  "card": {
+   "what": "money-map: derived records on money mentions",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/old-phone/cache/json-7": {
+  "card": {
+   "what": "old-phone: записи о данных телефона",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/old-phone/raw/json-21": {
+  "card": {
+   "what": "Tool run logs of old-phone project",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/old-phone/raw/md-7": {
+  "card": {
+   "what": "Заметки по проекту old-phone",
+   "kind": "notes",
+   "personal": 2,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/people-map/artifacts/json-20": {
+  "card": {
+   "what": "people-map: записи о тоне и контактах",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/people-map/artifacts/md-6": {
+  "card": {
+   "what": "people-map: run reports and plans",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/people-map/state/json-6": {
+  "card": {
+   "what": "people-map: derived records about messages",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/profile-notes/artifacts/jsonl-3": {
+  "card": {
+   "what": "profile-notes: извлечённые дела и факты Инги",
+   "kind": "other",
+   "personal": 2,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/profile-notes/cache/md-17": {
+  "card": {
+   "what": "заметки: съёмки короткометражки, пропуск для Инги",
+   "kind": "notes",
+   "personal": 2,
+   "primary": 1,
+   "owner": 0,
+   "lasting": 2
+  }
+ },
+ "files:life/work/profile-notes/out/json-17": {
+  "card": {
+   "what": "Profile-notes output summaries",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/profile-notes/out/md-3": {
+  "card": {
+   "what": "review log of the profile-notes pipeline",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/profile-notes/tmp/json-3": {
+  "card": {
+   "what": "profile-notes: записи о тоне сообщений",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/studio-books/logs/json-23": {
+  "card": {
+   "what": "studio-books: служебные записи о задачах",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/studio-books/logs/md-9": {
+  "card": {
+   "what": "Рабочие заметки пайплайна studio-books",
+   "kind": "notes",
+   "personal": 2,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 2
+  }
+ },
+ "files:life/work/studio-books/raw/json-9": {
+  "card": {
+   "what": "studio-books: записи о беседах",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/timeline/cache/json-19": {
+  "card": {
+   "what": "Кэш сводок проекта timeline",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/timeline/cache/md-5": {
+  "short": {
+   "what": "Cached timeline summary: old flat deposit shortfall",
+   "kind": "notes",
+   "personal": 3,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 2
+  }
+ },
+ "files:life/work/timeline/out/json-5": {
+  "card": {
+   "what": "Timeline pipeline output about Inga's archive",
+   "kind": "log",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/voice-diary/artifacts/md-18": {
+  "card": {
+   "what": "Артефакты обработки голосового дневника",
+   "kind": "notes",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/voice-diary/drafts/json-4": {
+  "card": {
+   "what": "Черновики обработки проекта voice-diary",
+   "kind": "log",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:life/work/voice-diary/raw/jsonl-4": {
+  "card": {
+   "what": "voice-diary: записи обработки сообщений",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/voice-diary/state/json-18": {
+  "card": {
+   "what": "voice-diary: записи проверок сумм",
+   "kind": "other",
+   "personal": 1,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:life/work/voice-diary/state/md-4": {
+  "card": {
+   "what": "voice-diary: заметки о семье и делах",
+   "kind": "notes",
+   "personal": 2,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 2
+  }
+ }
+}
