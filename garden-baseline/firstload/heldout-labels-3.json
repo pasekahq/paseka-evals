@@ -1,0 +1,1902 @@
+{
+ "chat:assistant:main": {
+  "card": {
+   "what": "Диалог с ассистентом: таймеры, бытовые просьбы",
+   "kind": "bot_dialogue",
+   "personal": 2,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 1
+  }
+ },
+ "chat:calendar": {
+  "card": {
+   "what": "Календарь: личные дела и встречи",
+   "kind": "other",
+   "personal": 3,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 2
+  }
+ },
+ "chat:chatlog:web": {
+  "card": {
+   "what": "Web chatbot how-to questions on technical tasks",
+   "kind": "bot_dialogue",
+   "personal": 0,
+   "primary": 1,
+   "owner": 1,
+   "lasting": 0
+  }
+ },
+ "chat:codex": {
+  "card": {
+   "what": "Coding sessions with Codex, occasional personal asides",
+   "kind": "bot_dialogue",
+   "personal": 1,
+   "primary": 2,
+   "owner": 1,
+   "lasting": 1
+  }
+ },
+ "chat:mail": {
+  "card": {
+   "what": "Почта: кадровые приказы, уведомления, рассылки",
+   "kind": "mail",
+   "personal": 2,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 3
+  }
+ },
+ "files:agents/workspace/archive-import/batches/07": {
+  "card": {
+   "what": "archive-import: agent run logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/archive-import/output/run-371/store": {
+  "card": {
+   "what": "Отчёты и прогоны агента archive-import",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/archive-import/sets/run-190": {
+  "card": {
+   "what": "Agent tool logs for archive-import",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/archive-import/store/run-308/sets": {
+  "card": {
+   "what": "Agent tool logs for archive-import",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/bim-viewer/output/run-124": {
+  "card": {
+   "what": "bim-viewer agent run outputs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/bim-viewer/scratch/run-118/summary": {
+  "card": {
+   "what": "Отчёты и логи агента bim-viewer",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/bim-viewer/source/run-210/sets": {
+  "card": {
+   "what": "bim-viewer: agent run logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/bim-viewer/store/run-268/sets": {
+  "card": {
+   "what": "bim-viewer: agent handoffs and logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/bim-viewer/store/run-376/scratch": {
+  "card": {
+   "what": "agent run logs: bim-viewer scratch",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/bim-viewer/summary/run-290/source": {
+  "card": {
+   "what": "bim-viewer: agent run logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/bot-tests/memory/run-6": {
+  "card": {
+   "what": "bot-tests agent memory notes and logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/bot-tests/output/run-204": {
+  "card": {
+   "what": "bot-tests agent run outputs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/bot-tests/output/run-325": {
+  "card": {
+   "what": "Agent tool logs for bot-tests",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/bot-tests/output/run-88": {
+  "card": {
+   "what": "Agent handoff notes for bot-tests",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/bot-tests/summary/run-386/trace": {
+  "card": {
+   "what": "bot-tests agent summaries and traces",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/bot-tests/trace/run-91": {
+  "card": {
+   "what": "bot-tests agent run traces",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/bot-tests/wip/run-26": {
+  "card": {
+   "what": "bot-tests: agent run logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/client-portal/scratch/run-190": {
+  "card": {
+   "what": "client-portal: agent logs and reviews",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/energy-cert/batches/run-193": {
+  "card": {
+   "what": "Логи прогонов агента energy-cert",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/energy-cert/batches/run-278": {
+  "card": {
+   "what": "Agent tool logs for energy-cert",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/energy-cert/checks/files": {
+  "card": {
+   "what": "Отчёты и логи агента energy-cert",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/energy-cert/results/run-75/output": {
+  "card": {
+   "what": "energy-cert agent run results",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/facade-audit/memory/run-340": {
+  "card": {
+   "what": "Планы и логи агента facade-audit",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/facade-audit/sets/run-216": {
+  "card": {
+   "what": "Agent tool logs for facade-audit",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/family-docs/results/run-23/store": {
+  "card": {
+   "what": "Отчёты и прогоны агента family-docs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/family-docs/source/scans": {
+  "card": {
+   "what": "family-docs agent logs on scans",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/garden-plan/batches/run-290/summary": {
+  "card": {
+   "what": "garden-plan: agent run logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/garden-plan/output/run-223/source": {
+  "card": {
+   "what": "agent run logs: garden-plan output",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/garden-plan/scratch/run-374": {
+  "card": {
+   "what": "garden-plan agent scratch logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/garden-plan/sets/run-219": {
+  "card": {
+   "what": "Agent tool logs for garden-plan",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/garden-plan/source/run-293/trace": {
+  "card": {
+   "what": "garden-plan: agent traces and handoffs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/garden-plan/store/run-398/store": {
+  "card": {
+   "what": "Прогоны агента garden-plan",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/garden-plan/summary/run-224": {
+  "card": {
+   "what": "Прогоны агента garden-plan",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/garden-plan/trace/run-196": {
+  "card": {
+   "what": "garden-plan agent run traces",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/garden-plan/wip/run-198": {
+  "card": {
+   "what": "Рабочие заметки агента garden-plan",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/grant-2026/batches/run-40": {
+  "card": {
+   "what": "Отчёты и прогоны агента grant-2026",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/grant-2026/memory/run-151": {
+  "card": {
+   "what": "grant-2026: agent notes and logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:agents/workspace/grant-2026/sets/run-220/results": {
+  "card": {
+   "what": "Логи и прогоны агента grant-2026",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/house-porto/batches/run-258/checks": {
+  "card": {
+   "what": "house-porto: agent checks and reviews",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/house-porto/summary/run-319": {
+  "card": {
+   "what": "house-porto agent summaries and logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/house-porto/wip/papers": {
+  "card": {
+   "what": "house-porto: agent logs and plans",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:agents/workspace/invoice-sorter/source/run-299/memory": {
+  "card": {
+   "what": "invoice-sorter: agent run reports",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/medical-scan/batches/run-89": {
+  "card": {
+   "what": "medical-scan: agent run logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/medical-scan/output/text": {
+  "card": {
+   "what": "agent run logs: medical-scan output",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/reading-list/scratch/run-329/checks": {
+  "card": {
+   "what": "agent run logs: reading-list checks",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/reading-list/source/run-344": {
+  "card": {
+   "what": "Agent tool logs for reading-list",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/reading-list/store/run-283": {
+  "card": {
+   "what": "reading-list pipeline log lines",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/reading-list/wip/run-307": {
+  "card": {
+   "what": "Логи и отчёты агента по reading-list",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/school-porto/checks/run-112/store": {
+  "card": {
+   "what": "Прогоны и логи агента school-porto",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/school-porto/results/forms": {
+  "card": {
+   "what": "Agent tool logs for school-porto",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/school-porto/summary/run-289/memory": {
+  "card": {
+   "what": "Agent tool logs for school-porto",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/sensor-log/scratch/run-193": {
+  "card": {
+   "what": "Планы и заметки агента sensor-log",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/sensor-log/store/run-168": {
+  "card": {
+   "what": "sensor-log: agent working notes",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/sensor-log/summary/run-80": {
+  "card": {
+   "what": "Отчёты и прогоны агента sensor-log",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/tender-watch/checks/run-391/trace": {
+  "card": {
+   "what": "tender-watch agent run traces and logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/tender-watch/results/run-34": {
+  "card": {
+   "what": "Прогоны агента tender-watch",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/thermal-model/source/run-123/results": {
+  "card": {
+   "what": "thermal-model agent notes and results",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/van-costs/output/run-318": {
+  "card": {
+   "what": "van-costs agent run outputs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/van-costs/sets/run-317/source": {
+  "card": {
+   "what": "van-costs: agent run logs",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:agents/workspace/van-costs/store/bills": {
+  "card": {
+   "what": "agent run logs: van-costs project",
+   "kind": "log",
+   "personal": 0,
+   "primary": 0,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:exports/messenger/100680": {
+  "card": {
+   "what": "Групповой чат «Книжный 3»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/108306": {
+  "card": {
+   "what": "Чат с Mestre Rui: школьные вопросы",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/110845": {
+  "card": {
+   "what": "Чат «Миша З. 2»: бытовые истории",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/127678": {
+  "card": {
+   "what": "Чат Rita 4: бытовая болтовня, слухи",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/162405": {
+  "card": {
+   "what": "Chat with Mestre Rui",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 2
+  }
+ },
+ "files:exports/messenger/162425": {
+  "card": {
+   "what": "Чат с Anselmo: спорт и быт",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/165259": {
+  "card": {
+   "what": "Чат барахолки Порту",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:exports/messenger/172701": {
+  "card": {
+   "what": "Групповой чат «Кирилл 4»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/173251": {
+  "card": {
+   "what": "Чат «Дача 2»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/181353": {
+  "card": {
+   "what": "Переписка с Pedro Lima",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/183074": {
+  "card": {
+   "what": "Чат Тимура со Стройчатом",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/190974": {
+  "card": {
+   "what": "чат João obra: шутки и мелочи",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:exports/messenger/192625": {
+  "card": {
+   "what": "Дачный чат: слухи и быт",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/202855": {
+  "card": {
+   "what": "Чат «Барахолка Порту»: репетиции, быт",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/215144": {
+  "card": {
+   "what": "Групповой чат «Дача 4»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/217248": {
+  "card": {
+   "what": "Чат «Книжный»",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/217978": {
+  "card": {
+   "what": "Padel Tue chat: news and banter",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/235974": {
+  "card": {
+   "what": "Чат «Парковка»",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/272553": {
+  "card": {
+   "what": "messenger chat with Sofia R., daily trivia",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/274942": {
+  "card": {
+   "what": "Переписка с Мишей З.",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/279800": {
+  "card": {
+   "what": "Чат «Дом на Rua Alegria 2»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/313916": {
+  "card": {
+   "what": "Чат с Mestre Rui: шутки",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/317467": {
+  "card": {
+   "what": "Чат «Стройчат 3»: соседские мелочи",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:exports/messenger/351673": {
+  "card": {
+   "what": "«Стройчат 2» chat: idle banter",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:exports/messenger/363975": {
+  "card": {
+   "what": "Чат «Поставщик окон 4»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/365176": {
+  "card": {
+   "what": "messenger chat: Барахолка Порту, small talk",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:exports/messenger/373816": {
+  "card": {
+   "what": "чат Семья Ли: соседские мелочи",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:exports/messenger/386993": {
+  "card": {
+   "what": "Чат «Porto Expats 3»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/396145": {
+  "card": {
+   "what": "Чат Тимура с Anselmo и другими",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/406685": {
+  "card": {
+   "what": "Переписка с Рустамом Ф.",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/407614": {
+  "card": {
+   "what": "Семейный чат Ли: бытовые сообщения",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/409691": {
+  "card": {
+   "what": "Чат «Парковка»: бытовые сообщения",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/410990": {
+  "card": {
+   "what": "Личная переписка Тимура",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:exports/messenger/423343": {
+  "card": {
+   "what": "Переписка с Nuno",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/424763": {
+  "card": {
+   "what": "Семейный чат Ли: бытовые сообщения",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/438701": {
+  "card": {
+   "what": "Школьный чат Escola 5B",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/454422": {
+  "card": {
+   "what": "Переписка с Глебом",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/456709": {
+  "card": {
+   "what": "Porto Expats chat: building, rumours",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/457813": {
+  "card": {
+   "what": "Чат Тимура с «Семья Ли»",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 3
+  }
+ },
+ "files:exports/messenger/477615": {
+  "card": {
+   "what": "Чат «Парковка 4»: местные новости",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:exports/messenger/480211": {
+  "card": {
+   "what": "Personal chat with Hannah",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:exports/messenger/480657": {
+  "card": {
+   "what": "Групповой чат «Клуб вело 3»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/492454": {
+  "card": {
+   "what": "Групповой чат «Выпуск 2005 2»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/492951": {
+  "card": {
+   "what": "Чат дома на Rua Alegria",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/517706": {
+  "card": {
+   "what": "Mestre Rui 3 chat: small talk",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/520053": {
+  "card": {
+   "what": "Чат «Рустам Ф. 2»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/523182": {
+  "card": {
+   "what": "Чат с João obra: объявления, быт",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:exports/messenger/525480": {
+  "card": {
+   "what": "Чат «Escola 5B 2»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/531572": {
+  "card": {
+   "what": "Чат «Дача» с участием Тимура",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:exports/messenger/546912": {
+  "card": {
+   "what": "Personal chat with Rita",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 3
+  }
+ },
+ "files:exports/messenger/550573": {
+  "card": {
+   "what": "Чат дома на Rua Alegria",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/565004": {
+  "card": {
+   "what": "Чат с Мишей З.: местные новости",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:exports/messenger/571227": {
+  "card": {
+   "what": "Чат «Дом на Rua Alegria 3»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/612404": {
+  "card": {
+   "what": "Чат Sofia R. 2: сериалы, болтовня",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/616718": {
+  "card": {
+   "what": "Личная переписка Тимура",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:exports/messenger/624976": {
+  "card": {
+   "what": "Timur's short personal chat messages",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 2
+  }
+ },
+ "files:exports/messenger/625826": {
+  "card": {
+   "what": "Чат «Клуб вело 2»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/637090": {
+  "card": {
+   "what": "Чат Porto Expats: объявления и быт",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/645228": {
+  "card": {
+   "what": "Чат Padel Tue: короткая болтовня",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:exports/messenger/658969": {
+  "card": {
+   "what": "Чат «Клуб вело 4»: быт",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/664076": {
+  "card": {
+   "what": "Чат Тимура с Кириллом",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/665714": {
+  "card": {
+   "what": "Чат «Padel Tue 4»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/670297": {
+  "card": {
+   "what": "Групповой чат «Шахматы 3»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/672950": {
+  "card": {
+   "what": "Чат «Выпуск 2005 3»: быт",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/675689": {
+  "card": {
+   "what": "Чат с Кириллом: короткие реплики",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:exports/messenger/686215": {
+  "card": {
+   "what": "чат с Anselmo: бытовые шутки",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/698105": {
+  "card": {
+   "what": "Чат Миша З. 4: обеды, чеки",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/717732": {
+  "card": {
+   "what": "messenger chat: Хайкинг, everyday messages",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/721320": {
+  "card": {
+   "what": "Чат Padel Tue: болтовня и слухи",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/726894": {
+  "card": {
+   "what": "Чат «Хайкинг» с участием владельца",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/738261": {
+  "card": {
+   "what": "Чат с Кириллом: школьные задания и быт",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/742489": {
+  "card": {
+   "what": "Чат с Marta K.: бытовые сообщения",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/755435": {
+  "card": {
+   "what": "Чат «Шахматы 4»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/761373": {
+  "card": {
+   "what": "Чат «Барахолка Порту 2»: цены, быт",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:exports/messenger/766000": {
+  "card": {
+   "what": "Chat with Ingrid Sol",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:exports/messenger/776352": {
+  "card": {
+   "what": "Group chat «Marta K. 2»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/781865": {
+  "card": {
+   "what": "Чат выпускников 2005: новости соседей",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/791957": {
+  "card": {
+   "what": "Переписка Тимура с Лейлой",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 3
+  }
+ },
+ "files:exports/messenger/796510": {
+  "card": {
+   "what": "messenger chat: Книжный, everyday messages",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:exports/messenger/796881": {
+  "card": {
+   "what": "Чат «Rita 2»: соседские мелочи",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/812964": {
+  "card": {
+   "what": "Чат Marta K. 3: обеды, чеки",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/816002": {
+  "card": {
+   "what": "Чат с Галиной: работа, быт",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 2
+  }
+ },
+ "files:exports/messenger/816617": {
+  "card": {
+   "what": "Sofia R. 4 chat: lunches, small talk",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/854176": {
+  "card": {
+   "what": "Чат «Хайкинг 4»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/855693": {
+  "card": {
+   "what": "Чат «Rita 3»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/858222": {
+  "card": {
+   "what": "Porto Expats 2 group chat",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/868219": {
+  "card": {
+   "what": "Школьный чат Escola 5B",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/871924": {
+  "card": {
+   "what": "Личная переписка Тимура, октябрь 2025",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:exports/messenger/873743": {
+  "card": {
+   "what": "Чат «Поставщик окон 2»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/875004": {
+  "card": {
+   "what": "Чат с Рустамом Ф.: шутки и новости",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/883599": {
+  "card": {
+   "what": "Чат «Поставщик окон 3»: дом, лифт",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/885464": {
+  "card": {
+   "what": "Чат «Клуб вело» с участием Тимура",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:exports/messenger/888914": {
+  "card": {
+   "what": "Переписка Тимура с Фархадом",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:exports/messenger/892880": {
+  "card": {
+   "what": "Escola 5B group chat",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/900912": {
+  "card": {
+   "what": "Чат «Хайкинг 2»: прогулки, шутки",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/901768": {
+  "card": {
+   "what": "Чат «Шахматы»: расчёты за обед",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/921675": {
+  "card": {
+   "what": "Sofia R. 3 chat: lunches, small talk",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/928161": {
+  "card": {
+   "what": "Чат с Anselmo: бытовые мелочи",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:exports/messenger/964667": {
+  "card": {
+   "what": "Чат «Парковка 2»: бытовое, чеки",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/969424": {
+  "card": {
+   "what": "Чат «Книжный 2»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/972658": {
+  "card": {
+   "what": "Чат Рустам Ф. 3: соседские дела",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/974923": {
+  "card": {
+   "what": "Чат «Шахматы»: встречи, поездки",
+   "kind": "chat",
+   "personal": 2,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/978315": {
+  "card": {
+   "what": "Переписка Тимура с Жанной",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:exports/messenger/978814": {
+  "card": {
+   "what": "Чат «Выпуск 2005»",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/980895": {
+  "card": {
+   "what": "Чат «Стройчат»: разные бытовые сообщения",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 1
+  }
+ },
+ "files:exports/messenger/992547": {
+  "card": {
+   "what": "Личные сообщения и переписка Тимура",
+   "kind": "chat",
+   "personal": 3,
+   "primary": 3,
+   "owner": 2,
+   "lasting": 2
+  }
+ },
+ "files:exports/messenger/996031": {
+  "card": {
+   "what": "Чат с João obra: шутки, слухи",
+   "kind": "chat",
+   "personal": 1,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 0
+  }
+ },
+ "files:papers/2016": {
+  "card": {
+   "what": "расписка о получении наличных, 2016",
+   "kind": "document",
+   "personal": 3,
+   "primary": 3,
+   "owner": 1,
+   "lasting": 3
+  }
+ },
+ "files:papers/2017": {
+  "card": {
+   "what": "свидетельство о рождении Миры Асадовой",
+   "kind": "document",
+   "personal": 3,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 3
+  }
+ },
+ "files:papers/2023": {
+  "card": {
+   "what": "договор купли-продажи квартиры, 2023",
+   "kind": "document",
+   "personal": 3,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 3
+  }
+ },
+ "files:papers/2024": {
+  "short": {
+   "what": "Residential lease agreement, courtesy translation",
+   "kind": "document",
+   "personal": 2,
+   "primary": 2,
+   "owner": 0,
+   "lasting": 3
+  }
+ },
+ "files:papers/2025": {
+  "card": {
+   "what": "calibration certificate for T. Asadov's infrared camera",
+   "kind": "document",
+   "personal": 2,
+   "primary": 3,
+   "owner": 0,
+   "lasting": 2
+  }
+ },
+ "files:vault/daily/2019": {
+  "card": {
+   "what": "дневниковые записи за 2019 год",
+   "kind": "notes",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 1
+  }
+ },
+ "files:vault/daily/2020": {
+  "card": {
+   "what": "дневниковые записи за 2020 год",
+   "kind": "notes",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 1
+  }
+ },
+ "files:vault/daily/2021": {
+  "card": {
+   "what": "дневниковые записи за 2021 год",
+   "kind": "notes",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 1
+  }
+ },
+ "files:vault/daily/2022": {
+  "card": {
+   "what": "дневниковые записи за 2022 год",
+   "kind": "notes",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 1
+  }
+ },
+ "files:vault/daily/2023": {
+  "card": {
+   "what": "дневниковые записи за 2023 год",
+   "kind": "notes",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 1
+  }
+ },
+ "files:vault/daily/2024": {
+  "card": {
+   "what": "дневниковые записи за 2024 год",
+   "kind": "notes",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 1
+  }
+ },
+ "files:vault/daily/2025": {
+  "card": {
+   "what": "дневниковые записи за 2025 год",
+   "kind": "notes",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 1
+  }
+ },
+ "files:vault/daily/2026": {
+  "card": {
+   "what": "Ежедневные заметки 2026: мелочи дня",
+   "kind": "notes",
+   "personal": 2,
+   "primary": 2,
+   "owner": 1,
+   "lasting": 1
+  }
+ },
+ "files:vault/pages/2013": {
+  "short": {
+   "what": "Дневник: ссора с Фархадом из-за работы",
+   "kind": "notes",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 3
+  }
+ },
+ "files:vault/pages/2017": {
+  "short": {
+   "what": "Дневник: первая ночь семьи в Академе",
+   "kind": "notes",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 3
+  }
+ },
+ "files:vault/pages/2018": {
+  "short": {
+   "what": "Hospital diary, pneumonia, practising English",
+   "kind": "notes",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 3
+  }
+ },
+ "files:vault/pages/2020": {
+  "short": {
+   "what": "Дневник: вечер с Л., дети, бутылка",
+   "kind": "notes",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 2
+  }
+ },
+ "files:vault/pages/2024": {
+  "card": {
+   "what": "заметки 2024: семья, здоровье мамы, дом",
+   "kind": "notes",
+   "personal": 3,
+   "primary": 3,
+   "owner": 3,
+   "lasting": 3
+  }
+ }
+}

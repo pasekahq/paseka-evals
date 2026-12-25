@@ -110,6 +110,35 @@ python3 -I $B down --dir $D
 `firstload/slice.py` cuts a slice of an owner's archive copy in the same format, with the gold questions as the
 things of known place; it and all it writes stay on the owner's host.
 
+### Orders of the queue
+
+`firstload/priority.py` tries an order without the engine: it takes a drained cheap run (`run --mode order --texts T`), sends the
+same units again in another order at the price of the same calls, and scores that as `first_load.py` does. "queue" is the
+engine's own rule in small (quotas by the square of a group's score, the smallest share of its quota next); it lands
+within a tenth or so of the engine's log. An arm sees a unit's text, key, time and size and learns whether it held a
+known thing only after sending it.
+
+- **marks**: what a unit is, by regular expressions alone: its kind, the owner's share, how long and how regularly a chat
+  runs, sums, dates, numbers and addresses, words of papers, health, work, moves, money, close people and likes (ru, en),
+  the size of its folder, the look of a machine's output. The weights were set by hand on the tuning set.
+- **learning**: a group's quota follows what its read units gave against the archive's own rate so far.
+- **chosen**: the engine's queue, a group's best units by the marks first, with learning. Picked on the tuning set over its
+  three label sets and committed before the first look at the held-out one.
+
+`firstload/heldout.py` is that other archive: another owner, words, folders, sources, export format and seed, its 98 things
+and its trivia written by claude-opus-5-5 from a brief that names no mark and asks for trivia that looks important.
+
+```sh
+F=garden-baseline/firstload; B=garden-baseline/first_load.py
+python3 $F/heldout.py --out /tmp/held    # or build.py, the tuning set
+python3 -I $B up --dir $D --set /tmp/held --bin <bin>
+python3 -I $B run --dir $D --mode order --labels $F/heldout-labels-1.json --nights 1 && cp $D/night/queue.json queue-1.json
+python3 -I $B run --dir $D --mode order --labels $F/heldout-labels-1.json --texts texts.jsonl   # on a fresh stack
+python3 $F/priority.py --set /tmp/held --calls $D/calls-first-load.jsonl --texts texts.jsonl --queue queue-1.json
+```
+
+`queue.json` must be the first night's: the last night fits its budget, asks for no label and scores without them.
+
 ## Fixture and test
 
 `synthetic/` is a fictional owner: `archive.jsonl` (nine archive entries over three sources),
@@ -193,3 +222,46 @@ The full layer, two runs to 3M tokens:
 where main sends 29% and 40%, and 80% after 1.8M where main takes 5.5M. The likely cause is paseka `f9c131e5`: a pack of small units (mail, short dialogues) holds
 2 at most, before it 16, so the prompt is paid for more often. The nightly's figure is a ceiling: its large packs hit
 `max_tokens` in real nights and their units were left (paseka#1097), which this layer does not see.
+
+### Orders of the queue, main `ae31582b`, 2026-12-25
+
+Three label sets each, the mean (the least to the most where they differ); all arms and budgets in
+`firstload/orders-2026-12-25.json`.
+
+| Order | Tuning: 80% at | quality | first tenth | Held-out: 80% at | quality | first tenth |
+|---|---|---|---|---|---|---|
+| main as it is | 5.5M | 0.82 | 0.60 | 9.1M (8.9 to 9.3) | 0.75 | 0.43 |
+| queue, packs of 16 | 1.9M | 0.87 | 0.73 | 4.9M (4.5 to 5.1) | 0.83 | 0.60 |
+| queue, small folders first | 5.3M (5.3 to 5.4) | 0.80 | 0.54 | 8.3M (8.1 to 8.4) | 0.76 | 0.43 |
+| queue, agents' folders last | 5.8M (5.7 to 5.8) | 0.81 | 0.54 | 6.7M | 0.79 | 0.42 |
+| queue + learning | 2.3M | 0.83 | 0.64 | 7.5M (7.2 to 7.6) | 0.80 | 0.46 |
+| queue + 10% random | 5.1M (4.8 to 5.2) | 0.79 | 0.53 | 8.9M (8.6 to 9.4) | 0.75 | 0.41 |
+| queue, best units of a group first | 1.6M (1.5 to 1.7) | 0.93 | 0.76 | 2.2M (2.0 to 2.4) | 0.92 | 0.65 |
+| **chosen** | 1.2M | 0.94 | 0.82 | 1.7M (1.6 to 1.9) | 0.94 | 0.70 |
+| chosen + 10% random | 1.3M (1.3 to 1.4) | 0.94 | 0.80 | 2.0M (1.8 to 2.1) | 0.93 | 0.66 |
+| chosen, packs of 4 | 0.8M (0.8 to 0.9) | 0.95 | 0.86 | 1.5M (1.1 to 1.8) | 0.95 | 0.76 |
+| marks alone, no quotas | 1.0M | 0.96 | 0.83 | 1.2M | 0.96 | 0.80 |
+| marks + learning, no quotas | 0.4M | 0.97 | 0.90 | 0.7M | 0.98 | 0.91 |
+
+The full layer, one run each on the tuning set (the chosen order by marking all other units done; without the labels it
+also needs, 5% more):
+
+| | Spent | Important sent | Important in the garden | Top in the garden |
+|---|---|---|---|---|
+| main | 1.14M | 53% | 45% | 62% |
+| main | 2.04M | 73% | 65% | 76% |
+| chosen | 0.88M | 70% | 57% | 76% |
+| chosen | 1.78M | 95% | 83% | 95% |
+
+- **Not a change to port as it is.** On a slice of a real owner's archive the chosen order gains nothing over main. Inside a
+  group the marks tell a unit with a known thing from another at an AUC of 0.81 on the tuning set and 0.84 on the held-out one,
+  and at 0.49, a coin, on the slice: a real month of a chat holds a telling word nearly always. A generated held-out
+  archive shows that the marks did not learn one generator's phrases, not that they work on a real one.
+- **Why main is slower than the nightly of 2026-12-24**: `f9c131e5`, confirmed. Main with packs of up to 16 (`max_tokens` 56,000)
+  reaches 80% at 1.8M, as the nightly does; packs of 4 at 3.5M, of 9 at 2.2M, of 2 at 5.5M. With answers of the size ADR-0186
+  measured (2,549 tokens a unit) the nightly never drains: over a third of its first 3M goes to cut answers.
+- In the full runs here an answer took about 390 tokens for one unit and 650 for two, the longest 2,476, and none of 639 was
+  cut, so for thin units a pack of 2 is stricter than it needs to be; main already splits a pack that is cut.
+- Small folders first and agents' folders last change little by themselves; the labels already do most of it.
+- A tenth of the calls at random costs 10 to 15% on the way to 80% and finds one to four things of 98 in the first 2M.
+- What the gardener sees of a unit is clean on synthetic data: 82% of the units with a known thing gave a fact, 1% of the others.

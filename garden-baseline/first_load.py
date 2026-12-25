@@ -49,7 +49,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import baseline  # noqa: E402
 
 KINDS = (("You take stock", "label"), ("You sort a personal archive", "extract"), ("You sort the history", "extract"),
-         ("You check new facts", "judge"), ("You check whether two entities", "merge"), ("You sort notes", "seedbed"))
+         ("You check new facts", "judge"), ("You check whether two entities", "merge"), ("You sort notes", "seedbed"),
+         ("You write short summaries", "summary"))
 CARD = re.compile(r"^#(\d+) (.+?) \| ", re.M)
 UNIT = re.compile(r"^Unit: (.+)$", re.M)
 # Groups of agents' working files and coding sessions: what a prompt of them spends without a known thing is
@@ -80,6 +81,12 @@ def counted(text):
     return round(sum(n * w for n, w in zip(classes(text), VENDOR)))
 
 
+def answer_tokens(unit):
+    """Output tokens of a unit's answer with its thinking: ADR-0186 measured a mean of 2,549 and a p95 of 3,466. The
+    draw depends on the unit alone."""
+    return max(300, random.Random(unit).gauss(2549, 557))
+
+
 def estimate(text):
     return -(-baseline.weight(text) // 14)
 
@@ -91,14 +98,15 @@ class Meter(socketserver.ThreadingUnixStreamServer):
 
     daemon_threads = True
 
-    def __init__(self, path, log, items, mode, labels, upstream=None, night=0):
+    def __init__(self, path, log, items, mode, labels, upstream=None, night=0, texts="", answers=False):
         if os.path.exists(path):
             os.remove(path)
         self.items = [(a, i["id"]) for i in items for a in i["anchors"]]
         self.escaped = [(json.dumps(a, ensure_ascii=False)[1:-1], i) for a, i in self.items]
-        self.labels, self.upstream, self.night, self.n = labels, upstream, night, 0
+        self.labels, self.upstream, self.night, self.n, self.answers = labels, upstream, night, 0, answers
         self.live = {"order": (), "labels": ("label",), "full": tuple(k for _, k in KINDS)}[mode]
         self.log, self.lock, self.unknown = open(log, "a", encoding="utf-8"), threading.Lock(), []
+        self.texts = open(texts, "a", encoding="utf-8") if texts else None
         super().__init__(path, Turn)
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
@@ -106,6 +114,8 @@ class Meter(socketserver.ThreadingUnixStreamServer):
         self.shutdown()
         self.server_close()
         self.log.close()
+        if self.texts:
+            self.texts.close()
 
     def hits(self, text):
         return sorted({i for (a, i), (e, _) in zip(self.items, self.escaped) if a in text or e in text})
@@ -124,6 +134,11 @@ class Meter(socketserver.ThreadingUnixStreamServer):
         else:
             cut = UNIT.split(body)
             parts = list(zip(cut[1::2], cut[2::2]))
+        if self.texts:
+            with self.lock:
+                for u, t in parts:
+                    self.texts.write(json.dumps({"source": got.get("Source"), "group": got.get("Group"), "unit": u,
+                                                 "text": t}, ensure_ascii=False) + "\n")
         return {"source": got.get("Source"), "group": got.get("Group"),
                 "units": [{"unit": u, "est": estimate(t), "tokens": counted(t), "hits": self.hits(t)} for u, t in parts]}
 
@@ -145,7 +160,7 @@ class Meter(socketserver.ThreadingUnixStreamServer):
                     self.unknown.append(key)
             return {"groups": out}
         return {"extract": {"summary": "-", "candidates": []}, "judge": {"items": []}, "merge": {"items": []},
-                "seedbed": {"records": []}}.get(kind)
+                "seedbed": {"records": []}, "summary": {"people": []}}.get(kind)
 
     def learn(self, prompt, text):
         """Records the answer of a real label call by group key and card."""
@@ -211,12 +226,15 @@ class Turn(socketserver.StreamRequestHandler):
         answer = s.canned(kind, prompt)
         if answer is None:
             return self.reply(400, {"class": "bad_request", "retryable": False, "message": "meter: unknown prompt"})
+        reason = "end"
+        if s.answers and kind == "extract" and sum(answer_tokens(u["unit"]) for u in row["units"]) > body["max_tokens"]:
+            row["stop"] = reason = "max_tokens"
         s.write(row)
         text = json.dumps(answer, ensure_ascii=False)
         self.stream([{"type": "route", "route": {"vendor": "stub", "model": "stub", "login_label": "stub", "lease": "stub"}},
                      {"type": "text_delta", "text": text},
                      {"type": "usage", "usage": {"input": row["tokens"], "output": estimate(text), "cache_read": 0, "cache_write": 0}},
-                     {"type": "stop", "reason": "end"}])
+                     {"type": "stop", "reason": reason}])
         return None
 
     def reply(self, status, obj):
@@ -331,7 +349,8 @@ def cmd_run(a):
     if a.mode == "order" and not labels:
         sys.exit("--mode order needs --labels FILE, recorded by --mode labels")
     night, spent = max((r["night"] for r in before), default=0), stage_c(before)
-    meter = Meter(os.path.join(run, "meter.sock"), log, items, a.mode, labels, cfg["gateway"], night)
+    meter = Meter(os.path.join(run, "meter.sock"), log, items, a.mode, labels, cfg["gateway"], night,
+                  a.texts, a.answers)
     runs = []
     try:
         while len(runs) < a.nights:
@@ -396,7 +415,7 @@ def steps_of(rows, service, known):
         elif r["kind"] == "extract":
             total, parts = sum(u.get("tokens", u["est"]) for u in r["units"]) or 1, []
             for u in r["units"]:
-                hits = [h for h in u["hits"] if h in known]
+                hits = [h for h in u["hits"] if h in known and r.get("stop") != "max_tokens"]  # a cut answer is lost
                 klass = "important" if hits else "service" if (r["group"] or "").startswith(service) else "trivia"
                 parts.append((klass, cost(r) * u.get("tokens", u["est"]) / total, hits))
             out.append({"cost": cost(r), "parts": parts, "group": r["group"]})
@@ -819,6 +838,9 @@ def main(argv=None):
     s = cmd("run", cmd_run)
     s.add_argument("--mode", choices=("order", "labels", "full"), required=True)
     s.add_argument("--labels", default="")
+    s.add_argument("--answers", action="store_true", help="`order`: a call whose units' answers would pass the "
+                   "night's max_tokens stops there, as a real one does")
+    s.add_argument("--texts", default="", help="keep the text of every unit sent, for priority.py")
     s.add_argument("--until", type=float, default=float("inf"), help="millions of stage c tokens")
     s.add_argument("--nights", type=int, default=MAX_NIGHTS)
     s = cmd("score", cmd_score)
