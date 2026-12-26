@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT / "people-identity"))
 import identity_score  # noqa: E402
 import identity_set  # noqa: E402
 import people_identity  # noqa: E402
+import night_live  # noqa: E402  # on sys.path by people_identity
 from evals import InputError, c4g_proxy, records, registries  # noqa: E402
 
 CASES, PIN = identity_set.load_set()
@@ -340,10 +341,12 @@ class Put(unittest.TestCase):
 
 
 class FakeStack:
-    """The stack of one case: a night is an entry of `log`, one recorded turn and, unless `broken`, one report."""
+    """The stack of one case: a night is an entry of `log`, one recorded turn and, unless `broken`, one report, with
+    `error` as the night's."""
 
-    def __init__(self, root: Path, broken=False):
+    def __init__(self, root: Path, broken=False, error=None, stop_model: str | None = "m"):
         self.root, self.run, self.broken, self.log = root, root, broken, []
+        self.error, self.stop = error, {"type": "stop", "reason": "end", **({"model": stop_model} if stop_model else {})}
         (root / "night" / "runs").mkdir(parents=True)
         (root / "logs").mkdir()
         write_text(root / "logs", "night.log", "engine: out of memory")
@@ -358,13 +361,14 @@ class FakeStack:
     def pstack(self, args: list[str], gateway: str) -> tuple[int, dict]:
         self.log.append(args[0])
         request = c4g_proxy.normalize("POST", "/v1/model/turn", b"{}")
-        events = [{"type": "usage", "usage": {"input": 7, "output": 2}},
-                  {"type": "stop", "model": "m", "reason": "end"}]
+        events = [{"type": "route", "route": {"model": "routed"}},
+                  {"type": "usage", "usage": {"input": 7, "output": 2}}, self.stop]
         with open(args[3], "a", encoding="utf-8") as f:
             f.write(json.dumps({"key": c4g_proxy.key_of(request), "request": request,
                                 "answer": {"status": 200, "events": events}}) + "\n")
         if not self.broken:
-            write_json(self.root / "night" / "runs", f"{len(self.log)}.jsonl", {"type": "total", "waiting": 0})
+            write_json(self.root / "night" / "runs", f"{len(self.log)}.jsonl",
+                       {"type": "total", "waiting": 0, "error": self.error})
         return 0, {}
 
     def down(self, tag: str) -> None:
@@ -393,6 +397,20 @@ class LiveCase(unittest.TestCase):
         self.assertEqual(stack.log, ["1000602"] * 6 + ["night"] + ["2000601"] * 5 + ["night", "night", "down"])
         self.assertEqual({k: outcome[k] for k in ("model", "turns", "tokens_in", "tokens_out", "nights", "waiting")},
                          {"model": "m", "turns": 3, "tokens_in": 21, "tokens_out": 6, "nights": 3, "waiting": 0})
+
+    def test_a_stop_that_names_no_model_leaves_the_one_of_the_route_event(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stack = FakeStack(Path(tmp) / "stack", stop_model=None)
+            self.assertEqual(self.run_case(stack, "private-en-01", Path(tmp) / "garden")["model"], "routed")
+
+    def test_a_refusal_that_waiting_does_not_lift_stops_the_case_after_one_night(self):
+        for error in ("gateway bad_request: unknown route alias `x`", "gateway quota_exhausted: weekly window"):
+            with self.subTest(error), tempfile.TemporaryDirectory() as tmp, \
+                    mock.patch.object(night_live, "RESUME_WAIT_S", 0):
+                stack = FakeStack(Path(tmp) / "stack", error=error)
+                with self.assertRaisesRegex(SystemExit, f"the night failed: {error}"):
+                    self.run_case(stack, "private-en-01", Path(tmp) / "garden")
+                self.assertEqual(stack.log.count("night"), 1)
 
     def test_a_night_without_a_whole_report_stops_the_case_with_the_end_of_its_log(self):
         with tempfile.TemporaryDirectory() as tmp:
