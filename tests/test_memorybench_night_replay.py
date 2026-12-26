@@ -125,6 +125,8 @@ with open(state / "runs" / f"{{run}}.jsonl", "w") as f:
                         "given_up": 0, "waiting": 0 if ok else 1, "tokens_in": 100 * calls,
                         "tokens_out": 10 * calls, "usd": 0.01 * calls}}) + "\\n")
 print(f"night: waiting {{0 if ok else 1}}", file=sys.stderr)
+if stage == "judge" and (Path(__file__).parent / "fail-judge").exists():
+    sys.exit(1)
 sys.exit(0 if ok else 1)
 '''
 
@@ -261,6 +263,14 @@ class NightReplay(unittest.TestCase):
         sockets = {s["qb"] for s in seen}
         self.assertEqual(len(sockets), 1)
         self.assertEqual(Path(sockets.pop()).name, "c4g.sock")
+        self.assertEqual(self.gateway.seen, [])
+
+    def test_failed_engine_after_last_answer_writes_no_set(self):
+        set_dir = self.make_set({"c-a": TURNS}, {"c-a": cassette_lines(asked(TURNS))})
+        (self.bin / "fail-judge").touch()
+        with self.assertRaisesRegex(SystemExit, "container c-a: paseka-engine exited 1"):
+            self.replay(set_dir)
+        self.assertFalse((self.dir / "out").exists())
         self.assertEqual(self.gateway.seen, [])
 
     def test_a_miss_exits_3_with_the_misses_and_writes_no_set(self):
