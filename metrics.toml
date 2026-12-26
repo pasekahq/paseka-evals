@@ -275,7 +275,7 @@ site_check = ""
 
 [[metric]]
 id = "gardener.mixed_cards"
-title = "Cards that hold facts of two gold people of raw chats"
+title = "Cards of a gold person of raw chats that also hold another gold or third person"
 unit = "count"
 direction = "zero"
 stage = "night"

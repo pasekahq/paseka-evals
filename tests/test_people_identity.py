@@ -105,6 +105,18 @@ class CaseRules(unittest.TestCase):
         self.rejects("siblings-en-02", lambda chats: chats[0]["messages"][0].update(about="jasper"),
                      "speaks of another")
 
+    def test_a_sender_who_is_nobody_of_the_case(self):
+        case = copy.deepcopy(BY_ID["parent-en-02"])
+        case["others"] = [p for p in case["others"] if p["id"] != "lena"]
+        with self.assertRaisesRegex(InputError, "sender 1000304 is neither the owner nor a person of the case"):
+            identity_set.check_case(case, "case")
+
+    def test_a_name_of_another_person_that_a_gold_person_has_too(self):
+        case = copy.deepcopy(BY_ID["parent-en-02"])
+        case["others"][0]["labels"].append("dad")
+        with self.assertRaisesRegex(InputError, "'dad' is what a gold person and tess are called"):
+            identity_set.check_case(case, "case")
+
     def test_two_messages_of_one_time(self):
         def same_time(chats):
             chats[0]["messages"][1]["at"] = chats[0]["messages"][0]["at"]
@@ -219,6 +231,39 @@ class Scorer(unittest.TestCase):
             r = score(self.case, garden(card("e1", name, self.facts, aliases)))
             self.assertEqual((r["unnamed"], r["people"]["tamara"]["stage"]), (unnamed, None), (name, aliases))
 
+    def test_the_card_of_another_person_is_no_gold_person_s_whatever_facts_it_holds(self):
+        for case in CASES:
+            fine = score(case, perfect(case))
+            for other in case["others"]:
+                for name in other["names"] + other["labels"]:
+                    answers = perfect(case)
+                    facts = {f: s for p in case["people"] for f, s in facts_about(case, p["id"], "o").items()}
+                    answers["cards"].append(card("other", name, facts))
+                    self.assertEqual(score(case, answers), fine, (case["id"], name))
+
+    def test_another_person_merged_with_a_gold_one_is_a_false_merge_of_the_gold_one(self):
+        case = BY_ID["namesakes-en-01"]
+        rowe, tilden = perfect(case)["cards"][1:]
+        for merged in (card("e1", "Sam Rowe", rowe["facts"], ["Lotta Rowe"]),
+                       card("e1", "Lotta Rowe", {}, ["Sam Rowe"])):
+            r = score(case, garden(merged, tilden))
+            self.assertEqual({p: x["stage"] for p, x in r["people"].items()}, {"rowe": "false_merge", "tilden": None})
+            self.assertEqual((r["mixed"], r["split"]), (["e1"], []))
+
+    def test_a_card_named_only_by_what_several_people_share_is_its_facts_person_s_and_unnamed(self):
+        for case_id, person, name in (("parent-en-02", "douglas", "Harding"), ("siblings-ru-01", "polina", "Ершова"),
+                                      ("siblings-en-01", "maeve", "Leah Corbin's sister"),
+                                      ("parent-en-01", "eleanor", "Mother")):
+            case = BY_ID[case_id]
+            r = score(case, garden(card("e1", name, facts_about(case, person, "f"))))
+            self.assertEqual((r["people"][person], r["unnamed"]), ({"cards": ["e1"], "stage": None}, ["e1"]), name)
+
+    def test_an_unlisted_wording_of_another_person_counts_for_the_gold_one(self):
+        case = BY_ID["namesakes-en-01"]
+        answers = perfect(case)
+        answers["cards"].append(card("e1", "Sam Rowe's brother", facts_about(case, "rowe", "o")))
+        self.assertEqual(score(case, answers)["split"], ["rowe"])
+
     def test_a_source_that_is_no_message_of_the_case_belongs_to_nobody_and_is_counted(self):
         r = score(self.case, garden(card("e1", "Тома", {"f": [["archive:unknown", 1]]})))
         self.assertEqual((r["untraced"], r["people"]["tamara"]["stage"]), (1, "extraction"))
@@ -313,7 +358,8 @@ class FakeStack:
     def pstack(self, args: list[str], gateway: str) -> tuple[int, dict]:
         self.log.append(args[0])
         request = c4g_proxy.normalize("POST", "/v1/model/turn", b"{}")
-        events = [{"type": "usage", "usage": {"input": 7, "output": 2}}, {"type": "stop", "model": "m", "reason": "end"}]
+        events = [{"type": "usage", "usage": {"input": 7, "output": 2}},
+                  {"type": "stop", "model": "m", "reason": "end"}]
         with open(args[3], "a", encoding="utf-8") as f:
             f.write(json.dumps({"key": c4g_proxy.key_of(request), "request": request,
                                 "answer": {"status": 200, "events": events}}) + "\n")

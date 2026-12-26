@@ -73,7 +73,7 @@ def at_of(message: dict) -> int:
 def check_case(case, where: str) -> None:
     """Refuses a case whose gold cannot be scored: a chat that breaks Telegram's ids, a message that is about two gold
     people, or two messages of one time, which a monthly file could not tell apart."""
-    check_keys(case, where, ("id", "class", "lang", "why", "owner", "people", "chats"))
+    check_keys(case, where, ("id", "class", "lang", "why", "owner", "people", "others", "chats"))
     where = f"{where} {check_text(case, 'id', where)}"
     check_enum(case, "class", CLASSES, where)
     check_enum(case, "lang", LANGS, where)
@@ -83,20 +83,10 @@ def check_case(case, where: str) -> None:
         raise InputError(f"{where}: the id is not <class>-<lang>-NN")
     check_keys(case["owner"], f"{where} owner", ("user_id", "name", "aliases"))
     people = {p["id"]: p for p in case["people"]}
-    user_of = {}
-    for p in case["people"]:
-        check_keys(p, f"{where} person", ("id", "names", "labels", "user_ids"))
-        if not check_strings(p, "names", f"{where} {p['id']}"):
-            raise InputError(f"{where}: {p['id']} has no name")
-        check_strings(p, "labels", f"{where} {p['id']}")
-        for uid in p["user_ids"]:
-            if uid in user_of or uid == case["owner"]["user_id"]:
-                raise InputError(f"{where}: user id {uid} is of two people")
-            user_of[uid] = p["id"]
-    users = {s["user_id"] for c in case["chats"] for s in c["senders"]} | set(user_of) | {case["owner"]["user_id"]}
+    users = check_people(case, where)
     times = []
     for chat in case["chats"]:
-        check_chat(chat, case, people, user_of, users, f"{where} chat {chat.get('id')}")
+        check_chat(chat, case, people, users, f"{where} chat {chat.get('id')}")
         times += [m["at"] for m in chat["messages"]]
     if len(set(times)) != len(times):
         raise InputError(f"{where}: two messages have one time")
@@ -112,7 +102,32 @@ def check_case(case, where: str) -> None:
         check_statements(case, where)
 
 
-def check_chat(chat: dict, case: dict, people: dict, user_of: dict, users: set, where: str) -> None:
+def check_people(case: dict, where: str) -> dict[int, dict]:
+    """The gold and the other people by user id. No two people of a case have one, and no other person is called what a
+    gold one is, since a card's name tells the scorer whose it is."""
+    everybody = case["people"] + case["others"]
+    users = {}
+    for p in everybody:
+        check_keys(p, f"{where} person", ("id", "names", "labels", "user_ids"))
+        if not check_strings(p, "names", f"{where} {p['id']}") + check_strings(p, "labels", f"{where} {p['id']}"):
+            raise InputError(f"{where}: {p['id']} is called nothing")
+        for uid in p["user_ids"]:
+            if uid in users or uid == case["owner"]["user_id"]:
+                raise InputError(f"{where}: user id {uid} is of two people")
+            users[uid] = p
+    if len({p["id"] for p in everybody}) != len(everybody):
+        raise InputError(f"{where}: two people have one id")
+    if not all(p["names"] for p in case["people"]):
+        raise InputError(f"{where}: a gold person has no name")
+    gold = {n.casefold() for p in case["people"] for n in p["names"] + p["labels"]}
+    for p in case["others"]:
+        for n in p["names"] + p["labels"]:
+            if n.casefold() in gold:
+                raise InputError(f"{where}: {n!r} is what a gold person and {p['id']} are called")
+    return users
+
+
+def check_chat(chat: dict, case: dict, people: dict, users: dict[int, dict], where: str) -> None:
     check_keys(chat, where, ("id", "type", "name", "shape", "delivery", "senders", "messages"))
     check_enum(chat, "type", CHAT_TYPES, where)
     check_enum(chat, "shape", SHAPES, where)
@@ -122,8 +137,13 @@ def check_chat(chat: dict, case: dict, people: dict, user_of: dict, users: set, 
     if chat["type"] == PRIVATE:
         if set(senders) - {owner} != {chat["id"]}:
             raise InputError(f"{where}: a private chat's id is the user id of its counterpart")
-    elif chat["id"] in users:
+    elif chat["id"] in {owner, *users, *senders}:
         raise InputError(f"{where}: a group's id is no user id")
+    for uid, name in senders.items():
+        if uid != owner and uid not in users:
+            raise InputError(f"{where}: sender {uid} is neither the owner nor a person of the case")
+        if uid != owner and name not in users[uid]["names"] + users[uid]["labels"]:
+            raise InputError(f"{where}: {users[uid]['id']} is not called {name!r}")
     wrote = {m["from"] for m in chat["messages"]}
     if wrote != set(senders):
         raise InputError(f"{where}: the senders are not the authors of the messages")
@@ -135,8 +155,8 @@ def check_chat(chat: dict, case: dict, people: dict, user_of: dict, users: set, 
         at_of(m)
         if m["about"] is not None and m["about"] not in people:
             raise InputError(f"{at}: about {m['about']!r} is no person of the case")
-        speaker = user_of.get(m["from"])
-        if speaker is not None and m["about"] not in (None, speaker):
+        speaker = users[m["from"]]["id"] if m["from"] != owner else None
+        if speaker in people and m["about"] not in (None, speaker):
             raise InputError(f"{at}: a gold person speaks of another one, so a fact of either may cite it")
         own = set(people[m["about"]]["names"]) if m["about"] is not None else set()
         for p in people.values():

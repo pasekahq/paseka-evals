@@ -313,7 +313,7 @@ visibility = "public"
 [[eval.subeval]]
 id = "people-identity.cards"
 stage = "night"
-input = "people-identity/cases.jsonl, dataset paseka-synthetic-people-identity-c125a0158db9: 16 cases of raw chats of fictional people (ru and en, 4 of each class), 24 gold people: a parent under several names, a private-chat counterpart the chat never names, two namesakes, a sibling under a role name beside another sibling; each case through a fresh archive and garden and the nights of a release"
+input = "people-identity/cases.jsonl, dataset paseka-synthetic-people-identity-fbbcb0b3430f: 16 cases of raw chats of fictional people (ru and en, 4 of each class), 24 gold people: a parent under several names, a private-chat counterpart the chat never names, two namesakes, a sibling under a role name beside another sibling; each case through a fresh archive and garden and the nights of a release"
 metrics = ["gardener.one_card_share", "gardener.people_lost", "gardener.split_people", "gardener.mixed_cards",
            "gardener.unnamed_cards", "gardener.identity_questions", "cost.tokens_in", "cost.tokens_out"]
 model = "live"
