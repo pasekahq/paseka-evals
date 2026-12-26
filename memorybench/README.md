@@ -278,7 +278,9 @@ Every S1 container gets a fresh stack (`pstack.py`) in a temporary root on a cop
 no garden, its roles the archive's authors. A container whose S2 has `night/cassette.jsonl` runs
 `pstack.py night --replay` on it night after night while recorded answers wait, at most 6.
 `qb.socket` of every config of the stack is the proxy's own socket, so a turn the
-cassette lacks is a miss, never a live call. `replayed/outcomes/<container>.json` says
+cassette lacks is a miss, never a live call. Even after all recorded answers have been served,
+the final engine run must exit successfully. If it fails, the command exits 1 without writing a
+set. An earlier failed run can still be retried by `pstack.py`. `replayed/outcomes/<container>.json` says
 `replayed`, `miss` (the proxy's misses in `<container>.misses.jsonl`; also a release that asks
 fewer turns than recorded, `unasked`) or `no-cassette`. When every container replayed the command
 exits 0 and `replayed` is a set: the `bench-garden` snapshot (per container the garden, WAL

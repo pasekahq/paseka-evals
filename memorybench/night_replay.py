@@ -154,6 +154,10 @@ def replay_container(stack: Stack, tag: str, archive: Path, cassette: Path, outc
     if served < recorded:
         # the release asked fewer turns than the recorded night: not the recorded night either
         return {**outcome, "outcome": "miss", "misses": 0, "unasked": recorded - served}
+    # pstack retries waiting runs. Serving the last answer does not guarantee the final run succeeded.
+    last_exit = nights[-1]["runs"][-1]["exit"]
+    if last_exit:
+        raise SystemExit(f"container {tag}: paseka-engine exited {last_exit}")
     return {**outcome, "outcome": "replayed"}
 
 
