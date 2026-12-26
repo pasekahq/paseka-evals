@@ -10,6 +10,7 @@ import json
 import sqlite3
 import sys
 import tempfile
+import time
 import unittest
 from collections import Counter
 from pathlib import Path
@@ -325,6 +326,19 @@ class Reader(unittest.TestCase):
             INSERT INTO card_question VALUES ('other_person'), ('contradiction'), ('other_person');""")
         self.assertEqual(self.read()["questions"], 3)
 
+    def test_open_who_questions_count_only_in_a_garden_with_a_table_of_their_answers(self):
+        asked = []
+        self.c7["who_question"] = lambda b: asked.append(b) or {"open": 4, "question": {}}
+        self.assertEqual((self.read()["questions"], asked), (1, []))
+        self.store.execute("CREATE TABLE who_answers (id INTEGER)")
+        self.assertEqual((self.read()["questions"], asked), (5, [{}]))
+
+    def test_a_failed_who_question_fails_the_reading(self):
+        self.store.execute("CREATE TABLE who_answers (id INTEGER)")
+        self.c7["who_question"] = mock.Mock(side_effect=RuntimeError("who_question: 500"))
+        with self.assertRaisesRegex(RuntimeError, "who_question: 500"):
+            self.read()
+
 
 class Put(unittest.TestCase):
     def test_every_item_is_put_with_its_bytes_and_an_answer_other_than_stored_stops(self):
@@ -441,15 +455,21 @@ class Run(unittest.TestCase):
         return {"case": case["id"], "model": self.models.get(case["id"], "model-a"), "turns": 3, "tokens_in": 100,
                 "tokens_out": 10, "nights": 2, "gateway_failures": 0, "waiting": 0, "wall_s": 60.0, "answers": answers}
 
-    def main(self) -> tuple[int, str]:
+    def main(self, run_at: str | None = "2026-01-01T00:00:00Z", clock: int = 0) -> tuple[int, str]:
+        """Runs the command, without `--run-at` for None, at `clock` seconds of the epoch."""
         err = io.StringIO()
+        given = ["--run-at", run_at] if run_at else []
         version = ("v", {"release": "v9.9.9", "commit": None}, "v9.9.9")
         with mock.patch.object(people_identity, "live_case", self.live_case), \
                 mock.patch.object(people_identity, "garden_version", lambda d: version), \
+                mock.patch.object(people_identity.time, "gmtime", return_value=time.gmtime(clock)), \
                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
             code = people_identity.main(["--bin", str(self.bin), "--out", str(self.out), "--run-id", "r1",
-                                         "--run-at", "2026-01-01T00:00:00Z"])
+                                         *given])
         return code, err.getvalue()
+
+    def recorded_times(self) -> set[str]:
+        return {r["run"]["at"] for _, r in records.read_jsonl(str(self.out / "records.jsonl"))}
 
     def test_a_cut_run_goes_on_with_the_cases_left_and_a_finished_one_only_scores(self):
         ids = [c["id"] for c in CASES]
@@ -459,6 +479,28 @@ class Run(unittest.TestCase):
         for _ in range(2):
             self.assertEqual(self.main()[0], 0)
             self.assertEqual(self.ran, ids)
+
+    def test_without_run_at_every_start_records_the_time_of_the_first(self):
+        self.fail_at = CASES[3]["id"]
+        self.assertEqual(self.main(None, clock=0)[0], 2)
+        self.fail_at = None
+        for clock in (90_000, 180_000):
+            self.assertEqual(self.main(None, clock=clock), (0, ""))
+            self.assertEqual(self.recorded_times(), {"1970-01-01T00:00:00Z"})
+
+    def test_a_given_run_at_is_recorded_over_the_kept_start(self):
+        self.assertEqual(self.main(None)[0], 0)
+        self.assertEqual(self.main("2026-01-01T00:00:00Z")[0], 0)
+        self.assertEqual(self.recorded_times(), {"2026-01-01T00:00:00Z"})
+
+    def test_an_out_that_keeps_no_start_scores_only_with_run_at(self):
+        self.assertEqual(self.main()[0], 0)
+        (self.out / "started_at").unlink()
+        code, err = self.main(None)
+        self.assertEqual(code, 2)
+        self.assertIn("give --run-at", err)
+        self.assertEqual(self.main("2026-01-02T00:00:00Z")[0], 0)
+        self.assertEqual(self.recorded_times(), {"2026-01-02T00:00:00Z"})
 
     def test_the_table_and_the_records_count_people_per_case_and_in_total(self):
         self.assertEqual(self.main()[0], 0)
