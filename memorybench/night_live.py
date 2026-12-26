@@ -10,9 +10,10 @@ the archive's authors) and one night on `--route`, recorded into a cassette. The
 gateway fails; it is then run again and goes on from its queue, at most MAX_RESUMES times. A night that ends with
 units waiting is followed by another, at most MAX_NIGHTS, as `pstack.py night` does. `--out` becomes a set for
 `figures.py --set` and `search_rerun.py --set`: the input's S0 and S1 (linked), the new S2 (gardens, night reports,
-cassettes) and `index.json`. Its model is the one the vendor names in every answer (`stop.model`); answers of two
-models are refused. With `--meta`, the run meta of the input set, `--out`/meta.json is the meta of this run for
-`figures.py --meta`: the same data, this run and the model that answered. A run cut short goes on with the containers left when started again with the same arguments.
+cassettes) and `index.json`. Its model is the one the vendor names in every answer (`stop.model`), or the gateway's
+`route` event where the stop names none; answers of two models are refused. With `--meta`, the run meta of the input
+set, `--out`/meta.json is the meta of this run for `figures.py --meta`: the same data, this run and the model that
+answered. A run cut short goes on with the containers left when started again with the same arguments.
 """
 import argparse
 import collections
@@ -35,6 +36,8 @@ from snapshots import canonical, sha256_bytes, sha256_file, snapshot_name, write
 MAX_NIGHTS = 4
 MAX_RESUMES = 100
 RESUME_WAIT_S = 20
+# a wait of MAX_RESUMES * RESUME_WAIT_S outlasts neither
+REFUSALS = ("gateway bad_request", "gateway quota_exhausted")
 
 
 def last_total(night: Path) -> dict:
@@ -45,18 +48,22 @@ def last_total(night: Path) -> dict:
 
 
 def gateway_error(total: dict) -> str | None:
-    """The error of a night the gateway ended, else None."""
+    """The error of a night the gateway ended and a later one may get past, else None."""
     error = total.get("error") or ""
+    if error.startswith(REFUSALS):
+        return None
     return error if any(w in error for w in ("gateway", "overloaded", "unavailable")) else None
 
 
 def turns(cassette: Path) -> collections.Counter:
-    """Recorded turns by (the model the vendor named, stop reason)."""
+    """Recorded turns by (the model that answered, stop reason): the one its stop names, else its `route` event."""
     out = collections.Counter()
     for line in cassette.read_text().splitlines():
-        stop = next((e for e in json.loads(line)["answer"].get("events", []) if e.get("type") == "stop"), None)
+        events = json.loads(line)["answer"].get("events", [])
+        stop = next((e for e in events if e.get("type") == "stop"), None)
         if stop:
-            out[(stop.get("model"), stop.get("reason"))] += 1
+            routed = next((e["route"]["model"] for e in events if e.get("type") == "route"), None)
+            out[(stop.get("model") or routed, stop.get("reason"))] += 1
     return out
 
 

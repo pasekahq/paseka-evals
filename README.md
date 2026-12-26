@@ -731,7 +731,8 @@ With three or more cards the stage is the earliest one that has to be repaired b
 All but `people_lost` and the cost also stand per class and language; `n` counts gold people. With 24 of them in one
 epoch a difference of one or two people between two builds is noise: read the stages and the cards in
 `OUT/cases.jsonl` (one `paseka-case` row per gold person) before the share. `OUT/summary.md` is the table per case and
-in total; `OUT/records.jsonl` goes to `results/metrics/`.
+in total. `OUT/records.jsonl` goes to `results/metrics/<run id>.jsonl`, the other two to
+`people-identity/results/<run id>/`.
 
 ## Live problems and privacy
 
