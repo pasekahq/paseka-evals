@@ -250,6 +250,54 @@ stage = "night"
 site_check = ""
 
 [[metric]]
+id = "gardener.one_card_share"
+title = "Share of gold people of raw chats who end up on exactly one card that holds nobody else"
+unit = "share"
+direction = "higher"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "gardener.people_lost"
+title = "Gold people of raw chats not on one card of their own, by the stage that lost them (slice.lost_at)"
+unit = "count"
+direction = "zero"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "gardener.split_people"
+title = "Gold people of raw chats whose facts stand on several cards"
+unit = "count"
+direction = "zero"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "gardener.mixed_cards"
+title = "Cards that hold facts of two gold people of raw chats"
+unit = "count"
+direction = "zero"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "gardener.unnamed_cards"
+title = "Cards of gold people of raw chats that carry no name of theirs, only a role, a nickname or a contact"
+unit = "count"
+direction = "zero"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "gardener.identity_questions"
+title = "Questions the garden raised to the owner about who somebody is"
+unit = "count"
+direction = "lower"
+stage = "night"
+site_check = ""
+
+[[metric]]
 id = "gardener.important_sent_share@<k>"
 title = "Share of the important things sent to the model after k million tokens of a first load"
 unit = "share"

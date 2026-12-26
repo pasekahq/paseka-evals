@@ -77,7 +77,7 @@ class Stack:
                "PSTACK_GATEWAY": gateway or self.proxy_socket(tag),
                "PSTACK_EMBED_MODEL": str(self.root / "model"),
                "PSTACK_ORT": str(self.root / "no-onnxruntime.so")}
-        if args[0] == "up":
+        if args[0] == "up" and tag not in self.up_tags:
             self.up_tags.append(tag)
         p = subprocess.run([sys.executable, "-I", str(PSTACK), *args], env=env, capture_output=True, text=True)
         if p.returncode not in (0, EXIT_MODEL_STAGE) or (p.returncode and args[0] != "night"):

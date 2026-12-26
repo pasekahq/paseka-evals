@@ -51,6 +51,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
 from evals import InputError, cases as case_rows, records  # noqa: E402
+from evals.c4g_proxy import turns_of  # noqa: E402
 
 CASES = HERE / "cases.jsonl"
 PROXY = HERE.parent / "evals" / "c4g_proxy.py"
@@ -401,23 +402,6 @@ def verdict(gold: str, decision: str) -> tuple[str, str | None]:
     if gold == UNSURE:
         return ("pass", None) if decision == UNSURE else ("fail", GUESSED[decision])
     return ("pass", None) if decision == "same" else ("fail", MISSED)
-
-
-def turns_of(cassette: Path) -> list[dict]:
-    """Per recorded turn: its model, tokens and system prompt."""
-    out = []
-    for line in cassette.read_text("utf-8").splitlines():
-        t = json.loads(line)
-        turn = {"model": None, "in": 0, "out": 0, "system": t["request"]["body"].get("system")}
-        for e in t["answer"].get("events") or []:
-            if e["type"] == "route":
-                turn["model"] = e["route"]["model"]
-            elif e["type"] == "usage":
-                u = e["usage"]
-                turn["in"] = u["input"] + (u.get("cache_read") or 0) + (u.get("cache_write") or 0)
-                turn["out"] = u["output"]
-        out.append(turn)
-    return out
 
 
 def prompt_name(turns: list[dict]) -> str:

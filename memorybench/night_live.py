@@ -67,6 +67,28 @@ def one_model(counts: collections.Counter, where: str) -> str:
     return models.pop()
 
 
+def run_nights(stack: Stack, tag: str, cassette: Path, gateway: str) -> tuple[int, int, dict]:
+    """Nights of `tag` recorded into `cassette` until no unit waits, at most MAX_NIGHTS; a night the gateway ended goes
+    on. The nights, the gateway's failures and the last night's `total`."""
+    nights = failures = 0
+    while True:
+        stack.pstack(["night", tag, "--record", str(cassette)], gateway=gateway)
+        total = last_total(stack.cdir(tag) / "night")
+        error = gateway_error(total)
+        if error:
+            failures += 1
+            print(f"{tag}: {error}; the night goes on", file=sys.stderr, flush=True)
+            if failures > MAX_RESUMES:
+                raise SystemExit(f"container {tag}: the gateway failed {failures} nights: {error}")
+            time.sleep(RESUME_WAIT_S)
+            continue
+        nights += 1
+        if total.get("error"):
+            raise SystemExit(f"container {tag}: the night failed: {total['error']}")
+        if not total.get("waiting") or nights >= MAX_NIGHTS:
+            return nights, failures, total
+
+
 def live_container(stack: Stack, tag: str, archive: Path, route: str, gateway: str) -> dict:
     """The night of one container in `stack`, recorded into night/cassette.jsonl of its directory; its outcome."""
     c = stack.cdir(tag)
@@ -77,24 +99,8 @@ def live_container(stack: Stack, tag: str, archive: Path, route: str, gateway: s
     os.chmod(c / "memory.archive", 0o600)
     cassette = c / "cassette.jsonl"
     stack.pstack(["up", tag, "--roles", ",".join(authors(archive)), "--route", route], gateway=gateway)
-    nights = failures = 0
     try:
-        while True:
-            stack.pstack(["night", tag, "--record", str(cassette)], gateway=gateway)
-            total = last_total(c / "night")
-            error = gateway_error(total)
-            if error:
-                failures += 1
-                print(f"{tag}: {error}; the night goes on", file=sys.stderr, flush=True)
-                if failures > MAX_RESUMES:
-                    raise SystemExit(f"container {tag}: the gateway failed {failures} nights: {error}")
-                time.sleep(RESUME_WAIT_S)
-                continue
-            nights += 1
-            if total.get("error"):
-                raise SystemExit(f"container {tag}: the night failed: {total['error']}")
-            if not total.get("waiting") or nights >= MAX_NIGHTS:
-                break
+        nights, failures, total = run_nights(stack, tag, cassette, gateway)
     finally:
         stack.down(tag)
     counts = turns(cassette)

@@ -303,6 +303,27 @@ placement = "bitlaunch"
 cost_estimate = 84698
 launch = "host"
 
+# raw chats to cards through whole nights: what same-person.judge cannot see, a pair never offered or a merge refused
+[[eval]]
+id = "people-identity"
+scenarios = ["s32"]
+cadence = "manual"
+visibility = "public"
+
+[[eval.subeval]]
+id = "people-identity.cards"
+stage = "night"
+input = "people-identity/cases.jsonl, dataset paseka-synthetic-people-identity-c125a0158db9: 16 cases of raw chats of fictional people (ru and en, 4 of each class), 24 gold people: a parent under several names, a private-chat counterpart the chat never names, two namesakes, a sibling under a role name beside another sibling; each case through a fresh archive and garden and the nights of a release"
+metrics = ["gardener.one_card_share", "gardener.people_lost", "gardener.split_people", "gardener.mixed_cards",
+           "gardener.unnamed_cards", "gardener.identity_questions", "cost.tokens_in", "cost.tokens_out"]
+model = "live"
+scorer = {id = "people-identity-gold", version = "1"}
+epochs = 1
+placement = "bitlaunch"
+# in and out, by the engine's prompt sizes and the 2,549 output tokens of a mean extraction answer; no run measured it
+cost_estimate = 800000
+no_launch = "прогон идёт карточкой на хосте: ему нужны бинарники релиза, файл эмбеддера и больше часа"
+
 [[eval]]
 id = "long-messages"
 scenarios = ["s10"]

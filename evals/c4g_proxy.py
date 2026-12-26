@@ -164,6 +164,22 @@ def read_cassette(path: str, key=key_of) -> list[dict]:
     return entries
 
 
+def turns_of(path: str) -> list[dict]:
+    """Per recorded turn of a cassette: its model, tokens and system prompt."""
+    out = []
+    for t in read_cassette(path):
+        turn = {"model": None, "in": 0, "out": 0, "system": t["request"]["body"].get("system")}
+        for e in t["answer"].get("events") or []:
+            if e["type"] == "route":
+                turn["model"] = e["route"]["model"]
+            elif e["type"] == "usage":
+                u = e["usage"]
+                turn["in"] = u["input"] + (u.get("cache_read") or 0) + (u.get("cache_write") or 0)
+                turn["out"] = u["output"]
+        out.append(turn)
+    return out
+
+
 def status_of(status_line: str) -> int:
     version, _, rest = status_line.partition(" ")
     code = rest[:3]
