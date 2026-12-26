@@ -689,14 +689,16 @@ new id there and in `evals.toml`, or it does not load.
 ```sh
 # DIR: the binaries of a paseka release and its paseka-garden-e5-small.paseka-infer (or --embedder FILE)
 python3 -I people-identity/people_identity.py --bin DIR --out /tmp/check --check          # no model
-python3 -I people-identity/people_identity.py --bin DIR --out OUT --run-id ID --run-at 2026-12-26T00:00:00Z \
-    [--run-source TEXT] [--run-url URL] [--route ALIAS] [--gateway SOCK]
+python3 -I people-identity/people_identity.py --bin DIR --out OUT --run-id ID \
+    [--run-at YYYY-MM-DDTHH:MM:SSZ] [--run-source TEXT] [--run-url URL] [--route ALIAS] [--gateway SOCK]
 ```
 
 Each case gets a fresh `memorybench/pstack.py` stack whose garden knows the owner of the case. After an interruption
 the same command goes on with the cases that have no `OUT/outcomes/<case>.json`; with all of them finished it only
-scores again, with no model. It refuses an OUT of another set, build, embedder or route, and a run answered by two
-models. `OUT/gardens/<case>` keeps the store, the night reports and the cassette of the model turns.
+scores again, with no model. The run's time in the records is `--run-at`, or without it the UTC clock at the first
+start, which `OUT/started_at` keeps for every later one; an OUT with a run but no such file needs `--run-at`. It
+refuses an OUT of another set, build, embedder or route, and a run answered by two models. `OUT/gardens/<case>` keeps
+the store, the night reports and the cassette of the model turns.
 
 A fact belongs to the gold person of the message it came from: its source names the archive item, and in a monthly file
 its time names the line. The name and aliases of a card say whether it is a third person's: a card that bears only names
@@ -725,7 +727,7 @@ With three or more cards the stage is the earliest one that has to be repaired b
 | `gardener.split_people` | gold people on several cards |
 | `gardener.mixed_cards` | cards of two people, by the facts of two gold ones or the names of a gold and a third: false merges, whether by a merge or by one shared name |
 | `gardener.unnamed_cards` | cards of gold people none of whose names is a name of theirs, only a label or a surname the owner or a third person shares |
-| `gardener.identity_questions` | candidates whose name fits several entities, and questions of a card check about who a fact is of; 0 for a build that asks none |
+| `gardener.identity_questions` | candidates whose name fits several entities, questions of a card check about who a fact is of, and the open questions of C7 `who_question` where the store has the table `who_answers`; 0 for a build that asks none |
 | `cost.tokens_in`, `cost.tokens_out` | the tokens of all turns, `slice.stage` `night` |
 
 All but `people_lost` and the cost also stand per class and language; `n` counts gold people. With 24 of them in one

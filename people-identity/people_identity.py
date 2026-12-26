@@ -2,16 +2,17 @@
 """People identity end to end: does one person of raw chats end up as exactly one card, and if not, which stage of the
 night lost them?
 
-  people_identity.py --bin DIR --out OUT --run-id ID --run-at UTC [--embedder FILE] [--route R] [--gateway SOCK]
-                     [--run-source TEXT] [--run-url URL]
+  people_identity.py --bin DIR --out OUT --run-id ID [--run-at UTC] [--embedder FILE] [--route R]
+                     [--gateway SOCK] [--run-source TEXT] [--run-url URL]
   people_identity.py --bin DIR --out OUT --check [--embedder FILE]      render and load every case, no model
 
 DIR holds the release binaries and its embedder file. Every case of `cases.jsonl` gets a fresh `pstack.py` stack: the
 first delivery goes into the archive, nights run until no unit waits, the second delivery follows with its own nights,
 and one more night ends the case. The garden is read through C7, and its store read-only for what C7 does not answer:
 the sources of a fact and the verdicts of the merge judge. OUT/outcomes/<case>.json ends a case; the same command
-started again skips the finished ones and scores all of them. OUT/gardens/<case> keeps the store, the night reports
-and the cassette of the model turns. The answers of all cases come from one model, or the run is refused.
+started again skips the finished ones and scores all of them. OUT/started_at keeps the UTC clock of the first start,
+the run's time unless --run-at gives one. OUT/gardens/<case> keeps the store, the night reports and the cassette of the
+model turns. The answers of all cases come from one model, or the run is refused.
 
 OUT gets `summary.md` (one table), `records.jsonl` (`paseka-metric` v1.1) and `cases.jsonl` (a `paseka-case` row per
 gold person). Exit 0 whatever the figures are. Standard library only.
@@ -86,14 +87,20 @@ def people_now(ask, entities: list[str]) -> dict[str, str]:
     return out
 
 
+def has_table(store: sqlite3.Connection, name: str) -> bool:
+    return store.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone() is not None
+
+
 def identity_questions(ask, store: sqlite3.Connection) -> int:
-    """Questions to the owner about who somebody is: candidates whose name fits several entities, and the questions of a
-    card check but `contradiction`, which is about two facts. A garden without that check has no table of them."""
-    ambiguous = sum(i["reason"] == "ambiguous_entity" for i in ask("digest", {"limit": PAGE})["items"])
-    if not store.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'card_question'").fetchone():
-        return ambiguous
-    (asked,) = store.execute("SELECT count(*) FROM card_question WHERE relation <> 'contradiction'").fetchone()
-    return ambiguous + asked
+    """Questions to the owner about who somebody is: candidates whose name fits several entities, the questions of a card
+    check but `contradiction`, which is about two facts, and the open ones of `who_question`. A garden that does not ask
+    one of the last two kinds has no table of it."""
+    count = sum(i["reason"] == "ambiguous_entity" for i in ask("digest", {"limit": PAGE})["items"])
+    if has_table(store, "card_question"):
+        count += store.execute("SELECT count(*) FROM card_question WHERE relation <> 'contradiction'").fetchone()[0]
+    if has_table(store, "who_answers"):
+        count += ask("who_question", {})["open"]
+    return count
 
 
 def read_garden(ask, store_path: Path) -> dict:
@@ -291,7 +298,7 @@ def table(cases: list[dict], results: dict[str, dict], outcomes: list[dict], mod
 
 # --- the run ---
 
-def finish(args, out: Path, cases: list[dict], pin: dict, outcomes: list[dict], subject: dict) -> None:
+def finish(args, at: str, out: Path, cases: list[dict], pin: dict, outcomes: list[dict], subject: dict) -> None:
     """Scores the outcomes and writes the run's table, records and rows."""
     models = sorted({o["model"] for o in outcomes})
     if len(models) != 1:
@@ -301,7 +308,7 @@ def finish(args, out: Path, cases: list[dict], pin: dict, outcomes: list[dict], 
                               for r in person_rows(args.run_id, c, o, results[c["id"]])])
     recs = build_records(cases, results, outcomes, model=models[0], subject=subject,
                          dataset={"id": pin["dataset"], "sha256": pin["sha256"], "subset": None, "origin": "synthetic"},
-                         run={"id": args.run_id, "at": args.run_at, "class": "model-chain", "source": args.run_source,
+                         run={"id": args.run_id, "at": at, "class": "model-chain", "source": args.run_source,
                               "url": args.run_url})
     registry = records.load_registry()
     errors = [e for r in recs for e in records.validate(r, registry)]
@@ -312,6 +319,16 @@ def finish(args, out: Path, cases: list[dict], pin: dict, outcomes: list[dict], 
     (out / "records.jsonl").write_text(records.dumps(recs), "utf-8")
     (out / "summary.md").write_text(text, "utf-8")
     print(text)
+
+
+def start_time(out: Path, asked_before: bool) -> str | None:
+    """The UTC time of the run's first start, kept in OUT; None for an OUT whose first start kept none."""
+    kept = out / "started_at"
+    if not kept.exists():
+        if asked_before:
+            return None
+        write_whole(kept, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) + "\n")
+    return kept.read_text("utf-8").strip()
 
 
 def run(args) -> int:
@@ -332,6 +349,11 @@ def run(args) -> int:
     plan = out / "asked.json"
     if plan.exists() and json.loads(plan.read_text("utf-8")) != asked:
         raise InputError(f"{out} holds a run of another set, build or route")
+    # before the plan, so that an OUT with a plan and no time is one that never kept it
+    started = start_time(out, plan.exists())
+    at = args.run_at or started
+    if at is None:
+        raise InputError(f"{out} keeps no time of its first start: give --run-at")
     write_whole(plan, json.dumps(asked, indent=1) + "\n")
     done = {c["id"]: out / "outcomes" / f"{c['id']}.json" for c in cases}
     todo = [c for c in cases if not done[c["id"]].exists()]
@@ -343,7 +365,7 @@ def run(args) -> int:
                 write_whole(done[case["id"]], json.dumps(outcome, ensure_ascii=False, indent=1) + "\n")
                 print(f"{case['id']}: {outcome['turns']} calls, {outcome['nights']} nights, {outcome['wall_s']} s",
                       flush=True)
-    finish(args, out, cases, pin, [json.loads(done[c["id"]].read_text("utf-8")) for c in cases], subject)
+    finish(args, at, out, cases, pin, [json.loads(done[c["id"]].read_text("utf-8")) for c in cases], subject)
     return 0
 
 
@@ -356,12 +378,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--route", default=pstack.ROUTE, help="the gateway's route of the night's model")
     ap.add_argument("--gateway", default=pstack.GATEWAY, help="the qb gateway's socket")
     ap.add_argument("--run-id")
-    ap.add_argument("--run-at", help="UTC, YYYY-MM-DDTHH:MM:SSZ")
+    ap.add_argument("--run-at", help="UTC, YYYY-MM-DDTHH:MM:SSZ; default the first start of the run in OUT")
     ap.add_argument("--run-source")
     ap.add_argument("--run-url")
     args = ap.parse_args(argv)
-    if not args.check and not (args.run_id and args.run_at):
-        ap.error("a run needs --run-id and --run-at")
+    if not args.check and not args.run_id:
+        ap.error("a run needs --run-id")
     try:
         return run(args)
     except InputError as e:
