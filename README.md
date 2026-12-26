@@ -29,6 +29,7 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `evals.toml` | Registry of the evals and their sub-evals: covered scenarios, cadence, visibility; per sub-eval its stage, input, metrics, model, scorer, epochs, placement and token estimate; the mapping of `paseka-metric` v1 records to sub-evals |
 | `skill-selection/` | Which skill the owner's turn loads: `cases.jsonl` (66 fictional requests, ru+en, gold a skill name or `none`), `skill_selection.py` (catalog from a paseka checkout, the engine's skills index, one Claude Code call per case, records and case rows); see Skill selection below |
 | `same-person/` | Are two cards of the garden one person: `cases.jsonl` (127 pairs of cards of fictional people, ru+en), `same_person.py` (loads them into a throwaway garden and runs the engine's own merge pass), `results/`; see Same person below |
+| `people-identity/` | Does one person of raw chats end up as exactly one card: `cases.jsonl` (16 cases of chats of fictional people, ru+en), `manifest.json` (its dataset id and sha256), `identity_set.py` (loads the set and writes it as archive items), `identity_score.py` (the scorer), `people_identity.py` (runs whole nights of a release); see People identity below |
 | `live-cases/` | Synthetic cases of the live problems, one set per problem shape: `list-frame.jsonl` (s03 extraction sessions), `catalog-match.json` (s12 meals, ADR-0125 gold, no runner); see Live cases below |
 | `results/metrics/` | Metric records, one JSON Lines file per run (`<run id>.jsonl`) |
 | `results/problems/` | Public projections of the live problems (`.jsonl`) and their per-scenario aggregates (`.json`), nothing else; see Live problems and privacy below |
@@ -653,6 +654,84 @@ the gateway cut short again from its start; the cut one is kept as `failed-…` 
 
 `OUT/records.jsonl` goes to `results/metrics/`, `OUT/cases.jsonl` (one `paseka-case` row per case and epoch, its
 `explanation` the gold, why and both cards) to `same-person/results/` and to a release asset the site lists.
+
+## People identity
+
+The sub-eval `people-identity.cards` (scenario s32) puts raw chats through the whole night (archive, extraction, garden,
+merges, questions) and asks: does one person end up as exactly one card, and if not, at which stage were they lost?
+`same-person.judge` measures only the verdict on ready pairs.
+
+`people-identity/cases.jsonl` holds one case per line, all people invented, user ids synthetic:
+
+| Class | Cases | Gold people | What it is |
+|---|---|---|---|
+| `parent` | 4 | 4 | a parent under several names, one birthday and one city stated on four or more days |
+| `private` | 4 | 4 | the counterpart of a private chat that never names them, known by name from another chat |
+| `namesakes` | 4 | 8 | two people of one name with different user ids, who must stay apart |
+| `siblings` | 4 | 8 | a sibling under a role name and a full name, beside a second sibling who must stay apart |
+
+A case has `id` (`<class>-<lang>-NN`), `why` (the reason for the gold), `owner`, `people` (the gold: `names`, `labels`
+for roles, nicknames and contact names, `user_ids`), `others` (everybody else of whom a message states or implies a
+fact, in the same form) and `chats`. No other person has a name or label of a gold one. A chat has its `id`,
+Telegram's `type`, `name`, `shape`, `delivery`, `senders` with user ids, and `messages`, each with `about`: the gold
+person it is about, or null. The id of a private chat is its counterpart's user id; the id of a group identifies nobody.
+A gold person speaks only of themself, and no message names a gold person it is not about, so a fact has one gold
+person. `says` marks the statements of a parent's birthday and city.
+
+`identity_set.py` writes the chats into the archive in the two raw shapes the night reads. `message` is one item per
+message (`<chat>/<n>`, bytes with `from` and `from_id`). `file` is one item per month
+(`life/raw/telegram/chats/<chat>/YYYY-MM.jsonl`, no user ids) with the index `life/raw/telegram/chats.jsonl` beside
+them. Half of the cases deliver some of their chats only after a first night.
+
+The dataset id ends with the first 12 digits of the file's sha256, and `manifest.json` pins both: a changed set needs a
+new id there and in `evals.toml`, or it does not load.
+
+```sh
+# DIR: the binaries of a paseka release and its paseka-garden-e5-small.paseka-infer (or --embedder FILE)
+python3 -I people-identity/people_identity.py --bin DIR --out /tmp/check --check          # no model
+python3 -I people-identity/people_identity.py --bin DIR --out OUT --run-id ID --run-at 2026-12-26T00:00:00Z \
+    [--run-source TEXT] [--run-url URL] [--route ALIAS] [--gateway SOCK]
+```
+
+Each case gets a fresh `memorybench/pstack.py` stack whose garden knows the owner of the case. After an interruption
+the same command goes on with the cases that have no `OUT/outcomes/<case>.json`; with all of them finished it only
+scores again, with no model. It refuses an OUT of another set, build, embedder or route, and a run answered by two
+models. `OUT/gardens/<case>` keeps the store, the night reports and the cassette of the model turns.
+
+A fact belongs to the gold person of the message it came from: its source names the archive item, and in a monthly file
+its time names the line. The name and aliases of a card say whether it is a third person's: a card that bears only names
+of `others` is no gold person's, whatever facts it holds, and one that bears a gold person's name too is a false merge.
+A name several people of the case share, such as a surname, decides nothing. A fact filed under a wording of a third
+person that `others` does not list ("Sam's brother") still counts for the gold person.
+
+A person is fine on exactly one card that holds nobody else. The owner's card counts for nobody, unless a gold person
+was merged into it; a merged name that two namesakes share marks both as `false_merge`. Everybody else is lost at one
+stage:
+
+| Stage | Meaning |
+|---|---|
+| `extraction` | no fact of theirs is on any card, those of the owner and of third persons aside |
+| `candidate` | several cards, and the pair that would join them was never judged |
+| `judge` | that pair was judged `different` or `unsure` |
+| `merge` | that pair was judged `same` and the cards still stand apart |
+| `false_merge` | a card of theirs also holds another person: gold, third or the owner |
+
+With three or more cards the stage is the earliest one that has to be repaired before the cards can be one.
+
+| Metric | Value |
+|---|---|
+| `gardener.one_card_share` | gold people on one card of their own / all; the headline |
+| `gardener.people_lost` | gold people lost, per `slice.lost_at` |
+| `gardener.split_people` | gold people on several cards |
+| `gardener.mixed_cards` | cards of two people, by the facts of two gold ones or the names of a gold and a third: false merges, whether by a merge or by one shared name |
+| `gardener.unnamed_cards` | cards of gold people none of whose names is a name of theirs, only a label or a surname the owner or a third person shares |
+| `gardener.identity_questions` | candidates whose name fits several entities, and questions of a card check about who a fact is of; 0 for a build that asks none |
+| `cost.tokens_in`, `cost.tokens_out` | the tokens of all turns, `slice.stage` `night` |
+
+All but `people_lost` and the cost also stand per class and language; `n` counts gold people. With 24 of them in one
+epoch a difference of one or two people between two builds is noise: read the stages and the cards in
+`OUT/cases.jsonl` (one `paseka-case` row per gold person) before the share. `OUT/summary.md` is the table per case and
+in total; `OUT/records.jsonl` goes to `results/metrics/`.
 
 ## Live problems and privacy
 
