@@ -74,11 +74,11 @@ jobs:
             echo
             echo 'With wrong answers no case may pass.'
             echo
-            echo '| answers | case | passed | wall time, s | neither, s |'
-            echo '|---|---|---|---|---|'
+            echo '| answers | case | end | passed | wall time, s | neither, s |'
+            echo '|---|---|---|---|---|---|'
             for answers in right wrong; do
               find "$rows/$answers" -name row.json -exec jq -r --arg answers "$answers" \
-                '"| \($answers) | \(.case) | \(.passed) | \(.wall_s) | \(.covered_s.neither) |"' {} + | sort
+                '"| \($answers) | \(.case) | \(.end) | \(.passed) | \(.wall_s) | \(.covered_s.neither) |"' {} + | sort
             done
           } | tee -a "$GITHUB_STEP_SUMMARY"
           exit "$status"

@@ -19,6 +19,8 @@ WATCHED = ("", f"{STATE}/engine/brain", f"{STATE}/work")
 USAGE_LOG = ".usage.log"  # the engine notes each skill it shows
 
 Call = Callable[[str, dict], dict]
+PluginCall = Callable[[str, str, dict], dict]  # the plugin, its tool, the arguments
+WEB_PAGE_MAX = 2000  # the engine's least `char_limit`: the real helper returns a page up to it whole
 
 
 @dataclass(frozen=True)
@@ -37,19 +39,23 @@ class Check:
 
 @dataclass(frozen=True)
 class Seen:
-    """What a check reads: the answer and what happened on the stand. `home` is for a record a check looks up itself."""
+    """What a check reads: the answer and what happened on the stand. `home` and `call_plugin` are for a record a check
+    looks up itself; `prepared` is what the scenario's `setup` returned."""
     answer: str
     home: Path
     tools: tuple[str, ...] = ()
     changed: tuple[str, ...] = ()
     gh_calls: tuple[dict, ...] = ()
+    web_calls: tuple[dict, ...] = ()
+    call_plugin: PluginCall | None = None
+    prepared: object = None
 
 
 class Place:
     """Where a scenario puts its fixtures. The daemons run by then; the turn has not started."""
 
-    def __init__(self, home: Path, github: Path, garden: Call):
-        self.home, self.github, self.garden = home, github, garden
+    def __init__(self, home: Path, github: Path, web: Path, garden: Call, call_plugin: PluginCall):
+        self.home, self.github, self.web, self.garden, self.call_plugin = home, github, web, garden, call_plugin
 
     def write(self, path: str, data: str | bytes, mode: int = 0o644) -> None:
         """Writes the file `path`, relative to the home."""
@@ -61,6 +67,13 @@ class Place:
     def serve_github(self, repos: dict, delay_s: float = 0.3) -> None:
         """Gives the fake `gh` its repositories, in the format of fake_gh.py."""
         (self.github / "data.json").write_text(json.dumps({"delay_s": delay_s, "repos": repos}), "utf-8")
+
+    def serve_web(self, searches: list[dict], pages: list[dict], delay_s: float = 0.5) -> None:
+        """Gives the fake web its search results and pages, in the format of fake_web.py."""
+        if long := [page["url"] for page in pages if len(page["content"]) > WEB_PAGE_MAX]:
+            raise ValueError(f"the fake web does not shorten a page, and over {WEB_PAGE_MAX} characters have {long}")
+        (self.web / "data.json").write_text(
+            json.dumps({"delay_s": delay_s, "searches": searches, "pages": pages}), "utf-8")
 
     def remember(self, entity: str, fact: str, kind: str = "person", valid_from: int = 1735689600) -> None:
         """Puts `fact` into the garden as a night does, without its judge."""
@@ -77,14 +90,16 @@ class Place:
 
 @dataclass(frozen=True)
 class Scenario:
-    """One owner turn. `right` and `wrong` are scripts of the model; `wrong` fails the check named `fails`."""
+    """One owner turn. `right` and `wrong` are scripts of the model; `wrong` fails the check named `fails`. `plugins`
+    are those its owner has turned on."""
     id: str
     message: str
-    setup: Callable[[Place], None]
+    setup: Callable[[Place], object]
     check: Callable[[Seen], list[Check]]
     right: tuple[Step, ...]
     wrong: tuple[Step, ...]
     fails: str
+    plugins: tuple[str, ...] = ()
 
 
 def files_of(home: Path) -> dict[str, tuple[int, int]]:
@@ -143,6 +158,7 @@ def has(text: str, pattern: str) -> bool:
 
 
 PLAIN = str.maketrans({"\u2011": "-", "\u00a0": " ", "\u202f": " "})
+FENCE = re.compile(r"\s*`{3,}[^`]*")  # opens or closes a block; a line fenced as a whole has marks at its end too
 MARKS = re.compile(r"^\s*(?:(?:#+|[-+•])\s+|>\s*)+|[*`\"'“”‘’«»]|(?<!\w)_+|_+(?!\w)")
 
 
@@ -151,7 +167,7 @@ def first_line(text: str) -> str:
     punctuation, and with a non-breaking hyphen or space as the plain one."""
     for raw in text.translate(PLAIN).splitlines():
         line = MARKS.sub("", raw).strip().rstrip(" .,:;!?…").lower()
-        if re.search(r"\w", line) and not raw.lstrip().startswith("```"):
+        if re.search(r"\w", line) and not FENCE.fullmatch(raw):
             return line
     return ""
 
