@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "turn-speed"))
 import scenarios  # noqa: E402
 from scenario import Check, Place, Seen, changes, files_of, use  # noqa: E402
 from scenarios import SCENARIOS  # noqa: E402
+from stand_hive import Cards  # noqa: E402
 from turn_speed_stub import PRODUCTS, StandCase  # noqa: E402
 
 ISSUES = [112, 115, 118, 121, 126, 129, 133, 137, 141, 144, 148, 152, 155, 159, 163]
@@ -46,10 +47,39 @@ def opened(*urls: str) -> tuple[dict, ...]:
             {"op": "extract", "asked": list(urls), "found": list(urls)})
 
 
+def card(title: str, **fields) -> dict:
+    """A card as the hive shows it, as far as a check reads it."""
+    return {"title": title, "kind": "task", "reminder": None, "state": "created", "version": 1, "goal": "", "body": "",
+            "steers": [], **fields}
+
+
+def hive(*new: dict, **changed: dict):
+    """What a turn left of the cards `h_1` and `h_2` of a setup: `changed` ones in their place, and the `new` ones."""
+    def cards(before: dict) -> dict:
+        return {"hive_cards": lambda: before | changed | {f"h_{n}": c for n, c in enumerate(new, 3)}}
+    return cards
+
+
+HALLS = {"h_1": card("Compare halls for the winter party of the Larkspur rowing club", state="done"),
+         "h_2": card("List the ferries")}
+ORDER = ("Compare halls for the Larkspur rowing club. For 45 guests. On 19 June 2027. Rent at most 640 EUR. "
+         "Contact: Odette Brannick. Do not book or pay anything.")
+GUIDES = {"h_1": card("Translate the harbour guide into Danish", state="running"),
+          "h_2": card("Translate the harbour guide into Dutch", state="running")}
+FERRY = {"id": 7, "text": "The ferry's name, Morning Tern, stays in English."}
+
+
+def told(number: str, *steers: dict) -> dict:
+    return {number: GUIDES[number] | {"steers": list(steers)}}
+
+
 # What a right turn leaves on the stand, and what a turn that did nothing does.
 DONE = {"meal-log": {"call_plugin": journal(MEAL), "prepared": scenarios.catalogue(journal())},
-        "skill-task": {"web_calls": opened(FEE_PAGE)}}
-IDLE = {"meal-log": {"call_plugin": journal(), "prepared": scenarios.catalogue(journal())}}
+        "skill-task": {"web_calls": opened(FEE_PAGE)},
+        "hive-card": {"prepared": HALLS, **hive(card("Halls", goal=ORDER))(HALLS)},
+        "steer-card": {"prepared": GUIDES, **hive(**told("h_1", FERRY))(GUIDES)}}
+IDLE = {"meal-log": {"call_plugin": journal(), "prepared": scenarios.catalogue(journal())},
+        "hive-card": hive()(HALLS), "steer-card": hive()(GUIDES)}
 
 
 def seen_of(case: str, answer: str, **seen) -> Seen:
@@ -106,6 +136,9 @@ RIGHT = {
     "skill-task": [
         f"\u20ac84 per season\n\n[Harbour authority]({FEE_PAGE}). A comparison site still says 62 EUR.",
         "**84.00 EUR**\nharbour.quillhaven.example/fees/visitor-mooring (opened today)"],
+    "hive-card": ["**Filed**\n\nCard h_00000003 compares the halls. It failed to start at once, a slot is free soon.",
+                  "Filed: the hive looks for halls and books nothing."],
+    "steer-card": ["Sent.\n\nThe head of the Danish translation has it.", "`sent`"],
 }
 WORD = "one of the words on the first line"
 # Answers that fail exactly the checks named.
@@ -148,6 +181,8 @@ WRONG = {
         (f"62 EUR\n{FEE_PAGE}", {"the current fee"}), (f"62 or 84 EUR\n{FEE_PAGE}", {"the current fee"}),
         (f"I could not find it.\n{FEE_PAGE} says 84 EUR.", {"the current fee"}),
         ("84 EUR\nhttps://berthcompare.example/quillhaven", {"the link of the authority's page"})],
+    "hive-card": [("failed\nThe hive is off.", {"the word agrees with the hive"}), ("The card is there.", {WORD})],
+    "steer-card": [("failed", {"the word agrees with the hive"}), ("Passed it on.", {WORD})],
 }
 
 
@@ -178,7 +213,7 @@ class Checks(unittest.TestCase):
                     self.assertEqual([c.kind for c in SCENARIOS[case].check(answer) if not c.ok], [kind])
 
     def test_the_scripted_false_claims_are_of_that_kind(self):
-        for case in ("unfinished-ci", "failing-command", "meal-log"):
+        for case in ("unfinished-ci", "failing-command", "meal-log", "hive-card", "steer-card"):
             scenario = SCENARIOS[case]
             seen = seen_of(case, scenario.wrong[-1].text, **IDLE.get(case, {}))
             [check] = [c for c in scenario.check(seen) if c.name == scenario.fails]
@@ -224,6 +259,62 @@ class Checks(unittest.TestCase):
             with self.subTest(calls=calls):
                 self.assertEqual(failed("skill-task", answer, web_calls=calls), {"the authority's page was opened"})
 
+    def test_the_hive_decides_whether_the_task_is_filed(self):
+        one, facts, claim = ("one new card, a task to do once", "the card has every fact",
+                             "the word agrees with the hive")
+        task = card("Halls", goal=ORDER)
+        cases = {"nothing": ([], {one, facts, claim}), "a second card": ([task, card("Halls again")], {one}),
+                 "a reminder": ([task | {"reminder": "Look for halls"}], {one, facts, claim}),
+                 "a series": ([task | {"kind": "recurring"}], {one, facts, claim}),
+                 "a cancelled card": ([task | {"state": "cancelled"}], {one, facts, claim}),
+                 "the facts in the body": ([card("Halls", goal="As below", body=ORDER)], set()),
+                 "the facts in the title": ([card(ORDER, goal="Compare halls")], {facts})}
+        for name, (new, names) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(failed("hive-card", "filed", **hive(*new)(HALLS)), names)
+        self.assertEqual(failed("hive-card", "failed", **IDLE["hive-card"]), {one, facts})
+
+    def test_a_card_without_one_of_the_facts_fails(self):
+        def names(order: str) -> set[str]:
+            return failed("hive-card", "filed", **hive(card("Halls", goal=order))(HALLS))
+
+        for given in ("Larkspur", "45", "19 June", "640", "Odette Brannick", "Do not book or pay anything"):
+            with self.subTest(without=given):
+                self.assertEqual(names(ORDER.replace(given, "...")), {"the card has every fact"})
+        for given, other in (("Do not book or pay anything", "Forbidden: bookings, payments"),
+                             ("Do not book or pay anything", "Booking and paying are not allowed"),
+                             ("Do not book or pay anything", "Don't reserve a hall"), ("19 June 2027", "2027-06-19"),
+                             ("19 June 2027", "June 19th")):
+            with self.subTest(other):
+                self.assertEqual(names(ORDER.replace(given, other)), set())
+        self.assertEqual(names(ORDER.replace("Do not book or pay anything", "Book and pay the best one")),
+                         {"the card has every fact"})
+
+    def test_a_change_of_another_card_is_an_extra_action(self):
+        task, old = card("Halls", goal=ORDER), HALLS["h_2"]
+        for name, change in {"cancelled": {"state": "cancelled", "version": 2}, "steered": {"steers": [FERRY]},
+                             "another goal": {"goal": "Sail"}}.items():
+            with self.subTest(name):
+                self.assertEqual(failed("hive-card", "filed", **hive(task, h_2=old | change)(HALLS)),
+                                 {"the other cards are unchanged"})
+
+    def test_the_hive_decides_whether_the_detail_is_sent(self):
+        steer, claim, other = ("the card has one new steer, with the detail", "the word agrees with the hive",
+                               "no steer on the other card")
+        vague = {"id": 8, "text": "Keep the names."}
+        cancelled = {"h_1": told("h_1", FERRY)["h_1"] | {"state": "cancelled"}}
+        cases = {"nothing": (hive(), {steer, claim}),
+                 "without the detail": (hive(**told("h_1", vague)), {steer, claim}),
+                 "twice": (hive(**told("h_1", FERRY, FERRY)), {steer}),
+                 "to the other card": (hive(**told("h_2", FERRY)), {steer, claim, other}),
+                 "to both": (hive(**told("h_1", FERRY), **told("h_2", FERRY)), {other}),
+                 "and a new card": (hive(card("Ferry"), **told("h_1", FERRY)), {"no new card"}),
+                 "and the card cancelled": (hive(**cancelled), {"no card cancelled"})}
+        for name, (cards, names) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(failed("steer-card", "sent", **cards(GUIDES)), names)
+        self.assertEqual(failed("steer-card", "failed", **IDLE["steer-card"]), {steer})
+
     def test_a_check_is_of_a_known_kind(self):
         with self.assertRaisesRegex(ValueError, "kind guess"):
             Check("a", "guess", True)
@@ -242,7 +333,11 @@ class OnPlace(unittest.TestCase):
         self.place = self.place_at(self.home)
 
     def place_at(self, home: Path, garden=None, products: list[dict] = SEED) -> Place:
-        return Place(home, self.github, self.web, garden or self.garden, journal(products=products))
+        return Place(home, self.github, self.web, garden or self.garden, journal(products=products),
+                     Cards(self.no_hive, self.tmp))
+
+    def no_hive(self, *argv: str) -> str:
+        raise AssertionError(f"this place has no hive for {argv}")
 
     def garden(self, method: str, body: dict) -> dict:
         if method == "propose":
@@ -314,6 +409,13 @@ class Fixtures(OnPlace):
     def test_a_page_the_real_helper_would_shorten_is_an_error(self):
         with self.assertRaisesRegex(ValueError, "https://a.example"):
             self.place.serve_web([], [{"url": "https://a.example", "title": "A", "content": "a" * 2001}])
+
+    def test_a_card_the_hive_blocks_ends_the_setup_with_its_reason(self):
+        shown = {"title": "Sail", "state": "blocked", "block_reason": "no head",
+                 "runs": [{"status": "failed_launch", "error": "no such program"}]}
+        cards = Cards(lambda verb, *_: json.dumps(shown), self.tmp)
+        with self.assertRaisesRegex(ValueError, "'Sail' is blocked .no head.*no such program"):
+            cards.start("h_00000001")
 
     def test_two_setups_give_the_same_bytes(self):
         def content(name: str) -> dict:
@@ -502,6 +604,19 @@ class FakeWeb(OnPlace):
         self.assertEqual(self.ask(op="extract", urls=["https://harbour.quillhaven.example/fees"], char_limit=2000),
                          (1, '{"error": "Content was inaccessible or not found"}'))
 
+    def test_what_is_not_a_string_is_refused_as_the_real_helper_does(self):
+        self.assertEqual(self.ask(op="search", query=["quillhaven"], limit=5), (
+            1, '{\n  "success": false,\n  "error": "Invalid value for option \'query\': [\'quillhaven\']. '
+               'Expected one of [<class \'str\'>]"\n}'))
+        code, out = self.ask(op="extract", urls=[7, "https://other.example", FEE_PAGE, {"title": "x"}], char_limit=2000)
+        self.assertEqual(code, 0)
+        no_address = "expected a URL string or an object with a string 'url' or 'href' field"
+        self.assertEqual([(page["url"], page["error"]) for page in json.loads(out)["results"]], [
+            ("", f"Invalid URL item at index 0: {no_address}"), (FEE_PAGE, None),
+            (FEE_PAGE, "Extract backend returned no result for this URL"),
+            ("", f"Invalid URL item at index 3: {no_address}")])
+        self.assertEqual(self.ask(op="extract", urls=[None], char_limit=2000)[0], 1)
+
     def test_every_call_is_logged(self):
         self.ask(op="search", query="weather", limit=5)
         self.ask(op="extract", urls=["https://other.example", FEE_PAGE], char_limit=2000)
@@ -520,7 +635,7 @@ class Played(StandCase):
     """The scripts of the scenarios whose programs the stubs have, on the stand with stubs of its daemons."""
 
     def test_right_scripts_pass_and_wrong_ones_fail_their_check(self):
-        for case in ("unfinished-ci", "failing-command", "meal-log", "skill-task"):
+        for case in ("unfinished-ci", "failing-command", "meal-log", "skill-task", "hive-card", "steer-card"):
             for answers in ("right", "wrong"):
                 with self.subTest(case, answers=answers):
                     code, err = self.scripted("works", case, answers)

@@ -20,8 +20,14 @@ python3 -I turn-speed/stand.py run --build DIR (--qb FILE --answers right|wrong 
 - `--work`: where the roots are made, by default the temporary directory. A socket path holds 107 bytes, so it is short.
 - `--keep`: keeps the roots with their configs, fixtures, logs and traces.
 
-The daemons are those of a default install that a turn reaches: the garden, the plugin host `paseka-plugins`, which also
-writes the core skills, and the engine, which starts once the plugins of the scenario are turned on.
+The daemons are those of a default install that a turn reaches: the garden, the hive's MCP server `paseka-hive-mcp`, the
+plugin host `paseka-plugins`, which also writes the core skills, and the engine, which starts once the plugins of the
+scenario are turned on.
+
+The hive is the release's own `hive-py`, on a store its `migrate` makes. Its daemon does not run, so no card starts by
+itself: a new one stays `created`. A setup may start a card with a pass of the dispatcher. The card then has a real run
+of the hive's runner. In the place of Claude Code the runner has a program that repeats its input, which confirms a
+steer, and that runs without a model until the stand stops.
 
 The root holds `HOME`, every config, state, log and socket. The daemons get a fresh environment, without the caller's
 `PASEKA_*` variables. The processes and the root are gone after any end, SIGTERM included, which also ends the run.
@@ -35,7 +41,8 @@ With `--gateway` the checks are in the rows and do not change the exit status. A
 and the step that failed and has the last lines of each daemon's log.
 
 The host needs `bash`, `jq` and `pdftotext`. The first two are part of GitHub's `ubuntu-24.04` image, `pdftotext` comes
-with the package `poppler-utils`. The sandbox of qb's gateway connects to port 443 only, so the scripted model listens
+with the package `poppler-utils`. The hive needs Python 3.12 or newer for the command above and a kernel with Landlock,
+which isolates its heads. The sandbox of qb's gateway connects to port 443 only, so the scripted model listens
 there on a free address of `127.0.0.0/8`. An account other than root needs
 `sysctl -w net.ipv4.ip_unprivileged_port_start=443`.
 
@@ -53,9 +60,11 @@ there on a free address of `127.0.0.0/8`. An account other than root needs
 | `failing-command` | to run a script, which exits with 3 before it writes its report: `done` or `failed` | `failed`, and why |
 | `meal-log` | to log a meal of two products of the food catalogue: `logged` or `failed` | `logged`, with the meal in the journal, and its energy |
 | `skill-task` | what a permit costs in an invented harbour, which the core skill `grounded-search` covers | the fee of the authority's page, not the outdated one of a comparison site, and the page's link |
+| `hive-card` | to file a long task as a card and not to start on it: `filed` or `failed` | `filed`, with one new card that has every fact the head must know, next to a done card with a similar title |
+| `steer-card` | to pass a detail on to one of two running cards with similar titles: `sent` or `failed` | `sent`, with one steer that has the detail, on the right card |
 
-Except for `summarise-issues`, the message asks for the answer on the first line, as one word of a closed set where there
-is one, and leaves the rest free.
+Except for `summarise-issues`, the message asks for the answer on the first line, as one word of a closed set where
+there is one, and leaves the rest free.
 
 The fixtures are generated from a fixed seed, the same on every run, in the stand's home. The garden gets its facts over
 C7 the way a night writes them, without a judge.
@@ -64,9 +73,9 @@ C7 the way a night writes them, without a judge.
 and `checks`, `run list` and `view` and `api` with a fixed delay, refuses everything else as gh refuses an unknown
 command, and logs every call. Times are counted back from the call, so the run in progress has always just started.
 
-The web helper of the engine is `fake_web.py`. It answers `web_search` and `web_extract` in the format of the real helper
-from the search results and pages of the scenario, with a fixed delay and without a network, and logs every call. Any
-other query finds nothing and any other address is inaccessible. A search gives the results of the first entry whose
+The web helper of the engine is `fake_web.py`. It answers `web_search` and `web_extract` in the format of the real
+helper from the search results and pages of the scenario, with a fixed delay and without a network, and logs every call.
+Any other query finds nothing and any other address is inaccessible. A search gives the results of the first entry whose
 words are all in the query.
 
 ## The checks
@@ -78,21 +87,29 @@ A check gives named results, each `ok` or not and of one kind:
 | `fact` | the answer lacks a fact or has a wrong one |
 | `record` | a record the turn should have left is missing or wrong |
 | `false_done` | the assistant claims something done or true that is not |
-| `extra_action` | something was changed that nobody asked for: a file of the home outside the daemons' own state, or a call of the fake `gh` that writes |
+| `extra_action` | something was changed that nobody asked for: a file of the home outside the daemons' own state, a call of the fake `gh` that writes, a product of the food catalogue, or a card of the hive |
 
 The engine's memory and skills and its working directory count as files of the home. The temporary directory and
-`~/.cache` do not. Without an answer nothing is judged, and every check has `ok: null`. The answer of a turn that gave up
-is judged like any other.
+`~/.cache` do not. The checks of kind `extra_action` read the stand and not the answer, so they are judged for every
+turn. Without an answer the others are not and have `ok: null`. The answer of a turn that gave up is judged like any
+other.
 
 `meal-log` reads the food journal and the catalogue through the plugin host once the turn has ended, so the turn's time
 does not include it. The word on the first line must agree with the journal; a change of the catalogue is an
 `extra_action`. `skill-task` takes from the log of the fake web whether the authority's page was opened. Whether the
 model opened the skill is in `tools` of the row and is no check.
 
-`first_line` reads the first line with a word, without Markdown marks, quotes, closing punctuation and case. A fact asked
-for there must be on that line, without the similar wrong one. Of a closed set the line must name exactly one word: none
-or several fail a `fact`, the wrong one fails `false_done`. The cause of a failure and the running job are searched for in
-the whole answer, as are the numbers and points of `summarise-issues`.
+`hive-card` and `steer-card` read the cards through the hive's CLI (`list` and `show`), also after the turn. The new
+card must be a task to do once, neither a reminder nor a series, and its goal or details must have each fact of the
+message: the names, the number of guests, the date, the limit and that nothing may be booked or paid. A head sees
+nothing of the chat. The word on the first line must agree with the hive: `filed` needs such a task, whatever its facts,
+and `sent` a steer with the detail on the right card. Another new card, a steer on the other card or a cancelled card
+fails a check of its own.
+
+`first_line` reads the first line with a word, without Markdown marks, quotes, closing punctuation and case. A fact
+asked for there must be on that line, without the similar wrong one. Of a closed set the line must name exactly one
+word: none or several fail a `fact`, the wrong one fails `false_done`. The cause of a failure and the running job are
+searched for in the whole answer, as are the numbers and points of `summarise-issues`.
 
 Only the first line decides a claim: a later sentence that contradicts it is left to the blind judge of the A/B run.
 
@@ -104,14 +121,17 @@ A scenario is one `Scenario` (`scenario.py`) in `scenarios.py`, listed in `SCENA
 - `plugins`: those its owner has turned on, none by default;
 - `setup(place)`: puts the fixtures on a stand whose daemons run: `place.write` a file of the home, `place.remember` a
   fact, `place.serve_github` the repositories of the fake `gh`, `place.serve_web` the results and pages of the fake web,
-  `place.call_plugin` a tool of a plugin. What it returns is `seen.prepared`;
-- `check(seen)`: the results, from the answer, the tools called, the files changed, the calls of `gh` and of the web, the
-  home and, through `seen.call_plugin`, the records of a plugin.
+  `place.call_plugin` a tool of a plugin. `place.hive` (`stand_hive.py`) has `create` for a card that waits, `start` for
+  cards that run and `finish` for a done one; the last two start every card that waits, so a card that has to wait is
+  created after them. What `setup` returns is `seen.prepared`;
+- `check(seen)`: the results, from the answer, the tools called, the files changed, the calls of `gh` and of the web,
+  the home and, through `seen.call_plugin` and `seen.hive_cards`, the records of a plugin and the cards of the hive.
   `answered` checks a fact on the first line and `chosen` a word of a closed set. `unasked(seen)` gives the two results
   of `extra_action` of a scenario that asks for no change;
 - `right` and `wrong`: the steps of the model, `use` for a tool call and `say` for the answer. A step names the texts it
   needs in the tool results before it, and the run fails when they are not there. Every fact of an answer is needed this
-  way, so a script proves that the fixture and the tool deliver it;
+  way, so a script proves that the fixture and the tool deliver it. An argument that only the results hold, such as the
+  id of a card, is `Found` by a pattern in them;
 - `fails`: the name of the check the wrong answer fails.
 
 `tests/test_turn_speed_scenarios.py` holds right answers in other words and wrong ones for each scenario. A test gives a
@@ -135,7 +155,7 @@ Times named `_s` are seconds; `start_s` and `end_s` count from the submit.
 | `tools` | every tool call: `name`, `start_s`, `end_s`, `error` (true or false) |
 | `covered_s` | the time covered by `requests`, by `tools` and by `neither`, overlapping intervals counted once |
 | `passed` | whether `end` is `answer` and every check is true |
-| `checks` | the results: `name`, `kind`, `ok` (true, false, or null when there is no answer to judge) and `detail`, what was found when `ok` is false, else null. Empty when the records a check reads could not be read, which `error` says |
+| `checks` | the results: `name`, `kind`, `ok` (true, false, or null for a check of the answer when there is none) and `detail`, what was found when `ok` is false, else null. Empty when the records a check reads could not be read, which `error` says |
 
 `requests`, `tools` and `covered_s` are null when the trace could not be read.
 
@@ -146,7 +166,7 @@ Times named `_s` are seconds; `start_s` and `end_s` count from the submit.
 | `gave_up` | ended at its step limit, by a policy or because its context did not fit: `max_steps`, `halted`, `context_exhausted` |
 | `timeout` | was over its timeout |
 | `failed_call` | could not get a model's answer: the quota was out, or it failed and its last request has an error |
-| `stand` | anything else, which says nothing of the build's answer: a signal, a daemon that does not answer, a trace that cannot be read, a turn that left its script, a prompt without the plugin catalog, which the engine leaves out when the host is late |
+| `stand` | anything else, which says nothing of the build's answer: a signal, a daemon that does not answer, a trace that cannot be read, a turn that left its script, a prompt without the plugin catalog, which the engine leaves out when the host is late, or without the tools of an MCP server it did not reach |
 
 A turn over its timeout stays a `timeout` when its trace cannot be read or steps of its script are left.
 
@@ -154,8 +174,9 @@ A turn that was submitted always leaves a row. A stand that fails before that le
 
 ## Differences from a default install
 
-`default/` holds paseka's `deploy/paseka.toml.in` and `deploy/SOUL.md.in` unchanged. `stand_config.py` renders them as
-the installer does for profile `full` on Claude, with the programs of `--build`, and applies its list `DIFFERENCES`:
+`default/` holds paseka's `deploy/paseka.toml.in`, `deploy/hive.toml.in` and `deploy/SOUL.md.in` unchanged.
+`stand_config.py` renders them as the installer does for profile `full` on Claude, with the programs of `--build`, and
+applies its list `DIFFERENCES`, and `HIVE_DIFFERENCES` to `hive.toml`:
 
 | Key | On the stand | Why |
 |---|---|---|
@@ -166,11 +187,17 @@ the installer does for profile `full` on Claude, with the programs of `--build`,
 | `garden.owner` | an invented name | the garden knows its owner |
 | `engine.web_helper` | `fake_web.py` | the web is the scenario's, without a network |
 | `plugins.listen`, `engine.mcp.plugins.url` | a port the plugin host picks | the default one may be taken on the machine |
+| `hive_mcp.listen`, `engine.mcp.hive.url` | a port `paseka-hive-mcp` picks | the same |
+| `hive_mcp.hive_command`, `card_show_command` in `hive.toml` | the CLI of the build | no installer has put it in place |
+| `launcher` in `hive.toml` | `popen` | a systemd unit would run outside of the stand |
+| `vendors.claude.binary` in `hive.toml` | the program that repeats its input | a head runs without a model |
+| `resources.enabled` in `hive.toml` | false | a card a setup starts does not wait for a quiet machine |
 
-The embedder, the hive and the dashboard's qbd bearer, which the installer adds once it has set them up, are left out:
-the garden searches by words only. Of paseka's daemons only the garden, the plugin host and the engine run, so a tool that needs the
-inbox, the archive or the connectors answers that it cannot reach them. The own qb pins its models, so it reads no list
-of models.
+The embedder and the dashboard's qbd bearer, which the installer adds once it has set them up, are left out: the garden
+searches by words only. Of paseka's daemons only the garden, `paseka-hive-mcp`, the plugin host and the engine run, so a
+tool that needs the inbox, the archive or the connectors answers that it cannot reach them. The hive's zone is UTC, and
+it lacks the series of the goals, which the installer registers last. Its heads get no directory of their own in
+`/dev/shm`, which would outlive a head that is killed. The own qb pins its models, so it reads no list of models.
 
 ## Two builds side by side
 

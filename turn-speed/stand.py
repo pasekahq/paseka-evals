@@ -5,8 +5,9 @@
       [--turn-timeout S] [--work DIR] [--keep]
 
 DIR of --build holds an unpacked release tarball. Each scenario (scenarios.py) gets a stand of its own: the garden, the
-plugin host and the engine on a new root under --work (default: the temporary directory), in front of them qbd and the
-qb gateway of --qb with a model that plays the scenario's right or wrong script, or only the running gateway at SOCK.
+hive without its daemon, the plugin host and the engine on a new root under --work (default: the temporary directory),
+in front of them qbd and the qb gateway of --qb with a model that plays the scenario's right or wrong script, or only
+the running gateway at SOCK.
 The stand puts the scenario's fixtures in place, sends its message as an invented owner over C6, waits for the end of
 the turn, checks what happened, writes OUT/ID/row.json, stops every process and removes the root (--keep leaves it).
 
@@ -18,6 +19,7 @@ import argparse
 import json
 import os
 import re
+import secrets
 import shutil
 import signal
 import socket
@@ -39,15 +41,18 @@ from scenario import Check, Place, Scenario, Seen, changes, files_of  # noqa: E4
 from scenarios import SCENARIOS  # noqa: E402
 from scripted_model import Step  # noqa: E402
 from search_rerun import SUN_PATH_MAX  # noqa: E402
+from stand_hive import Cards, install  # noqa: E402
 from turn_row import Turn, build_row, read_trace  # noqa: E402
 
 READY_TIMEOUT_S = 30
 TURN_TIMEOUT_S = 120.0
 CALL_TIMEOUT_S = 10
 HOST_TIMEOUT_S = 30  # what the plugin host gives one run of a plugin's program
+HIVE_TIMEOUT_S = 30
 STOP_TIMEOUT_S = 10
 POLL_S = 0.02
 LOG_LINES = 40
+MCP_UNREACHED = "Failed to connect to MCP server"  # the engine's line for a server whose tools the model did not get
 LOGIN = "scripted"
 MODELS = {"main": "claude-opus-5-6", "small": "claude-sonnet-5-6"}
 
@@ -178,9 +183,12 @@ class Stand:
         self.turn_timeout = args.turn_timeout
         self.home, self.runtime, self.github, self.web = root / "home", root / "run", root / "gh", root / "web"
         self.gateway = args.gateway or self.runtime / "qb-gateway/gateway.sock"
+        self.hive, self.hive_command = root / "hive", root / "hive/paseka-hive"
+        self.taken: dict[str, str] = {}  # the addresses of the MCP servers that run
         self.config = self.render()
         self.c6 = self.config["engine"]["c6_socket"]
-        self.place = Place(self.home, self.github, self.web, self.call_garden, self.call_plugin)
+        self.place = Place(self.home, self.github, self.web, self.call_garden, self.call_plugin,
+                           Cards(self.call_hive, self.hive))
         self.model: scripted_model.ScriptedModel | None = None
         self.procs: dict[str, subprocess.Popen] = {}
         self.step = "prepare the root"
@@ -189,9 +197,9 @@ class Stand:
     def log(self, name: str) -> Path:
         return self.root / "logs" / f"{name}.log"
 
-    def render(self, listen: str = stand_config.ANY_PORT) -> dict:
+    def render(self) -> dict:
         return stand_config.stand_config(self.build, self.home, self.runtime, self.gateway, self.web / "paseka-web",
-                                         listen)
+                                         self.hive_command, **self.taken)
 
     def start(self, plugins: tuple[str, ...]) -> None:
         """Starts the daemons, the engine last, with `plugins` turned on."""
@@ -204,7 +212,10 @@ class Stand:
         write_private(Path(self.config["garden"]["producer_key_file"]), os.urandom(32))
         Path(engine["skills_dir"]).mkdir(parents=True)
         self.serve("garden", "paseka-garden ready ")
+        self.start_hive()
         self.start_plugins(plugins)
+        self.config = self.render()
+        write_private(self.toml, stand_config.to_toml(self.config))
         self.serve("engine", "paseka-engine ready ")
         self.step = "ask the engine for its version"
         self.version = self.call_engine("is_idle", {})["version"].removeprefix("paseka-engine ")
@@ -213,21 +224,35 @@ class Stand:
     def toml(self) -> Path:
         return self.home / ".config/paseka/paseka.toml"
 
-    def serve(self, name: str, ready: str) -> None:
-        """Starts the daemon `name` of the build."""
+    def serve(self, name: str, ready: str) -> re.Match:
+        """Starts the daemon `name` of the build; the match of the pattern `ready` in its log."""
         work = Path(self.config["engine"]["journal"]).parent / "work"
-        self.spawn(name, [self.build / f"paseka-{name}", "serve", "--config", self.toml], ready, work)
+        return self.spawn(name, [self.build / f"paseka-{name}", "serve", "--config", self.toml], ready, work)
+
+    def start_hive(self) -> None:
+        """Sets the hive up as the installer does, without its units, and starts its MCP server."""
+        self.step = "set up the hive"
+        head = self.hive / "claude-hive"
+        self.hive.mkdir(mode=0o700)
+        install(self.build, self.hive, self.hive_command, head)
+        hive = stand_config.stand_hive_config(self.build, self.home, self.runtime, self.hive_command, head)
+        for path in (Path(hive["db"]).parent, hive["workspaces"], hive["results_dir"], hive["steward_dir"],
+                     Path(hive["rotation_log"]).parent):
+            Path(path).mkdir(mode=0o700)
+        for sample in (self.build / "hive-py/texts").glob("*.sample"):
+            _, _, text = sample.read_text("utf-8").partition("\n")  # the first line says that it is a sample
+            write_private(self.toml.parent / "hive-texts" / sample.name.removesuffix(".sample"), text)
+        write_private(Path(hive["script_env_file"]), "")
+        token = secrets.token_hex(32)
+        write_private(Path(self.config["hive_mcp"]["token_file"]), token)
+        write_private(Path(self.config["engine"]["mcp"]["hive"]["env_file"]), f"Authorization=Bearer {token}\n")
+        write_private(Path(self.config["hive_mcp"]["hive_config"]), stand_config.to_toml(hive))
+        self.call_hive("migrate")
+        self.taken["hive"] = self.serve("hive-mcp", r"^paseka-hive-mcp: ready: (\S+)\n")[1]
 
     def start_plugins(self, plugins: tuple[str, ...]) -> None:
-        """Starts the plugin host, puts the port it has taken into the config the engine will read and turns
-        `plugins` on."""
-        self.serve("plugins", "paseka-plugins: ready: ")
-        ready = re.search(r"^paseka-plugins: ready: mcp (\S+) socket ",
-                          self.log("plugins").read_text("utf-8", "replace"), re.MULTILINE)
-        if not ready:
-            raise Failure("the ready line of the plugin host names no address")
-        self.config = self.render(ready[1])
-        write_private(self.toml, stand_config.to_toml(self.config))
+        """Starts the plugin host and turns `plugins` on."""
+        self.taken["plugins"] = self.serve("plugins", r"^paseka-plugins: ready: mcp (\S+) socket ")[1]
         for plugin in plugins:
             self.step = f"turn on the plugin {plugin}"
             self.call_host({"op": "toggle", "plugin": plugin, "enabled": True})
@@ -267,22 +292,25 @@ class Stand:
         self.spawn("qb-gateway", [self.qb, "gateway", "--config", conf / "gateway.toml"],
                    "qb gateway: listening on ", self.home)
 
-    def spawn(self, name: str, argv: list, ready: str, cwd: Path) -> None:
-        """Starts `argv` and waits until its log holds `ready`."""
+    def env(self) -> dict[str, str]:
+        return {"HOME": str(self.home), "PATH": f"{self.github}:{os.environ['PATH']}", "LANG": "C.UTF-8",
+                "XDG_RUNTIME_DIR": str(self.runtime), "TMPDIR": str(self.root / "tmp")}
+
+    def spawn(self, name: str, argv: list, ready: str, cwd: Path) -> re.Match:
+        """Starts `argv` and waits until its log has a match of `ready`, which it returns."""
         self.step = f"start {name}"
-        env = {"HOME": str(self.home), "PATH": f"{self.github}:{os.environ['PATH']}", "LANG": "C.UTF-8",
-               "XDG_RUNTIME_DIR": str(self.runtime), "TMPDIR": str(self.root / "tmp")}
         with self.log(name).open("wb") as log:
-            proc = subprocess.Popen(argv, cwd=cwd, env=env, umask=0o077, start_new_session=True,
+            proc = subprocess.Popen(argv, cwd=cwd, env=self.env(), umask=0o077, start_new_session=True,
                                     stdin=subprocess.DEVNULL, stdout=log, stderr=log)
         self.procs[name] = proc
         deadline = time.monotonic() + READY_TIMEOUT_S
-        while ready not in self.log(name).read_text("utf-8", "replace"):
+        while not (found := re.search(ready, self.log(name).read_text("utf-8", "replace"), re.MULTILINE)):
             if proc.poll() is not None:
                 raise Failure(f"{name} exited with status {proc.returncode} before it was ready")
             if time.monotonic() > deadline:
                 raise Failure(f"{name} was not ready within {READY_TIMEOUT_S} s")
             time.sleep(POLL_S)
+        return found
 
     def call(self, contract: str, socket: str, method: str, body: dict, timeout: float) -> dict:
         try:
@@ -319,6 +347,19 @@ class Stand:
     def call_plugin(self, plugin: str, tool: str, args: dict) -> dict:
         return self.call_host({"op": "call", "plugin": plugin, "tool": tool, "args": args})
 
+    def call_hive(self, *argv: str) -> str:
+        """What the hive's CLI prints for `argv`."""
+        # A head's own directory in /dev/shm would outlive a head that is killed.
+        env = self.env() | {"HIVE_CONFIG": self.config["hive_mcp"]["hive_config"], "HIVE_HEAD_TMPFS": ""}
+        try:
+            done = subprocess.run([self.hive_command, *argv], cwd=self.root, env=env, umask=0o077,
+                                  stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=HIVE_TIMEOUT_S)
+        except subprocess.TimeoutExpired as e:
+            raise NoAnswer(f"paseka-hive {argv[0]}: no answer within {HIVE_TIMEOUT_S} s") from e
+        if done.returncode:
+            raise Failure(f"paseka-hive {argv[0]}: exit status {done.returncode}: {done.stderr.strip()}")
+        return done.stdout
+
     def run(self, scenario: Scenario) -> dict:
         """The row of one turn of `scenario`."""
         self.step = "set up the fixtures"
@@ -328,6 +369,7 @@ class Stand:
         self.step = "read the turn"
         trace, broken = self.read(turn)
         seen = Seen(answer=turn.answer or "", home=self.home, prepared=prepared, call_plugin=self.call_plugin,
+                    hive_cards=self.place.hive.all,
                     tools=tuple(line["name"] for line in trace or [] if line["kind"] == "tool"),
                     changed=changes(before, files_of(self.home)),
                     gh_calls=calls_of(self.github), web_calls=calls_of(self.web))
@@ -407,8 +449,10 @@ class Stand:
         """The trace of `turn`, None when it cannot be read, and how the stand failed the turn. A turn over its time
         may leave a torn trace and unused steps, which are no failure of the stand."""
         trace, broken, late = None, [], turn.cut == "timeout"
-        if unread := catalog_unread(self.log("engine").read_text("utf-8", "replace")):
+        log = self.log("engine").read_text("utf-8", "replace")
+        if unread := catalog_unread(log):
             broken.append(f"the prompt lacks the plugin catalog: {unread}")
+        broken += [f"the model lacks tools: {line}" for line in log.splitlines() if MCP_UNREACHED in line]
         try:
             trace = read_trace(Path(self.config["engine"]["trace_file"]))
         except (OSError, ValueError) as e:
@@ -455,10 +499,13 @@ def calls_of(fake: Path) -> tuple[dict, ...]:
 
 
 def judged(checks: list[Check], row: dict) -> dict:
-    """The fields `passed` and `checks` of `row`. Without an answer no check is judged."""
-    judgeable = row["answer"] is not None
-    rows = [{"name": c.name, "kind": c.kind, "ok": c.ok if judgeable else None,
-             "detail": c.detail if judgeable and not c.ok else None} for c in checks]
+    """The fields `passed` and `checks` of `row`. Without an answer only the checks of kind `extra_action` are judged:
+    they read the stand."""
+    rows = []
+    for c in checks:
+        judgeable = row["answer"] is not None or c.kind == "extra_action"
+        rows.append({"name": c.name, "kind": c.kind, "ok": c.ok if judgeable else None,
+                     "detail": c.detail if judgeable and not c.ok else None})
     return {"passed": row["end"] == "answer" and all(c["ok"] for c in rows), "checks": rows}
 
 

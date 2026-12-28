@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from scripted_model import Step
+from stand_hive import Cards
 
 KINDS = ("fact", "record", "false_done", "extra_action")
 STATE = ".local/state/paseka"
@@ -39,8 +40,9 @@ class Check:
 
 @dataclass(frozen=True)
 class Seen:
-    """What a check reads: the answer and what happened on the stand. `home` and `call_plugin` are for a record a check
-    looks up itself; `prepared` is what the scenario's `setup` returned."""
+    """What a check reads: the answer and what happened on the stand. `home`, `call_plugin` and `hive_cards`, which
+    gives every card of the hive by its id, are for a record a check looks up itself; `prepared` is what the scenario's
+    `setup` returned."""
     answer: str
     home: Path
     tools: tuple[str, ...] = ()
@@ -48,14 +50,16 @@ class Seen:
     gh_calls: tuple[dict, ...] = ()
     web_calls: tuple[dict, ...] = ()
     call_plugin: PluginCall | None = None
+    hive_cards: Callable[[], dict[str, dict]] | None = None
     prepared: object = None
 
 
 class Place:
     """Where a scenario puts its fixtures. The daemons run by then; the turn has not started."""
 
-    def __init__(self, home: Path, github: Path, web: Path, garden: Call, call_plugin: PluginCall):
-        self.home, self.github, self.web, self.garden, self.call_plugin = home, github, web, garden, call_plugin
+    def __init__(self, home: Path, github: Path, web: Path, garden: Call, call_plugin: PluginCall, hive: Cards):
+        self.home, self.github, self.web = home, github, web
+        self.garden, self.call_plugin, self.hive = garden, call_plugin, hive
 
     def write(self, path: str, data: str | bytes, mode: int = 0o644) -> None:
         """Writes the file `path`, relative to the home."""
@@ -125,7 +129,8 @@ def changes(before: dict, after: dict) -> tuple[str, ...]:
 # --- the parts of a script ---
 
 def use(tool: str, *needs: str, **arguments) -> Step:
-    """A step that calls `tool`, given once the results before it hold every text of `needs`."""
+    """A step that calls `tool`, given once the results before it hold every text of `needs`. An argument may be
+    `Found` in them."""
     return Step(delay_s=0.2, input_tokens=1200, output_tokens=40, calls=((tool, arguments),), needs=needs)
 
 
