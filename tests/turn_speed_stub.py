@@ -12,10 +12,11 @@ plugin catalog), `no-hive` (nor the tools of the hive), `exits` (the engine is g
 at its start.
 
 On another gateway than the stand's own these may stand there too: `fails-once` (the first turn of each prompt has a
-failed request), `quota` (no turn has quota), `other-model` (another model answers) and `night-quota` (the night has no
-quota). `night-leaves` makes the first night of a root leave work for another, `night-closes` makes every fact a past
-one, `night-digests` puts every record of an agent into the digest and makes no fact of the last, and `night-holds`
-makes a night run until it is killed on every root but the one that had the first turn.
+failed request), `fails-one-root` (so has every turn of the root that had the first one), `quota` (no turn has quota),
+`other-model` (another model answers) and `night-quota` (the night has no quota). `night-leaves` makes the first night
+of a root leave work for another, `night-closes` makes every fact a past one, `night-digests` puts every record of an
+agent into the digest and makes no fact of the last, and `night-holds` makes a night run until it is killed on every
+root but the one that had the first turn.
 
 The engine keeps its sessions in its journal and notes each turn, with what its session held before, in the file
 `turns.ndjson` beside the stub. The garden keeps its records and facts in its store. A night asks the scripted model
@@ -425,6 +426,8 @@ class Engine(Daemon):
             Engine.fails = "quota_exhausted"
         if "fails-once" in self.flags and not scripted(self.config):
             Engine.fails = "" if prompt in [turn["prompt"] for turn in noted_turns()] else "failed"
+        if "fails-one-root" in self.flags and not scripted(self.config):
+            Engine.fails = "failed" if noted_turns()[0]["home"] == os.environ["HOME"] else ""
         with TURNS.open("a", encoding="utf-8") as noted:
             noted.write(json.dumps({"home": os.environ["HOME"], "prompt": prompt, "before": sessions[-1]}) + "\n")
         sessions[-1].append(prompt)

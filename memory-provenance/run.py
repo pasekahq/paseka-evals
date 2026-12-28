@@ -19,7 +19,6 @@ Standard library only.
 """
 
 import argparse
-import itertools
 import json
 import multiprocessing
 import multiprocessing.connection
@@ -32,7 +31,6 @@ import time
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
-from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "turn-speed"), str(HERE.parent)]
@@ -43,13 +41,14 @@ from ab import (  # noqa: E402
 from evals import InputError  # noqa: E402
 from memory_stand import MemoryStand, QuotaOut  # noqa: E402
 from night_script import NightScript  # noqa: E402
+from recorded import CHAINS, ROWS, ChainId, chain_of, planned  # noqa: E402
 from scripted_model import Answer, Step  # noqa: E402
 from stand import TURN_TIMEOUT_S, Failure, Signals, Stopped  # noqa: E402
 from story import BRANCHES, FIRST_QUESTION, QUESTIONS, VARIANTS, Case, Kept, cases_of  # noqa: E402
 from turn_figures import RESULT, lines_of, sort_row  # noqa: E402
 from turn_row import USAGE_FIELDS, Turn, build_row  # noqa: E402
 
-ROWS, CHAINS = JOURNALS = ("rows.jsonl", "chains.jsonl")
+JOURNALS = (ROWS, CHAINS)
 NIGHTS = 3
 STATE_OF = {"same": "day", "new": "day", "night": "night"}  # the saved state each point starts from
 NOT_STATE = ("states", "logs", "run")  # in a root
@@ -62,12 +61,6 @@ class Broken(Exception):
     def __init__(self, status: int = UNFINISHED):
         super().__init__(status)
         self.status = status
-
-
-class ChainId(NamedTuple):
-    epoch: int
-    branch: str
-    variant: str
 
 
 def scripted(*texts: str) -> tuple[Step, ...]:
@@ -103,6 +96,7 @@ class Chain:
 
     def run(self) -> int:
         """DONE when every step went well and every question has its result, else what the run would end with."""
+        started = time.monotonic()
         try:
             self.tell()
             for later in VARIANTS[self.id.variant]:
@@ -113,12 +107,15 @@ class Chain:
             self.save("day")
             good = [self.ask(case, None) for case in self.cases("day")]
             self.restore("day")
+            fell_asleep = time.monotonic()
             night = self.sleep()
+            night_s = time.monotonic() - fell_asleep
             self.save("night")
             good += [self.ask(case, night) for case in self.cases("night")]
             if not all(good):
                 return UNFINISHED
-            self.write(CHAINS, self.id._asdict())
+            self.write(CHAINS, {**self.id._asdict(), "wall_s": round(time.monotonic() - started, 3),
+                                "night_s": round(night_s, 3)})
             return DONE
         except Broken as e:
             return e.status
@@ -295,9 +292,6 @@ def finished_in(out: Path) -> set[ChainId]:
     finished: set[ChainId] = set()
     rows: list[tuple[ChainId, dict]] = []
 
-    def chain_of(line: dict) -> ChainId:
-        return ChainId(*(line[field] for field in ChainId._fields))
-
     lines_of(out / CHAINS, lambda line: finished.add(chain_of(line)))
     lines_of(out / ROWS, lambda line: rows.append((chain_of(line), line)))
     kept = [line for chain, line in rows if chain in finished]
@@ -315,14 +309,14 @@ def run(args: argparse.Namespace) -> int:
     with sole_use(args.out):
         plan = open_run(args.out, plan, settings, JOURNALS)
         finished = finished_in(args.out)
-        play(args, plan, [chain for chain in itertools.starmap(ChainId, itertools.product(
-            range(1, plan["epochs"] + 1), plan["branches"], plan["variants"])) if chain not in finished])
+        play(args, plan, [chain for chain in planned(plan) if chain not in finished])
     return DONE
 
 
 def play(args: argparse.Namespace, plan: dict, waiting: list[ChainId]) -> None:
     """Plays the chains `waiting` in their order, at most --jobs at once. An InputError or a `Stop` when one is left
-    without a result; the first reason to end the run lets the running chains play on, a signal does not."""
+    without a result. The first reason to end the run lets the running chains play on and is the one it ends with; a
+    signal stops them."""
     # A chain inherits the handling of signals, so that none is lost before it has its own.
     fork, signals = multiprocessing.get_context("fork"), Signals()
     writing, running, end, told = fork.Lock(), [], None, False
@@ -340,15 +334,15 @@ def play(args: argparse.Namespace, plan: dict, waiting: list[ChainId]) -> None:
             running.remove(chain)
             lost, in_a_row = (lost, 0) if chain.exitcode == DONE else (lost + 1, in_a_row + 1)
             if chain.exitcode == UNUSABLE:
-                end = InputError("the build or a model is not the one of the plan")
+                end = end or InputError("the build or a model is not the one of the plan")
             elif chain.exitcode == STOPPED:
                 end = end or Stop("the quota is out")
-            elif args.gateway and in_a_row == LOST_IN_A_ROW:
+            elif args.gateway and in_a_row == LOST_IN_A_ROW and not signals.got:  # a signal loses the chains it stops
                 end = end or Stop(f"{LOST_IN_A_ROW} chains in a row gave no result")
-    if signals.got and (lost or waiting):
-        raise Stop(f"stopped by {signals.got}", UNFINISHED)
     if end:
         raise end
+    if signals.got and (lost or waiting):
+        raise Stop(f"stopped by {signals.got}", UNFINISHED)
     if lost:
         raise Stop(f"{lost} chains have no result", UNFINISHED)
 

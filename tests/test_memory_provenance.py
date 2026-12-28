@@ -392,6 +392,44 @@ class EarlyEnds(unittest.TestCase):
         self.assertFalse(host.out.exists())
 
 
+class SignalAfterTheEnd(unittest.TestCase):
+    """Two chains at once: the first ends the run at its question, the other is in its night when a SIGTERM comes."""
+
+    def ended(self, mode: str) -> tuple[int, str]:
+        host = Host(f"works night-holds {mode}", gateway=True, points="night")
+        self.addCleanup(host.remove)
+        run = host.start(*MODELS, "--branch", "a", "--variant", "base", "--epochs", "2", "--jobs", "2")
+        host.wait_for(run, lambda: len(list(host.work.iterdir())) == 1 and story.QUESTIONS["why"] in [
+            turn["prompt"] for turn in host.turns()])
+        run.send_signal(signal.SIGTERM)
+        status, stderr = host.end(run)
+        self.assertEqual([*host.work.iterdir(), *processes_of(host.work)], [])
+        return status, stderr
+
+    def test_an_exhausted_quota_keeps_its_exit_status(self):
+        status, stderr = self.ended("quota")
+        self.assertEqual(status, 3, stderr)
+        self.assertIn("run.py: the quota is out. ", stderr)
+
+    def test_an_unexpected_model_keeps_its_exit_status(self):
+        status, stderr = self.ended("other-model")
+        self.assertEqual(status, 2, stderr)
+        self.assertIn("run.py: the build or a model is not the one of the plan", stderr)
+
+
+class LostQuestion(unittest.TestCase):
+    def test_a_question_that_fails_all_its_tries_ends_its_chain_and_the_other_goes_on(self):
+        run = Outcome("works fails-one-root", "--branch", "a", "--variant", "base", "--epochs", "2", "--jobs", "2",
+                      gateway=True, points="same new")
+        self.assertEqual((run.status, len(run.finished), run.left), (1, 1, []), run.stderr)
+        [good] = run.finished
+        self.assertCountEqual([(row["epoch"], row["point"], row["end"]) for row in run.rows], [
+            (good, "same", "answer"), (good, "new", "answer"), (3 - good, "same", "failed_call")])
+        asked = collections.Counter(turn["home"] for turn in run.turns
+                                    if turn["prompt"] == story.QUESTIONS["why"])
+        self.assertEqual(sorted(asked.values()), [2, 3])
+
+
 class Night(unittest.TestCase):
     WHOLE = {"stop": "done", "sources": [{"source": "dialogue", "state": "walked"}], "over_limit": [],
              "hint_wait_timed_out": False, "error": None, "pull_error": None, "deferred_error": None,

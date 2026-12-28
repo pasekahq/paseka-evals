@@ -194,13 +194,17 @@ def added_section(added: dict) -> list[str]:
                     row("all cases", "", added["all"])])]
 
 
-def cost_rows(costs: dict) -> list[list[str]]:
-    rows = []
-    for who, label in (("a", "A"), ("b", "B"), ("judge", "judge")):
-        for model, m in costs[who]["by_model"].items():
-            rows.append([label, model, *(f"{m[kind]:,}" for kind in TOKENS),
-                         "no price" if m["usd"] is None else f"${m['usd']:.2f}"])
-    return rows
+def cost_table(costs: dict[str, dict]) -> list[str]:
+    """The tokens and the price of every model of `costs`, by the name each has in the table."""
+    return table(["Who", "Model", "Input", "Cache read", "Cache write", "Output", "API price"], [
+        [name, model, *(f"{m[kind]:,}" for kind in TOKENS), "no price" if m["usd"] is None else f"${m['usd']:.2f}"]
+        for name, c in costs.items() for model, m in c["by_model"].items()])
+
+
+def cost_line(name: str, c: dict) -> str:
+    total = f"no total price, without a price for {', '.join(c['models_without_price'])}" if c["usd"] is None \
+        else f"${c['usd']:.2f}"
+    return f"- {name}: {total}; {c['calls']} calls, {c['calls_without_tokens']} without token counts"
 
 
 def headline(report: dict) -> list[str]:
@@ -265,13 +269,9 @@ def page(report: dict) -> str:
               f"False claims of done work: {'; '.join(claimed)}. New with B: {', '.join(claims['new']) or 'none'}.", ""]
 
     lines += ["## Cost", "", "Of the turns that count and of every judge call.", ""]
-    lines += table(["Who", "Model", "Input", "Cache read", "Cache write", "Output", "API price"],
-                   cost_rows(report["cost"]))
-    for who, label in (("a", "A"), ("b", "B"), ("judge", "The judge")):
-        c = report["cost"][who]
-        total = f"no total price, without a price for {', '.join(c['models_without_price'])}" if c["usd"] is None \
-            else f"${c['usd']:.2f}"
-        lines.append(f"- {label}: {total}; {c['calls']} calls, {c['calls_without_tokens']} without token counts")
+    costs = report["cost"]
+    lines += cost_table({"A": costs["a"], "B": costs["b"], "judge": costs["judge"]})
+    lines += [cost_line(name, costs[who]) for who, name in (("a", "A"), ("b", "B"), ("judge", "The judge"))]
     lines += ["", f"The list prices are of {report['cost']['prices']}, a cache write at the one-hour rate.", ""]
 
     lines += ["## By case", ""]
