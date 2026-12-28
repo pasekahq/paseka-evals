@@ -93,6 +93,9 @@ def main() -> None:
         print("paseka-garden ready x", flush=True)
     else:
         engine = tomllib.loads(config.read_text("utf-8"))["engine"]
+        listed = engine.get("mcp_servers", "").split(",")
+        if unlisted := engine.get("mcp", {}).keys() - set(listed):
+            sys.exit(f"paseka-engine: {sorted(unlisted)} not listed in engine.mcp_servers")
         Engine.mode, Engine.trace = mode, Path(engine["trace_file"])
         server = socketserver.ThreadingUnixStreamServer(engine["c6_socket"], Engine)
         server.daemon_threads = True

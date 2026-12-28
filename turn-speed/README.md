@@ -56,7 +56,7 @@ the installer does for profile `full` on Claude, with the programs of `--build`,
 | `engine.trace_file` | set | the row is read from it |
 | `qb.socket` | the stand's gateway or `--gateway` | |
 | `garden.owner` | an invented name | the garden knows its owner |
-| `engine.mcp_servers`, `plugins` | absent | the stand runs no plugin host |
+| `engine.mcp_servers`, `engine.mcp`, `plugins` | absent | the stand runs no plugin host |
 
 The embedder, the hive and the dashboard's qbd bearer, which the installer adds once it has set them up, are left out:
 the garden searches by words only. Of paseka's daemons only the garden and the engine run, so a tool that needs the

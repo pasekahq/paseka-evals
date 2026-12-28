@@ -13,8 +13,8 @@ OWNER_ID = "1001"
 BOT_NAME = "Pchelka"
 LANGUAGE = "en"
 # deploy/bootstrap.sh keeps a template line `#<part> ...` when the install has the part. It adds three more once it has
-# set them up, and the stand does not: `embedder`, whose model is not in the release tarball, `hive`, and `qbd`, a bearer
-# only the dashboard reads.
+# set them up, and the stand does not: `embedder`, whose model is not in the release tarball, `hive`, and `qbd`, a
+# bearer only the dashboard reads.
 PARTS = {"full", "claude"}
 
 
@@ -32,6 +32,7 @@ DIFFERENCES = (
     Difference("qb.socket", "{gateway}", "the stand's own gateway, or the one of --gateway"),
     Difference("garden.owner", {"name": "Vera Example", "aliases": ["Vera"]}, "the garden knows the invented owner"),
     Difference("engine.mcp_servers", None, "no plugin host runs, and the port of its url may be the machine's own"),
+    Difference("engine.mcp", None, "the engine refuses the section of a server `engine.mcp_servers` does not list"),
     Difference("plugins", None, "a turn would call the plugin host for its goals and catalog"),
 )
 

@@ -118,6 +118,7 @@ class Config(unittest.TestCase):
         self.assertEqual(changed, {
             "engine.detach_after": 0, "engine.trace_file": f"{state}/engine/trace.ndjson", "qb.socket": "/r/gw.sock",
             "garden.owner.name": "Vera Example", "garden.owner.aliases": ["Vera"], "engine.mcp_servers": None,
+            "engine.mcp.plugins.url": None, "engine.mcp.plugins.env_file": None,
             "plugins.state": None, "plugins.socket": None, "plugins.env_file": None})
 
     def test_a_default_install_is_the_full_profile_on_claude(self):
