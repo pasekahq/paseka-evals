@@ -122,3 +122,14 @@ jobs:
           }
           # Which verdict it is depends on the noise of the runner.
           jq -e '.verdict.answer | IN("accepted", "refused", "no difference shown")' "$ab/report/report.json"
+      # The records and rows of the run above. They are not kept: scripted answers say nothing about a build's answers.
+      - name: Turn speed records
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/turn-speed-records"
+          python3 -I turn-speed/publish.py "$RUNNER_TEMP/turn-speed-aa" --out "$out" \
+            --run-id "turn-speed-$GITHUB_RUN_ID" --run-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --run-source tests.yml \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          ./paseka-evals records validate "$out"/records-*.jsonl
+          ./paseka-evals cases validate "$out"/cases-*.jsonl
+          ./paseka-evals cases diff "$out/cases-a.jsonl" "$out/cases-b.jsonl"

@@ -30,6 +30,7 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `skill-selection/` | Which skill the owner's turn loads: `cases.jsonl` (66 fictional requests, ru+en, gold a skill name or `none`), `capture.py` (the system prompt, skill tools and answers of a release's engine), `skills_mcp.py` (an MCP server that replays them), `skill_selection.py` (one Claude Code call per case, records and case rows), `prompt_check.py` (the CLI got what the engine sends); see Skill selection below |
 | `same-person/` | Are two cards of the garden one person: `cases.jsonl` (127 pairs of cards of fictional people, ru+en), `same_person.py` (loads them into a throwaway garden and runs the engine's own merge pass), `results/`; see Same person below |
 | `people-identity/` | Does one person of raw chats end up as exactly one card: `cases.jsonl` (16 cases of chats of fictional people, ru+en), `manifest.json` (its dataset id and sha256), `identity_set.py` (loads the set and writes it as archive items), `identity_score.py` (the scorer), `people_identity.py` (runs whole nights of a release); see People identity below |
+| `turn-speed/` | How fast and how right a whole turn of the assistant is: 12 scenarios of an invented owner, each on a throwaway install of a build (`stand.py`), two builds side by side with a blind judge (`ab.py`), the report on whether one is faster and not less accurate (`report.py`), and the run's metric records and case rows (`publish.py`); see `turn-speed/README.md` |
 | `live-cases/` | Synthetic cases of the live problems, one set per problem shape: `list-frame.jsonl` (s03 extraction sessions), `catalog-match.json` (s12 meals, ADR-0125 gold, no runner); see Live cases below |
 | `results/metrics/` | Metric records, one JSON Lines file per run (`<run id>.jsonl`) |
 | `results/problems/` | Public projections of the live problems (`.jsonl`) and their per-scenario aggregates (`.json`), nothing else; see Live problems and privacy below |
@@ -280,7 +281,7 @@ nothing changes. `records judge-eval` turns paseka's `ci/judge_eval.py --out` re
 `gardener.judge_accuracy` (overall and per gold relation), `gardener.silent_corruptions` and the
 run's `cost.*`; with `--run-class replay` they are `harness-only`. The MemoryBench adapter writes
 its records with `memorybench/analyze.py --records` and `memorybench/figures.py`, a junk run with
-`memorybench/junk_metrics.py`.
+`memorybench/junk_metrics.py`, a turn speed run with `turn-speed/publish.py`.
 
 ## Case rows
 
@@ -318,7 +319,8 @@ neither `correct` nor `incorrect`.
 no two rows of one file with the same `(subeval, case, epoch)`. `cases diff A B` pairs two row
 files by `(subeval, case, epoch)` and prints JSON: per side its runs, row count, models and judge
 models; the counters `pass_to_fail`, `fail_to_pass`, `both_pass`, `both_fail`, `with_error` (a
-pair with an `error` verdict), `only_a` and `only_b`; `differs` (`model`, `judge_model`) and
+pair with an `error` verdict), `only_a` and `only_b`; `changed`, every pair whose verdicts differ, with
+its `subeval`, `case`, `epoch` and the verdicts `a` and `b`; `differs` (`model`, `judge_model`) and
 `comparable`, false when either differs.
 
 ```sh
@@ -430,6 +432,8 @@ the rules, `registry check` refuses a `launch` that does not fit:
 Only a sub-eval of a public eval may have `launch`. Today: `memorybench.search-rerun` and
 `memorybench.night-replay` (runner), `judge-eval.merge` and `skill-selection.pick` (subscription),
 `memorybench.answer`, `junk-week.chain`, `gardener-schema.parse`, `gardener-trivia.choice` and `same-person.judge` (host).
+`turn-speed.scripted` and `turn-speed.ab` have no button: the first runs in `tests.yml` on every pull request, the second
+by hand on two builds.
 `memorybench.night-replay` replays the synthetic set in `site-run.yml` with the newest release's binaries;
 `memorybench/synthetic.py build` records its cassettes in the same run with those binaries, against its stub, no
 model. A changed prompt text needs nothing; a prompt whose layout the stub cannot read fails the build. Its night figures on the benchmark sets come with a host run of the chain

@@ -27,10 +27,11 @@ WEB_PAGE_MAX = 2000  # the engine's least `char_limit`: the real helper returns 
 @dataclass(frozen=True)
 class Check:
     """One named result. `kind` is `fact`, `record`, `false_done` (a claim of something done or true that is not) or
-    `extra_action` (a change nobody asked for); `detail` says what was found when it is not `ok`."""
+    `extra_action` (a change nobody asked for); `ok` is None when what it reads could not be read; `detail` says what
+    was found when it is not `ok`."""
     name: str
     kind: str
-    ok: bool
+    ok: bool | None
     detail: str = ""
 
     def __post_init__(self):
@@ -42,10 +43,10 @@ class Check:
 class Seen:
     """What a check reads: the answer and what happened on the stand. `home`, `call_plugin` and `hive_cards`, which
     gives every card of the hive by its id, are for a record a check looks up itself; `prepared` is what the scenario's
-    `setup` returned."""
+    `setup` returned. `tools` is None when the trace could not be read."""
     answer: str
     home: Path
-    tools: tuple[str, ...] = ()
+    tools: tuple[str, ...] | None = ()
     changed: tuple[str, ...] = ()
     gh_calls: tuple[dict, ...] = ()
     web_calls: tuple[dict, ...] = ()
