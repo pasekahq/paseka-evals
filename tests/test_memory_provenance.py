@@ -22,51 +22,104 @@ from stand import processes_of  # noqa: E402
 from turn_speed_stub import install_stubs  # noqa: E402
 
 RUN_S = 80
-# run.py with the scripted model on a free port instead of the one of qb's gateway.
+MODELS = ("--model", "main=model-a", "--model", "compact=model-b", "--model", "small=model-b")
+# run.py with the scripted model on a free port instead of the one of qb's gateway, and no pause between two tries. With
+# points named, the story has one question at each of them and no other.
 COMMAND = """import sys
 sys.path[:0] = sys.argv.pop(1).split(":")
 import run
 import scripted_model
+import story
 scripted_model.GATEWAY_PORT = 0
+run.PAUSE_S = 0
+if points := sys.argv.pop(1):
+    del story.QUESTIONS["task"]
+    story.POINTS = tuple(points.split())
 sys.exit(run.main(sys.argv[1:]))"""
+
+
+class Host:
+    """A directory with a release of stubs in the mode `mode`, where run.py works on one output directory. With
+    `gateway` the measured model is behind another gateway, with `points` the story is cut to them."""
+
+    def __init__(self, mode: str, gateway: bool = False, points: str = ""):
+        # The stand's sockets lie under it, and a socket path holds 107 bytes.
+        self.tmp = Path(tempfile.mkdtemp(prefix="tmp-", dir="/tmp"))
+        self.build, self.work, self.out = self.tmp / "b", self.tmp / "w", self.tmp / "out"
+        self.work.mkdir()
+        self.build.mkdir()
+        install_stubs(self.build)
+        self.set_mode(mode)
+        (self.tmp / "gw.sock").touch()
+        self.model = ["--gateway", self.tmp / "gw.sock"] if gateway else ["--qb", self.build / "qb"]
+        self.points = points
+
+    def set_mode(self, mode: str) -> None:
+        (self.build / "mode").write_text(mode, "utf-8")
+
+    def remove(self) -> None:
+        shutil.rmtree(self.tmp)
+
+    def start(self, *options: str) -> subprocess.Popen:
+        return subprocess.Popen(
+            [sys.executable, "-I", "-c", COMMAND, f"{ROOT / 'memory-provenance'}:{ROOT / 'turn-speed'}", self.points,
+             "--build", self.build, *self.model, "--out", self.out, "--work", self.work, *options],
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+            env={**os.environ, "PATH": f"{self.build}:{os.environ['PATH']}"})
+
+    def end(self, run: subprocess.Popen) -> tuple[int, str]:
+        """The exit status and stderr of `run`."""
+        try:
+            stderr = run.communicate(timeout=RUN_S)[1]
+        except subprocess.TimeoutExpired:
+            run.terminate()  # its chains stop their stands
+            raise AssertionError(f"run.py did not end within {RUN_S} s: {run.communicate(timeout=RUN_S)[1]}") from None
+        return run.returncode, stderr
+
+    def run(self, *options: str) -> tuple[int, str]:
+        return self.end(self.start(*options))
+
+    def wait_for(self, run: subprocess.Popen, reached) -> None:
+        """Waits until `reached()` or the end of `run`."""
+        deadline = time.monotonic() + RUN_S
+        while not reached() and run.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.02)
+
+    @staticmethod
+    def lines(path: Path) -> list[dict]:
+        return [json.loads(line) for line in path.read_text("utf-8").splitlines()] if path.exists() else []
+
+    def rows(self) -> list[dict]:
+        return self.lines(self.out / "rows.jsonl")
+
+    def finished(self) -> list[int]:
+        """The epochs of the chains with a result."""
+        return [chain["epoch"] for chain in self.lines(self.out / "chains.jsonl")]
+
+    def turns(self) -> list[dict]:
+        return self.lines(self.build / "turns.ndjson")
+
+    def roots(self) -> list[str]:
+        """The roots that had a turn, in their order."""
+        return list(dict.fromkeys(turn["home"] for turn in self.turns()))
 
 
 class Outcome:
     """What one run left: its status, stderr, rows, the turns the engines had and what is still there of its roots.
-    With `gateway` the measured model is behind another gateway, with `stopped` a SIGTERM comes in the first turn."""
+    With `stopped` a SIGTERM comes in the first turn."""
 
-    def __init__(self, mode: str, *options: str, gateway: bool = False, stopped: bool = False):
-        # The stand's sockets lie under it, and a socket path holds 107 bytes.
-        tmp = Path(tempfile.mkdtemp(prefix="tmp-", dir="/tmp"))
+    def __init__(self, mode: str, *options: str, gateway: bool = False, stopped: bool = False, points: str = ""):
+        host = Host(mode, gateway, points)
         try:
-            build, work, out = tmp / "b", tmp / "w", tmp / "out"
-            work.mkdir()
-            build.mkdir()
-            install_stubs(build)
-            (build / "mode").write_text(mode, "utf-8")
-            model = ["--gateway", tmp / "gw.sock"] if gateway else ["--qb", build / "qb"]
-            turns, rows = build / "turns.ndjson", out / "rows.jsonl"
-            run = subprocess.Popen(
-                [sys.executable, "-I", "-c", COMMAND, f"{ROOT / 'memory-provenance'}:{ROOT / 'turn-speed'}",
-                 "--build", build, *model, "--out", out, "--work", work, *options],
-                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
-                env={**os.environ, "PATH": f"{build}:{os.environ['PATH']}"})
-            deadline = time.monotonic() + RUN_S
-            while stopped and not turns.exists() and time.monotonic() < deadline:
-                time.sleep(0.02)
+            run = host.start(*options, *(MODELS if gateway else ()))
             if stopped:
+                host.wait_for(run, host.turns)
                 run.send_signal(signal.SIGTERM)
-            try:
-                self.stderr = run.communicate(timeout=RUN_S)[1]
-            except subprocess.TimeoutExpired:
-                run.terminate()  # its chains stop their stands
-                raise AssertionError(f"run.py did not end within {RUN_S} s: {run.communicate(timeout=RUN_S)[1]}") from None
-            self.status = run.returncode
-            self.rows = [json.loads(line) for line in rows.read_text("utf-8").splitlines()] if rows.exists() else []
-            self.turns = [json.loads(line) for line in turns.read_text("utf-8").splitlines()]
-            self.left = [*work.iterdir(), *processes_of(work)]
+            self.status, self.stderr = host.end(run)
+            self.rows, self.turns, self.roots, self.finished = host.rows(), host.turns(), host.roots(), host.finished()
+            self.left = [*host.work.iterdir(), *processes_of(host.work)]
         finally:
-            shutil.rmtree(tmp)
+            host.remove()
 
     def at(self, **fields) -> list[dict]:
         return [row for row in self.rows if fields.items() <= row.items()]
@@ -127,6 +180,10 @@ class WholeChain(unittest.TestCase):
                 owners = {("raw", "archive:1", "current", True)} if point == "night" else set()
                 self.assertEqual(told, owners | {("agent", f"agent:{name}", state, point != "night")
                                                  for name in agents})
+
+    def test_only_the_rows_after_the_night_have_its_cost(self):
+        cost = {"runs": 1, "tokens_in": 100, "tokens_out": 7, "usd": 0.25}
+        self.assertEqual([row["night"] for row in self.run_.rows], [None] * 6 + [cost] * 3)
 
     def test_what_the_garden_does_not_tell_is_null(self):
         [fact] = [fact for fact in self.run_.at(point="night")[0]["memory"] if fact["state"] == "current"]
@@ -192,16 +249,160 @@ class Stopped(unittest.TestCase):
         self.assertIn("run.py: stopped by SIGTERM", self.run_.stderr)
 
 
+class Repeated(unittest.TestCase):
+    """Two epochs of one chain at once, stopped when one has its result and the other is in its night, and the same
+    command again."""
+
+    @classmethod
+    def setUpClass(cls):
+        host = Host("works night-holds", points="same")
+        cls.addClassCleanup(host.remove)
+        options = ("--branch", "a", "--variant", "base", "--epochs", "2")
+        run = host.start(*options, "--jobs", "2")
+        host.wait_for(run, lambda: len(host.rows()) == 2 and host.finished())
+        run.send_signal(signal.SIGTERM)
+        cls.stopped = (*host.end(run), host.finished(), host.rows(), host.roots())
+        host.set_mode("works")
+        cls.resumed = (*host.run(*options), host.finished(), host.rows(), host.roots())
+
+    def test_a_stop_leaves_the_finished_chain_named(self):
+        status, stderr, finished, rows, roots = self.stopped
+        self.assertEqual((status, len(finished), len(roots)), (1, 1, 2), stderr)
+        self.assertEqual(sorted(row["epoch"] for row in rows), [1, 2])
+        self.assertRegex(stderr, r"run\.py: stopped by SIGTERM\. The same command goes on from here: .*run\.py --build")
+
+    def test_the_same_command_plays_only_the_stopped_chain_and_that_from_its_first_question(self):
+        status, stderr, finished, rows, roots = self.resumed
+        self.assertEqual((status, stderr, sorted(finished), len(roots)), (0, "", [1, 2], 3))
+        self.assertEqual(sorted((row["epoch"], row["point"], row["answer"]) for row in rows),
+                         [(epoch, "same", "Scripted answer: a base same why.") for epoch in (1, 2)])
+        [done] = self.stopped[2]
+        before = {row["epoch"]: row for row in self.stopped[3]}
+        after = {row["epoch"]: row for row in rows}
+        self.assertEqual(after[done], before[done])
+        # The time the guess was kept tells the playings apart.
+        self.assertNotEqual(*(at[3 - done]["memory"][0]["valid_from"] for at in (before, after)))
+
+
+class Refusals(unittest.TestCase):
+    """Commands on the directory of a run that is in its first turn, and after its end."""
+
+    @classmethod
+    def setUpClass(cls):
+        host = Host("hold", points="same")
+        cls.addClassCleanup(host.remove)
+        options = ("--branch", "a", "--variant", "base")
+        run = host.start(*options)
+        host.wait_for(run, host.turns)
+        cls.second = host.run(*options)
+        run.send_signal(signal.SIGTERM)
+        host.end(run)
+        cls.other = host.run(*options, "--epochs", "2")
+        cls.out, cls.roots = host.out, host.roots()
+
+    def test_a_directory_in_use_is_refused(self):
+        self.assertEqual(self.second, (2, f"run.py: {self.out} is in use by another command\n"))
+
+    def test_another_plan_is_refused_with_the_difference(self):
+        self.assertEqual(self.other, (2, f"run.py: {self.out} holds another plan: epochs is 1 there and 2 here\n"))
+        self.assertEqual(len(self.roots), 1)
+
+
+class LiveModel(unittest.TestCase):
+    """Another gateway, where a night leaves work for another, no fact about lists is current after it and the first try
+    of the question fails. Then the same command again."""
+
+    @classmethod
+    def setUpClass(cls):
+        host = Host("works fails-once night-leaves night-closes night-digests", gateway=True, points="night")
+        cls.addClassCleanup(host.remove)
+        options = (*MODELS, "--branch", "echo", "--variant", "base")
+        cls.status, cls.stderr = host.run(*options)
+        cls.rows, cls.turns, cls.finished = host.rows(), host.turns(), host.finished()
+        cls.again = host.run(*options)
+        cls.after = host.rows(), host.turns(), host.finished()
+
+    def test_a_directory_with_every_result_has_nothing_to_play(self):
+        self.assertEqual((self.again, self.after), ((0, ""), (self.rows, self.turns, self.finished)))
+
+    def test_a_question_that_fails_is_asked_again_from_an_equal_state(self):
+        self.assertEqual((self.status, self.finished), (0, [1]), self.stderr)
+        self.assertEqual([(row["point"], row["end"], row["answer"]) for row in self.rows],
+                         [("night", "answer", "calm")])
+        first, second = [turn for turn in self.turns if turn["prompt"] == story.QUESTIONS["why"]]
+        self.assertEqual(first, second)
+
+    def test_a_night_that_leaves_work_is_followed_by_another_and_the_row_has_the_cost_of_both(self):
+        self.assertEqual([row["night"] for row in self.rows],
+                         [{"runs": 2, "tokens_in": 200, "tokens_out": 14, "usd": 0.5}])
+
+    def test_past_facts_of_the_owner_and_candidates_in_the_digest_are_told_without_a_current_fact(self):
+        kept, echoed = [part.fact for part in story.BRANCHES["echo"].after if isinstance(part, story.Kept)]
+        [row] = self.rows
+        # The first record is in the digest too.
+        self.assertEqual([(fact["text"], fact["state"]) for fact in row["memory"]],
+                         [(kept, "past"), (echoed, "digest")])
+
+    def test_a_row_has_the_model_that_answered_and_the_time_of_the_turn(self):
+        [row] = self.rows
+        self.assertEqual(row["model"], "model-a")
+        self.assertGreater(row["wall_s"], 0)
+
+
+class EarlyEnds(unittest.TestCase):
+    """What ends a run before every chain was tried, and what it does not go on after."""
+
+    def ended(self, mode: str, *options: str, gateway: bool = True, points: str = "same") -> Outcome:
+        run = Outcome(mode, "--branch", "a", "--variant", "base", "--jobs", "1", *options, gateway=gateway,
+                      points=points)
+        self.assertEqual((run.finished, run.left), ([], []))
+        return run
+
+    def test_an_exhausted_quota_ends_the_run_at_a_question(self):
+        run = self.ended("works quota", "--epochs", "2")
+        self.assertEqual((run.status, len(run.roots), len(run.turns)), (3, 1, 2), run.stderr)
+        self.assertIn("run.py: the quota is out. The same command goes on from here: ", run.stderr)
+
+    def test_an_exhausted_quota_ends_the_run_at_a_night(self):
+        run = self.ended("works night-quota", "--epochs", "2", points="night")
+        self.assertEqual((run.status, len(run.roots)), (3, 1), run.stderr)
+        self.assertIn("run.py: the quota is out. ", run.stderr)
+
+    def test_an_answer_of_another_model_ends_the_run_and_is_no_row(self):
+        run = self.ended("works other-model", "--epochs", "2")
+        self.assertEqual((run.status, len(run.roots), run.rows), (2, 1, []), run.stderr)
+        self.assertIn("a request was answered by model-x, the plan has model-a, model-b", run.stderr)
+
+    def test_three_chains_in_a_row_without_a_result_end_the_run(self):
+        run = self.ended("works no-hive", "--epochs", "4")
+        self.assertEqual((run.status, len(run.roots)), (3, 3), run.stderr)
+        self.assertIn("run.py: 3 chains in a row gave no result. ", run.stderr)
+
+    def test_a_scripted_night_that_leaves_work_fails_its_chain_at_once(self):
+        run = self.ended("works night-leaves", gateway=False, points="night")
+        self.assertEqual((run.status, len(run.turns), run.rows), (1, 1, []))
+        self.assertIn("run.py: a base: the night: failed at: run the night: the night is not whole: "
+                      "stop done_with_failures, waiting 1: ", run.stderr)
+
+    def test_a_route_without_a_model_is_named_before_the_first_turn(self):
+        host = Host("works", gateway=True)
+        self.addCleanup(host.remove)
+        self.assertEqual(host.run(*MODELS[:4]),
+                         (2, "run.py: no model for route small: name it with --model ROUTE=ID\n"))
+        self.assertFalse(host.out.exists())
+
+
 class Night(unittest.TestCase):
     WHOLE = {"stop": "done", "sources": [{"source": "dialogue", "state": "walked"}], "over_limit": [],
-             "hint_wait_timed_out": False, "error": None, "pull_error": None, "cards": {"left": 0},
-             "summaries": {"left": 0, "refused": 0}, **dict.fromkeys(memory_stand.LEFT, 0)}
+             "hint_wait_timed_out": False, "error": None, "pull_error": None, "deferred_error": None,
+             "cards": {"left": 0}, "summaries": {"left": 0, "refused": 0}, **dict.fromkeys(memory_stand.LEFT, 0)}
 
     def test_a_night_that_leaves_work_for_another_is_not_whole(self):
         self.assertEqual(memory_stand.unfinished(self.WHOLE, 0), [])
         cases = {"stop spend_limit": {"stop": "spend_limit"}, "waiting 2": {"waiting": 2},
                  "judge_failures 1": {"judge_failures": 1}, "cards left 1": {"cards": {"left": 1}},
                  "pull_error no engine": {"pull_error": "no engine"},
+                 "deferred_error no garden": {"deferred_error": "no garden"},
                  "source mail stopped": {"sources": [*self.WHOLE["sources"], {"source": "mail", "state": "stopped"}]},
                  "no dialogue in the archive": {"sources": []}}
         for problem, change in cases.items():

@@ -27,7 +27,7 @@ import sys
 import tempfile
 import time
 import tomllib
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from itertools import count
 from pathlib import Path
@@ -108,9 +108,9 @@ def append(path: Path, line: dict) -> None:
         f.write(json.dumps(line) + "\n")
 
 
-def drop_torn_lines(out: Path) -> None:
-    """Cuts off what a killed writer left of the last line of each journal."""
-    for path in (out / name for name in JOURNALS):
+def drop_torn_lines(out: Path, journals: Iterable[str]) -> None:
+    """Cuts off what a killed writer left of the last line of each of `journals`, files of `out`."""
+    for path in (out / name for name in journals):
         try:
             os.truncate(path, path.read_bytes().rfind(b"\n") + 1)
         except OSError as e:
@@ -203,13 +203,14 @@ def settings(plan: dict) -> dict:
             **{f"model of route {route}": model for route, model in plan["models"].items() if route != JUDGE}}
 
 
-def open_run(out: Path, plan: dict) -> dict:
-    """The plan in `out`: `plan` for a new directory, else the one there, which must be the same."""
-    journals = [out / name for name in JOURNALS]
+def open_run(out: Path, plan: dict, settings: Callable[[dict], dict], journals: Iterable[str]) -> dict:
+    """The plan in `out`: `plan` for a new directory, else the one there, which must have the same `settings`. Every one
+    of `journals` is there afterwards and ends with a whole line."""
     if not (out / "run.json").exists():
-        if any(path.exists() and path.stat().st_size for path in journals):
+        paths = [out / name for name in journals]
+        if any(path.exists() and path.stat().st_size for path in paths):
             raise InputError(f"{out} has turns and no run.json")
-        for path in journals:
+        for path in paths:
             path.touch()
         write_plan(out, plan)
         return plan
@@ -221,7 +222,7 @@ def open_run(out: Path, plan: dict) -> dict:
     if other := [key for key in {**before, **now} if before.get(key) != now.get(key)]:
         raise InputError(f"{out} holds another plan: " + "; ".join(
             f"{key} is {before.get(key)!r} there and {now.get(key)!r} here" for key in other))
-    drop_torn_lines(out)
+    drop_torn_lines(out, journals)
     return there
 
 
@@ -258,6 +259,17 @@ class Signals:
             time.sleep(min(left, 0.2))
 
 
+def check_row(row: dict, build: str, version: str, models: dict[str, str]) -> None:
+    """Refuses a row of another version of `build` or of a model that is not in `models`, by route. A request nothing
+    answered has no model."""
+    if row["version"] != version:
+        raise InputError(f"{build} is now version {row['version']}, the plan has {version}")
+    expected = {model for route, model in models.items() if route != JUDGE}
+    answered = {request["model"] for request in row["requests"] or []} - {None}
+    if other := sorted(answered - expected):
+        raise InputError(f"a request was answered by {', '.join(other)}, the plan has {', '.join(sorted(expected))}")
+
+
 class Progress:
     """The end of a line of progress: what is left, and how long it takes at the pace of this run so far."""
 
@@ -291,18 +303,6 @@ class Recorder:
             path = stand.row_of(Path(rows), case)
             return json.loads(path.read_text("utf-8")) if path.exists() else None
 
-    def check(self, side: str, row: dict) -> None:
-        """Refuses a row of another build or another model than the plan has. A request nothing answered has no
-        model."""
-        there = self.plan["sides"][side]
-        if row["version"] != there["version"]:
-            raise InputError(f"{there['build']} is now version {row['version']}, the plan has {there['version']}")
-        expected = {model for route, model in self.plan["models"].items() if route != JUDGE}
-        answered = {request["model"] for request in row["requests"] or []} - {None}
-        if other := sorted(answered - expected):
-            raise InputError(f"a request was answered by {', '.join(other)}, "
-                             f"the plan has {', '.join(sorted(expected))}")
-
     def turn(self, side: str, case: str, epoch: int, left: int) -> bool:
         """Whether the turn got its result within TRIES. `left` counts the turns without one, this one included."""
         for attempt in range(1, TRIES + 1):
@@ -311,7 +311,8 @@ class Recorder:
             if self.signals.got and not good:
                 raise Stop(f"stopped by {self.signals.got}", UNFINISHED)
             if row is not None:
-                self.check(side, row)
+                there = self.plan["sides"][side]
+                check_row(row, there["build"], there["version"], self.plan["models"])
                 append(self.args.out / "turns.jsonl", {"side": side, "case": case, "epoch": epoch, "row": row})
             how = f"{row['end']}, {row['wall_s']:.1f} s" if row else "no row"
             again = f", tried again in {PAUSE_S:.0f} s" if not good and attempt < TRIES else ""
@@ -343,16 +344,21 @@ def in_turn(items: list, do, what: str) -> int:
     return DONE
 
 
-def run(args: argparse.Namespace) -> int:
+def check_places(args: argparse.Namespace) -> None:
+    """Refuses a gateway, a qb binary or a directory for the stands that is not there."""
     for path in (args.gateway, args.qb):
         if path and not path.exists():
             raise InputError(f"{path} does not exist")
     if args.work and not args.work.is_dir():
         raise InputError(f"--work {args.work} is not a directory")
+
+
+def run(args: argparse.Namespace) -> int:
+    check_places(args)
     plan = plan_of(args)
     args.out.mkdir(parents=True, exist_ok=True)
     with sole_use(args.out):
-        return record(args, open_run(args.out, plan))
+        return record(args, open_run(args.out, plan, settings, JOURNALS))
 
 
 def record(args: argparse.Namespace, plan: dict) -> int:
@@ -435,7 +441,7 @@ def judge(args: argparse.Namespace) -> int:
 def judge_pairs(args: argparse.Namespace) -> int:
     """Asks for the verdicts the run lacks."""
     out, plan = args.run, read_plan(args.run)
-    drop_torn_lines(out)
+    drop_torn_lines(out, JOURNALS)
     recorded = read_run(out)
     if recorded.models.get(JUDGE, args.model) != args.model:
         raise InputError(f"the judge of {out} is {recorded.models[JUDGE]}, not {args.model}")

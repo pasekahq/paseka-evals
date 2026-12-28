@@ -21,11 +21,17 @@ NIGHT_TIMEOUT_S = 1800
 SEARCHES = ("lists", "list", "bullet points")
 ABOUT_LISTS = re.compile(r"\b(?:lists?|bullets?|bulleted)\b", re.IGNORECASE)
 MOST_FACTS = 50  # of one search
+OWNER = "owner"  # C7's id of the owner's entity
+QUOTA_OUT = "gateway quota_exhausted"  # in the error of a night that ended for want of quota
 # In the last line of a night's report: work a further night would take.
 LEFT = ("waiting", "left", "deferred", "judge_failures", "judge_dropped", "judge_timeouts", "merge_failures",
         "merge_dropped", "merge_timeouts")
 LEFT_OF_STAGE = {"cards": ("left",), "summaries": ("left", "refused")}
-CUT_SHORT = ("error", "pull_error", "over_limit", "hint_wait_timed_out")
+CUT_SHORT = ("error", "pull_error", "over_limit", "hint_wait_timed_out", "deferred_error")
+
+
+class QuotaOut(Failure):
+    """No login of the route has quota left."""
 
 
 class MemoryStand(Stand):
@@ -102,10 +108,10 @@ class MemoryStand(Stand):
             raise Failure(f"the garden did not take {kept.fact!r}: {said}")
 
     def facts(self) -> list[dict]:
-        """What the garden tells of the facts about lists: those it finds, and the past ones of the people they are
-        about."""
+        """What the garden tells of the facts about lists: those it finds, the past ones of the owner and of the people
+        they are about, and the candidates that wait in the digest."""
         self.step = "ask the garden"
-        found, people = {}, set()
+        found, people = {}, {OWNER}
         for words in SEARCHES:
             for fact in self.call_garden("search", {"q": words, "k": MOST_FACTS, "private": True,
                                                     "no_miss": True})["facts"]:
@@ -115,14 +121,38 @@ class MemoryStand(Stand):
         for person in sorted(people):
             for fact in self.call_garden("person_facts", {"entity": person, "part": "past", "limit": 200})["facts"]:
                 found[fact["fact_id"]] = told(fact, "past")
+        # A contradiction the night's judge found is in the digest with a candidate that is a fact already.
+        facts = {(fact["text"], fact["evidence"]["source_ref"]) for fact in found.values()}
+        for item in self.call_garden("digest", {})["items"]:
+            candidate = item["candidate"]
+            if (candidate["fact"], candidate["source_ref"]) not in facts:
+                found[item["proposal_id"]] = told({
+                    "entity": None, "valid_from": None, **candidate, "fact_id": item["proposal_id"],
+                    "disputed": item["reason"] == "contradiction", "conflicts_with": item.get("conflicts_with")},
+                    "digest")
         return [found[key] for key in sorted(found) if ABOUT_LISTS.search(found[key]["text"])]
 
-    def night(self) -> None:
-        """One run of the night over everything written so far; a Failure unless it left nothing for another."""
+    def nights(self, most: int) -> list[dict]:
+        """Runs the night over everything written so far until one leaves nothing for another, at most `most` times: the
+        last line of each report. A Failure when the last one still leaves something."""
+        totals = []
+        while True:
+            total, said = self.night()
+            totals.append(total)
+            seeds = self.call_garden("seedbed_take", {"limit": 100})["records"]
+            if not (problems := unfinished(total, len(seeds))):
+                return totals
+            if len(totals) == most:
+                raise Failure(f"the night is not whole: {', '.join(problems)}: {said}")
+
+    def night(self) -> tuple[dict, str]:
+        """One run of the night: the last line of its report, and what it printed. A Failure unless it ended by
+        itself."""
         self.step = "run the night"
         # It takes only the records written before the whole second it starts in.
         time.sleep(1 - time.time() % 1)
         state = Path(self.config["night"]["state"])
+        before = set(state.glob("runs/*.jsonl"))
         try:
             done = subprocess.run([self.build / "paseka-engine", "night", "--config", self.toml], cwd=state,
                                   env=self.env(), umask=0o077, start_new_session=True, stdin=subprocess.DEVNULL,
@@ -131,14 +161,12 @@ class MemoryStand(Stand):
             raise Failure(f"the night did not end within {NIGHT_TIMEOUT_S} s") from e
         said = done.stderr.strip()
         if done.returncode:
-            raise Failure(f"the night failed with exit status {done.returncode}: {said}")
-        reports = list((state / "runs").glob("*.jsonl"))
+            raise (QuotaOut if QUOTA_OUT in said else Failure)(
+                f"the night failed with exit status {done.returncode}: {said}")
+        reports = list(set(state.glob("runs/*.jsonl")) - before)
         if len(reports) != 1:
             raise Failure(f"the night left {len(reports)} reports instead of one: {said}")
-        total = json.loads(reports[0].read_text("utf-8").splitlines()[-1])
-        seeds = self.call_garden("seedbed_take", {"limit": 100})["records"]
-        if problems := unfinished(total, len(seeds)):
-            raise Failure(f"the night is not whole: {', '.join(problems)}: {said}")
+        return json.loads(reports[0].read_text("utf-8").splitlines()[-1]), said
 
 
 def unfinished(total: dict, seeds: int) -> list[str]:
@@ -155,8 +183,8 @@ def unfinished(total: dict, seeds: int) -> list[str]:
 
 
 def told(fact: dict, state: str) -> dict:
-    """A fact of C7 as a row has it, None for what the build does not tell. C7 has no count of agents and none of the
-    owner's own words: its `proof_count` mixes them."""
+    """A fact or a candidate of C7 as a row has it, None for what the build does not tell. C7 has no count of agents and
+    none of the owner's own words: its `proof_count` mixes them."""
     return {"id": fact["fact_id"], "text": fact["fact"], "entity": fact["entity"],
             "source_kind": fact.get("source_kind"), "state": state,
             "disputed": fact.get("disputed", False), "conflicts_with": fact.get("conflicts_with"),
