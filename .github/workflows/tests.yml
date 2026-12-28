@@ -109,12 +109,13 @@ jobs:
             jq -r '"Verdict: \(.verdict.answer)", "", (.verdict.reasons[] | "- \(.)")' "$ab/report/report.json"
           } | tee -a "$GITHUB_STEP_SUMMARY"
           # Every planned turn a result that passed, a verdict on every pair, on each side a price for models that are
-          # all of the plan, and the time the engine adds.
+          # all of the plan, tokens for every judge call, and the time the engine adds.
           jq -e '.models as $plan | .epochs as $epochs
             | all(.turns.a, .turns.b; .results == .planned) and all(.by_case[] | .a, .b; .passed == $epochs)
             and (.judge | .wins + .losses + .ties) == (.cases | length) * $epochs
             and all(.cost.a, .cost.b; (.by_model | keys) as $used
               | ($used | length) > 0 and $used - [$plan[]] == [] and .usd > 0)
+            and (.cost.judge | .calls_without_tokens == 0 and .input_tokens > 0 and .output_tokens > 0)
             and .added_time != null' "$aa/report/report.json" || {
             jq '{models, turns, judge, cost, added_time,
               failed_checks: (.by_case | map_values([.a.failed_checks, .b.failed_checks]))}' "$aa/report/report.json"

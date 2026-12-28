@@ -31,16 +31,16 @@ DATASET = "paseka-synthetic-turn-speed"
 PRODUCER = {"name": "paseka-evals turn-speed/publish.py", "commit": None}
 # `answers_from` of run.json: the sub-eval and the class of the run
 SUBEVALS = {"script": ("turn-speed.scripted", "ci"), "gateway": ("turn-speed.ab", "model-chain")}
-# git describe --long, as a build of paseka names itself
-DESCRIBED = re.compile(r"(?P<tag>.+)-(?P<ahead>\d+)-g(?P<commit>[0-9a-f]{7,40})")
+# A release tag of paseka, and git describe --long, as a build names itself
+TAG = re.compile(r"v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?")
+DESCRIBED = re.compile(r"(.+)-(\d+)-g([0-9a-f]{7,40})")
 
 
 def subject_of(version: str) -> dict:
-    """The release and commit of a build. A build ahead of its tag is of no release."""
+    """The release and commit of a build. Only a build of exactly a release tag is of a release."""
     m = DESCRIBED.fullmatch(version)
-    if m is None:
-        return {"release": version, "commit": None}
-    return {"release": m["tag"] if m["ahead"] == "0" else None, "commit": m["commit"]}
+    tag, ahead, commit = m.groups() if m else (version, "0", None)
+    return {"release": tag if ahead == "0" and TAG.fullmatch(tag) else None, "commit": commit}
 
 
 # --- the figures: metric id -> (report, run, side) -> its values, each with the turns behind it and its slice ---
