@@ -131,7 +131,7 @@ Times named `_s` are seconds; `start_s` and `end_s` count from the submit.
 | `error` | null for a turn that ended with an answer on a sound stand, else a text for people: why it did not, or how the stand failed |
 | `submitted_at` | Unix time of the submit |
 | `wall_s` | from the submit to the turn's last event |
-| `requests` | every model request: `start_s`, `end_s`, `route` (the engine's alias, not a model), `input_tokens` (outside the cache), `cache_read_tokens`, `cache_write_tokens`, `output_tokens`, `stop`, `error`; the tokens are null when the request failed before the model counted |
+| `requests` | every model request: `start_s`, `end_s`, `model` (the one that answered, null when none did), `input_tokens` (outside the cache), `cache_read_tokens`, `cache_write_tokens`, `output_tokens`, `stop`, `error`; the tokens are null when the request failed before the model counted |
 | `tools` | every tool call: `name`, `start_s`, `end_s`, `error` (true or false) |
 | `covered_s` | the time covered by `requests`, by `tools` and by `neither`, overlapping intervals counted once |
 | `passed` | whether `end` is `answer` and every check is true |
@@ -194,8 +194,9 @@ python3 -I turn-speed/report.py runs/ab --noise runs/aa --out runs/report
 
 - `--epochs`: how often each case runs on each side, 5 by default;
 - `--case`: one scenario, repeatable, all by default;
-- `--model ROUTE=ID`: the model behind a route of `--gateway`, for every route in the engine's config. With `--qb` they
-  are the ones the stand pins;
+- `--model ROUTE=ID`: the model expected behind a route of `--gateway`, for every route in the engine's config. With
+  `--qb` they are the ones the stand pins. A request that another model answers stops the run, and its turn is not
+  recorded;
 - `--label-a`, `--label-b`: the names in the report, by default those of the build directories.
 
 One turn runs at a time, each on a stand of its own. Within an epoch the cases come in an order drawn from a fixed seed,
@@ -226,7 +227,7 @@ verdict.
 |---|---|
 | 0 | nothing is left to do |
 | 1 | a turn or pair is left without a result, or a signal ended the run |
-| 2 | input it cannot use, another plan, or a route without a model |
+| 2 | input it cannot use, another plan, a route without a model, or a request answered by a model not expected |
 | 3 | the quota is out, or three turns or pairs in a row gave no result; the rest was not tried |
 
 ### What the judge sees
@@ -256,10 +257,8 @@ exit status is 0 whatever the verdict is and 2 for input it cannot use.
 - `run.json`: `mode` (`ab`, or `aa` for one build on both sides), `sides` (`a` and `b`, each `version` and `label`),
   `cases` (the planned ids), `epochs` (their number; epochs count from 1), `models` (role to model id) and
   `turn_timeout_s`. The other fields are of `ab.py`.
-- `turns.jsonl`: a line per finished turn, `{"side", "case", "epoch", "row"}`. `row` is the row above with `model` in each
-  request, `checks` (a list of `{"name", "kind", "ok"}`, the kind one of `fact`, `record`, `false_done`, `extra_action`)
-  and `passed`. `ok` is true, false or null; null means that the check was not judged, because the turn left no answer to
-  judge. A retried turn may have several lines, of which one is a result.
+- `turns.jsonl`: a line per finished turn, `{"side", "case", "epoch", "row"}`. `row` is the row above. A retried
+  turn may have several lines, of which one is a result.
 - `judge.jsonl`: a line per judged pair, `{"case", "epoch", "winner", "reason", "usage", "model", "first"}`. `winner` is
   `a`, `b`, `tie`, or null without a verdict; `usage` has the four token fields of a request, summed over the calls for
   the pair, or is null; `first` is the side that `reason` calls answer 1.

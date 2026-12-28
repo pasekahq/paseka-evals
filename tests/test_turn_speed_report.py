@@ -33,7 +33,7 @@ def turn_row(rng: random.Random, case: str, wall: float) -> dict:
     return {
         "version": "v1", "case": case, "outcome": "completed", "end": "answer", "answer": "Done.", "error": None,
         "submitted_at": 0.0, "wall_s": round(wall, 3),
-        "requests": [{"route": "main", "model": MODEL, "start_s": s, "end_s": s + step, "input_tokens": 100,
+        "requests": [{"model": MODEL, "start_s": s, "end_s": s + step, "input_tokens": 100,
                       "cache_read_tokens": 20000, "cache_write_tokens": 1000, "output_tokens": rng.randint(200, 400),
                       "stop": "end", "error": None}
                      for s in starts],

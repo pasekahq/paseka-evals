@@ -47,6 +47,8 @@ LOST_IN_A_ROW = 3
 ORDER_SEED, JUDGE_SEED = 11, 12
 DONE, UNFINISHED, UNUSABLE, STOPPED = 0, 1, 2, 3
 OTHER = dict(zip(SIDES, reversed(SIDES)))
+JOURNALS = ("turns.jsonl", "judge.jsonl")
+END_SIGNALS = (signal.SIGTERM, signal.SIGINT)
 
 JUDGE_ASKS = 2
 JUDGE_MAX_TOKENS = 8000
@@ -84,12 +86,13 @@ def append(path: Path, line: dict) -> None:
         f.write(json.dumps(line) + "\n")
 
 
-def drop_torn_line(path: Path) -> None:
-    """Cuts off what a killed writer left of its last line."""
-    try:
-        os.truncate(path, path.read_bytes().rfind(b"\n") + 1)
-    except OSError as e:
-        raise InputError(f"cannot read {path}: {e}") from e
+def drop_torn_lines(out: Path) -> None:
+    """Cuts off what a killed writer left of the last line of each journal."""
+    for path in (out / name for name in JOURNALS):
+        try:
+            os.truncate(path, path.read_bytes().rfind(b"\n") + 1)
+        except OSError as e:
+            raise InputError(f"cannot read {path}: {e}") from e
 
 
 def write_plan(out: Path, plan: dict) -> None:
@@ -173,7 +176,7 @@ def settings(plan: dict) -> dict:
 
 def open_run(out: Path, plan: dict) -> dict:
     """The plan in `out`: `plan` for a new directory, else the one there, which must be the same."""
-    journals = [out / "turns.jsonl", out / "judge.jsonl"]
+    journals = [out / name for name in JOURNALS]
     if not (out / "run.json").exists():
         if any(path.exists() and path.stat().st_size for path in journals):
             raise InputError(f"{out} has turns and no run.json")
@@ -190,8 +193,7 @@ def open_run(out: Path, plan: dict) -> dict:
     if other := [key for key in {**before, **now} if before.get(key) != now.get(key)]:
         raise InputError(f"{out} holds another plan: " + "; ".join(
             f"{key} is {before.get(key)!r} there and {now.get(key)!r} here" for key in other))
-    for path in journals:
-        drop_torn_line(path)
+    drop_torn_lines(out)
     return there
 
 
@@ -204,7 +206,7 @@ class Signals:
     def __init__(self):
         self.got = ""
         self.child: subprocess.Popen | None = None
-        for number in (signal.SIGTERM, signal.SIGINT):
+        for number in END_SIGNALS:
             signal.signal(number, self.on)
 
     def on(self, number: int, _frame) -> None:
@@ -261,17 +263,17 @@ class Recorder:
             path = stand.row_of(Path(rows), case)
             return json.loads(path.read_text("utf-8")) if path.exists() else None
 
-    def named(self, side: str, row: dict) -> dict:
-        """`row` with the model of each request, once it is of the build and the routes of the plan."""
+    def check(self, side: str, row: dict) -> None:
+        """Refuses a row of another build or another model than the plan has. A request nothing answered has no
+        model."""
         there = self.plan["sides"][side]
         if row["version"] != there["version"]:
             raise InputError(f"{there['build']} is now version {row['version']}, the plan has {there['version']}")
-        for request in row["requests"] or []:
-            if request["route"] not in self.plan["models"]:
-                raise InputError(f"the plan has no model for route {request['route']}: start anew in another --out, "
-                                 "with --model ROUTE=ID for it too")
-            request["model"] = self.plan["models"][request["route"]]
-        return row
+        expected = {model for route, model in self.plan["models"].items() if route != JUDGE}
+        answered = {request["model"] for request in row["requests"] or []} - {None}
+        if other := sorted(answered - expected):
+            raise InputError(f"a request was answered by {', '.join(other)}, "
+                             f"the plan has {', '.join(sorted(expected))}")
 
     def turn(self, side: str, case: str, epoch: int, left: int) -> bool:
         """Whether the turn got its result within TRIES. `left` counts the turns without one, this one included."""
@@ -281,8 +283,8 @@ class Recorder:
             if self.signals.got and not good:
                 raise Stop(f"stopped by {self.signals.got}", UNFINISHED)
             if row is not None:
-                append(self.args.out / "turns.jsonl",
-                       {"side": side, "case": case, "epoch": epoch, "row": self.named(side, row)})
+                self.check(side, row)
+                append(self.args.out / "turns.jsonl", {"side": side, "case": case, "epoch": epoch, "row": row})
             how = f"{row['end']}, {row['wall_s']:.1f} s" if row else "no row"
             again = f", tried again in {PAUSE_S:.0f} s" if not good and attempt < TRIES else ""
             print(f"{side.upper()} {case} epoch {epoch}: {how}{again}; {self.progress.after_step(left - good)}",
@@ -377,11 +379,17 @@ def ask_judge(args: argparse.Namespace, pair: str, prompt: str) -> tuple[str | N
     return winner, reason, usage
 
 
+def stop_judge(number: int, _frame) -> None:
+    raise Stop(f"stopped by {signal.Signals(number).name}", UNFINISHED)
+
+
 def judge(args: argparse.Namespace) -> int:
+    for number in END_SIGNALS:
+        signal.signal(number, stop_judge)
     if not args.gateway.exists():
         raise InputError(f"{args.gateway} does not exist")
     out, plan = args.run, read_plan(args.run)
-    drop_torn_line(out / "judge.jsonl")
+    drop_torn_lines(out)
     recorded = read_run(out)
     if recorded.models.get(JUDGE, args.model) != args.model:
         raise InputError(f"the judge of {out} is {recorded.models[JUDGE]}, not {args.model}")
@@ -443,7 +451,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
     model.add_argument("--qb", type=path, metavar="FILE", help="the qb binary, for the stand's scripted model")
     turns.add_argument("--answers", choices=("right",), help="the script the model of --qb plays")
     turns.add_argument("--model", type=route_model, action="append", default=[], metavar="ROUTE=ID",
-                       help="the model of a route of --gateway, once per route")
+                       help="the model expected behind a route of --gateway, once per route")
     turns.add_argument("--epochs", type=positive, default=EPOCHS, metavar="N", help="default: %(default)s")
     turns.add_argument("--case", choices=tuple(SCENARIOS), action="append", metavar="ID", help="default: all")
     turns.add_argument("--turn-timeout", type=stand.seconds, default=stand.TURN_TIMEOUT_S, metavar="S",

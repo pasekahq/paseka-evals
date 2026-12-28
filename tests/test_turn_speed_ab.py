@@ -1,8 +1,9 @@
 """`turn-speed/ab.py` with this file in the place of stand.py and a fake gateway: which turns run, what a stop leaves,
 and what the judge sees.
 
-As a stand it writes the row that `ends.json` beside it names for the build and the case, a list of `end`s taken one per
-call and `answer` after them; `none` leaves no row, `quota` is a turn without quota, `hold` one that runs until SIGTERM.
+As a stand it writes the trace and the row that `ends.json` beside it names for the build and the case, a list of `end`s
+taken one per call and `answer` after them; `none` leaves no row, `quota` is a turn without quota, `hold` one that runs
+until SIGTERM. `fake.json` names the model that answers and the directory of turn_row.py.
 """
 import contextlib
 import io
@@ -13,6 +14,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import unittest.mock
@@ -21,7 +23,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUTCOMES = {"answer": "completed", "failed_call": "failed", "quota": "quota_exhausted", "stand": "interrupted",
-            "gave_up": "max_steps"}
+            "timeout": "interrupted", "gave_up": "max_steps"}
 
 
 def fake_stand(argv: list[str]) -> None:
@@ -42,19 +44,24 @@ def fake_stand(argv: list[str]) -> None:
         (HERE / "holding").touch()
         signal.pause()
         end = "stand"
-    failed = end in ("failed_call", "quota")
+    fake = json.loads((HERE / "fake.json").read_text("utf-8"))
+    sys.path.insert(0, fake["turn_row"])
+    from turn_row import Turn, build_row, read_trace
     answer = f"See /tmp/ts-ab{nth}defg_/home/notes.txt and {build}/skills/x.md." if end == "answer" else None
     # The time differs from call to call, by the same few percent for every build.
     wall = {"slow": 60.0, "fast": 30.0}[build.name] * (1 + 0.02 * (nth % 3))
-    row = {"version": f"v1-{build.name}", "case": case, "outcome": OUTCOMES[end],
-           "end": "failed_call" if failed else end, "answer": answer, "error": None if answer else "it broke",
-           "submitted_at": 0.0, "wall_s": wall,
-           "requests": [{"route": (HERE / "route").read_text("utf-8"), "start_s": 0.0, "end_s": wall - 1,
-                         "input_tokens": 10, "cache_read_tokens": 0, "cache_write_tokens": 0, "output_tokens": 5,
-                         "stop": "end", "error": "Gateway(overloaded)" if failed else None}],
-           "tools": [], "covered_s": {"requests": wall - 1, "tools": 0.0, "neither": 1.0},
-           "checks": [{"name": "the hidden check", "kind": "fact", "ok": True if answer else None, "detail": None}],
-           "passed": bool(answer)}
+    request = {"v": 1, "kind": "request", "start": 0.0, "end": wall - 1, "stop": "end", "error": None,
+               "usage": {"input": 10, "cache_read": 0, "cache_write": 0, "output": 5},
+               "route": {"vendor": "anthropic", "model": fake["model"], "login_label": "vera-login", "lease": "l-42"}}
+    if end in ("failed_call", "quota", "timeout"):
+        request.update(stop=None, usage=None, route=None, error="nothing answered")
+    trace = HERE / "trace.ndjson"
+    trace.write_text(json.dumps(request) + "\n", "utf-8")
+    turn = Turn(0.0, wall, OUTCOMES[end], answer, None if answer else "it broke",
+                cut=end if end in ("stand", "timeout") else None)
+    row = build_row(f"v1-{build.name}", case, turn, read_trace(trace)) | {
+        "checks": [{"name": "the hidden check", "kind": "fact", "ok": True if answer else None, "detail": None}],
+        "passed": bool(answer)}
     path = Path(option["--out"]) / case / "row.json"
     path.parent.mkdir(parents=True)
     path.write_text(json.dumps(row), "utf-8")
@@ -98,7 +105,7 @@ class SideBySide(unittest.TestCase):
         self.out, self.sock = self.tmp / "out", self.tmp / "gw.sock"
         self.stand = self.tmp / "stand.py"
         shutil.copy(__file__, self.stand)
-        (self.tmp / "route").write_text("main", "utf-8")
+        self.answered_by("model-m")
         self.ends({})
         for build in ("slow", "fast"):
             self.release(build, f"v1-{build}")
@@ -115,6 +122,9 @@ class SideBySide(unittest.TestCase):
         engine.parent.mkdir(exist_ok=True)
         engine.write_text(f"#!/bin/sh\necho paseka-engine {version}\n", "utf-8")
         engine.chmod(0o755)
+
+    def answered_by(self, model: str) -> None:
+        (self.tmp / "fake.json").write_text(json.dumps({"model": model, "turn_row": str(ROOT / "turn-speed")}), "utf-8")
 
     def ends(self, ends: dict) -> None:
         """What the next stands do, in place of what they did."""
@@ -198,13 +208,13 @@ class SideBySide(unittest.TestCase):
     def test_the_scripted_model_has_the_models_the_stand_pins(self):
         qb = self.tmp / "qb"
         qb.touch()
+        self.answered_by(stand.MODELS["main"])
         argv = ["run", "--aa", self.tmp / "slow", "--out", self.out, "--qb", qb, "--answers", "right", "--epochs", "1",
                 "--case", CASES[0], "--turn-timeout", "7", "--work", self.tmp]
         self.assertEqual(self.main(argv)[0], 0)
         models = json.loads((self.out / "run.json").read_text("utf-8"))["models"]
         self.assertEqual(models, {"main": stand.MODELS["main"], "compact": stand.MODELS["small"],
                                   "small": stand.MODELS["small"]})
-        self.assertEqual(self.turns()[0]["row"]["requests"][0]["model"], stand.MODELS["main"])
         given = self.calls()[0]["argv"]
         for option, value in (("--qb", str(qb)), ("--answers", "right"), ("--turn-timeout", "7.0"),
                               ("--work", str(self.tmp))):
@@ -222,7 +232,7 @@ class SideBySide(unittest.TestCase):
         self.assertEqual(code, 0, err)
         rows = [t["row"] for t in self.turns() if t["side"] == "b"]
         self.assertEqual([(row["end"], row["requests"][0]["model"]) for row in rows],
-                         [("failed_call", "model-m"), ("answer", "model-m")])
+                         [("failed_call", None), ("answer", "model-m")])
         said = [(self.out / f"logs/1-{CASES[0]}-b-{n}.log").read_text("utf-8").split()[-1] for n in (1, 2, 3)]
         self.assertEqual(said, ["failed_call", "none", "answer"])
 
@@ -248,7 +258,21 @@ class SideBySide(unittest.TestCase):
         self.assertIn("the quota is out", err)
         self.ends({})
         self.assertEqual(self.record(cases=CASES[:1], epochs=1)[0], 0)
-        self.assertEqual([t["row"]["end"] for t in self.turns()], ["failed_call", "answer", "answer"])
+        self.assertEqual([(t["row"]["end"], t["row"]["requests"][0]["model"]) for t in self.turns()],
+                         [("failed_call", None), ("answer", "model-m"), ("answer", "model-m")])
+
+    def test_a_timeout_in_a_request_nothing_answered_is_a_result(self):
+        self.ends({f"fast {CASES[0]}": ["timeout"]})
+        code, err = self.record(cases=CASES[:1], epochs=1)
+        self.assertEqual((code, len(self.calls())), (0, 2), err)
+        [row] = [t["row"] for t in self.turns() if t["side"] == "b"]
+        self.assertEqual((row["end"], row["requests"][0]["model"]), ("timeout", None))
+
+    def test_a_turn_keeps_the_model_and_not_the_login_of_a_request(self):
+        self.record(cases=CASES[:1], epochs=1)
+        self.assertIn("vera-login", (self.tmp / "trace.ndjson").read_text("utf-8"))
+        self.assertEqual({t["row"]["requests"][0]["model"] for t in self.turns()}, {"model-m"})
+        self.assertNotRegex((self.out / "turns.jsonl").read_text("utf-8"), "vera-login|l-42")
 
     def test_a_stopped_run_goes_on_after_a_torn_line_with_the_turns_it_lacks(self):
         self.ends({f"slow {CASES[0]}": ["answer", "hold"]})
@@ -297,14 +321,28 @@ class SideBySide(unittest.TestCase):
         self.assertIn("version of side b is 'v1-fast' there and 'v2' here", err)
         self.assertEqual(((self.out / "run.json").read_bytes(), len(self.calls())), (before, calls))
 
-    def test_a_route_without_a_model_stops_the_run_and_is_named(self):
+    def test_a_route_without_a_model_is_named_before_the_first_turn(self):
         code, err = self.record(models=MODELS[:4])
         self.assertEqual((code, self.calls(), self.out.exists()), (2, [], False))
         self.assertIn("no model for route small", err)
-        (self.tmp / "route").write_text("vision", "utf-8")
-        code, err = self.record()
+
+    def test_a_model_that_is_not_expected_stops_the_run_before_its_turn_is_recorded(self):
+        shape = {"cases": CASES[:1], "epochs": 1}
+        self.answered_by("model-x")
+        code, err = self.record(**shape)
         self.assertEqual((code, len(self.calls()), self.turns()), (2, 1, []))
-        self.assertIn("no model for route vision", err)
+        self.assertIn("answered by model-x, the plan has model-m, model-s", err)
+        self.answered_by("model-m")
+        self.assertEqual(self.record(**shape)[0], 0)
+
+    def test_the_model_of_the_judge_is_not_expected_in_a_turn(self):
+        self.ends({f"fast {CASES[1]}": ["none"] * 3})
+        self.record(epochs=1)
+        self.judge(lambda _: {"winner": "tie", "reason": "x"})
+        self.answered_by(STUB_MODEL)
+        code, err = self.record(epochs=1)
+        self.assertEqual(code, 2)
+        self.assertIn(f"answered by {STUB_MODEL}", err)
 
     # --- the judge ---
 
@@ -370,6 +408,37 @@ class SideBySide(unittest.TestCase):
         self.assertEqual(self.judge(lambda _: None), (0, "", []))
         self.assertEqual(self.record()[0], 0)
         self.assertEqual(len(self.calls()), 8)
+
+    def test_a_signal_ends_the_judge_like_a_run(self):
+        self.record(cases=CASES[:1], epochs=1)
+        for number in (signal.SIGTERM, signal.SIGINT):
+            with self.subTest(number.name):
+                asked, release = threading.Event(), threading.Event()
+                self.addCleanup(release.set)
+
+                def hold(_: dict) -> None:
+                    asked.set()
+                    release.wait(PATIENCE_S)
+
+                self.sock.unlink(missing_ok=True)
+                with Judge(self.sock, hold):
+                    proc = subprocess.Popen([sys.executable, "-I", str(ROOT / "turn-speed/ab.py"), "judge",
+                                             str(self.out), "--gateway", str(self.sock), "--route", "judge", "--model",
+                                             STUB_MODEL], stderr=subprocess.PIPE, text=True)
+                    self.addCleanup(proc.communicate)
+                    self.addCleanup(proc.kill)
+                    self.assertTrue(asked.wait(PATIENCE_S))
+                    proc.send_signal(number)
+                    _, err = proc.communicate(timeout=PATIENCE_S)
+                self.assertEqual((proc.returncode, self.verdicts()), (1, []), err)
+                self.assertRegex(err, rf"^ab\.py: stopped by {number.name}\. The same command goes on from here: ")
+
+    def test_the_judge_drops_a_torn_last_turn(self):
+        self.record(cases=CASES[:1], epochs=1)
+        with (self.out / "turns.jsonl").open("a", encoding="utf-8") as f:
+            f.write('{"side": "a", "ca')
+        self.assertEqual(self.judge(lambda _: {"winner": "tie", "reason": "x"})[0], 0)
+        self.assertEqual((len(self.turns()), len(self.verdicts())), (2, 1))
 
     def test_only_a_pair_with_two_answers_is_judged(self):
         self.ends({f"fast {CASES[0]}": ["gave_up"]})
