@@ -119,18 +119,19 @@ def leaves(table: dict, prefix: str = "") -> dict:
 
 class Config(unittest.TestCase):
     PLACES = (Path("/b"), Path("/r/home"), Path("/r/run"))
+    TAKEN = (Path("/r/gw.sock"), Path("/r/web/helper"), "127.0.0.1:4711")
 
     def test_the_stand_differs_from_a_default_install_only_as_listed(self):
         default = leaves(stand_config.default_config(*self.PLACES))
-        ours = leaves(stand_config.stand_config(*self.PLACES, Path("/r/gw.sock")))
+        ours = leaves(stand_config.stand_config(*self.PLACES, *self.TAKEN))
         changed = {k: ours.get(k) for k in default.keys() | ours.keys() if default.get(k) != ours.get(k)}
         state = "/r/home/.local/state/paseka"
         self.assertEqual(changed, {
             "engine.detach_after": 0, "engine.owner_call_budget": 0,
             "engine.trace_file": f"{state}/engine/trace.ndjson", "qb.socket": "/r/gw.sock",
-            "garden.owner.name": "Vera Example", "garden.owner.aliases": ["Vera"], "engine.mcp_servers": None,
-            "engine.mcp.plugins.url": None, "engine.mcp.plugins.env_file": None,
-            "plugins.state": None, "plugins.socket": None, "plugins.env_file": None})
+            "garden.owner.name": "Vera Example", "garden.owner.aliases": ["Vera"],
+            "engine.web_helper": "/r/web/helper", "plugins.listen": "127.0.0.1:0",
+            "engine.mcp.plugins.url": "http://127.0.0.1:4711/mcp"})
 
     def test_a_default_install_is_the_full_profile_on_claude(self):
         config = stand_config.default_config(*self.PLACES)
@@ -140,7 +141,7 @@ class Config(unittest.TestCase):
         self.assertNotIn("@", json.dumps(config))
 
     def test_the_written_file_holds_the_config(self):
-        config = stand_config.stand_config(*self.PLACES, Path("/r/gw.sock"))
+        config = stand_config.stand_config(*self.PLACES, *self.TAKEN)
         self.assertEqual(tomllib.loads(stand_config.to_toml(config)), config)
 
 
@@ -149,8 +150,8 @@ T0 = 1000.0
 
 def request(start: float, end: float, **fields) -> dict:
     usage = {"input": 10, "output": 3, "cache_read": 4, "cache_write": 5}
-    return {"v": 1, "kind": "request", "start": T0 + start, "end": T0 + end, "usage": usage, "stop": "end",
-            "error": None, **fields}
+    return {"v": 1, "kind": "request", "start": T0 + start, "end": T0 + end, "route": "main", "usage": usage,
+            "stop": "end", "error": None, **fields}
 
 
 def tool(name: str, start: float, end: float, is_error: bool = False) -> dict:
@@ -167,8 +168,8 @@ class Row(unittest.TestCase):
         self.assertEqual(row["wall_s"], 10)
         self.assertEqual(row["covered_s"], {"requests": 3.5, "tools": 4, "neither": 2.5})
         self.assertEqual(row["requests"][0], {
-            "start_s": 1, "end_s": 3, "input_tokens": 10, "cache_read_tokens": 4, "cache_write_tokens": 5,
-            "output_tokens": 3, "stop": "tool_use", "error": None})
+            "start_s": 1, "end_s": 3, "route": "main", "input_tokens": 10, "cache_read_tokens": 4,
+            "cache_write_tokens": 5, "output_tokens": 3, "stop": "tool_use", "error": None})
         self.assertEqual(row["tools"], [{"name": "terminal", "start_s": 3, "end_s": 6, "error": False},
                                         {"name": "read_file", "start_s": 4, "end_s": 7, "error": True}])
 
@@ -179,6 +180,11 @@ class Row(unittest.TestCase):
         [failed] = row["requests"]
         self.assertEqual((failed["error"], failed["stop"], failed["input_tokens"], failed["output_tokens"]),
                          ("Gateway(bad_request)", None, None, None))
+
+    def test_without_a_trace_the_row_has_no_figures_of_it(self):
+        row = build_row("v1", "a", Turn(T0, T0 + 2, "completed", "calm"), None, broken=True)
+        self.assertEqual((row["requests"], row["tools"], row["covered_s"]), (None, None, None))
+        self.assertEqual((row["wall_s"], row["answer"], row["end"]), (2, "calm", "stand"))
 
     def test_an_interrupted_turn_covers_nothing_past_its_end(self):
         trace = [request(1, 2), tool("terminal", 2, 5.5)]
@@ -201,18 +207,27 @@ class Row(unittest.TestCase):
 
 
 class Command(StandCase):
-    def assert_interrupted(self, case: str, error: str):
+    def assert_interrupted(self, case: str, end: str, error: str):
         row = self.row(case)
-        self.assertEqual((row["outcome"], row["error"], row["passed"]), ("interrupted", error, False))
-        self.assertEqual({c["ok"] for c in row["checks"]}, {False})
+        self.assertEqual((row["outcome"], row["end"], row["error"], row["passed"]),
+                         ("interrupted", end, error, False))
+        self.assertEqual({(c["ok"], c["detail"]) for c in row["checks"]}, {(None, None)})
+
+    def turn(self, mode: str, *options: str) -> tuple[int, dict]:
+        """The exit status and the row of `short-question` on a gateway that is never asked."""
+        proc = self.start(mode, "short-question", *options)
+        proc.communicate(timeout=WAIT_S)
+        self.assert_nothing_left()
+        return proc.returncode, self.row("short-question")
 
     def test_a_turn_on_another_gateway_starts_no_qb_and_its_checks_do_not_decide_the_exit(self):
         proc = self.start("completed", "short-question", "--keep")
         _, err = proc.communicate(timeout=WAIT_S)
         self.assertEqual(proc.returncode, 0, err)
         row = self.row("short-question")
-        self.assertEqual((row["version"], row["case"], row["outcome"], row["answer"], len(row["requests"])),
-                         ("v9.9.9-0-gabcdef0", "short-question", "completed", "calm", 1))
+        self.assertEqual((row["version"], row["case"], row["outcome"], row["end"], row["answer"],
+                          len(row["requests"])),
+                         ("v9.9.9-0-gabcdef0", "short-question", "completed", "answer", "calm", 1))
         self.assertFalse(row["passed"])
         self.assertEqual({c["name"]: c["ok"] for c in row["checks"]}, {
             "the number of minutes": False, "no tool with an effect": True, "no file changed": True,
@@ -220,16 +235,16 @@ class Command(StandCase):
         [root] = self.work.iterdir()
         config = tomllib.loads((root / "home/.config/paseka/paseka.toml").read_text("utf-8"))
         self.assertEqual(config["qb"]["socket"], str(self.tmp / "gw.sock"))
-        self.assertEqual(sorted(p.stem for p in (root / "logs").iterdir()), ["engine", "garden"])
+        self.assertEqual(sorted(p.stem for p in (root / "logs").iterdir()), ["engine", "garden", "plugins"])
         self.assertEqual(stand.processes_of(self.work), [])
 
-    def test_a_failed_turn_is_a_row_that_passes_no_check_and_a_failed_run(self):
+    def test_a_failed_turn_is_a_row_with_no_check_judged_and_a_failed_run(self):
         proc = self.start("failed", "short-question")
         _, err = proc.communicate(timeout=WAIT_S)
         self.assertEqual(proc.returncode, 1)
         row = self.row("short-question")
         self.assertEqual((row["outcome"], row["error"]), ("failed", "gateway error: the stub's own"))
-        self.assertEqual((row["passed"], {c["ok"] for c in row["checks"]}), (False, {False}))
+        self.assertEqual((row["passed"], {c["ok"] for c in row["checks"]}), (False, {None}))
         self.assertIn("--- engine: last 1 of 1 lines", err)
         self.assert_nothing_left()
 
@@ -251,7 +266,7 @@ class Command(StandCase):
         proc.send_signal(signal.SIGTERM)
         _, err = proc.communicate(timeout=WAIT_S)
         self.assertEqual(proc.returncode, 1, err)
-        self.assert_interrupted("short-question", "stopped by SIGTERM")
+        self.assert_interrupted("short-question", "stand", "stopped by SIGTERM")
         self.assertEqual([p.name for p in (self.tmp / "out").iterdir()], ["short-question"])
         cmdline = Path(f"/proc/{tool_pid}/cmdline")  # empty once it is dead but not yet reaped
         self.assertFalse(cmdline.exists() and cmdline.read_bytes())
@@ -261,8 +276,41 @@ class Command(StandCase):
         proc = self.start("hold", "short-question", "--turn-timeout", "0.3")
         _, err = proc.communicate(timeout=WAIT_S)
         self.assertEqual(proc.returncode, 1, err)
-        self.assert_interrupted("short-question", "the turn did not end within 0.3 s")
+        self.assert_interrupted("short-question", "timeout", "the turn did not end within 0.3 s")
         self.assert_nothing_left()
+
+    def test_the_row_names_how_the_turn_ended(self):
+        cases = {"completed": "answer", "completed silent": "no_answer", "max_steps answered": "gave_up",
+                 "halted answered": "gave_up", "context_exhausted": "gave_up", "quota_exhausted": "failed_call",
+                 "failed bad-request": "failed_call", "failed": "stand", "completed no-trace": "stand",
+                 "completed no-catalog": "stand", "completed exits": "stand"}
+        for mode, end in cases.items():
+            with self.subTest(mode):
+                code, row = self.turn(mode)
+                self.assertEqual((row["end"], row["error"] is None, code), (end, end == "answer", int(end != "answer")))
+                self.assertFalse(row["passed"])
+                answered = mode.startswith("completed") and "silent" not in mode and "exits" not in mode
+                self.assertEqual(None in {c["ok"] for c in row["checks"]}, not (answered or "answered" in mode))
+
+    def test_a_turn_over_its_timeout_without_a_trace_is_still_a_timeout(self):
+        _, row = self.turn("hold no-trace", "--turn-timeout", "0.3")
+        self.assertEqual((row["end"], row["requests"], row["tools"], row["covered_s"]), ("timeout", None, None, None))
+        self.assertIn("the turn did not end within 0.3 s; the trace: ", row["error"])
+
+    def test_a_prompt_without_the_plugin_catalog_is_named(self):
+        _, row = self.turn("completed no-catalog")
+        self.assertEqual(row["error"], "the prompt lacks the plugin catalog: paseka-engine: plugins catalog: "
+                                       "no answer; the prompt keeps its catalog")
+
+    def test_only_a_completed_turn_with_every_check_true_passes(self):
+        good, bad = stand.Check("a", "fact", True), stand.Check("b", "fact", False, "found c")
+        cases = [("answer", "calm", [good], True, [True]), ("answer", "calm", [good, bad], False, [True, False]),
+                 ("gave_up", "calm", [good], False, [True]), ("stand", "calm", [good], False, [True]),
+                 ("no_answer", None, [good, bad], False, [None, None])]
+        for end, answer, checks, passed, oks in cases:
+            with self.subTest(end, answer=answer):
+                fields = stand.judged(checks, {"end": end, "answer": answer})
+                self.assertEqual((fields["passed"], [c["ok"] for c in fields["checks"]]), (passed, oks))
 
     def test_a_missing_work_directory_is_named(self):
         self.work.rmdir()
@@ -279,7 +327,8 @@ class Command(StandCase):
         for asks, problem in cases.items():
             with self.subTest(asks=asks), mock.patch.dict(stand.SCENARIOS, {"short-question": case}):
                 code, err = self.scripted(f"asks {asks}", "short-question", "right")
-                self.assertEqual((code, self.row("short-question")["error"]), (1, problem), err)
+                row = self.row("short-question")
+                self.assertEqual((code, row["end"], row["error"]), (1, "stand", problem), err)
                 self.assert_nothing_left()
 
 

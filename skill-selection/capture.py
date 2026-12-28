@@ -25,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from evals import InputError  # noqa: E402
+from evals.default_install import catalog_unread, fill  # noqa: E402
 
 LIST, VIEW = "skills_list", "skill_view"
 TOOLS = (LIST, VIEW)
@@ -116,24 +117,6 @@ def free_ports(count: int) -> list[int]:
 
 
 # --- the config ---
-
-def fill(template: str, values: dict[str, str]) -> str:
-    """`template` as `fill` of deploy/bootstrap.sh writes it: a line `#<tag> ...` only for a tag of KEPT_LINES,
-    each `@KEY@` replaced."""
-    lines = []
-    for line in template.splitlines():
-        tag = re.match(r"#([a-z_]+)(?: |$)", line)
-        if tag:
-            if tag.group(1) not in KEPT_LINES:
-                continue
-            line = line[tag.end():]
-        lines.append(re.sub(r"@([A-Z_]+)@", lambda m: values.get(m.group(1), m.group(0)), line))
-    text = "\n".join(lines) + "\n"
-    left = sorted(set(re.findall(r"@[A-Z_]+@", text)))
-    if left:
-        raise CaptureError(f"the template has placeholders the capture does not know: {', '.join(left)}")
-    return text
-
 
 def set_key(text: str, name: str, value: str) -> str:
     """`text` with the string key `name` (`<table>.<key>`) of an existing table set to `value`."""
@@ -290,7 +273,7 @@ def turn(release: Path, paseka: Path, plugins: Iterable[str], script: Script) ->
     try:
         differences = deviations(home, runtime, release, plugins)
         values = ANSWERS | {d.name: d.value for d in differences if d.how == "fill"}
-        text = fill((paseka / "deploy/paseka.toml.in").read_text("utf-8"), values)
+        text = fill((paseka / "deploy/paseka.toml.in").read_text("utf-8"), KEPT_LINES, values)
         for d in differences:
             if d.how == "set":
                 text = set_key(text, d.name, d.value)
@@ -300,7 +283,8 @@ def turn(release: Path, paseka: Path, plugins: Iterable[str], script: Script) ->
         for directory in (config.parent, work, state / "engine/brain", runtime / "paseka", runtime / "qb-gateway"):
             directory.mkdir(mode=0o700, parents=True)
         config.write_text(text, "utf-8")
-        soul = fill((paseka / "deploy/SOUL.md.in").read_text("utf-8"), values | {"LANGUAGE": SOUL_LANGUAGE})
+        soul = fill((paseka / "deploy/SOUL.md.in").read_text("utf-8"), KEPT_LINES,
+                    values | {"LANGUAGE": SOUL_LANGUAGE})
         (state / "engine/brain/SOUL.md").write_text(soul, "utf-8")
         # where deploy/install.sh puts the packages
         shutil.copytree(release / "plugins", home / ".local/share/paseka/plugins")
@@ -323,8 +307,10 @@ def turn(release: Path, paseka: Path, plugins: Iterable[str], script: Script) ->
                 raise CaptureError(str(gateway.error or stopped))
         if not gateway.requests:
             raise CaptureError("the engine sent no turn request")
+        if unread := catalog_unread(engine_log.read_text("utf-8", errors="replace")):
+            raise CaptureError(f"the prompt lacks the plugin catalog: {unread}")
         return gateway.requests, tail(host_log) + tail(engine_log)
-    except (OSError, CaptureError) as e:
+    except (OSError, InputError) as e:
         raise CaptureError(f"{e}\n{tail(host_log)}{tail(engine_log)}") from e
     finally:
         shutil.rmtree(home)

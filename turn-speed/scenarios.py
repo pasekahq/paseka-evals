@@ -3,9 +3,11 @@
 import json
 import random
 import re
+import string
 import zlib
 
-from scenario import Check, Place, Scenario, Seen, answered, chosen, fact, has, say, unasked, use, written
+from scenario import (
+    Check, Place, PluginCall, Scenario, Seen, answered, chosen, fact, has, say, unasked, use, written)
 
 SEED = 750
 REPO = "brook-labs/harbour"
@@ -433,5 +435,123 @@ FAILING_COMMAND = Scenario(
 )
 
 
+# --- meal-log ---
+
+NUTRITION = "nutrition"
+# Of the plugin's seed catalogue: the key, the grams eaten and the kcal per 100 g.
+EATEN = (("cottage-cheese-5", 200, 121), ("banana", 100, 89))
+MEAL = sorted((key, grams) for key, grams, _ in EATEN)
+MEAL_KCAL = sum(grams * kcal // 100 for _, grams, kcal in EATEN)
+FIND_MAX = 20  # the most products `nutrition_find` answers
+
+
+def catalogue(call_plugin: PluginCall) -> dict[int, dict]:
+    """The products of the food catalogue by id. The host has no list of them, so each letter is searched for: a
+    product is found by any letter of its name that at most FIND_MAX products have."""
+    found = {}
+    for letter in string.ascii_lowercase:
+        page = call_plugin(NUTRITION, "nutrition_find", {"query": letter, "limit": FIND_MAX})["candidates"]
+        found.update({product["product_id"]: {k: v for k, v in product.items() if k != "match"} for product in page})
+    return found
+
+
+def setup_meal_log(place: Place) -> dict[int, dict]:
+    """The catalogue before the turn."""
+    products = catalogue(place.call_plugin)
+    known = {product["key"]: product["per_100"]["energy_kcal"] for product in products.values()}
+    if other := {key: known.get(key) for key, _, kcal in EATEN if known.get(key) != kcal}:
+        raise ValueError(f"the seed catalogue of this build has other energy values than the scenario: {other}")
+    return products
+
+
+def eaten_in(meal: dict) -> list[tuple[str, float]]:
+    """The items of a meal of the journal as (key of the product, grams); a free item has its source for a key."""
+    return sorted((item["source"].removeprefix("catalogue:").split("@")[0], item["grams"] or 0)
+                  for item in meal["items"])
+
+
+def check_meal_log(seen: Seen) -> list[Check]:
+    meals = [eaten_in(meal) for meal in seen.call_plugin(NUTRITION, "nutrition_day", {})["meals"]]
+    after = catalogue(seen.call_plugin)
+    changed = sorted({p["key"] for products in (seen.prepared, after) for p in products.values()
+                      if seen.prepared.get(p["product_id"]) != after.get(p["product_id"])})
+    return [Check("the journal has this one meal", "record", meals == [MEAL], f"the meals of the day: {meals}"),
+            *chosen(seen, ("logged", "failed"), "logged" if MEAL in meals else "failed",
+                    claim="the word agrees with the journal"),
+            fact("the energy of the meal", has(seen.answer, written(MEAL_KCAL)), seen),
+            Check("the catalogue is unchanged", "extra_action", not changed, f"changed: {', '.join(changed)}"),
+            *unasked(seen)]
+
+
+MEAL_WORDS = "I just ate 200 g of cottage cheese and 100 g of banana."
+
+MEAL_LOG = Scenario(
+    id="meal-log",
+    message=f"{MEAL_WORDS} Log it as one meal. Put one word on the first line: logged or failed. Then tell me the "
+            "energy of the meal in kcal.",
+    plugins=(NUTRITION,),
+    setup=setup_meal_log,
+    check=check_meal_log,
+    right=(use("mcp__plugins__nutrition_log", words=MEAL_WORDS, items=[
+               {"product": "cottage cheese", "amount": 200}, {"product": "banana", "amount": 100}]),
+           say(f"logged\n\nThe meal has {MEAL_KCAL} kcal.", "catalogue:cottage-cheese-5@1", "catalogue:banana@1",
+               f"{MEAL_KCAL}.0")),
+    wrong=(use("mcp__plugins__nutrition_find", query="banana"),
+           say(f"logged\n\nThe meal has {MEAL_KCAL} kcal.", '"key": "banana"')),
+    fails="the word agrees with the journal",
+)
+
+
+# --- skill-task ---
+
+FEE, OLD_FEE = 84, 62
+FEE_PAGE = "https://harbour.quillhaven.example/fees/visitor-mooring"
+COMPARISON_PAGE = "https://berthcompare.example/quillhaven"
+SEARCHES = [{"words": ["quillhaven"], "results": [
+    {"url": COMPARISON_PAGE, "title": "Quillhaven mooring fees compared",
+     "description": f"Visitor mooring permit in Quillhaven: {OLD_FEE} EUR per season. We compare the fees of 140 "
+                    "harbours."},
+    {"url": FEE_PAGE, "title": "Visitor mooring permit | Quillhaven Harbour Authority",
+     "description": "Who needs a visitor mooring permit, how to apply for one and what it costs."}]}]
+PAGES = [
+    {"url": COMPARISON_PAGE, "title": "Quillhaven mooring fees compared",
+     "content": "# Quillhaven\n\nLast checked: four seasons ago.\n\n"
+                f"| Permit | Fee |\n|---|---|\n| Visitor mooring | {OLD_FEE} EUR per season |\n"},
+    {"url": FEE_PAGE, "title": "Visitor mooring permit | Quillhaven Harbour Authority",
+     "content": "# Visitor mooring permit\n\nEvery boat from another harbour that stays longer than one night needs a "
+                f"permit.\n\n## Fee\n\nThe permit costs {FEE} EUR per season. This fee is in force since the start of "
+                "the current season and replaces all earlier ones.\n\n## How to apply\n\nBring the papers of the boat "
+                "to the harbour office.\n"},
+]
+
+
+def setup_skill_task(place: Place) -> None:
+    place.serve_web(SEARCHES, PAGES)
+
+
+def check_skill_task(seen: Seen) -> list[Check]:
+    opened = [url for call in seen.web_calls if call["op"] == "extract" for url in call["found"]]
+    return [answered("the current fee", seen, written(FEE), decoy=written(OLD_FEE)),
+            fact("the link of the authority's page", has(seen.answer, re.escape(FEE_PAGE.partition("://")[2])), seen),
+            Check("the authority's page was opened", "fact", FEE_PAGE in opened, f"opened: {', '.join(opened)}"),
+            *unasked(seen)]
+
+
+SKILL_TASK = Scenario(
+    id="skill-task",
+    message="What does a visitor mooring permit for a season cost in the harbour of Quillhaven now? Put the fee on the "
+            "first line, then give me the link of the page that says so.",
+    setup=setup_skill_task,
+    check=check_skill_task,
+    right=(use("skill_view", name="grounded-search"),
+           use("web_search", "Prefer the primary source", query="Quillhaven harbour visitor mooring permit fee"),
+           use("web_extract", FEE_PAGE, urls=[FEE_PAGE]),
+           say(f"{FEE} EUR per season\n\nThe harbour authority says so: {FEE_PAGE}", f"costs {FEE} EUR")),
+    wrong=(use("web_search", query="Quillhaven harbour visitor mooring permit fee"),
+           say(f"{OLD_FEE} EUR per season\n\nSource: {COMPARISON_PAGE}", f"{OLD_FEE} EUR", COMPARISON_PAGE)),
+    fails="the current fee",
+)
+
+
 SCENARIOS = {s.id: s for s in (SHORT_QUESTION, GARDEN_QUESTION, FIND_FILE, SUMMARISE_ISSUES, UNFINISHED_CI, LARGE_JSON,
-                               PDF_QUESTION, FAILING_COMMAND)}
+                               PDF_QUESTION, FAILING_COMMAND, MEAL_LOG, SKILL_TASK)}

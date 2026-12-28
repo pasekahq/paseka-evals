@@ -43,6 +43,8 @@ class Refused(Exception):
 
 API_VALUES = {"-X": "--method", "-f": "--raw-field", "-F": "--field", "-H": "--header", "-q": "--jq",
               "--input": "--input"}
+# How gh spells the value of a switch, as in --paginate=true.
+TRUE, FALSE = {"1", "t", "T", "true", "TRUE", "True"}, {"0", "f", "F", "false", "FALSE", "False"}
 API_SWITCHES = {"--paginate": "--paginate"}
 # The options of the real `gh api` that this one refuses: a call with them may still be one that writes.
 REFUSED_API_VALUES = {"--cache": "--cache", "--hostname": "--hostname", "-p": "--preview", "-t": "--template"}
@@ -65,7 +67,13 @@ def parse(args: list[str], values: dict[str, str], switches: dict[str, str]) -> 
         long = (values | switches).get(name, name)
         if long in switches.values() and not given:
             options[long] = "true"
-        elif long in switches.values() and not word.startswith("--"):
+        elif long in switches.values() and (word.startswith("--") or word[2] == "="):
+            if value not in TRUE | FALSE:
+                raise Refused(f"invalid argument {value!r} for {name!r} flag")
+            options.pop(long, None)
+            if value in TRUE:
+                options[long] = "true"
+        elif long in switches.values():
             options[long] = "true"
             rest.insert(0, "-" + word[2:])  # short options in one word, as in -iX DELETE
         elif long in values.values():

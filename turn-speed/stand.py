@@ -4,11 +4,11 @@
   stand.py run --build DIR (--qb FILE --answers right|wrong | --gateway SOCK) --out DIR [--case ID|all]
       [--turn-timeout S] [--work DIR] [--keep]
 
-DIR of --build holds an unpacked release tarball. Each scenario (scenarios.py) gets a stand of its own: the garden and
-the engine on a new root under --work (default: the temporary directory), in front of them qbd and the qb gateway of
---qb with a model that plays the scenario's right or wrong script, or only the running gateway at SOCK. The stand puts
-the scenario's fixtures in place, sends its message as an invented owner over C6, waits for the end of the turn, checks
-what happened, writes OUT/ID/row.json, stops every process and removes the root (--keep leaves it).
+DIR of --build holds an unpacked release tarball. Each scenario (scenarios.py) gets a stand of its own: the garden, the
+plugin host and the engine on a new root under --work (default: the temporary directory), in front of them qbd and the
+qb gateway of --qb with a model that plays the scenario's right or wrong script, or only the running gateway at SOCK.
+The stand puts the scenario's fixtures in place, sends its message as an invented owner over C6, waits for the end of
+the turn, checks what happened, writes OUT/ID/row.json, stops every process and removes the root (--keep leaves it).
 
 Exit 0 only when every turn completed and, with `right`, passed every check, with `wrong`, failed the check its scenario
 names. Any other end prints the step it failed at and the last lines of each daemon's log. Standard library only.
@@ -17,8 +17,10 @@ names. Any other end prints the step it failed at and the last lines of each dae
 import argparse
 import json
 import os
+import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -27,10 +29,11 @@ from http.client import HTTPException
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "memorybench")]
+sys.path[:0] = [str(HERE), str(HERE.parent / "memorybench"), str(HERE.parent)]
 
 import scripted_model  # noqa: E402
 import stand_config  # noqa: E402
+from evals.default_install import catalog_unread  # noqa: E402
 from pstack import post  # noqa: E402
 from scenario import Check, Place, Scenario, Seen, changes, files_of  # noqa: E402
 from scenarios import SCENARIOS  # noqa: E402
@@ -41,6 +44,7 @@ from turn_row import Turn, build_row, read_trace  # noqa: E402
 READY_TIMEOUT_S = 30
 TURN_TIMEOUT_S = 120.0
 CALL_TIMEOUT_S = 10
+HOST_TIMEOUT_S = 30  # what the plugin host gives one run of a plugin's program
 STOP_TIMEOUT_S = 10
 POLL_S = 0.02
 LOG_LINES = 40
@@ -108,6 +112,10 @@ class Failure(Exception):
     """The run cannot go on."""
 
 
+class NoAnswer(Failure):
+    """A daemon did not answer a call in time."""
+
+
 class Stopped(Failure):
     """A signal asked the run to end."""
 
@@ -168,11 +176,11 @@ class Stand:
     def __init__(self, root: Path, args: argparse.Namespace, script: tuple[Step, ...], signals: Signals):
         self.root, self.build, self.qb, self.script, self.signals = root, args.build, args.qb, script, signals
         self.turn_timeout = args.turn_timeout
-        self.home, self.runtime, self.github = root / "home", root / "run", root / "gh"
+        self.home, self.runtime, self.github, self.web = root / "home", root / "run", root / "gh", root / "web"
         self.gateway = args.gateway or self.runtime / "qb-gateway/gateway.sock"
-        self.config = stand_config.stand_config(self.build, self.home, self.runtime, self.gateway)
+        self.config = self.render()
         self.c6 = self.config["engine"]["c6_socket"]
-        self.place = Place(self.home, self.github, self.call_garden)
+        self.place = Place(self.home, self.github, self.web, self.call_garden, self.call_plugin)
         self.model: scripted_model.ScriptedModel | None = None
         self.procs: dict[str, subprocess.Popen] = {}
         self.step = "prepare the root"
@@ -181,35 +189,67 @@ class Stand:
     def log(self, name: str) -> Path:
         return self.root / "logs" / f"{name}.log"
 
-    def start(self) -> None:
+    def render(self, listen: str = stand_config.ANY_PORT) -> dict:
+        return stand_config.stand_config(self.build, self.home, self.runtime, self.gateway, self.web / "paseka-web",
+                                         listen)
+
+    def start(self, plugins: tuple[str, ...]) -> None:
+        """Starts the daemons, the engine last, with `plugins` turned on."""
         self.prepare()
         if self.qb:
             self.start_qb()
-        engine, state = self.config["engine"], Path(self.config["engine"]["journal"]).parent
-        toml = self.home / ".config/paseka/paseka.toml"
-        write_private(toml, stand_config.to_toml(self.config))
+        engine = self.config["engine"]
+        write_private(self.toml, stand_config.to_toml(self.config))
         write_private(Path(engine["soul_file"]), stand_config.soul())
         write_private(Path(self.config["garden"]["producer_key_file"]), os.urandom(32))
         Path(engine["skills_dir"]).mkdir(parents=True)
-        for name in ("garden", "engine"):
-            binary = self.build / f"paseka-{name}"
-            self.spawn(name, [binary, "serve", "--config", toml], f"paseka-{name} ready ", state / "work")
+        self.serve("garden", "paseka-garden ready ")
+        self.start_plugins(plugins)
+        self.serve("engine", "paseka-engine ready ")
         self.step = "ask the engine for its version"
         self.version = self.call_engine("is_idle", {})["version"].removeprefix("paseka-engine ")
 
+    @property
+    def toml(self) -> Path:
+        return self.home / ".config/paseka/paseka.toml"
+
+    def serve(self, name: str, ready: str) -> None:
+        """Starts the daemon `name` of the build."""
+        work = Path(self.config["engine"]["journal"]).parent / "work"
+        self.spawn(name, [self.build / f"paseka-{name}", "serve", "--config", self.toml], ready, work)
+
+    def start_plugins(self, plugins: tuple[str, ...]) -> None:
+        """Starts the plugin host, puts the port it has taken into the config the engine will read and turns
+        `plugins` on."""
+        self.serve("plugins", "paseka-plugins: ready: ")
+        ready = re.search(r"^paseka-plugins: ready: mcp (\S+) socket ",
+                          self.log("plugins").read_text("utf-8", "replace"), re.MULTILINE)
+        if not ready:
+            raise Failure("the ready line of the plugin host names no address")
+        self.config = self.render(ready[1])
+        write_private(self.toml, stand_config.to_toml(self.config))
+        for plugin in plugins:
+            self.step = f"turn on the plugin {plugin}"
+            self.call_host({"op": "toggle", "plugin": plugin, "enabled": True})
+
     def prepare(self) -> None:
-        sockets = [self.c6, self.config["garden"]["socket"], str(self.gateway)]
+        sockets = [self.c6, self.config["garden"]["socket"], self.config["plugins"]["socket"], str(self.gateway)]
         for path in sockets:
             if len(os.fsencode(path)) > SUN_PATH_MAX:
                 raise Failure(f"the socket path {path} is over {SUN_PATH_MAX} bytes: give a shorter --work")
         state = Path(self.config["engine"]["journal"]).parent
-        for path in (self.root / "logs", self.root / "tmp", self.github, self.runtime / "paseka", self.runtime / "qb",
-                     self.runtime / "qb-gateway", state / "work", Path(self.config["garden"]["store"]).parent):
+        for path in (self.root / "logs", self.root / "tmp", self.github, self.web, self.runtime / "paseka",
+                     self.runtime / "qb", self.runtime / "qb-gateway", state / "work",
+                     Path(self.config["garden"]["store"]).parent):
             path.mkdir(mode=0o700, parents=True)
-        fake_gh = self.github / "gh"
-        fake_gh.write_text(f"#!{sys.executable} -I\n" + (HERE / "fake_gh.py").read_text("utf-8"), "utf-8")
-        fake_gh.chmod(0o755)
+        for source, program in (("fake_gh.py", self.github / "gh"),
+                                ("fake_web.py", Path(self.config["engine"]["web_helper"]))):
+            program.write_text(f"#!{sys.executable} -I\n" + (HERE / source).read_text("utf-8"), "utf-8")
+            program.chmod(0o755)
         self.place.serve_github({})
+        self.place.serve_web([], [])
+        # where deploy/install.sh puts the packages
+        shutil.copytree(self.build / "plugins", self.home / ".local/share/paseka/plugins")
 
     def start_qb(self) -> None:
         self.step = "start the scripted model"
@@ -248,7 +288,7 @@ class Stand:
         try:
             return post(socket, method, body, timeout)
         except TimeoutError as e:
-            raise TimeoutError(f"{contract} {method}: no answer within {timeout:.0f} s") from e
+            raise NoAnswer(f"{contract} {method}: no answer within {timeout:.0f} s") from e
         except (OSError, HTTPException, RuntimeError) as e:
             raise Failure(f"{contract} {method}: {e or type(e).__name__}") from e
 
@@ -258,20 +298,47 @@ class Stand:
     def call_garden(self, method: str, body: dict) -> dict:
         return self.call("C7", self.config["garden"]["socket"], method, body, CALL_TIMEOUT_S)
 
+    def call_host(self, request: dict):
+        """The result of one request to the plugin host, a line each way."""
+        what = " ".join(str(request[key]) for key in ("op", "plugin", "tool") if key in request)
+        try:
+            with socket.socket(socket.AF_UNIX) as sock, sock.makefile("rwb") as line:
+                sock.settimeout(HOST_TIMEOUT_S)
+                sock.connect(self.config["plugins"]["socket"])
+                line.write(json.dumps(request).encode() + b"\n")
+                line.flush()
+                answer = json.loads(line.readline())
+        except TimeoutError as e:
+            raise NoAnswer(f"plugin host: {what}: no answer within {HOST_TIMEOUT_S} s") from e
+        except (OSError, ValueError) as e:
+            raise Failure(f"plugin host: {what}: {e}") from e
+        if not answer["ok"]:
+            raise Failure(f"plugin host: {what}: {answer['refusal']['code']}: {answer['refusal']['message']}")
+        return answer["result"]
+
+    def call_plugin(self, plugin: str, tool: str, args: dict) -> dict:
+        return self.call_host({"op": "call", "plugin": plugin, "tool": tool, "args": args})
+
     def run(self, scenario: Scenario) -> dict:
         """The row of one turn of `scenario`."""
         self.step = "set up the fixtures"
-        scenario.setup(self.place)
+        prepared = scenario.setup(self.place)
         before = files_of(self.home)
         turn = self.ask(scenario.message)
         self.step = "read the turn"
-        row = self.row(scenario.id, turn)
-        calls = self.github / "calls.ndjson"
-        seen = Seen(answer=turn.answer or "", home=self.home, tools=tuple(t["name"] for t in row["tools"]),
+        trace, broken = self.read(turn)
+        seen = Seen(answer=turn.answer or "", home=self.home, prepared=prepared, call_plugin=self.call_plugin,
+                    tools=tuple(line["name"] for line in trace or [] if line["kind"] == "tool"),
                     changed=changes(before, files_of(self.home)),
-                    gh_calls=tuple(json.loads(line) for line in calls.read_text("utf-8").splitlines())
-                    if calls.exists() else ())
-        return row | judged(scenario.check(seen), row["error"])
+                    gh_calls=calls_of(self.github), web_calls=calls_of(self.web))
+        checks = []
+        try:
+            checks = scenario.check(seen)
+        except Failure as e:
+            broken.append(f"the checks: {e}")
+        turn.error = "; ".join([*([turn.error] if turn.error else []), *broken]) or None
+        row = build_row(self.version, scenario.id, turn, trace, broken=bool(broken))
+        return row | judged(checks, row)
 
     def ask(self, prompt: str) -> Turn:
         """Runs `prompt` as one owner turn. Every end is a `Turn`; a turn that does not end in time, or a signal,
@@ -282,11 +349,14 @@ class Stand:
             self.follow(turn, prompt, self.turn_timeout)
         except (TimeoutError, Stopped) as e:
             self.signals.disarm()
-            turn.outcome = "interrupted"
-            turn.error = str(e)
-            self.interrupt()
+            turn.outcome, turn.error = "interrupted", str(e)
+            turn.cut = "timeout" if isinstance(e, TimeoutError) else "stand"
+            try:
+                self.interrupt()
+            except Failure as unanswered:
+                turn.cut, turn.error = "stand", f"{e}; {unanswered}"
         except Failure as e:
-            turn.error = str(e)
+            turn.cut, turn.error = "stand", str(e)
         turn.ended_at = turn.ended_at or time.time()
         self.signals.disarm()
         return turn
@@ -308,7 +378,7 @@ class Stand:
             try:
                 page = self.call_engine(
                     "turn_events", {"session": session, "turn": accepted["turn"], "after": after}, left)
-            except TimeoutError as e:
+            except NoAnswer as e:
                 raise TimeoutError(f"the turn did not end within {timeout:g} s") from e
             for event in page["events"]:
                 after = event["seq"]
@@ -326,28 +396,29 @@ class Stand:
 
     def interrupt(self) -> None:
         """Stops the running turn and waits until the session is idle, so that its tools are gone and its trace is
-        whole. An engine that does not answer is left to `stop`."""
+        whole. A Failure when the engine does not answer."""
         session = {"session": self.config["engine"]["owner_session"]}
         deadline = time.monotonic() + CALL_TIMEOUT_S
-        try:
-            self.call_engine("interrupt", session)
-            while self.call_engine("status", session)["running"] and time.monotonic() < deadline:
-                time.sleep(POLL_S)
-        except (TimeoutError, Failure) as e:
-            print(f"stand.py: interrupt: {e}", file=sys.stderr)
+        self.call_engine("interrupt", session)
+        while self.call_engine("status", session)["running"] and time.monotonic() < deadline:
+            time.sleep(POLL_S)
 
-    def row(self, case: str, turn: Turn) -> dict:
-        """The row of `turn` without its checks. A turn whose trace cannot be read, or that left the script, has it as
-        its `error`."""
-        trace, problems = [], [turn.error] if turn.error else []
+    def read(self, turn: Turn) -> tuple[list[dict] | None, list[str]]:
+        """The trace of `turn`, None when it cannot be read, and how the stand failed the turn. A turn over its time
+        may leave a torn trace and unused steps, which are no failure of the stand."""
+        trace, broken, late = None, [], turn.cut == "timeout"
+        if unread := catalog_unread(self.log("engine").read_text("utf-8", "replace")):
+            broken.append(f"the prompt lacks the plugin catalog: {unread}")
         try:
             trace = read_trace(Path(self.config["engine"]["trace_file"]))
         except (OSError, ValueError) as e:
-            problems.append(f"the trace: {e}")
+            if late:
+                turn.error = f"{turn.error}; the trace: {e}"
+            else:
+                broken.append(f"the trace: {e}")
         if self.model:
-            problems += self.model.problems()
-        turn.error = "; ".join(problems) or None
-        return build_row(self.version, case, turn, trace)
+            broken += self.model.refused if late else self.model.problems()
+        return trace, broken
 
     def print_logs(self) -> None:
         for name in self.procs:
@@ -377,12 +448,18 @@ class Stand:
             time.sleep(POLL_S)
 
 
-def judged(checks: list[Check], error: str | None) -> dict:
-    """The fields `passed` and `checks` of a row. A row with an error, as of a turn that did not complete, passes no
-    check."""
-    rows = [{"name": c.name, "kind": c.kind, "ok": c.ok and not error, "detail": None if c.ok else c.detail}
-            for c in checks]
-    return {"passed": all(c["ok"] for c in rows), "checks": rows}
+def calls_of(fake: Path) -> tuple[dict, ...]:
+    """What the program in the directory `fake` has logged."""
+    log = fake / "calls.ndjson"
+    return tuple(json.loads(line) for line in log.read_text("utf-8").splitlines()) if log.exists() else ()
+
+
+def judged(checks: list[Check], row: dict) -> dict:
+    """The fields `passed` and `checks` of `row`. Without an answer no check is judged."""
+    judgeable = row["answer"] is not None
+    rows = [{"name": c.name, "kind": c.kind, "ok": c.ok if judgeable else None,
+             "detail": c.detail if judgeable and not c.ok else None} for c in checks]
+    return {"passed": row["end"] == "answer" and all(c["ok"] for c in rows), "checks": rows}
 
 
 def problem_of(row: dict, scenario: Scenario, answers: str | None) -> str | None:
@@ -404,7 +481,7 @@ def run_case(args: argparse.Namespace, scenario: Scenario, signals: Signals) -> 
     good = False
     try:
         signals.arm()
-        stand.start()
+        stand.start(scenario.plugins)
         row = stand.run(scenario)
         row_file = row_of(args.out, scenario.id)
         row_file.parent.mkdir(parents=True, exist_ok=True)

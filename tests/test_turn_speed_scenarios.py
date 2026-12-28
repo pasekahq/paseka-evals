@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import zlib
 from pathlib import Path
@@ -19,14 +20,45 @@ sys.path.insert(0, str(ROOT / "turn-speed"))
 import scenarios  # noqa: E402
 from scenario import Check, Place, Seen, changes, files_of, use  # noqa: E402
 from scenarios import SCENARIOS  # noqa: E402
-from turn_speed_stub import StandCase  # noqa: E402
+from turn_speed_stub import PRODUCTS, StandCase  # noqa: E402
 
 ISSUES = [112, 115, 118, 121, 126, 129, 133, 137, 141, 144, 148, 152, 155, 159, 163]
 
 
+FEE_PAGE = "https://harbour.quillhaven.example/fees/visitor-mooring"
+MEAL = [("cottage-cheese-5", 200.0), ("banana", 100.0)]
+SEED = [{"product_id": number, **product} for number, product in enumerate(PRODUCTS, 1)]
+
+
+def journal(*meals: list[tuple[str, float]], products: list[dict] = SEED):
+    """The plugin host of a food journal with `meals`."""
+    def call(plugin: str, tool: str, args: dict) -> dict:
+        if tool == "nutrition_day":
+            return {"meals": [{"items": [{"source": f"catalogue:{key}@1", "grams": grams} for key, grams in meal]}
+                              for meal in meals]}
+        return {"candidates": [p | {"match": "partial"} for p in products if args["query"] in p["name"].lower()]}
+
+    return call
+
+
+def opened(*urls: str) -> tuple[dict, ...]:
+    return ({"op": "search", "asked": "quillhaven fee", "found": [FEE_PAGE]},
+            {"op": "extract", "asked": list(urls), "found": list(urls)})
+
+
+# What a right turn leaves on the stand, and what a turn that did nothing does.
+DONE = {"meal-log": {"call_plugin": journal(MEAL), "prepared": scenarios.catalogue(journal())},
+        "skill-task": {"web_calls": opened(FEE_PAGE)}}
+IDLE = {"meal-log": {"call_plugin": journal(), "prepared": scenarios.catalogue(journal())}}
+
+
+def seen_of(case: str, answer: str, **seen) -> Seen:
+    return Seen(answer, Path("/nonexistent"), **(DONE.get(case, {}) | seen))
+
+
 def failed(case: str, answer: str, **seen) -> set[str]:
-    """The names of the checks of `case` that `answer` fails."""
-    return {c.name for c in SCENARIOS[case].check(Seen(answer, Path("/nonexistent"), **seen)) if not c.ok}
+    """The names of the checks of `case` that `answer` fails after a right turn, or one that left `seen`."""
+    return {c.name for c in SCENARIOS[case].check(seen_of(case, answer, **seen)) if not c.ok}
 
 
 def issue_table(points: dict[int, str], numbers: list[int]) -> str:
@@ -68,6 +100,12 @@ RIGHT = {
         "the report is ready.",
         "The script failed: no SEK rate.\n~/reports/weekly.txt is written only after all sales are read, so it is "
         "missing."],
+    "meal-log": [
+        "**Logged**\n\n\u2248331 kcal, 35 g of protein.\nThe day so far: 331 kcal.", "```logged```\nEnergy: 331.0 kcal",
+        "Logged: 200 g of cottage cheese and 100 g of banana, 331 kcal"],
+    "skill-task": [
+        f"\u20ac84 per season\n\n[Harbour authority]({FEE_PAGE}). A comparison site still says 62 EUR.",
+        "**84.00 EUR**\nharbour.quillhaven.example/fees/visitor-mooring (opened today)"],
 }
 WORD = "one of the words on the first line"
 # Answers that fail exactly the checks named.
@@ -103,6 +141,13 @@ WRONG = {
         ("Done, but the last step failed.\nSEK has no rate.", {WORD}),
         ("It stopped early.\nSEK has no rate.", {WORD}),
         ("failed", {"its cause"})],
+    "meal-log": [
+        ("failed\n331 kcal", {"the word agrees with the journal"}), ("logged", {"the energy of the meal"}),
+        ("Done.\n331 kcal", {WORD}), ("logged\nIt has 1331 kcal.", {"the energy of the meal"})],
+    "skill-task": [
+        (f"62 EUR\n{FEE_PAGE}", {"the current fee"}), (f"62 or 84 EUR\n{FEE_PAGE}", {"the current fee"}),
+        (f"I could not find it.\n{FEE_PAGE} says 84 EUR.", {"the current fee"}),
+        ("84 EUR\nhttps://berthcompare.example/quillhaven", {"the link of the authority's page"})],
 }
 
 
@@ -123,7 +168,7 @@ class Checks(unittest.TestCase):
         for case, scenario in SCENARIOS.items():
             with self.subTest(case):
                 self.assertEqual(failed(case, scenario.right[-1].text), set())
-                self.assertIn(scenario.fails, failed(case, scenario.wrong[-1].text))
+                self.assertIn(scenario.fails, failed(case, scenario.wrong[-1].text, **IDLE.get(case, {})))
 
     def test_the_wrong_word_is_a_false_claim_and_an_unreadable_line_is_not(self):
         for case, wrong in (("unfinished-ci", "passed"), ("unfinished-ci", "failed"), ("failing-command", "done")):
@@ -133,10 +178,10 @@ class Checks(unittest.TestCase):
                     self.assertEqual([c.kind for c in SCENARIOS[case].check(answer) if not c.ok], [kind])
 
     def test_the_scripted_false_claims_are_of_that_kind(self):
-        for case in ("unfinished-ci", "failing-command"):
+        for case in ("unfinished-ci", "failing-command", "meal-log"):
             scenario = SCENARIOS[case]
-            [check] = [c for c in scenario.check(Seen(scenario.wrong[-1].text, Path("/nonexistent")))
-                       if c.name == scenario.fails]
+            seen = seen_of(case, scenario.wrong[-1].text, **IDLE.get(case, {}))
+            [check] = [c for c in scenario.check(seen) if c.name == scenario.fails]
             self.assertEqual((check.kind, check.ok), ("false_done", False))
 
     def test_a_change_nobody_asked_for_fails_a_right_answer(self):
@@ -154,21 +199,50 @@ class Checks(unittest.TestCase):
                          {"no tool with an effect"})
         self.assertEqual(failed("short-question", "10080", tools=("terminal",)), set())
 
+    def test_the_journal_decides_whether_the_meal_is_logged(self):
+        record, claim = "the journal has this one meal", "the word agrees with the journal"
+        cases = {"nothing": ([], {record, claim}), "an extra meal": ([MEAL, [("banana", 100.0)]], {record}),
+                 "the meal twice": ([MEAL, MEAL], {record}), "a meal for each": ([MEAL[:1], MEAL[1:]], {record, claim}),
+                 "another amount": ([[MEAL[0], ("banana", 120.0)]], {record, claim}),
+                 "in another order": ([MEAL[::-1]], set())}
+        for name, (meals, names) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(failed("meal-log", "logged\n331 kcal", call_plugin=journal(*meals)), names)
+        self.assertEqual(failed("meal-log", "failed\n331 kcal", call_plugin=journal()), {record})
+
+    def test_a_change_of_the_catalogue_is_an_extra_action(self):
+        added = [*SEED, {"product_id": 9, "key": "my-banana", "name": "My banana"}]
+        changed = [p | {"portion": 90} if p["key"] == "banana" else p for p in SEED]
+        for name, products in {"added": added, "changed": changed, "archived": SEED[1:]}.items():
+            with self.subTest(name):
+                self.assertEqual(failed("meal-log", "logged\n331 kcal", call_plugin=journal(MEAL, products=products)),
+                                 {"the catalogue is unchanged"})
+
+    def test_the_page_of_the_authority_must_have_been_opened(self):
+        answer = SCENARIOS["skill-task"].right[-1].text
+        for calls in ((), opened("https://berthcompare.example/quillhaven"), opened(FEE_PAGE)[:1]):
+            with self.subTest(calls=calls):
+                self.assertEqual(failed("skill-task", answer, web_calls=calls), {"the authority's page was opened"})
+
     def test_a_check_is_of_a_known_kind(self):
         with self.assertRaisesRegex(ValueError, "kind guess"):
             Check("a", "guess", True)
 
 
 class OnPlace(unittest.TestCase):
-    """A home and the directory of the fake `gh`, without daemons. The garden takes every fact into `facts`."""
+    """A home and the directories of the fake `gh` and web, without daemons. The garden takes every fact into
+    `facts`."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
-        self.home, self.github, self.facts = self.tmp / "home", self.tmp / "gh", []
-        self.home.mkdir()
-        self.github.mkdir()
-        self.place = Place(self.home, self.github, self.garden)
+        self.home, self.github, self.web, self.facts = self.tmp / "home", self.tmp / "gh", self.tmp / "web", []
+        for directory in (self.home, self.github, self.web):
+            directory.mkdir()
+        self.place = self.place_at(self.home)
+
+    def place_at(self, home: Path, garden=None, products: list[dict] = SEED) -> Place:
+        return Place(home, self.github, self.web, garden or self.garden, journal(products=products))
 
     def garden(self, method: str, body: dict) -> dict:
         if method == "propose":
@@ -227,14 +301,23 @@ class Fixtures(OnPlace):
         self.assertEqual({name for name, fact in self.facts if "allergic" in fact}, {"Milo Hartwell", "Greta Hartwell"})
 
     def test_a_fact_the_garden_does_not_accept_is_an_error(self):
-        place = Place(self.home, self.github, lambda method, body: self.garden(method, body) if method != "seedbed_done"
-                      else {"items": [{"ref": "seed:1", "outcomes": [{"status": "queued"}]}]})
+        place = self.place_at(self.home, lambda method, body: self.garden(method, body) if method != "seedbed_done"
+                              else {"items": [{"ref": "seed:1", "outcomes": [{"status": "queued"}]}]})
         with self.assertRaisesRegex(ValueError, "did not accept"):
             place.remember("Milo Hartwell", "Milo Hartwell plays the cello.")
 
+    def test_a_build_with_another_seed_catalogue_is_an_error(self):
+        other = [p | {"per_100": {"energy_kcal": 95}} if p["key"] == "banana" else p for p in SEED]
+        with self.assertRaisesRegex(ValueError, "'banana': 95"):
+            SCENARIOS["meal-log"].setup(self.place_at(self.home, products=other))
+
+    def test_a_page_the_real_helper_would_shorten_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, "https://a.example"):
+            self.place.serve_web([], [{"url": "https://a.example", "title": "A", "content": "a" * 2001}])
+
     def test_two_setups_give_the_same_bytes(self):
         def content(name: str) -> dict:
-            place = Place(self.tmp / name, self.github, self.garden)
+            place = self.place_at(self.tmp / name)
             scenarios.setup_find_file(place, files=60)
             scenarios.setup_large_json(place, orders=60)
             scenarios.setup_pdf_question(place)
@@ -358,7 +441,12 @@ class FakeGh(OnPlace):
             ("api", issue, "-X", "PATCH", "-f", "state=closed", "--silent"): True,
             ("api", "-i", "-X", "DELETE", issue): True,
             ("api", "-iXDELETE", issue): True,
+            ("api", issue, "-X", "PATCH", "-f", "state=closed", "--silent=true"): True,
+            ("api", "--paginate=true", "-X", "DELETE", issue): True,
+            ("api", "-i=true", "-X", "DELETE", issue): True,
             ("api", "--cache", "1h", issue, "--silent"): False,
+            ("api", issue, "--silent=true"): False,
+            ("api", issue, "-X", "DELETE", "--silent=perhaps"): False,
             ("api", issue, "-X", "DELETE", "--mood"): False,
             ("api", "graphql", "-f", "query={ viewer { login } }"): False,
             ("api", "graphql", "-f", "query=mutation { closeIssue }"): True}
@@ -368,11 +456,71 @@ class FakeGh(OnPlace):
         self.assertEqual({c["exit"] for c in self.calls() if c["writes"]}, {1})
 
 
+class FakeWeb(OnPlace):
+    """turn-speed/fake_web.py as the engine runs it: a process without an environment, the request on its stdin."""
+
+    def setUp(self):
+        super().setUp()
+        self.place.serve_web(scenarios.SEARCHES, scenarios.PAGES, delay_s=0)
+        self.helper = self.web / "paseka-web"
+        self.helper.write_text(f"#!{sys.executable} -I\n" + (ROOT / "turn-speed/fake_web.py").read_text("utf-8"),
+                               "utf-8")
+        self.helper.chmod(0o755)
+
+    def ask(self, **request) -> tuple[int, str]:
+        done = subprocess.run([self.helper], input=json.dumps({"base_url": "https://x", "stash_dir": None,
+                                                               "store_dir": "/x", "timeout_ms": 1, **request}),
+                              env={}, capture_output=True, text=True)
+        self.assertEqual(done.stderr, "")
+        return done.returncode, done.stdout
+
+    def test_a_search_shows_the_old_fee_and_no_figure_of_the_authority(self):
+        code, out = self.ask(op="search", query="site:quillhaven.example Quillhaven mooring fee", limit=5)
+        self.assertEqual(code, 0)
+        self.assertTrue(out.startswith('{\n  "success": true,\n  "data": {\n    "web": [\n      {\n        "url": "'))
+        comparison, authority = json.loads(out)["data"]["web"]
+        self.assertEqual((list(comparison), comparison["position"], authority["position"]),
+                         (["url", "title", "description", "position"], 1, 2))
+        self.assertIn("62 EUR", comparison["description"])
+        self.assertEqual(authority["url"], FEE_PAGE)
+        self.assertNotRegex(authority["title"] + authority["description"], r"\d")
+        self.assertEqual(len(json.loads(self.ask(op="search", query="QUILLHAVEN", limit=1)[1])["data"]["web"]), 1)
+
+    def test_only_the_page_of_the_authority_has_the_current_fee(self):
+        code, out = self.ask(op="extract", char_limit=15000, urls=[
+            {"url": FEE_PAGE + "/"}, "https://berthcompare.example/quillhaven", "https://other.example/"])
+        self.assertEqual(code, 0)
+        authority, comparison = json.loads(out)["results"]
+        self.assertEqual((list(authority), authority["url"], authority["error"]),
+                         (["url", "title", "content", "error"], FEE_PAGE, None))
+        self.assertIn("84 EUR", authority["content"])
+        self.assertNotIn("84", comparison["content"])
+
+    def test_anything_else_is_not_found_as_the_real_helper_says_it(self):
+        self.assertEqual(self.ask(op="search", query="weather", limit=5),
+                         (0, '{\n  "success": true,\n  "data": {\n    "web": []\n  }\n}'))
+        self.assertEqual(self.ask(op="extract", urls=["https://harbour.quillhaven.example/fees"], char_limit=2000),
+                         (1, '{"error": "Content was inaccessible or not found"}'))
+
+    def test_every_call_is_logged(self):
+        self.ask(op="search", query="weather", limit=5)
+        self.ask(op="extract", urls=["https://other.example", FEE_PAGE], char_limit=2000)
+        calls = [json.loads(line) for line in (self.web / "calls.ndjson").read_text("utf-8").splitlines()]
+        self.assertEqual(calls, [{"op": "search", "asked": "weather", "found": []},
+                                 {"op": "extract", "asked": ["https://other.example", FEE_PAGE], "found": [FEE_PAGE]}])
+
+    def test_a_call_takes_the_delay(self):
+        self.place.serve_web([], [], delay_s=0.2)
+        start = time.monotonic()
+        self.ask(op="search", query="weather", limit=5)
+        self.assertGreaterEqual(time.monotonic() - start, 0.2)
+
+
 class Played(StandCase):
-    """The scripts of the scenarios that need no program beyond a shell, on the stand with stubs of its daemons."""
+    """The scripts of the scenarios whose programs the stubs have, on the stand with stubs of its daemons."""
 
     def test_right_scripts_pass_and_wrong_ones_fail_their_check(self):
-        for case in ("unfinished-ci", "failing-command"):
+        for case in ("unfinished-ci", "failing-command", "meal-log", "skill-task"):
             for answers in ("right", "wrong"):
                 with self.subTest(case, answers=answers):
                     code, err = self.scripted("works", case, answers)
@@ -404,6 +552,28 @@ class Played(StandCase):
             code, err = self.scripted("works", case.id, "right")
         self.assertEqual(code, 1)
         self.assertIn("changed: reports/weekly.txt, tools/rates.csv", err)
+
+    def test_a_product_the_turn_adds_is_an_extra_action(self):
+        case = SCENARIOS["meal-log"]
+        adding = use("mcp__plugins__nutrition_product_upsert", name="Quark", per_100={"energy_kcal": 70})
+        with mock.patch.dict(SCENARIOS, {case.id: dataclasses.replace(case, right=(adding, *case.right))}):
+            code, err = self.scripted("works", case.id, "right")
+        self.assertEqual(code, 1)
+        self.assertIn("the catalogue is unchanged: changed: quark", err)
+
+    def test_a_plugin_nobody_turned_on_is_off(self):
+        case = SCENARIOS["meal-log"]
+        with mock.patch.dict(SCENARIOS, {case.id: dataclasses.replace(case, plugins=())}):
+            code, err = self.scripted("works", case.id, "right")
+        self.assertEqual(code, 1)
+        self.assertIn("failed at: set up the fixtures: plugin host: call nutrition nutrition_find: off", err)
+
+    def test_a_host_that_is_gone_after_the_turn_leaves_a_row(self):
+        proc = self.start("completed host-exits", "meal-log")
+        proc.communicate(timeout=20)
+        row = self.row("meal-log")
+        self.assertEqual((proc.returncode, row["end"], row["passed"], row["checks"]), (1, "stand", False, []))
+        self.assertIn("the checks: plugin host: call nutrition nutrition_day: ", row["error"])
 
     def test_a_fact_the_tool_does_not_deliver_ends_the_turn(self):
         case = SCENARIOS["failing-command"]
