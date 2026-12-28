@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "turn-speed"))
 
 import report  # noqa: E402
-from turn_figures import FAILED_CALL, RESULT, STAND_FAILURE, TIME, measured, read_run, reading, sort_row  # noqa: E402
+from turn_figures import TIME, measured, read_run, reading  # noqa: E402
 
 CASES = [f"case-{n:02}" for n in range(1, 13)]
 EPOCHS = 5
@@ -31,10 +31,11 @@ def turn_row(rng: random.Random, case: str, wall: float) -> dict:
     step = (wall - 1) / 7
     starts = [1 + 2 * step * n for n in range(4)]
     return {
-        "version": "v1", "case": case, "outcome": "completed", "answer": "Done.", "error": None, "submitted_at": 0.0,
-        "wall_s": round(wall, 3),
-        "requests": [{"model": MODEL, "start_s": s, "end_s": s + step, "input_tokens": 100, "cache_read_tokens": 20000,
-                      "cache_write_tokens": 1000, "output_tokens": rng.randint(200, 400), "stop": "end", "error": None}
+        "version": "v1", "case": case, "outcome": "completed", "end": "answer", "answer": "Done.", "error": None,
+        "submitted_at": 0.0, "wall_s": round(wall, 3),
+        "requests": [{"model": MODEL, "start_s": s, "end_s": s + step, "input_tokens": 100,
+                      "cache_read_tokens": 20000, "cache_write_tokens": 1000, "output_tokens": rng.randint(200, 400),
+                      "stop": "end", "error": None}
                      for s in starts],
         "tools": [{"name": "terminal", "start_s": s + step, "end_s": s + 2 * step, "error": False} for s in starts[:3]],
         "covered_s": {"requests": 4 * step, "tools": 3 * step, "neither": 1.0},
@@ -49,9 +50,9 @@ def fail(row: dict, kind: str) -> None:
     row["passed"] = False
 
 
-def end(row: dict, outcome: str, error: str, answer: str | None = None) -> dict:
-    """`row` ended without completing; without an answer its checks are not judged."""
-    row.update(outcome=outcome, error=error, answer=answer, passed=False)
+def end(row: dict, how: str, outcome: str, answer: str | None = None) -> dict:
+    """`row` with another `end` than `answer`; without an answer its checks are not judged."""
+    row.update(end=how, outcome=outcome, error=f"the turn ended {outcome}", answer=answer, passed=False)
     if answer is None:
         for check in row["checks"]:
             check["ok"] = None
@@ -60,17 +61,22 @@ def end(row: dict, outcome: str, error: str, answer: str | None = None) -> dict:
 
 def time_out(row: dict, limit: int = TIMEOUT) -> dict:
     row["wall_s"] = limit + 3.4
-    return end(row, "interrupted", f"the turn did not end within {limit} s")
+    return end(row, "timeout", "interrupted")
 
 
 def fail_call(row: dict) -> None:
-    row.update(outcome="failed", answer=None, error="gateway error", wall_s=2.0, passed=False)
+    end(row, "failed_call", "failed")["wall_s"] = 2.0
     row["requests"][-1].update(error="Gateway(overloaded)", stop=None, input_tokens=None, cache_read_tokens=None,
                                cache_write_tokens=None, output_tokens=None)
 
 
+def lose_trace(row: dict) -> dict:
+    row.update(requests=None, tools=None, covered_s=None)
+    return row
+
+
 def fail_stand(row: dict) -> None:
-    row.update(outcome="failed", answer=None, error="C6 turn_events: refused", wall_s=2.0, passed=False, requests=[])
+    lose_trace(end(row, "stand", "failed"))["wall_s"] = 2.0
 
 
 class Recorded:
@@ -228,7 +234,7 @@ class TurnSpeedReport(unittest.TestCase):
                 fast = Recorded(1, pace=0.7)
                 row = fast.rows["b", CASES[3], 2]
                 fail(row, "false_done")
-                end(row, "max_steps", "the turn ended max_steps", answer)
+                end(row, "gave_up", "max_steps", answer)
                 got = self.report(fast)
                 self.assertEqual((got["verdict"]["answer"], got["false_claims"]["new"]), want)
 
@@ -236,7 +242,7 @@ class TurnSpeedReport(unittest.TestCase):
         short = Recorded(1)
         short.about["turn_timeout_s"] = 90
         time_out(short.rows["b", CASES[0], 1], 90)
-        got = self.report(short)
+        got = self.report(short, noise=False)
         case = got["by_case"][CASES[0]]["b"]
         self.assertEqual((case["results"], case["timeouts"], case["stand_failure"]), (5, 1, 0))
         self.assertEqual(case["p90"], {"s": 90, "lower_bound": True})
@@ -288,36 +294,30 @@ class TurnSpeedReport(unittest.TestCase):
                          {"time": "faster", "time_passed": "within the noise"})
         self.assertEqual(got["verdict"]["answer"], "refused")
 
-    def test_what_a_row_is(self):
-        def row(**fields) -> dict:
-            return {**turn_row(random.Random(0), "a", 20), **fields}
+    def test_a_turn_without_an_answer_is_a_result_that_did_not_pass(self):
+        quiet = Recorded(1, pace=0.7)
+        end(quiet.rows["b", CASES[0], 1], "no_answer", "completed")
+        case = self.report(quiet)["by_case"][CASES[0]]["b"]
+        self.assertEqual((case["results"], case["passed"], case["stand_failure"]), (5, 4, 0))
 
-        gave_up = [end(row(), outcome, f"the turn ended {outcome}", answer)
-                   for outcome in ("max_steps", "halted", "context_exhausted") for answer in (None, "Half of it.")]
-
-        error = [{"error": "Gateway(overloaded)"}]
-        interrupted = {"outcome": "interrupted", "answer": None}
-        for want, given in (
-                (RESULT, row()),
-                (RESULT, end(row(), "completed", "the turn completed without an answer")),
-                *((RESULT, ended) for ended in gave_up),
-                (RESULT, time_out(row())),
-                (FAILED_CALL, row(outcome="failed", error="gateway error", requests=error)),
-                (FAILED_CALL, row(outcome="quota_exhausted", error="out of quota")),
-                (STAND_FAILURE, row(outcome="failed", error="C6 turn_events: refused")),
-                (STAND_FAILURE, row(**interrupted, error="C6 submit_turn: no answer within 10 s", wall_s=20.0)),
-                (STAND_FAILURE, row(**interrupted, error="stopped by SIGTERM", wall_s=125.0)),
-                (STAND_FAILURE, row(error="the trace: a line of version 2"))):
-            with self.subTest(outcome=given["outcome"], error=given["error"]):
-                self.assertEqual(sort_row(given, TIMEOUT), want)
+    def test_a_timeout_without_a_trace_counts_in_the_time_and_not_in_the_work(self):
+        slow = Recorded(1, pace=0.7)
+        lose_trace(time_out(slow.rows["b", CASES[0], 1]))
+        got = self.report(slow)
+        self.assertEqual({name: got["comparisons"][name]["pairs"] for name in ("time", "requests", "tools_s")},
+                         {"time": 60, "requests": 59, "tools_s": 59})
+        self.assertEqual(got["cost"]["b"]["calls"], 59 * 4)
 
     def test_too_few_results_are_not_enough_data(self):
-        few, no_case = Recorded(1, pace=0.7), Recorded(1, pace=0.7)
+        few, no_case, one_pair = (Recorded(1, pace=0.7) for _ in range(3))
         for case in CASES[:7]:
             few.drop("b", case, 1)
         for epoch in range(1, EPOCHS + 1):
             no_case.drop("a", CASES[2], epoch)
-        for name, recorded in (("88 percent of a side", few), ("a case without a result", no_case)):
+        for side, epoch in (("a", 1), ("a", 2), ("b", 3), ("b", 4)):
+            one_pair.drop(side, CASES[2], epoch)
+        for name, recorded in (("88 percent of a side", few), ("a case without a result", no_case),
+                               ("a case with one pair", one_pair)):
             with self.subTest(name):
                 self.assertEqual(self.answer(recorded), "not enough data")
 
@@ -374,12 +374,13 @@ class TurnSpeedReport(unittest.TestCase):
         self.assertEqual([line[4:] for line in text.splitlines() if line.startswith("### ")], CASES)
 
     def test_input_the_report_cannot_use_is_named(self):
-        twice, stranger, no_passed = Recorded(1), Recorded(1), Recorded(1)
+        twice, stranger, no_passed, no_end = (Recorded(1) for _ in range(4))
         twice.extra.append({"side": "a", "case": CASES[0], "epoch": 1, "row": twice.rows["a", CASES[0], 1]})
         stranger.rows["a", "case-99", 1] = stranger.rows["a", CASES[0], 1]
         del no_passed.rows["a", CASES[0], 1]["passed"]
+        no_end.rows["a", CASES[0], 1]["end"] = "vanished"
         for recorded, problem in ((twice, "a second result"), (stranger, "'case-99'"),
-                                  (no_passed, "no field 'passed'")):
+                                  (no_passed, "no field 'passed'"), (no_end, "unknown end 'vanished'")):
             with self.subTest(problem):
                 code, err = self.main(self.write(recorded), "--out", self.tmp / "out")
                 self.assertEqual(code, 2)
@@ -388,7 +389,9 @@ class TurnSpeedReport(unittest.TestCase):
     def test_only_an_aa_run_of_the_same_cases_is_the_noise(self):
         other = Recorded(1000, "aa")
         other.about["models"] = {**MODELS, "turn": "model-x"}
-        for name, noise in (("an ab run", Recorded(1000)), ("other models", other)):
+        longer = Recorded(1000, "aa")
+        longer.about["turn_timeout_s"] = TIMEOUT + 60
+        for name, noise in (("an ab run", Recorded(1000)), ("other models", other), ("another timeout", longer)):
             with self.subTest(name):
                 self.assertEqual(self.main(self.write(Recorded(1)), "--noise", self.write(noise), "--out",
                                            self.tmp / "out")[0], 2)

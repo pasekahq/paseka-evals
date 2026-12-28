@@ -178,11 +178,12 @@ class Config(unittest.TestCase):
 
 
 T0 = 1000.0
+ROUTE = {"vendor": "anthropic", "model": "model-a", "login_label": "a-login", "lease": "l-1"}
 
 
 def request(start: float, end: float, **fields) -> dict:
     usage = {"input": 10, "output": 3, "cache_read": 4, "cache_write": 5}
-    return {"v": 1, "kind": "request", "start": T0 + start, "end": T0 + end, "route": "main", "usage": usage,
+    return {"v": 1, "kind": "request", "start": T0 + start, "end": T0 + end, "route": ROUTE, "usage": usage,
             "stop": "end", "error": None, **fields}
 
 
@@ -200,18 +201,18 @@ class Row(unittest.TestCase):
         self.assertEqual(row["wall_s"], 10)
         self.assertEqual(row["covered_s"], {"requests": 3.5, "tools": 4, "neither": 2.5})
         self.assertEqual(row["requests"][0], {
-            "start_s": 1, "end_s": 3, "route": "main", "input_tokens": 10, "cache_read_tokens": 4,
+            "start_s": 1, "end_s": 3, "model": "model-a", "input_tokens": 10, "cache_read_tokens": 4,
             "cache_write_tokens": 5, "output_tokens": 3, "stop": "tool_use", "error": None})
         self.assertEqual(row["tools"], [{"name": "terminal", "start_s": 3, "end_s": 6, "error": False},
                                         {"name": "read_file", "start_s": 4, "end_s": 7, "error": True}])
 
-    def test_a_failed_request_has_its_error_and_no_tokens(self):
-        trace = [request(1, 2, usage=None, stop=None, error="Gateway(bad_request)")]
+    def test_a_request_nothing_answered_has_its_error_and_neither_model_nor_tokens(self):
+        trace = [request(1, 2, route=None, usage=None, stop=None, error="Gateway(bad_request)")]
         row = build_row("v1", "a", Turn(T0, T0 + 2, "failed", error="gateway error"), trace)
         self.assertEqual((row["outcome"], row["answer"], row["error"]), ("failed", None, "gateway error"))
         [failed] = row["requests"]
-        self.assertEqual((failed["error"], failed["stop"], failed["input_tokens"], failed["output_tokens"]),
-                         ("Gateway(bad_request)", None, None, None))
+        self.assertEqual((failed["error"], failed["stop"], failed["model"], failed["input_tokens"],
+                          failed["output_tokens"]), ("Gateway(bad_request)", None, None, None, None))
 
     def test_without_a_trace_the_row_has_no_figures_of_it(self):
         row = build_row("v1", "a", Turn(T0, T0 + 2, "completed", "calm"), None, broken=True)
@@ -227,6 +228,8 @@ class Row(unittest.TestCase):
     def test_a_trace_line_the_row_cannot_be_read_from_is_named(self):
         no_stop = {k: v for k, v in request(1, 2).items() if k != "stop"}
         cases = {"line 1 is of version 2": {"v": 2, "kind": "request"}, "line 1 has no 'kind'": {"v": 1},
+                 "of kind request, has no route.model": request(1, 2, route="main"),
+                 "line 1, of kind request, has no route.model": request(1, 2, route={"vendor": "anthropic"}),
                  "of kind request, has no stop": no_stop, "has no name": {"v": 1, "kind": "tool", "start": 1, "end": 2,
                                                                          "is_error": False},
                  "has no usage.output": request(1, 2, usage={"input": 1, "cache_read": 0, "cache_write": 0})}

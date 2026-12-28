@@ -221,8 +221,8 @@ class Engine(BaseHTTPRequestHandler):
         usage = {"input": 5, "output": 2, "cache_read": 0, "cache_write": 0}
         error = "Gateway(unavailable)" if "bad-request" in self.flags else None
         if "no-trace" not in self.flags:
-            self.trace.write_text(line("request", start=now, end=now, route="main", usage=usage, stop="end",
-                                       error=error), "utf-8")
+            self.trace.write_text(line("request", start=now, end=now, usage=usage, stop="end", error=error, route={
+                "vendor": "anthropic", "model": "model-a", "login_label": "a-login", "lease": "l-1"}), "utf-8")
         if "no-catalog" in self.flags:
             print("paseka-engine: plugins catalog: no answer; the prompt keeps its catalog", file=sys.stderr,
                   flush=True)

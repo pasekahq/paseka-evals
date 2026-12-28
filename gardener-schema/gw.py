@@ -21,8 +21,9 @@ class _Unix(http.client.HTTPConnection):
         self.sock = sock
 
 
-def turn(route, system, messages, max_tokens, request_id, effort=None, session_key=None, timeout=600):
-    """One turn. `messages` is a list of (role, text). Returns a dict with text, stop, usage,
+def turn(route, system, messages, max_tokens, request_id, effort=None, session_key=None, timeout=600,
+         sock=SOCKET):
+    """One turn at the gateway `sock`. `messages` is a list of (role, text). Returns a dict with text, stop, usage,
     model, thinking_blocks, seconds, error (None or a short string)."""
     body = {'route': route, 'system': system, 'max_tokens': max_tokens, 'request_id': request_id,
             'messages': [{'role': r, 'content': [{'type': 'text', 'text': t}]} for r, t in messages]}
@@ -33,7 +34,7 @@ def turn(route, system, messages, max_tokens, request_id, effort=None, session_k
     out = {'text': '', 'stop': None, 'usage': None, 'model': None, 'thinking_blocks': 0,
            'thinking_chars': 0, 'seconds': None, 'error': None}
     start = time.monotonic()
-    conn = _Unix(SOCKET, timeout)
+    conn = _Unix(sock, timeout)
     try:
         payload = json.dumps(body, ensure_ascii=False).encode()
         conn.request('POST', '/v1/model/turn', payload,
