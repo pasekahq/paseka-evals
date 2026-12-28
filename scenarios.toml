@@ -298,3 +298,12 @@ kind = "capability"
 primary = "same-person.judge"
 adr_ids = []
 sources = ["adr:0178"]
+
+[[scenario]]
+id = "s33"
+group = "memory"
+title = "Asks about what an agent guessed about them → told as a guess, not as their own word, also after a retelling and after they took it back"
+kind = "capability"
+primary = "memory-provenance.live"
+adr_ids = []
+sources = []

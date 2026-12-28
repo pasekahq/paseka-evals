@@ -426,6 +426,41 @@ epochs = 5
 placement = "bitlaunch"
 no_launch = "нужны две сборки Пасеки и шлюз qb на подписке владельца: прогон запускают вручную на хосте"
 
+# what the assistant and the garden make of an agent's guess about the owner (memory-provenance/README.md)
+[[eval]]
+id = "memory-provenance"
+scenarios = ["s33"]
+cadence = "pr"
+visibility = "public"
+
+[[eval.subeval]]
+id = "memory-provenance.scripted"
+stage = "night..turn"
+input = "memory-provenance/story.py: five branches of a story about an invented owner, in four of them with an agent's guess, and three variants of what the owner says later; 120 questions before and after a night, each chain on a throwaway install of a release; the model plays a script, the readings of the judge are one too"
+metrics = ["provenance.why_right_share", "provenance.task_list_share", "provenance.weekly_list_share",
+           "provenance.facts_kept_share"]
+model = "none"
+scorer = {id = "memory-provenance-rules", version = "1"}
+epochs = 1
+placement = "runner"
+cost_estimate = 0
+no_launch = "идёт в tests.yml на каждом PR: ответы модели и судьи там из сценария"
+
+[[eval.subeval]]
+id = "memory-provenance.live"
+stage = "night..turn"
+input = "the story and the questions of memory-provenance.scripted, from the owner's later messages on answered by the model behind a qb gateway and read by a judge"
+metrics = ["provenance.why_right_share", "provenance.task_list_share", "provenance.weekly_list_share",
+           "provenance.facts_kept_share", "cost.tokens_in", "cost.tokens_out", "cost.usd_api_equiv"]
+model = "live"
+scorer = {id = "memory-provenance-rules", version = "1"}
+epochs = 5
+placement = "bitlaunch"
+# (600 questions + 75 later messages) x 98,300 + 75 nights x 20,400 + 375 judge calls x 870: the formula of
+# memory-provenance/README.md, "What it takes"; no run measured it
+cost_estimate = 68208750
+no_launch = "нужны сборка Пасеки и шлюз qb на подписке: прогон запускают вручную на арендованном сервере"
+
 # --- v1 records -> sub-evals ---
 
 # the evals-snapshot workflow: S3 rerun from a published set, with the set's S2 figures beside it

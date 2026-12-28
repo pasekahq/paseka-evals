@@ -3,7 +3,7 @@
 # workflows reaching the Claude token, the stdlib-only unittest suite under tests/ (no third-party
 # installs), and on a pinned paseka release with a scripted model the scenarios of turn-speed/ with right
 # and wrong answers, its comparison of two builds from the turns to the verdict, and the whole path of
-# memory-provenance/ with its judge and report.
+# memory-provenance/ with its judge, report and records.
 name: tests
 
 on:
@@ -194,3 +194,13 @@ jobs:
             jq '{verdict, unfinished, memory, cost, time}' "$run/report/report.json"
             exit 1
           }
+      # The records and rows of the run above. They are not kept: scripted answers say nothing about a build's answers.
+      - name: Memory provenance records
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/memory-provenance-records"
+          python3 -I memory-provenance/publish.py "$RUNNER_TEMP/memory-provenance" --out "$out" \
+            --run-id "memory-provenance-$GITHUB_RUN_ID" --run-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --run-source tests.yml \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          ./paseka-evals records validate "$out/records.jsonl"
+          ./paseka-evals cases validate "$out/cases.jsonl"

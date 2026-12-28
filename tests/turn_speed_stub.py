@@ -13,7 +13,8 @@ at its start.
 
 On another gateway than the stand's own these may stand there too: `fails-once` (the first turn of each prompt has a
 failed request), `fails-one-root` (so has every turn of the root that had the first one), `quota` (no turn has quota),
-`other-model` (another model answers) and `night-quota` (the night has no quota). `night-leaves` makes the first night
+`other-model` (another model answers), `waits` (a turn ends only when the file `go` is beside the stub) and
+`night-quota` (the night has no quota). `night-leaves` makes the first night
 of a root leave work for another, `night-closes` makes every fact a past one, `night-digests` puts every record of an
 agent into the digest and makes no fact of the last, and `night-holds` makes a night run until it is killed on every
 root but the one that had the first turn.
@@ -457,6 +458,9 @@ class Engine(Daemon):
             tool = subprocess.Popen(["sleep", "60"], start_new_session=True)
             print(f"tool {tool.pid}", flush=True)
             self.interrupted.wait(30)
+        if "waits" in self.flags and not scripted(self.config):
+            while not (TURNS.parent / "go").exists():
+                time.sleep(0.01)
         if self.mode.startswith("asks "):
             for _ in range(int(self.mode.removeprefix("asks "))):
                 ask_model([])

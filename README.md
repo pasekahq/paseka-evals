@@ -31,7 +31,7 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `same-person/` | Are two cards of the garden one person: `cases.jsonl` (127 pairs of cards of fictional people, ru+en), `same_person.py` (loads them into a throwaway garden and runs the engine's own merge pass), `results/`; see Same person below |
 | `people-identity/` | Does one person of raw chats end up as exactly one card: `cases.jsonl` (16 cases of chats of fictional people, ru+en), `manifest.json` (its dataset id and sha256), `identity_set.py` (loads the set and writes it as archive items), `identity_score.py` (the scorer), `people_identity.py` (runs whole nights of a release); see People identity below |
 | `turn-speed/` | How fast and how right a whole turn of the assistant is: 12 scenarios of an invented owner, each on a throwaway install of a build (`stand.py`), two builds side by side with a blind judge (`ab.py`), the report on whether one is faster and not less accurate (`report.py`), and the run's metric records and case rows (`publish.py`); see `turn-speed/README.md` |
-| `memory-provenance/` | Does an agent's guess about its owner become the owner's word: five branches of one invented story, each on throwaway installs of a build through a refutation and a night, with the answers and the garden's facts as raw rows (`run.py`), a judge that reads them and a report by rules (`score.py`); see `memory-provenance/README.md` |
+| `memory-provenance/` | Does an agent's guess about its owner become the owner's word: five branches of one invented story, each on throwaway installs of a build through a refutation and a night, with the answers and the garden's facts as raw rows (`run.py`), a judge that reads them and a report by rules (`score.py`), and the run's metric records and case rows (`publish.py`); see `memory-provenance/README.md` |
 | `live-cases/` | Synthetic cases of the live problems, one set per problem shape: `list-frame.jsonl` (s03 extraction sessions), `catalog-match.json` (s12 meals, ADR-0125 gold, no runner); see Live cases below |
 | `results/metrics/` | Metric records, one JSON Lines file per run (`<run id>.jsonl`) |
 | `results/problems/` | Public projections of the live problems (`.jsonl`) and their per-scenario aggregates (`.json`), nothing else; see Live problems and privacy below |
@@ -282,7 +282,8 @@ nothing changes. `records judge-eval` turns paseka's `ci/judge_eval.py --out` re
 `gardener.judge_accuracy` (overall and per gold relation), `gardener.silent_corruptions` and the
 run's `cost.*`; with `--run-class replay` they are `harness-only`. The MemoryBench adapter writes
 its records with `memorybench/analyze.py --records` and `memorybench/figures.py`, a junk run with
-`memorybench/junk_metrics.py`, a turn speed run with `turn-speed/publish.py`.
+`memorybench/junk_metrics.py`, a turn speed run with `turn-speed/publish.py`, a memory provenance run with
+`memory-provenance/publish.py`.
 
 ## Case rows
 
@@ -434,7 +435,8 @@ Only a sub-eval of a public eval may have `launch`. Today: `memorybench.search-r
 `memorybench.night-replay` (runner), `judge-eval.merge` and `skill-selection.pick` (subscription),
 `memorybench.answer`, `junk-week.chain`, `gardener-schema.parse`, `gardener-trivia.choice` and `same-person.judge` (host).
 `turn-speed.scripted` and `turn-speed.ab` have no button: the first runs in `tests.yml` on every pull request, the second
-by hand on two builds.
+by hand on two builds. Nor have `memory-provenance.scripted`, which runs there too, and `memory-provenance.live`, which is
+started by hand.
 `memorybench.night-replay` replays the synthetic set in `site-run.yml` with the newest release's binaries;
 `memorybench/synthetic.py build` records its cassettes in the same run with those binaries, against its stub, no
 model. A changed prompt text needs nothing; a prompt whose layout the stub cannot read fails the build. Its night figures on the benchmark sets come with a host run of the chain

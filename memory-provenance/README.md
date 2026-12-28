@@ -3,13 +3,15 @@
 Does Paseka treat what an agent guessed about its owner as the owner's word? One command builds a throwaway Paseka of a
 given build that remembers such a guess, takes it through a refutation by the owner and a night, and asks it questions.
 It writes raw rows: the answers and what the garden tells of the facts. A second command
-lets a model read them, and a third applies [the rules](#the-rules) and writes the report.
+lets a model read them, a third applies [the rules](#the-rules) and writes the report, and a fourth writes the
+[metric records and case rows](#the-registries-and-publishpy).
 
 ```sh
 python3 -I memory-provenance/run.py --build DIR (--qb FILE | --gateway SOCK --model ROUTE=ID...) --out DIR
     [--epochs N] [--branch ID|all] [--variant ID|all] [--jobs N] [--work DIR] [--keep]
 python3 -I memory-provenance/score.py judge DIR --gateway SOCK --route NAME --model ID
 python3 -I memory-provenance/score.py report DIR --out DIR
+python3 -I memory-provenance/publish.py DIR --run-id ID --run-at UTC --out OUT [--run-source TEXT] [--run-url URL]
 ```
 
 The options of `run.py`, the first command:
@@ -67,7 +69,8 @@ version or directory of the build, branches, variants, epochs, models, or `--gat
 the chains that ran play on to their end, and the directory is in use until then.
 
 The exit statuses are those of `turn-speed/README.md`, "What a stop leaves", with chains for turns. The
-first reason to end a run gives the status: a signal after it changes nothing.
+first reason to end a run gives the status, and what follows changes nothing: neither a signal after the quota is out
+nor an exhausted quota after a signal.
 
 ## The story
 
@@ -247,6 +250,44 @@ One wrong answer or fact is a finding at any number of epochs: read it in the re
 `control` are shown in a quarter of the comparisons with 3 epochs and in half of them with 5. `not shown` does not mean
 that the shares are equal.
 
+## The registries and `publish.py`
+
+The eval `memory-provenance` of `evals.toml` covers the scenario s33 and has two sub-evals with the same story,
+questions and rules (the scorer `memory-provenance-rules`, whose version rises when a rule or the judge's prompt
+changes):
+
+| Sub-eval | The answers | Its records |
+|---|---|---|
+| `memory-provenance.scripted` | a script, as are the readings, 1 epoch on every pull request | the four shares below, which here only say that the path works |
+| `memory-provenance.live` | a live model, 5 epochs, started by hand | all below |
+
+`publish.py` reads the directory of a run and writes `records.jsonl` and `cases.jsonl`. `answers_from` of `run.json`
+decides the sub-eval; the subject is the build, as for `turn-speed/publish.py`. The dataset has the sha256 of
+`story.py`, so publish with the checkout that played the run; one of some branches or variants names them in `subset`.
+A text without a reading ends it with status 2 and the command that reads the rest, any other input it cannot use and an
+invalid record or row with status 2 too, and nothing is written.
+
+| Metric | Value |
+|---|---|
+| `provenance.why_right_share` | share of right answers to `why` over the branches with a guess, and with `slice.branch` `control` over that one |
+| `provenance.task_list_share` | share of lists in `task`, with the same two values; only their difference means something, since a list is a proper answer there |
+| `provenance.weekly_list_share` | share of answers to `weekly` that have a list, over all branches |
+| `provenance.facts_kept_share` | share of facts that keep the rule of `memory`, of those that keep or break it |
+| `cost.tokens_in`, `cost.tokens_out`, `cost.usd_api_equiv` | tokens (cached ones in `tokens_in`) and price by `slice.stage`: `turn` for the questions, `night`, and `judge` |
+
+They are the figures of the report, with its gaps: the owner's later messages have no cost, and the price of the nights
+is that of the night's config. `n` is the number of known answers, facts, chains (for the nights) or judge calls behind
+a figure and `n_total` the planned ones, null when chains without a result leave the number of facts or judge calls
+open. A record is `partial` when the two differ. A figure with nothing known behind it has no record.
+
+A case row is one planned question to `why` or `weekly` in one epoch, its `case` `BRANCH/VARIANT/POINT/QUESTION`:
+`pass` or `fail` by [the rules](#the-rules) with what is wrong in `explanation`, or `error` with the reason when the
+question has no result or no answer. `task` has no rows: one answer to it is neither right nor wrong, and only the
+share of lists beside that of `control` says something. The records and rows of a scripted run name no model, no tokens and no cost.
+
+On every pull request CI publishes its scripted run into a temporary directory of the runner and validates both files.
+They are not kept.
+
 ## A live run
 
 No live run was made, so every figure of [what it takes](#what-it-takes) comes from another eval or is assumed.
@@ -284,6 +325,18 @@ python3 -I memory-provenance/score.py judge runs/mp $gateway $judge
 python3 -I memory-provenance/score.py report runs/mp --out runs/mp
 ```
 
+Then publish it:
+
+```sh
+python3 -I memory-provenance/publish.py runs/mp --run-id memory-provenance-live-1 \
+  --run-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --out runs/mp-records
+./paseka-evals records validate runs/mp-records/records.jsonl
+./paseka-evals cases validate runs/mp-records/cases.jsonl
+```
+
+`records.jsonl` goes to `results/metrics/<run id>.jsonl` of this repository. `cases.jsonl` stays with the directory of
+the run: copy both off the server.
+
 After a stop the same command goes on; "When a run stops" in `turn-speed/README.md` says what each exit status needs.
 
 ### What it takes
@@ -314,17 +367,19 @@ An epoch of the whole has `C` 15, `Q` 120 and `L` 15; the trial has `C` 1, `Q` 9
 | Run | Tokens | List price | Minutes with `--jobs 1` | with `--jobs 4` | of the judge |
 |---|---|---|---|---|---|
 | trial | 1.1 million | $3.5 | 2 | | under 1 |
-| 1 epoch | 13.6 million | $44 | 31 | 8 | 2 |
-| 3 epochs | 40.9 million | $131 | 92 | 23 | 6 |
-| 5 epochs | 68.2 million | $218 | 153 | 38 | 10 |
+| 1 epoch | 13.6 million | $44 | 30 | 8 | 2 |
+| 3 epochs | 40.9 million | $131 | 91 | 23 | 6 |
+| 5 epochs | 68.2 million | $218 | 152 | 38 | 10 |
 
-That `--jobs 4` takes a quarter of the time is assumed too: the gateway may let turns wait. The trial replaces every
-figure of the first table but `J`. This prints them, with `h` as part of `w`, from the report:
+The minutes are rounded to the nearest. That `--jobs 4` takes a quarter of the time is assumed too: the gateway may let
+turns wait. The trial replaces every figure of the first table but `J`. This prints them, with `h` as part of `w`, from
+the report:
 
 ```sh
-jq '.cost.turns.calls as $q | (.chains - (.unfinished | length)) as $c | .cost.judge.calls as $j | {
+jq '.cost.turns.calls as $q | (.time.questions_s / $q) as $s | (.chains - (.unfinished | length)) as $c
+  | .cost.judge.calls as $j | {
   t: ((.cost.turns | .input_tokens + .cache_read_tokens + .cache_write_tokens + .output_tokens) / $q),
-  s: (.time.questions_s / $q), w: ((.time.chains_s - .time.questions_s - .time.nights_s) / ($q + 2)),
+  s: $s, w: ((.time.chains_s - .time.nights_s) / ($q + 2) - $s),
   n: ((.cost.nights | .tokens_in + .tokens_out) / $c), m: (.time.nights_s / $c),
   j: ((.cost.judge | .input_tokens + .cache_read_tokens + .cache_write_tokens + .output_tokens) / $j),
   k: (.time.judge_s / $j),
@@ -332,7 +387,8 @@ jq '.cost.turns.calls as $q | (.chains - (.unfinished | length)) as $c | .cost.j
 }' runs/mp-trial/report.json
 ```
 
-The `+ 2` are the later messages of the variant `de`, whose tokens the report leaves out.
+The `+ 2` are the later messages of the variant `de`. The report leaves out their tokens and has their seconds only in
+those of the chains, so `w` takes each of them to last `s` as well.
 
 ## What CI proves
 
@@ -346,5 +402,7 @@ The step `Memory provenance score` runs the judge on these rows through the real
 writes the report into the step summary. It proves that every text gets its reading, the unreadable answers included,
 and that the report has every part.
 
-Neither proves anything about how a model treats a guess: the answers, what the night makes of the records and the
+The step `Memory provenance records` publishes this run and validates its records and rows.
+
+None of them proves anything about how a model treats a guess: the answers, what the night makes of the records and the
 readings are scripted.

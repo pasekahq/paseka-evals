@@ -56,7 +56,7 @@ def judge_texts(args: argparse.Namespace) -> int:
         print(f"{kind}: {said}; {progress.after_step(left - bool(reading))}", file=sys.stderr, flush=True)
         return reading is not None
 
-    return in_turn([text for text in recorded.texts() if text not in recorded.readings], read, "texts")
+    return in_turn(recorded.unread(), read, "texts")
 
 
 def report(args: argparse.Namespace) -> int:
