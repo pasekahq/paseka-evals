@@ -332,7 +332,7 @@ A turn whose trace could not be read, with `requests` null, has no part in the f
   have no trace, and the median of these over the cases. A negative figure is an error of the measurement and is shown
   as it is. No limit is set on it.
 - Accuracy: the share of passed turns, the judged checks of each kind, and the judge's wins minus losses. A turn without
-  an answer counts as lost in the passed turns only.
+  an answer counts as lost in the passed turns; of its checks only those of kind `extra_action` are judged.
 - Cost: tokens by kind and their API list price (`token_prices.py`), for the turns that count and for the judge. A model
   without a price there has tokens only, and so has the total.
 

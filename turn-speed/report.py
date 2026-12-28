@@ -98,8 +98,8 @@ def case_of(run: Run, case: str) -> dict:
 
 
 def added_time(run: Run) -> dict | None:
-    """Per case and side the medians over the epochs of the time of a turn without its tools and its script's delays, and
-    of the time in neither; `all` has the medians over the cases. None for a run on a live model."""
+    """Per case and side the medians over the epochs of the time of a turn without its tools and its script's delays,
+    and of the time in neither; `all` has the medians over the cases. None for a run on a live model."""
     if run.scripted_delay_s is None:
         return None
 
