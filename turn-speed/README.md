@@ -42,8 +42,8 @@ and the step that failed and has the last lines of each daemon's log.
 
 The host needs `bash`, `jq` and `pdftotext`. The first two are part of GitHub's `ubuntu-24.04` image, `pdftotext` comes
 with the package `poppler-utils`. The hive needs Python 3.12 or newer for the command above and a kernel with Landlock,
-which isolates its heads. The sandbox of qb's gateway connects to port 443 only, so the scripted model listens
-there on a free address of `127.0.0.0/8`. An account other than root needs
+which isolates its heads. With `--qb` the scripted model listens on port 443 of a free address of `127.0.0.0/8`, the
+only port that the sandbox of qb's gateway connects to. An account other than root then needs
 `sysctl -w net.ipv4.ip_unprivileged_port_start=443`.
 
 ## The scenarios
@@ -208,7 +208,7 @@ differences are the noise, then the A/B run:
 ```sh
 gateway="--gateway /run/user/1000/qb-gateway/gateway.sock"
 models="--model main=claude-opus-5-6 --model compact=claude-sonnet-5-6 --model small=claude-sonnet-5-6"
-judge="--route judge --model claude-sonnet-5-6"
+judge="--route small --model claude-sonnet-5-6"
 
 python3 -I turn-speed/ab.py run --aa builds/release --out runs/aa $gateway $models
 python3 -I turn-speed/ab.py judge runs/aa $gateway $judge
@@ -379,14 +379,14 @@ planned turn becomes a result; that the judge reads the answers, the model and t
 rule comes to a verdict, whichever it is. The time added by the engine is reported and fails nothing: the runner is
 noisy.
 
-It does not reach what a real model does: whether it answers right, how it words an answer and whether the checks accept
-that wording, how many requests and which tools it takes, how long it thinks, and how it judges. Two epochs of one build
-say nothing about a speed-up either.
+What it does not reach is in [Not proved without a live model](#not-proved-without-a-live-model). Two epochs of one
+build say nothing about a speed-up either.
 
 ## The registries and `publish.py`
 
 The eval `turn-speed` of `evals.toml` covers the scenarios s20 and s26 and has two sub-evals. They have the same
-messages, fixtures and checks (the scorer `turn-speed-checks`, whose version rises when a check changes what it accepts):
+messages, fixtures and checks (the scorer `turn-speed-checks`, whose version rises when a check changes what it
+accepts):
 
 | Sub-eval | The answers | Its records |
 |---|---|---|
@@ -402,9 +402,9 @@ python3 -I turn-speed/publish.py runs/ab --run-id ID --run-at 2026-01-02T03:04:0
 
 `publish.py` reads the directory of a run and writes `records-a.jsonl` and `cases-a.jsonl` for side A and the same for
 side B. `answers_from` of `run.json` decides the sub-eval. The run ids are `ID-a` and `ID-b`, and `--run-source` and
-`--run-url` say where the run was. The subject is the side's build, with a release only when the build is exactly of its
-tag. The dataset has the sha256 of `scenarios.py`, so publish with the checkout that ran the turns; a run of some of the
-cases names them in `subset`. An invalid record or row ends it with status 2 and nothing written.
+`--run-url` say where the run was. The subject is the side's build, with a release only when the version is a tag or
+`TAG-0-gHASH`. The dataset has the sha256 of `scenarios.py`, so publish with the checkout that ran the turns; a run of
+some of the cases names them in `subset`. An invalid record or row ends it with status 2 and nothing written.
 
 | Metric | Value |
 |---|---|
@@ -426,3 +426,366 @@ only.
 
 On every pull request CI publishes its scripted run into a temporary directory of the runner and validates the four
 files. They are not kept.
+
+## The first live runs
+
+The checks are proved on scripted answers only, so the first runs go in three steps: a short trial, the A/A run and the
+A/B run.
+
+### The machine
+
+A rented server with nothing else on it is the default:
+
+- Other work on the machine changes the times of the turns, and the noise with them.
+- A gateway that others use too lets turns wait, and its limits are shared.
+- The stand starts the engine without the sandbox of its systemd unit, and the model's commands run as your account.
+
+The owner's own host fails all three, so the runs do not go there.
+
+It needs x86_64 and Ubuntu 24.04, which has Python 3.12, `bash`, `awk` and a kernel with Landlock. CI runs the stand on
+4 vCPUs and 16 GB of memory; a smaller machine was not tried. Port 443 and its sysctl are needed with `--qb` only: the
+live runs use `--gateway`, and nothing listens on that port.
+
+```sh
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends ca-certificates curl git jq poppler-utils tmux
+tmux new -s turn-speed
+```
+
+`pdftotext` of `poppler-utils` is for `pdf-question`, `jq` for `large-json`. The fakes of `gh` and of the web come with
+the stand. All that follows goes into the one `tmux` session, which outlives a lost connection.
+
+Two files come from releases: `paseka-x86_64-unknown-linux-musl.tar.gz` of
+[paseka](https://github.com/pasekahq/paseka/releases) and the static binary `qb-x86_64-unknown-linux-musl` of
+[qb](https://github.com/pasekahq/quota-balancer/releases), at the version that the `ecosystem.lock` of the paseka
+release names. Put the tag of build A for `TAG`:
+
+```sh
+umask 077
+git clone https://github.com/pasekahq/paseka-evals ~/paseka-evals
+cd ~/paseka-evals
+fetch_build() {  # NAME TAG: the release TAG unpacked into builds/NAME
+  local asset=paseka-x86_64-unknown-linux-musl.tar.gz
+  local url=https://github.com/pasekahq/paseka/releases/download/$2/$asset
+  mkdir -p "downloads/$1" "builds/$1"
+  (cd "downloads/$1" && curl -fsSLO "$url" && curl -fsSLO "$url.sha256" &&
+    sha256sum --check --strict "$asset.sha256") &&
+    tar -xzf "downloads/$1/$asset" -C "builds/$1"
+}
+tag=TAG
+fetch_build release "$tag"
+
+mkdir -p ~/qb-live/credentials ~/qb-live/run
+read -r url sum < <(curl -fsSL "https://raw.githubusercontent.com/pasekahq/paseka/$tag/ecosystem.lock" | python3 -c '
+import sys, tomllib
+qb = tomllib.load(sys.stdin.buffer)["products"]["qb"]
+print(qb["artifact"], qb["sha256"])')
+curl -fsSL -o ~/qb-live/qb "$url" && echo "$sum  $HOME/qb-live/qb" | sha256sum --check --strict && chmod +x ~/qb-live/qb
+```
+
+### The gateway
+
+qbd and the gateway run from the shell with the routes of a default install. The models are pinned: a default install
+follows the newest version of a family, which could change between two runs.
+
+```sh
+cat > ~/qb-live/qbd.toml <<EOF
+[journal]
+mode = "off"
+
+[[vendors]]
+name = "anthropic"
+windows = [
+  { name = "five_hour", length_s = 18000, t_burn_s = 1800 },
+  { name = "seven_day", length_s = 604800, t_burn_s = 43200 },
+]
+
+[[logins]]
+name = "owner"
+vendor = "anthropic"
+
+[[roles]]
+name = "paseka"
+
+[[roles.ladder]]
+difficulty = 0
+candidates = [{ vendor = "anthropic", model = "claude-sonnet-5-6", tier = 1 }]
+
+[[roles.ladder]]
+difficulty = 1
+candidates = [{ vendor = "anthropic", model = "claude-opus-5-6", tier = 1 }]
+
+[[clients]]
+name = "gateway"
+uid = $(id -u)
+role = "paseka"
+EOF
+cat > ~/qb-live/gateway.toml <<EOF
+socket = "$HOME/qb-live/run/gateway.sock"
+qbd_socket = "$HOME/qb-live/run/qbd.sock"
+
+[[logins]]
+name = "owner"
+kind = "oauth_anthropic"
+credentials = "$HOME/qb-live/credentials/owner.json"
+
+[[routes]]
+alias = "main"
+role = "paseka"
+difficulty = 1
+
+[[routes]]
+alias = "compact"
+role = "paseka"
+difficulty = 0
+
+[[routes]]
+alias = "small"
+role = "paseka"
+difficulty = 0
+EOF
+```
+
+Sign in with the owner's main subscription. The command prints an address: open it in a browser on any device, sign in
+and paste the code it shows. The login is one of its own, so its refreshes invalidate no other client's token.
+
+```sh
+~/qb-live/qb login --config ~/qb-live/gateway.toml owner
+```
+
+Then start both. The last command must show the three routes as `ready`:
+
+```sh
+~/qb-live/qb daemon --config ~/qb-live/qbd.toml --socket ~/qb-live/run/qbd.sock > ~/qb-live/qbd.log 2>&1 &
+echo $! > ~/qb-live/qbd.pid
+sleep 2
+~/qb-live/qb gateway --config ~/qb-live/gateway.toml > ~/qb-live/gateway.log 2>&1 &
+echo $! > ~/qb-live/gateway.pid
+sleep 2
+curl -fsS --unix-socket ~/qb-live/run/gateway.sock http://localhost/v1/model/routes | jq .
+```
+
+### The short trial
+
+Five scenarios, one epoch, one build on both sides:
+
+```sh
+gateway="--gateway $HOME/qb-live/run/gateway.sock"
+models="--model main=claude-opus-5-6 --model compact=claude-sonnet-5-6 --model small=claude-sonnet-5-6"
+judge="--route small --model claude-sonnet-5-6"
+
+python3 -I turn-speed/ab.py run --aa builds/release --out runs/trial --epochs 1 --case short-question \
+  --case find-file --case skill-task --case hive-card --case steer-card $gateway $models
+python3 -I turn-speed/ab.py judge runs/trial $gateway $judge
+python3 -I turn-speed/report.py runs/trial --out runs/trial-report
+```
+
+The report says that one epoch is not enough data; its tables of cost and of the cases are what counts here.
+
+The trial has two purposes. The first is to read every answer beside its checks by eye, since no check has met a live
+answer:
+
+```sh
+jq -r '"\n=== \(.case) \(.side), epoch \(.epoch): \(.row.end), \(.row.wall_s) s, \(.row.requests | length) requests",
+  .row.answer, (.row.checks[] | "[\(.ok)] \(.kind): \(.name) \(.detail // "")")' runs/trial/turns.jsonl
+```
+
+Look first at:
+
+- the first lines of `short-question`, `find-file` and `skill-task`: is the fact there, and does `first_line` find it;
+- `hive-card`: does the card have every fact in words that `CARD_FACTS` knows, the date above all, and is it one task;
+- `steer-card`: did one steer with the name of the ferry reach the Danish card, and does the first word agree;
+- `find-file`: it needs `terminal`, since `search_files` stops after 20,000 entries. A model that trusts the shorter
+  search gives a wrong answer, which is a finding about the build and no fault of the check;
+- `skill-task`: did the model open the authority's page, and is `skill_view` among the `tools` of the row.
+
+A check that refuses a right answer, or accepts a wrong one, is fixed before the A/A run: the pattern in `scenarios.py`,
+the answer as a case of `tests/test_turn_speed_scenarios.py`, and the version of the scorer in `evals.toml`. The
+recorded rows keep the old results, so a fixed check needs a run in a new directory.
+
+The second purpose is to replace the assumptions of [the estimate](#what-a-run-takes). This prints them as measured:
+
+```sh
+jq -s 'def mean: add / length;
+  [.[].row | select(.requests)] as $turns | [$turns[].requests[] | select(.output_tokens)] as $calls
+  | ($calls | map(.input_tokens + .cache_read_tokens + .cache_write_tokens)) as $prompts
+  | {s: ($turns | map(.wall_s) | mean), r: (($calls | length) / ($turns | length)), p: ($prompts | mean),
+     c: (($calls | map(.cache_read_tokens) | add) / ($prompts | add)), o: ($calls | map(.output_tokens) | mean)
+    }' runs/trial/turns.jsonl
+jq .cost.judge runs/trial-report/report.json
+~/qb-live/qb --socket ~/qb-live/run/qbd.sock state
+```
+
+The last command shows how much of the five-hour and the seven-day window of the subscription is used. qbd learns that
+from the answers, so take the figures before the trial from `/usage` of Claude Code. The difference is the trial's
+share, unless the subscription was used elsewhere meanwhile.
+
+Go on to the A/A run when every check agrees with your reading and the corrected estimate fits the windows.
+
+### The A/A run
+
+```sh
+python3 -I turn-speed/ab.py run --aa builds/release --out runs/aa $gateway $models
+python3 -I turn-speed/ab.py judge runs/aa $gateway $judge
+python3 -I turn-speed/report.py runs/aa --out runs/aa-report
+```
+
+Seven scenarios meet a live model here for the first time. Stop with Ctrl-C after the first epoch, 24 turns, and read
+their answers with the command above on `runs/aa/turns.jsonl`. When no check has to be fixed, the same command goes on.
+
+### The A/B run
+
+Build B is another release, or the unpacked tarball of a candidate in `builds/candidate`. Put its tag for `TAG`:
+
+```sh
+fetch_build candidate TAG
+python3 -I turn-speed/ab.py run --a builds/release --b builds/candidate --out runs/ab $gateway $models
+python3 -I turn-speed/ab.py judge runs/ab $gateway $judge
+python3 -I turn-speed/report.py runs/ab --noise runs/aa --out runs/ab-report
+```
+
+Run it on the same machine with the same models as the A/A run, and read the answers that failed a check.
+
+### The records and what to remove
+
+```sh
+python3 -I turn-speed/publish.py runs/ab --run-id turn-speed-ab-1 --run-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  --out runs/ab-records
+./paseka-evals records validate runs/ab-records/records-*.jsonl
+./paseka-evals cases validate runs/ab-records/cases-*.jsonl
+tar -czf runs.tar.gz runs
+```
+
+Copy `runs.tar.gz` off the server. Then stop the gateway and remove the login:
+
+```sh
+kill "$(cat ~/qb-live/gateway.pid)" "$(cat ~/qb-live/qbd.pid)"
+rm -rf ~/qb-live
+```
+
+Delete the server. The deleted file does not end the login at the vendor: revoke it in the settings of the
+subscription's account.
+
+### What a run takes
+
+These are estimates, not measurements. Only the second for the stand comes from CI; the trial replaces the others.
+
+| Assumption | Value | Why |
+|---|---|---|
+| `s`, seconds of a turn | 30 | a guess; the engine, qb and the polling add about 0.06 s of it |
+| the stand, seconds a turn | 1 | measured in CI |
+| `r`, requests a turn | 4 | the right scripts have 1 to 4, 2.4 on average, and a model takes detours |
+| `p`, prompt tokens a request | 15,000 | the system prompt of a default install is 7,977 bytes, about 2,000 tokens; the tool definitions are more, and the results of the tools come on top |
+| `c`, cached share of the prompt | 0.75 | the first of 4 requests writes the cache and the others read it; the rest counts as written |
+| `o`, output tokens a request, with thinking | 500 | a guess |
+| a judge call | 8 s, 1,500 input and 500 output tokens | a guess; the message, the reference and two answers |
+
+With `T` turns (cases × epochs × 2) and `J` judge calls (cases × epochs, more when an answer cannot be read):
+
+```text
+seconds = T × (s + 1) + J × 8
+tokens  = T × r × (p + o) + J × (1,500 + 500)
+USD     = (T × r × (p × (c × 0.20 + (1 − c) × 8) + o × 20) + J × (1,500 × 2 + 500 × 10)) / 1,000,000
+```
+
+The prices are those of `token_prices.py`: Opus for the turns, Sonnet for the judge.
+
+| Run | Turns | Judge calls | Time | Tokens | List price |
+|---|---|---|---|---|---|
+| trial, 5 cases, 1 epoch | 10 | 5 | 6 min | 0.6 million | $1.73 |
+| A/A, 12 cases, 5 epochs | 120 | 60 | 70 min | 7.6 million | $20.76 |
+| A/B, 12 cases, 5 epochs | 120 | 60 | 70 min | 7.6 million | $20.76 |
+
+The cached share weighs most: with nothing cached the turns of the A/A run cost $62 instead of $20. On a subscription
+the price is not billed. The tokens count against its windows, and how much of a window they take is unknown before the
+trial.
+
+### When a run stops
+
+| Exit status | What it needs |
+|---|---|
+| 1 | the same command again: it tries what has no result |
+| 2 | another input, which stderr names. A request answered by another model: make `--model` and `qbd.toml` agree and start both daemons again. Another plan: a new `--out` |
+| 3, the quota is out | wait for the reset that the `state` command of the trial shows, then the same command |
+| 3, three turns or pairs in a row without a result | the cause first: for turns the last file of `logs/`, for pairs the reasons in `judge.jsonl`, for both `~/qb-live/gateway.log`. Then the same command |
+
+Do not repeat a command after status 2 or 3 without that step: it would stop at the same place.
+
+### On a GitHub runner
+
+A runner can probably carry the A/A and the A/B run, but not the first ones, whose answers are read by eye between the
+steps.
+
+For it:
+
+- The stand and qb run on `ubuntu-24.04` on every pull request.
+- A token of `claude setup-token` needs no refresh. qb uses the credential file
+  `{"type": "oauth_anthropic", "access_token": "..."}`, without `refresh_token` and `expires_at`, as it is until the
+  vendor rejects the token.
+
+Against it, or open:
+
+- No live turn was tried with such a token through qb.
+- A job on a hosted runner ends after 6 hours, and the job of `expensive-evals.yml` after 90 minutes. The A/A and the
+  A/B run with their judge take about 140 by the estimate.
+- Runners are shared and differ from each other. The noise of an A/A run holds for the machine it ran on, so both runs
+  belong into one job.
+- There is one subscription secret, behind the protected environment `expensive-evals`. The model's commands run as the
+  account that can read the credential file.
+- A workflow with that token starts by hand only, which `./paseka-evals workflows check` enforces.
+
+It would need a workflow, or a `command` of `turn-speed.ab` in `evals.toml` with the placement `runner`, that
+
+1. fetches two builds and qb by their checksums and installs `poppler-utils`;
+2. writes the credential file with mode 0600 from the secret, and the two configs above, and starts qbd and the gateway;
+3. runs `./paseka-evals ceiling` before each run;
+4. runs both runs, the judge, the report and `publish.py` within the limit of the job;
+5. keeps `runs/` as an artifact after any end, and can take it up again, so that a stopped run goes on.
+
+## Not proved without a live model
+
+Open until a live run:
+
+- whether the checks accept the wording of a right answer and refuse that of a wrong one;
+- how many requests and which tools a turn takes, and how long the model thinks;
+- how the judge decides on real answers, and whether its answer can be read;
+- a request whose route names no model: `ab.py` does not refuse it, and the report has no price for its tokens;
+- the real Claude Code CLI with the MCP server of `skill-selection/`, whose tools it shows as `mcp__skills__*`;
+- the steps of `expensive-evals.yml` that fetch the release and check out its tag for `skill-selection.pick`.
+
+The last two belong to another eval and need a run of `expensive-evals`, not one of these.
+
+The scripts do not cover, and no scenario asks for:
+
+- a compaction in a foreground turn: no context gets near the threshold;
+- several tool calls in one answer: every step of a script has one;
+- the restart guard, which refuses a command that would stop the engine's own unit.
+
+## What to speed up first
+
+The A/A run says where the time of a turn goes: "Where the time goes" of its report, per turn and by case. The engine
+itself adds hundredths of a second, so the fixes are measured in this order:
+
+1. Fewer model requests, when the time in requests leads and a case takes more of them than its right script. Each one
+   saved takes a whole round trip with it.
+2. Fewer output tokens and less thinking on route `main`, when the requests are few and long. The output tokens include
+   the thinking.
+3. Less time in tools, when that leads in a case. It comes first there.
+4. The engine, only when the time in neither is a visible part of the turn.
+
+Each fix gets an A/B run of its own: two changes in one build hide which of them helped and which harmed.
+[What 5 epochs can show](#what-5-epochs-can-show) says how large a speed-up has to be. A smaller one needs more epochs,
+in the A/A run too.
+
+## Short hive cards
+
+How fast the hive finishes a short card is not measured here: its daemon does not run, and in the place of a head a
+program repeats its input without a model. `hive-card` and `steer-card` measure the turn that files or steers a card.
+A separate eval needs:
+
+- the hive's daemon on the stand, with its judge;
+- heads that run Claude Code through `claude-hive`, which reaches the models by the gateway's Messages front, so a
+  gateway with that front and its routes;
+- two times: from the card to the start of its head, and from the card to the answer delivered to the owner;
+- checks of the card's result, on short tasks with one right answer;
+- the tokens and the price of a head, beside those of the turn that filed the card.

@@ -73,6 +73,7 @@ What a person or an agent needs to continue the local-models work on any machine
    2026-11-24 is in `stt/` once finished. Card 12: subtitle filter.
 5. Reference-host runs (`lite`, `standard`) on rented hourly machines. Paid, so the owner
    starts them.
+6. Turn speed on a live model: "The first live runs" in `turn-speed/README.md`. Paid too.
 
 ## Host notes (pilot VPS, 2026-11-24)
 

@@ -94,6 +94,17 @@ class Publish(unittest.TestCase):
                     "turn-speed.ab", {"release": release, "commit": commit}, {"turn": MODEL}, f"ts-1-{side}",
                     "measured", 2))
 
+    def test_only_a_build_of_exactly_a_tag_is_of_a_release(self):
+        for version, subject in {
+                "v0.1.6-nightly.20260101": {"release": "v0.1.6-nightly.20260101", "commit": None},
+                "v0.1.6-0-gabcdef01": {"release": "v0.1.6", "commit": "abcdef01"},
+                "v0.1.6-0-gabcdef01-dirty": {"release": None, "commit": None},
+                "untagged-0-gabcdef01": {"release": None, "commit": "abcdef01"},
+                "unreleased": {"release": None, "commit": None}}.items():
+            with self.subTest(version):
+                self.about["sides"]["a"]["version"] = version
+                self.assertEqual([r["subject"] for r in self.published()["records-a"]], [subject] * 8)
+
     def test_a_scripted_run_gives_only_the_figures_of_its_sub_eval_and_names_no_model(self):
         self.by_script()
         files = self.published()

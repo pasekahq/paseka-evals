@@ -96,7 +96,8 @@ def _parser() -> argparse.ArgumentParser:
     case_validate = case_commands.add_parser("validate", help="check row files against the closed format")
     case_validate.add_argument("files", nargs="+", metavar="FILE")
     case_diff = case_commands.add_parser(
-        "diff", help="JSON counters of two row files paired by (subeval, case, epoch)",
+        "diff", help="JSON of two row files paired by (subeval, case, epoch): counters, and `changed`, the pairs whose "
+                     "verdicts differ",
     )
     case_diff.add_argument("a", metavar="ROWS_A")
     case_diff.add_argument("b", metavar="ROWS_B")
