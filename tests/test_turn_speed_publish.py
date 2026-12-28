@@ -9,13 +9,11 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "turn-speed"))
 
 from evals_fixtures import run_main  # noqa: E402
-from report import report_of  # noqa: E402
 from test_turn_speed_report import MODEL, fail, fail_call, fail_stand, lose_trace, time_out, turn_row  # noqa: E402
 
 # memorybench has a module of the name `publish` too, which another test of this process imports.
@@ -44,15 +42,10 @@ class Publish(unittest.TestCase):
             row["checks"] = [{**check, "detail": None} for check in row["checks"]]
         self.before = []  # tries before the turns of `rows`
 
-    def by_script(self, **added_s: float | None) -> None:
-        """Makes the run an aa run on a script to whose turns the engine adds `added_s` on each side."""
+    def by_script(self) -> None:
+        """Makes the run an aa run on a script with delays of 1.5 seconds in each turn."""
         self.about |= {"mode": "aa", "answers_from": "script", "scripted_delay_s": dict.fromkeys(CASES, 1.5)}
         self.about["sides"]["b"] = self.about["sides"]["a"]
-        both = {side: s and {"added_s": s, "neither_s": 1.0} for side, s in added_s.items()}
-        added = {"by_case": {case: {"scripted_delay_s": 1.5, **both} for case in CASES}, "all": both}
-        with_it = mock.patch.object(publish, "report_of", lambda *of: report_of(*of) | {"added_time": added})
-        with_it.start()
-        self.addCleanup(with_it.stop)
 
     def publish(self, *options: str) -> tuple[int, str]:
         self.run_dir.mkdir(exist_ok=True)
@@ -102,12 +95,13 @@ class Publish(unittest.TestCase):
                     "measured", 2))
 
     def test_a_scripted_run_gives_only_the_figures_of_its_sub_eval_and_names_no_model(self):
-        self.by_script(a=17.5, b=3.512)
+        self.by_script()
         files = self.published()
+        # Of the 15, 50 and 8 seconds of a turn 6, 21 and 3 are in tools.
         self.assertEqual(self.values(files["records-a"]),
                          {("speed.turn_added_ms", None): 17500, ("turn.passed_share", None): 1})
         self.assertEqual(self.values(files["records-b"]),
-                         {("speed.turn_added_ms", None): 3512, ("turn.passed_share", None): 1})
+                         {("speed.turn_added_ms", None): 3500, ("turn.passed_share", None): 1})
         self.assertEqual({(r["subeval"], r["run"]["class"], str(r["models"])) for r in files["records-a"]},
                          {("turn-speed.scripted", "ci", "{}")})
         self.assertEqual({(r["subeval"], r["model"], r["usage"]["out"]) for r in files["cases-a"]},

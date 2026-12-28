@@ -76,6 +76,7 @@ class Run:
     cases: list[str]
     epochs: int
     turn_timeout_s: float
+    scripted_delay_s: dict[str, float] | None  # by case, the model's delays in a turn; None when a live model answered
     results: dict[tuple[str, str, int], Result] = field(default_factory=dict)
     left_out: Counter = field(default_factory=Counter)  # (side, case, FAILED_CALL or STAND_FAILURE)
     winners: dict[tuple[str, int], str] = field(default_factory=dict)
@@ -116,7 +117,9 @@ def read_run(directory: Path) -> Run:
     try:
         about = json.loads(path.read_text("utf-8"))
         run = Run(about["mode"], {s: {k: about["sides"][s][k] for k in ("version", "label")} for s in SIDES},
-                  about["models"], about["cases"], about["epochs"], about["turn_timeout_s"])
+                  about["models"], about["cases"], about["epochs"], about["turn_timeout_s"],
+                  {case: about["scripted_delay_s"][case] for case in about["cases"]}
+                  if "scripted_delay_s" in about else None)
     except (OSError, ValueError) as e:
         raise InputError(f"cannot read {path}: {e}") from e
     except KeyError as e:

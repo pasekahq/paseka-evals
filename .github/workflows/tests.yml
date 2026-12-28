@@ -1,8 +1,8 @@
 # Repository checks on every PR and push to main: shell syntax of the tracked scripts, the committed
 # scenario and eval registries, private data in the committed files, the manual-only trigger of the
 # workflows reaching the Claude token, the stdlib-only unittest suite under tests/ (no third-party
-# installs), and the scenarios of turn-speed/ on a pinned paseka release, with scripted right and wrong
-# answers.
+# installs), and on a pinned paseka release with a scripted model the scenarios of turn-speed/ with right
+# and wrong answers and its comparison of two builds from the turns to the verdict.
 name: tests
 
 on:
@@ -82,24 +82,47 @@ jobs:
             done
           } | tee -a "$GITHUB_STEP_SUMMARY"
           exit "$status"
-      # The build and the qb of the step above on both sides, without a judge.
+      # The build and the qb of the step above on both sides. No figure of time fails the step.
       - name: Turn speed A/A run
         run: |
           set -euo pipefail
-          out="$RUNNER_TEMP/turn-speed-aa"
+          aa="$RUNNER_TEMP/turn-speed-aa"
+          ab="$RUNNER_TEMP/turn-speed-ab"
           python3 -I turn-speed/ab.py run --aa "$RUNNER_TEMP/paseka" --qb "$RUNNER_TEMP/qb" --answers right \
-            --case short-question --case failing-command --epochs 2 --out "$out" --work "$RUNNER_TEMP" || {
+            --epochs 2 --out "$aa" --work "$RUNNER_TEMP" || {
             status=$?
-            tail -n 60 "$out"/logs/*.log
+            tail -n 60 "$aa"/logs/*.log
             exit "$status"
           }
-          python3 -I turn-speed/report.py "$out" --out "$out/report"
-          sed '/^## Speed/,$d' "$out/report/report.md" | tee -a "$GITHUB_STEP_SUMMARY"
-          # Eight results, and on each side a price for models that are all of the plan.
-          jq -e '.models as $plan | .turns.a.results + .turns.b.results == 8 and ([.cost.a, .cost.b] | all(
-            (.by_model | keys) as $used | ($used | length) > 0 and $used - [$plan[]] == [] and .usd > 0))' \
-            "$out/report/report.json" || { jq '{models, turns, cost}' "$out/report/report.json"; exit 1; }
-      # The records and rows of the run above, checked and left on the runner: scripted answers say nothing of a build's.
+          python3 -I turn-speed/scripted_judge.py "$aa" --qb "$RUNNER_TEMP/qb" --work "$RUNNER_TEMP"
+          python3 -I turn-speed/report.py "$aa" --out "$aa/report"
+          # The same turns as an A/B run, with themselves as the noise.
+          mkdir "$ab"
+          cp "$aa/turns.jsonl" "$aa/judge.jsonl" "$ab"
+          jq '.mode = "ab"' "$aa/run.json" > "$ab/run.json"
+          python3 -I turn-speed/report.py "$ab" --noise "$aa" --out "$ab/report"
+          {
+            sed '/^## Speed/,$d' "$aa/report/report.md"
+            sed -n '/^## Time added by the engine/,/^## Accuracy/{/^## Accuracy/!p}' "$aa/report/report.md"
+            echo '## The same turns as an A/B run'
+            echo
+            jq -r '"Verdict: \(.verdict.answer)", "", (.verdict.reasons[] | "- \(.)")' "$ab/report/report.json"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          # Every planned turn a result that passed, a verdict on every pair, on each side a price for models that are
+          # all of the plan, and the time the engine adds.
+          jq -e '.models as $plan | .epochs as $epochs
+            | all(.turns.a, .turns.b; .results == .planned) and all(.by_case[] | .a, .b; .passed == $epochs)
+            and (.judge | .wins + .losses + .ties) == (.cases | length) * $epochs
+            and all(.cost.a, .cost.b; (.by_model | keys) as $used
+              | ($used | length) > 0 and $used - [$plan[]] == [] and .usd > 0)
+            and .added_time != null' "$aa/report/report.json" || {
+            jq '{models, turns, judge, cost, added_time,
+              failed_checks: (.by_case | map_values([.a.failed_checks, .b.failed_checks]))}' "$aa/report/report.json"
+            exit 1
+          }
+          # Which verdict it is depends on the noise of the runner.
+          jq -e '.verdict.answer | IN("accepted", "refused", "no difference shown")' "$ab/report/report.json"
+      # The records and rows of the run above. They are not kept: scripted answers say nothing about a build's answers.
       - name: Turn speed records
         run: |
           set -euo pipefail
