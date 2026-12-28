@@ -749,7 +749,8 @@ Open until a live run:
 - whether the checks accept the wording of a right answer and refuse that of a wrong one;
 - how many requests and which tools a turn takes, and how long the model thinks;
 - how the judge decides on real answers, and whether its answer can be read;
-- a request whose route names no model: `ab.py` does not refuse it, and the report has no price for its tokens;
+- a request that has tokens and whose route names no model: `ab.py` does not refuse it, and `report.py` fails when it
+  sums the tokens by model;
 - the real Claude Code CLI with the MCP server of `skill-selection/`, whose tools it shows as `mcp__skills__*`;
 - the steps of `expensive-evals.yml` that fetch the release and check out its tag for `skill-selection.pick`.
 
