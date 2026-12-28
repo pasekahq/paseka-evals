@@ -31,6 +31,7 @@ from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from itertools import count
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
@@ -385,24 +386,31 @@ def without_paths(answer: str, builds: list[str]) -> str:
     return answer
 
 
-def verdict_in(text: str) -> tuple[str, str] | None:
-    """The winner, `1`, `2` or `tie`, and the reason in the judge's answer; None when it cannot be read."""
+def object_in(text: str) -> dict:
+    """The JSON object in a judge's answer, whatever stands around it; empty when there is none."""
     found = re.search(r"\{.*\}", text, re.DOTALL)
     try:
-        said = json.loads(found[0]) if found else {}
+        return json.loads(found[0]) if found else {}
     except ValueError:
-        return None
+        return {}
+
+
+def verdict_in(text: str) -> tuple[str, str] | None:
+    """The winner, `1`, `2` or `tie`, and the reason in the judge's answer; None when it cannot be read."""
+    said = object_in(text)
     if str(said.get("winner")) not in ("1", "2", "tie") or not isinstance(said.get("reason"), str):
         return None
     return str(said["winner"]), said["reason"]
 
 
-def ask_judge(args: argparse.Namespace, pair: str, prompt: str) -> tuple[str | None, str, dict | None]:
-    """The verdict on `prompt`, or None with what was wrong with the last answer, and the tokens of every call."""
-    winner, reason, usages = None, "", []
+def ask_judge(args: argparse.Namespace, name: str, system: str, prompt: str,
+              read: Callable[[str], tuple[Any, str] | None]) -> tuple[Any, str, dict | None]:
+    """What `read` finds in the judge's answer to `prompt`, a verdict and its reason, or None with what was wrong with
+    the last answer, and the tokens of every call. `name` is of the request."""
+    verdict, reason, usages = None, "", []
     for ask in range(1, JUDGE_ASKS + 1):
-        said = gw.turn(args.route, JUDGE_SYSTEM, [("user", prompt)], JUDGE_MAX_TOKENS,
-                       f"judge-{pair}-{ask}-{os.getpid()}"[-64:], sock=str(args.gateway))
+        said = gw.turn(args.route, system, [("user", prompt)], JUDGE_MAX_TOKENS,
+                       f"judge-{name}-{ask}-{os.getpid()}"[-64:], sock=str(args.gateway))
         if said["usage"]:
             usages.append(said["usage"])
         if said["error"]:
@@ -412,12 +420,12 @@ def ask_judge(args: argparse.Namespace, pair: str, prompt: str) -> tuple[str | N
             continue
         if said["model"] != args.model:
             raise InputError(f"route {args.route} runs {said['model']}, not {args.model}")
-        if verdict := verdict_in(said["text"]):
-            winner, reason = verdict
+        if found := read(said["text"]):
+            verdict, reason = found
             break
         reason = f"unreadable: {said['text'][:500]}"
     usage = {field: sum(u[name] for u in usages) for field, name in USAGE.items()} if usages else None
-    return winner, reason, usage
+    return verdict, reason, usage
 
 
 def stop_judge(number: int, _frame) -> None:
@@ -429,12 +437,19 @@ def unjudged(recorded: Run) -> list[tuple[str, int, Result, Result]]:
     return [pair for pair in recorded.answered_pairs() if pair[:2] not in recorded.winners]
 
 
-def judge(args: argparse.Namespace) -> int:
+@contextmanager
+def judging(args: argparse.Namespace) -> Iterator[None]:
+    """What a judge works in: the directory of the run to itself, a gateway that is there, and a `Stop` on a signal."""
     for number in END_SIGNALS:
         signal.signal(number, stop_judge)
     if not args.gateway.exists():
         raise InputError(f"{args.gateway} does not exist")
     with sole_use(args.run):
+        yield
+
+
+def judge(args: argparse.Namespace) -> int:
+    with judging(args):
         return judge_pairs(args)
 
 
@@ -458,7 +473,7 @@ def judge_pairs(args: argparse.Namespace) -> int:
         prompt = json.dumps({
             "message": SCENARIOS[case].message, "reference": SCENARIOS[case].right[-1].text,
             "answer 1": answers[first], "answer 2": answers[OTHER[first]]}, ensure_ascii=False, indent=1)
-        said, reason, usage = ask_judge(args, f"{case}-{epoch}", prompt)
+        said, reason, usage = ask_judge(args, f"{case}-{epoch}", JUDGE_SYSTEM, prompt, verdict_in)
         winner = {"1": first, "2": OTHER[first]}.get(said, said)
         if winner and JUDGE not in plan["models"]:
             plan["models"][JUDGE] = args.model
@@ -487,11 +502,22 @@ def route_model(text: str) -> tuple[str, str]:
     return route, model
 
 
+def path(text: str) -> Path:
+    return Path(text).resolve()
+
+
+def judge_options(parser: argparse.ArgumentParser) -> None:
+    """The arguments of every judge: what `judging` and `ask_judge` read."""
+    parser.add_argument("run", type=path, metavar="DIR", help="the directory of the run")
+    parser.add_argument("--gateway", type=path, required=True, metavar="SOCK", help="a running qb gateway")
+    parser.add_argument("--route", required=True, metavar="NAME", help="the route of the judge")
+    parser.add_argument("--model", required=True, metavar="ID", help="the model that route runs")
+
+
 def parse(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="ab.py", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
-    path = lambda text: Path(text).resolve()  # noqa: E731
     turns = commands.add_parser("run", help="record the turns of both builds", allow_abbrev=False)
     turns.set_defaults(do=run)
     turns.add_argument("--a", type=path, metavar="DIR", help="build A, an unpacked release tarball")
@@ -513,10 +539,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
         turns.add_argument(f"--label-{side}", metavar="NAME", help="default: the name of the build's directory")
     verdicts = commands.add_parser("judge", help="compare the answers of a run", allow_abbrev=False)
     verdicts.set_defaults(do=judge)
-    verdicts.add_argument("run", type=path, metavar="DIR", help="the directory of the run")
-    verdicts.add_argument("--gateway", type=path, required=True, metavar="SOCK", help="a running qb gateway")
-    verdicts.add_argument("--route", required=True, metavar="NAME", help="the route of the judge")
-    verdicts.add_argument("--model", required=True, metavar="ID", help="the model that route runs")
+    judge_options(verdicts)
     args = parser.parse_args(argv)
     if args.do is run:
         if bool(args.aa) == bool(args.a or args.b) or bool(args.a) != bool(args.b):

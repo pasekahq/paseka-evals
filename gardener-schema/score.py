@@ -22,13 +22,13 @@ Prices: the night's own prices of the install's config (night.price_input 1.0, p
 USD per million tokens; no caching in stage c). The calls ran on the subscription, no money spent.
 """
 import json
-import math
 import os
 import sys
 from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import parse  # noqa: E402
+from wilson import wilson  # noqa: E402
 
 PRICE_IN, PRICE_OUT = 1.0, 5.0
 ENGINE = {}
@@ -93,16 +93,6 @@ def retry_of(rec, a1, policy, rules):
 def usage(reply):
     u = (reply or {}).get('usage') or {}
     return u.get('input', 0) + u.get('cache_read', 0) + u.get('cache_write', 0), u.get('output', 0)
-
-
-def wilson(k, n, z=1.96):
-    if n == 0:
-        return (0.0, 0.0)
-    p = k / n
-    d = 1 + z * z / n
-    c = (p + z * z / (2 * n)) / d
-    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
-    return (max(0.0, c - h), min(1.0, c + h))
 
 
 def unit_of(ends, message):

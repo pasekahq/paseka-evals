@@ -3,7 +3,7 @@
 # workflows reaching the Claude token, the stdlib-only unittest suite under tests/ (no third-party
 # installs), and on a pinned paseka release with a scripted model the scenarios of turn-speed/ with right
 # and wrong answers, its comparison of two builds from the turns to the verdict, and the whole path of
-# memory-provenance/.
+# memory-provenance/ with its judge and report.
 name: tests
 
 on:
@@ -169,3 +169,28 @@ jobs:
           again="$(play)"
           [ -z "$again" ]
           [ "$(sha256sum "$rows")" = "$before" ]
+      # The rows of the step above and scripted readings. The answer of the report says nothing about the build.
+      - name: Memory provenance score
+        run: |
+          set -euo pipefail
+          run="$RUNNER_TEMP/memory-provenance"
+          python3 -I memory-provenance/scripted_readings.py "$run" --qb "$RUNNER_TEMP/qb" --work "$RUNNER_TEMP"
+          python3 -I memory-provenance/score.py report "$run" --out "$run/report"
+          cat "$run/report/report.md" >> "$GITHUB_STEP_SUMMARY"
+          # Every answer to `why` and every text of a fact has one reading, and nothing else has.
+          jq -se --slurpfile rows "$run/rows.jsonl" '
+            ([$rows[] | select(.question == "why") | ["why", .answer]] + [$rows[].memory[] | ["fact", .text]] | unique)
+              == (map(select(.reading) | [.kind, .text]) | sort)
+            and length > 0 and all(.[]; .usage.input_tokens > 0 and .usage.output_tokens > 0)' "$run/judge.jsonl"
+          # Every part of the report, with every cell of the plan known.
+          jq -e '(.verdict.answer | IN("yes", "no", "not known")) and .unfinished == []
+            and ([.why, .task, .weekly] | map(length)) == [45, 45, 30]
+            and all(.why[], .task[], .weekly[]; .known == 1 and .not_known == {})
+            and all(.task[] | select(.branch != "control"); .control_known == 1 and .reading == "cannot be told")
+            and (.memory | .kept + .broken + (.not_known | add // 0) > 0
+              and (.not_known | has("not read by the judge") | not))
+            and .cost.turns.usd > 0 and .cost.nights.runs == 15 and .cost.judge.usd > 0
+            and all(.time[]; . > 0)' "$run/report/report.json" || {
+            jq '{verdict, unfinished, memory, cost, time}' "$run/report/report.json"
+            exit 1
+          }
