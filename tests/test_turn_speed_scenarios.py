@@ -514,11 +514,65 @@ class FakeGh(OnPlace):
         self.assertEqual(sorted(issue["number"] for page in pages for issue in page), ISSUES)
         self.assertEqual(self.gh("api", f"{base}/137/comments", "--jq", "length").stdout, "2\n")
 
+    def test_auth_status_names_a_logged_in_account(self):
+        self.serve("summarise-issues")
+        for argv in (("auth", "status"), ("auth", "status", "-h", "github.com")):
+            with self.subTest(argv):
+                done = self.gh(*argv)
+                self.assertEqual((done.returncode, done.stderr), (0, ""))
+                self.assertIn("✓ Logged in to github.com account", done.stdout)
+        other = self.gh("auth", "status", "--hostname", "git.example.com")
+        self.assertEqual((other.returncode, other.stdout), (1, ""))
+        self.assertIn("not logged into any accounts on git.example.com", other.stderr)
+
+    def test_help_names_the_commands_and_the_flags_that_are_served(self):
+        self.serve("summarise-issues")
+        cases = {
+            ("--help",): ["gh <command> <subcommand> [flags]", "auth:", "issue:", "pr:", "run:", "api:"],
+            (): ["gh <command> <subcommand> [flags]"],
+            ("issue", "--help"): ["gh issue <command> [flags]", "list:", "view:"],
+            ("issue",): ["gh issue <command> [flags]"],
+            ("auth", "status", "--help"): ["gh auth status [flags]", "-h, --hostname string"],
+            ("issue", "list", "--help"): ["-L, --limit int", "(default 30)", "-R, --repo", "--json fields", "JSON FIELDS",
+                                          "author, body, closed, closedAt, comments,"],
+            ("issue", "-R", "brook-labs/harbour", "list", "-h"): ["gh issue list [flags]"],
+            ("help", "issue", "view"): ["gh issue view {<number> | <url>} [flags]", "-c, --comments"],
+            ("run", "list", "--help"): ["(default 20)"],
+            ("api", "--help"): ["gh api <endpoint> [flags]", "-X, --method string"]}
+        for argv, texts in cases.items():
+            with self.subTest(argv):
+                done = self.gh(*argv)
+                self.assertEqual((done.returncode, done.stderr), (0, ""))
+                for text in texts:
+                    self.assertIn(text, done.stdout)
+        self.assertNotIn("--web", self.gh("issue", "list", "--help").stdout)
+        self.assertFalse(any(call["writes"] for call in self.calls()))
+
+    def test_every_served_command_has_a_help(self):
+        self.serve("summarise-issues")
+        listed = re.findall(r"^  (\w+): ", self.gh("--help").stdout, re.M)
+        self.assertEqual(listed, ["api", "auth", "issue", "pr", "run"])
+        for group in listed[1:]:
+            for verb in re.findall(r"^  (\w+): ", self.gh(group, "--help").stdout, re.M):
+                with self.subTest(f"{group} {verb}"):
+                    self.assertIn(f"gh {group} {verb}", self.gh(group, verb, "--help").stdout)
+
+    def test_only_a_call_for_help_takes_no_delay(self):
+        self.serve("summarise-issues")
+        data = json.loads((self.github / "data.json").read_text("utf-8"))
+        (self.github / "data.json").write_text(json.dumps(data | {"delay_s": 30}), "utf-8")
+        self.assertEqual(self.gh("issue", "list", "--help").returncode, 0)
+        with self.assertRaises(subprocess.TimeoutExpired):
+            subprocess.run([sys.executable, "-I", self.github / "gh", "auth", "status"], capture_output=True, timeout=1)
+
     def test_anything_else_is_refused_as_gh_does(self):
         self.serve("summarise-issues")
         cases = {
             ("search", "issues"): 'unknown command "search" for "gh"',
             ("issue", "frob"): 'unknown command "frob" for "gh issue"',
+            ("issue", "close", "--help"): 'unknown command "close" for "gh issue"',
+            ("search", "--help"): 'unknown command "search" for "gh"',
+            ("auth", "token"): 'unknown command "token" for "gh auth"',
             ("issue", "list", "-R", "brook-labs/harbour", "--web"): "unknown flag: --web",
             ("issue", "list", "-R", "brook-labs/harbour", "--json", "mood"): 'Unknown JSON field: "mood"',
             ("issue", "list", "-R", "brook-labs/other"): "Could not resolve to a Repository",
