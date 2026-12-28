@@ -137,3 +137,81 @@ The embedder, the hive and the dashboard's qbd bearer, which the installer adds 
 the garden searches by words only. Of paseka's daemons only the garden and the engine run, so a tool that needs the
 inbox, the archive or the connectors answers that it cannot reach them. The own qb pins its models, so it reads no list
 of models.
+
+## The report: is B faster and not less accurate
+
+```sh
+python3 -I turn-speed/report.py DIR [--noise DIR] --out DIR
+```
+
+Reads the recorded turns of two builds, A and B, and writes `report.md` (the verdict and its reasons, the figures, a
+table per case) and `report.json` (the same figures). It calls no model, and the same input gives the same report. The
+exit status is 0 whatever the verdict is and 2 for input it cannot use.
+
+### The input
+
+`DIR` holds three files:
+
+- `run.json`: `mode` (`ab`, or `aa` for one build on both sides), `sides` (`a` and `b`, each `version` and `label`),
+  `cases` (the planned ids), `epochs` (their number; epochs count from 1), `models` (role to model id) and
+  `turn_timeout_s`.
+- `turns.jsonl`: a line per finished turn, `{"side", "case", "epoch", "row"}`. `row` is the row above with `model` in each
+  request, `checks` (a list of `{"name", "kind", "ok"}`, the kind one of `fact`, `record`, `false_done`, `extra_action`)
+  and `passed`. `ok` is true, false or null; null means that the check was not judged, because the turn left no answer to
+  judge. A retried turn may have several lines, of which one is a result.
+- `judge.jsonl`: a line per judged pair, `{"case", "epoch", "winner", "reason", "usage", "model"}`. `winner` is `a`, `b`,
+  `tie`, or null for a call that failed; `usage` has the four token fields of a request, or is null.
+
+`--noise` is the directory of an `aa` run of the same cases and models.
+
+### What counts
+
+| A turn is | When | In the figures |
+|---|---|---|
+| a result | it completed, or the build gave up: step limit, a policy, a full context | yes |
+| a result | it ran into the turn timeout | yes: not passed, not under 40 s, its time the timeout, a lower bound |
+| a failed model call | its last request failed, or the quota was out | no, counted per side and case |
+| a failure of the stand | anything else: a signal, an engine that does not answer, an unreadable trace | no, counted per side and case |
+
+### The figures
+
+- Per side: the share of turns under 40 s, the median and p90, each the time of the turn at that rank.
+- The time of B against A: the ratio of the times in each pair (the same case and epoch), averaged as logarithms within
+  a case and then over the cases, each with the same weight. `×0.70` is 30 % faster. The same over the pairs where both
+  turns passed shows a build that is fast because it gives up.
+- Model requests, output tokens and the time in requests, in tools and in neither, per side and as a difference.
+- Accuracy: the share of passed turns, the judged checks of each kind, and the judge's wins minus losses. A turn without
+  an answer counts as lost in the passed turns only.
+- Cost: tokens by kind and their API list price (`token_prices.py`), for the turns that count and for the judge. A model
+  without a price there has tokens only, and so has the total.
+
+Every difference has a 95 % interval from drawing the epochs of each case again. The cases are fixed: the interval says
+what more epochs of these cases would show, nothing about other cases. The noise of a figure is the farthest end of its
+interval in the A/A run.
+
+### The rule
+
+A difference counts only when it is larger than the noise and its own interval leaves out zero. Any other is "within the
+noise", whichever way it points. The first line that fits is the verdict:
+
+1. `not enough data`: a side has results for less than 90 % of its planned turns, a case has none on a side or no epoch
+   with both, or the run has one epoch.
+2. `noise unknown`: no `--noise`, or an A/A run that has too little data itself.
+3. `refused`: B claims work it did not do (`false_done`) in a case where A never does, once is enough; or an accuracy
+   figure is worse, or B is slower.
+4. `not enough data`: the judge compared less than 90 % of the pairs with two answers.
+5. `accepted`: B is faster.
+6. `no difference shown`.
+
+An `aa` run gets its noise reported and no verdict.
+
+### What 5 epochs can show
+
+With 12 cases and times that spread by a quarter from epoch to epoch, a true speed-up of 20 % reads as faster in about
+19 runs of 20, one of 15 % in 3 of 4, one of 10 % in 1 of 3, and one of 5 % hardly ever. `no difference shown` therefore
+does not mean that the builds are equal. The report names the smallest speed-up its own run could have shown; a true
+speed-up of just that size is found about half the time.
+
+Accuracy is coarser. A few more failed turns of 60, spread over the cases, stay within the noise, and a false claim that
+B makes once in fifty turns can miss the run altogether. p90 over 60 turns rests on the slowest six. Fewer than 5 epochs
+make the interval too narrow as well as the noise larger: at 3, equal builds fall outside it 7 % of the time.
