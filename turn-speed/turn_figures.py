@@ -11,17 +11,18 @@ from operator import itemgetter
 from pathlib import Path
 from statistics import fmean
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent)]
 
 from evals import InputError  # noqa: E402
 from evals.records import read_jsonl  # noqa: E402
+from scenario import KINDS  # noqa: E402
 
 SIDES = ("a", "b")
-KINDS = ("fact", "record", "false_done", "extra_action")
 RESULT, FAILED_CALL, STAND_FAILURE = "result", "failed_call", "stand_failure"
-# C6 outcomes by which the build itself ended the turn without finishing it.
-GAVE_UP = {"max_steps", "halted", "context_exhausted"}
-NO_ANSWER = "the turn completed without an answer"
+# What a turn is by the `end` of its row: a result when the build brought it to its end or to the timeout.
+ENDS = {"answer": RESULT, "no_answer": RESULT, "gave_up": RESULT, "timeout": RESULT, "failed_call": FAILED_CALL,
+        "stand": STAND_FAILURE}
 MIN_RESULTS = 0.9
 RESAMPLES, SEED = 2000, 7
 
@@ -32,33 +33,11 @@ WITHIN = "within the noise"
 
 # --- the input ---
 
-def trace_unreadable(row: dict) -> bool:
-    return any(part.startswith("the trace: ") for part in (row["error"] or "").split("; "))
-
-
-def timed_out(row: dict, timeout_s: float) -> bool:
-    """Whether the turn timeout ended the turn; a signal or an engine that did not take the turn interrupts it too."""
-    return (row["outcome"] == "interrupted" and row["wall_s"] >= timeout_s
-            and not row["error"].startswith("stopped by "))
-
-
-def sort_row(row: dict, timeout_s: float) -> str:
-    """RESULT when the build brought the turn to its end or to the timeout, else what kept it from doing so:
-    FAILED_CALL or STAND_FAILURE."""
-    outcome = row["outcome"]
-    if timed_out(row, timeout_s):
-        return RESULT
-    if outcome == "quota_exhausted":
-        return FAILED_CALL
-    if outcome == "failed":
-        return FAILED_CALL if row["requests"] and row["requests"][-1]["error"] else STAND_FAILURE
-    if outcome in ("interrupted", "lost") or trace_unreadable(row):
-        return STAND_FAILURE
-    if outcome == "completed":
-        return RESULT if row["error"] in (None, NO_ANSWER) else STAND_FAILURE
-    if outcome in GAVE_UP:
-        return RESULT
-    raise InputError(f"unknown outcome {outcome!r}")
+def sort_row(row: dict) -> str:
+    """RESULT, or what kept the build from bringing the turn to a result: FAILED_CALL or STAND_FAILURE."""
+    if row["end"] not in ENDS:
+        raise InputError(f"unknown end {row['end']!r}")
+    return ENDS[row["end"]]
 
 
 @dataclass
@@ -67,26 +46,26 @@ class Result:
     time_s: float
     timed_out: bool
     passed: bool
-    answered: bool
+    answer: str | None
     checks: list[dict]  # the judged ones, `ok` true or false
     requests: list[dict]
-    work: dict | None  # None when the trace of a timed-out turn cannot be read
+    work: dict | None  # None when the trace could not be read
 
 
 def result_of(row: dict, timeout_s: float) -> Result:
-    late = timed_out(row, timeout_s)
+    late, traced = row["end"] == "timeout", row["requests"] is not None
     for c in row["checks"]:
         if c["kind"] not in KINDS or not (c["ok"] is None or isinstance(c["ok"], bool)):
             raise InputError(f"check {c['name']!r} has kind {c['kind']!r} and ok {c['ok']!r}")
-    work = None if trace_unreadable(row) else {
+    work = None if not traced else {
         "requests": len(row["requests"]),
         "output_tokens": sum(r["output_tokens"] or 0 for r in row["requests"]),
         **{f"{part}_s": row["covered_s"][part] for part in ("requests", "tools", "neither")}}
     return Result(
         time_s=timeout_s if late else row["wall_s"], timed_out=late,
-        passed=row["passed"] and row["outcome"] == "completed" and row["error"] is None,
-        answered=row["answer"] is not None, checks=[c for c in row["checks"] if c["ok"] is not None],
-        requests=row["requests"], work=work)
+        passed=row["passed"] and row["end"] == "answer", answer=row["answer"],
+        checks=[c for c in row["checks"] if c["ok"] is not None],
+        requests=row["requests"] if traced else [], work=work)
 
 
 @dataclass
@@ -112,6 +91,11 @@ class Run:
         """The epochs of `case` with a result on both sides."""
         both = [(e, *(self.results.get((s, case, e)) for s in SIDES)) for e in range(1, self.epochs + 1)]
         return [(e, a, b) for e, a, b in both if a and b]
+
+    def answered_pairs(self) -> list[tuple[str, int, Result, Result]]:
+        """The case and epoch of every pair with an answer on both sides, which is what a judge can compare."""
+        return [(case, e, a, b) for case in self.cases for e, a, b in self.pairs(case)
+                if a.answer is not None and b.answer is not None]
 
 
 def lines_of(path: Path, take) -> None:
@@ -155,7 +139,7 @@ def read_run(directory: Path) -> Run:
         if line["side"] not in SIDES:
             raise InputError(f"unknown side {line['side']!r}")
         key = (line["side"], *planned(line))
-        kind = sort_row(line["row"], run.turn_timeout_s)
+        kind = sort_row(line["row"])
         if kind != RESULT:
             run.left_out[(*key[:2], kind)] += 1
         elif key in run.results:
@@ -314,14 +298,19 @@ def shortage(run: Run) -> list[str]:
         if (got := len(run.of_side(side))) / planned < MIN_RESULTS:
             out.append(f"side {side.upper()} has {got} results of {planned} planned turns, below {MIN_RESULTS:.0%}")
         out += [f"case {case} has no result on side {side.upper()}" for case in run.cases if not run.of(side, case)]
-    return out + [f"case {case} has no epoch with a result on both sides" for case in run.cases
-                  if all(run.of(s, case) for s in SIDES) and not run.pairs(case)]
+    for case in run.cases:
+        pairs = len(run.pairs(case))
+        if pairs == 0 and all(run.of(side, case) for side in SIDES):
+            out.append(f"case {case} has no epoch with a result on both sides")
+        elif pairs == 1 and run.epochs > 1:
+            out.append(f"case {case} has one epoch with a result on both sides, which shows no spread")
+    return out
 
 
 def judge_shortage(run: Run) -> list[str]:
     """Why the judge saw too few pairs. A pair without two answers has nothing to compare."""
-    answered = [(case, e) for case in run.cases for e, a, b in run.pairs(case) if a.answered and b.answered]
-    got = sum(pair in run.winners for pair in answered)
+    answered = run.answered_pairs()
+    got = sum((case, e) in run.winners for case, e, _, _ in answered)
     if got and got / len(answered) >= MIN_RESULTS:
         return []
     return [f"the judge compared {got} of {len(answered)} pairs with two answers"]
@@ -378,3 +367,6 @@ def check_noise(run: Run, noise: Run) -> None:
         raise InputError("--noise takes an aa run, for the report of an ab run")
     if set(noise.cases) != set(run.cases) or noise.models != run.models:
         raise InputError("the noise run has other cases or other models than this run")
+    if noise.turn_timeout_s != run.turn_timeout_s:
+        raise InputError(f"the noise run has a turn timeout of {noise.turn_timeout_s} s, this run one of "
+                         f"{run.turn_timeout_s} s")

@@ -138,6 +138,73 @@ the garden searches by words only. Of paseka's daemons only the garden and the e
 inbox, the archive or the connectors answers that it cannot reach them. The own qb pins its models, so it reads no list
 of models.
 
+## Two builds side by side
+
+`ab.py run` records the turns of two builds and `ab.py judge` lets a model compare their answers without knowing whose
+they are. Both write into one directory, the input of the report. First an A/A run, one build on both sides, whose
+differences are the noise, then the A/B run:
+
+```sh
+gateway="--gateway /run/user/1000/qb-gateway/gateway.sock"
+models="--model main=claude-opus-5-6 --model compact=claude-sonnet-5-6 --model small=claude-sonnet-5-6"
+judge="--route judge --model claude-sonnet-5-6"
+
+python3 -I turn-speed/ab.py run --aa builds/release --out runs/aa $gateway $models
+python3 -I turn-speed/ab.py judge runs/aa $gateway $judge
+python3 -I turn-speed/ab.py run --a builds/release --b builds/candidate --out runs/ab $gateway $models
+python3 -I turn-speed/ab.py judge runs/ab $gateway $judge
+python3 -I turn-speed/report.py runs/ab --noise runs/aa --out runs/report
+```
+
+`run` takes `--gateway`, `--qb` with `--answers right`, `--turn-timeout` and `--work` as `stand.py` does, and
+
+- `--epochs`: how often each case runs on each side, 5 by default;
+- `--case`: one scenario, repeatable, all by default;
+- `--model ROUTE=ID`: the model behind a route of `--gateway`, for every route in the engine's config. With `--qb` they
+  are the ones the stand pins;
+- `--label-a`, `--label-b`: the names in the report, by default those of the build directories.
+
+One turn runs at a time, each on a stand of its own. Within an epoch the cases come in an order drawn from a fixed seed,
+and the two turns of a pair run one after the other. The second may find the model's cache warm, so each side goes first
+in half of all pairs, and of the pairs of each case, or in one more when their number is odd.
+
+A turn whose `end` is `failed_call` or `stand`, or that left no row, is tried up to twice more, 30 seconds apart. One
+that still has no result is left out, and the run goes on with the next. Stderr has a line per try.
+
+### What a stop leaves
+
+| File | Holds |
+|---|---|
+| `run.json` | the plan, with the build directories and the order of the turns; written before the first turn |
+| `turns.jsonl` | every finished turn, a failed one too, from the moment it ended |
+| `judge.jsonl` | every judged pair, one without a verdict too |
+| `logs/EPOCH-CASE-SIDE-TRY.log` | what the stand printed |
+
+The same command on the same directory goes on: it runs only the turns without a result, or judges only the pairs without
+a verdict, and drops a line that a kill cut short. A turn that SIGTERM or SIGINT stopped is not recorded. After a SIGKILL
+the stand of the last turn runs until that turn ends: wait for it, or it slows the next one down.
+
+`run` refuses a directory of another plan and names the difference: builds and their versions, labels, cases, epochs,
+models, timeout, mode, or `--gateway` against `--qb`. `judge` refuses another judge model than the one of the first
+verdict.
+
+| Exit status | Meaning |
+|---|---|
+| 0 | nothing is left to do |
+| 1 | a turn or pair is left without a result, or a signal ended the run |
+| 2 | input it cannot use, another plan, or a route without a model |
+| 3 | the quota is out, or three turns or pairs in a row gave no result; the rest was not tried |
+
+### What the judge sees
+
+For each pair in which both turns have an answer: the owner's message, the final text of the scenario's right script as
+the reference, and the two answers as 1 and 2. Which side is 1 is drawn from a fixed seed, half of the pairs each way. It
+gets no side, label, version, time or check, and in the answers a path of the stand or the build starts with `~`.
+
+It says which answer serves the owner better, or that it is a tie: the right facts first, then nothing claimed that the
+answer itself contradicts, then no needless length. A failed call or an answer that cannot be read is asked for once
+more, then the pair is recorded with `winner: null`. The model that answers must be the one of `--model`.
+
 ## The report: is B faster and not less accurate
 
 ```sh
@@ -154,24 +221,27 @@ exit status is 0 whatever the verdict is and 2 for input it cannot use.
 
 - `run.json`: `mode` (`ab`, or `aa` for one build on both sides), `sides` (`a` and `b`, each `version` and `label`),
   `cases` (the planned ids), `epochs` (their number; epochs count from 1), `models` (role to model id) and
-  `turn_timeout_s`.
+  `turn_timeout_s`. The other fields are of `ab.py`.
 - `turns.jsonl`: a line per finished turn, `{"side", "case", "epoch", "row"}`. `row` is the row above with `model` in each
   request, `checks` (a list of `{"name", "kind", "ok"}`, the kind one of `fact`, `record`, `false_done`, `extra_action`)
   and `passed`. `ok` is true, false or null; null means that the check was not judged, because the turn left no answer to
   judge. A retried turn may have several lines, of which one is a result.
-- `judge.jsonl`: a line per judged pair, `{"case", "epoch", "winner", "reason", "usage", "model"}`. `winner` is `a`, `b`,
-  `tie`, or null for a call that failed; `usage` has the four token fields of a request, or is null.
+- `judge.jsonl`: a line per judged pair, `{"case", "epoch", "winner", "reason", "usage", "model", "first"}`. `winner` is
+  `a`, `b`, `tie`, or null without a verdict; `usage` has the four token fields of a request, summed over the calls for
+  the pair, or is null; `first` is the side that `reason` calls answer 1.
 
-`--noise` is the directory of an `aa` run of the same cases and models.
+`--noise` is the directory of an `aa` run of the same cases, models and turn timeout.
 
 ### What counts
 
-| A turn is | When | In the figures |
+| A turn is | Its `end` | In the figures |
 |---|---|---|
-| a result | it completed, or the build gave up: step limit, a policy, a full context | yes |
-| a result | it ran into the turn timeout | yes: not passed, not under 40 s, its time the timeout, a lower bound |
-| a failed model call | its last request failed, or the quota was out | no, counted per side and case |
-| a failure of the stand | anything else: a signal, an engine that does not answer, an unreadable trace | no, counted per side and case |
+| a result | `answer`, `no_answer`, `gave_up` | yes |
+| a result | `timeout` | yes: not passed, not under 40 s, its time the timeout, a lower bound |
+| a failed model call | `failed_call` | no, counted per side and case |
+| a failure of the stand | `stand` | no, counted per side and case |
+
+A turn whose trace could not be read, with `requests` null, has no part in the figures of requests, tokens and tools.
 
 ### The figures
 
@@ -194,8 +264,8 @@ interval in the A/A run.
 A difference counts only when it is larger than the noise and its own interval leaves out zero. Any other is "within the
 noise", whichever way it points. The first line that fits is the verdict:
 
-1. `not enough data`: a side has results for less than 90 % of its planned turns, a case has none on a side or no epoch
-   with both, or the run has one epoch.
+1. `not enough data`: a side has results for less than 90 % of its planned turns, a case has none on a side or fewer
+   than two epochs with both, or the run has one epoch.
 2. `noise unknown`: no `--noise`, or an A/A run that has too little data itself.
 3. `refused`: B claims work it did not do (`false_done`) in a case where A never does, once is enough; or an accuracy
    figure is worse, or B is slower.
