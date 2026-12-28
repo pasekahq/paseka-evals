@@ -1,5 +1,5 @@
 """What the tests of turn-speed/ and memory-provenance/ share: stubs of `paseka-garden`, `paseka-plugins`,
-`paseka-hive-mcp`, `paseka-engine` and the hive's CLI, which this file is by the name it is started under, `IDLE`, the
+`paseka-hive-mcp`, `paseka-engine` and the hive's CLI, which `main` is by the name it is started under, `IDLE`, the
 stub of `qb` and `paseka-memory`, and `StandCase`, which runs stand.py on them.
 
 The file `mode` beside a stub says what the engine does with its turn: `hold` (it runs until interrupted, and leaves a
@@ -10,6 +10,12 @@ session), `bad-request` (the trace has an error of the request), `no-trace`, `no
 plugin catalog), `no-hive` (nor the tools of the hive), `exits` (the engine is gone before the turn ends),
 `host-exits` (the plugin host is) and `night-fails` (the night exits with an error). `no-garden` makes the garden exit
 at its start.
+
+On another gateway than the stand's own these may stand there too: `fails-once` (the first turn of each prompt has a
+failed request), `quota` (no turn has quota), `other-model` (another model answers) and `night-quota` (the night has no
+quota). `night-leaves` makes the first night of a root leave work for another, `night-closes` makes every fact a past
+one, `night-digests` puts every record of an agent into the digest and makes no fact of the last, and `night-holds`
+makes a night run until it is killed on every root but the one that had the first turn.
 
 The engine keeps its sessions in its journal and notes each turn, with what its session held before, in the file
 `turns.ndjson` beside the stub. The garden keeps its records and facts in its store. A night asks the scripted model
@@ -42,6 +48,10 @@ import urllib.request
 import zipfile
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+
+
+VERSION = "v9.9.9-0-gabcdef0"
+TURNS = Path(sys.argv[0]).parent / "turns.ndjson"
 
 
 def line(kind: str, **fields) -> str:
@@ -114,7 +124,7 @@ def hive_tool(server: dict, name: str, given: dict) -> dict:
 
 def hive_cli() -> None:
     """The hive's CLI on a store that `migrate` makes."""
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    sys.path.insert(0, str(Path(sys.argv[0]).resolve().parents[1]))
     import wheel_of_the_hive  # noqa: F401  the release's CLI needs its wheels too
     config = tomllib.loads(Path(os.environ["HIVE_CONFIG"]).read_text("utf-8"))
     store = Path(config["db"])
@@ -193,6 +203,14 @@ def serve_hive(config: dict) -> None:
     signal.pause()
 
 
+def model_of(config: dict, flags: set[str]) -> str:
+    """The model that answers a turn: the one the stand's own qbd names for the route main, or that of a gateway."""
+    if not scripted(config):
+        return "model-x" if "other-model" in flags else "model-a"
+    ladder = tomllib.loads((Path(os.environ["HOME"]) / "qbd/qbd.toml").read_text("utf-8"))["roles"][0]["ladder"]
+    return max(ladder, key=lambda step: step["difficulty"])["candidates"][0]["model"]
+
+
 def scripted(config: dict) -> bool:
     """Whether the gateway in use is the stand's own, with the scripted model behind it."""
     return Path(config["qb"]["socket"]).is_relative_to(os.environ["XDG_RUNTIME_DIR"])
@@ -251,7 +269,7 @@ class Garden(Daemon):
     @contextlib.contextmanager
     def kept(self):
         """The records and facts of the store, written back at the end."""
-        held = {"next": 1, "seeds": [], "facts": []}
+        held = {"next": 1, "seeds": [], "facts": [], "digest": []}
         if self.store.exists():
             held = json.loads(self.store.read_text("utf-8"))
         yield held
@@ -277,7 +295,20 @@ class Garden(Daemon):
                     for fact in held["facts"]:
                         fact["valid_to"] = seed["written_at"]
                 held["facts"] += [fact_of(seed, f"f{item['ref'][5:]}", text) for text in item["facts"]]
+                held["digest"] += [{"proposal_id": f"p{item['ref'][5:]}", "reason": "low_confidence",
+                                    "candidate": seed["candidate"] | {"fact": text}, "queued_at": time.time()}
+                                   for text in item.get("queued", [])]
         return {}
+
+    def forget_done(self):
+        with self.kept() as held:
+            for fact in held["facts"]:
+                fact["valid_to"] = time.time()
+        return {}
+
+    def digest(self):
+        with self.kept() as held:
+            return {"items": held["digest"]}
 
     def search(self):
         with self.kept() as held:
@@ -304,9 +335,18 @@ def sessions_of(config: dict) -> list[list[str]]:
     return json.loads(journal.read_text("utf-8")) if journal.exists() else []
 
 
+def noted_turns() -> list[dict]:
+    """The turns of all roots so far, from the file beside the stub."""
+    return [json.loads(text) for text in TURNS.read_text("utf-8").splitlines()]
+
+
 def night(config: dict, flags: set[str]) -> None:
     if "night-fails" in flags:
         sys.exit("paseka-engine night: failed: the stub's own")
+    if "night-quota" in flags:
+        sys.exit("paseka-engine night: failed taken 0: gateway quota_exhausted: no login is free")
+    if "night-holds" in flags and noted_turns()[0]["home"] != os.environ["HOME"]:
+        signal.pause()
     garden = config["garden"]["socket"]
 
     def asked(system: str, prompt: str) -> dict:
@@ -317,8 +357,11 @@ def night(config: dict, flags: set[str]) -> None:
         lines = [json.dumps({"ref": seed["ref"], "text": seed["candidate"]["fact"]}) for seed in seeds]
         sorted_ = asked("You sort notes into a garden.", "\n".join(lines)) if scripted(config) else {
             "records": [{"ref": seed["ref"], "candidates": [seed["candidate"]]} for seed in seeds]}
-        call(garden, "seedbed_done", {"items": [
-            {"ref": r["ref"], "facts": [c["fact"] for c in r["candidates"]]} for r in sorted_["records"]]})
+        items = [{"ref": r["ref"], "facts": [c["fact"] for c in r["candidates"]]} for r in sorted_["records"]]
+        if "night-digests" in flags:
+            items = [item | {"queued": item["facts"]} for item in items]
+            items[-1]["facts"] = []
+        call(garden, "seedbed_done", {"items": items})
     said = [prompt for session in sessions_of(config) for prompt in session]
     lines = [f"[{n}] 2026-01-02 03:04 user: {prompt}" for n, prompt in enumerate(said, 1)]
     taken = asked("You sort a personal archive into a garden.", "\n".join(lines)) if scripted(config) else {
@@ -326,13 +369,18 @@ def night(config: dict, flags: set[str]) -> None:
     for candidate in taken["candidates"]:
         seed = call(garden, "propose", {"fact": candidate["fact"], "source_kind": "raw", "source_ref": "archive:1"})
         call(garden, "seedbed_done", {"items": [{"ref": seed["proposal_id"], "facts": [candidate["fact"]]}]})
+    if "night-closes" in flags:
+        call(garden, "forget_done", {})
     counts = ("waiting", "left", "deferred", "judge_failures", "judge_dropped", "judge_timeouts", "merge_failures",
               "merge_dropped", "merge_timeouts")
     runs = Path(config["night"]["state"]) / "runs"
-    runs.mkdir()
-    (runs / "1.jsonl").write_text(json.dumps({
-        "type": "total", "stop": "done", "error": None, "pull_error": None, "over_limit": [],
-        "hint_wait_timed_out": False, **dict.fromkeys(counts, 0),
+    runs.mkdir(exist_ok=True)
+    number = len(list(runs.iterdir())) + 1
+    left = {"stop": "done_with_failures", "waiting": 1} if "night-leaves" in flags and number == 1 else {}
+    (runs / f"{number}.jsonl").write_text(json.dumps({
+        "type": "total", "stop": "done", "error": None, "pull_error": None, "over_limit": [], "deferred_error": None,
+        "hint_wait_timed_out": False, **dict.fromkeys(counts, 0), "tokens_in": 100, "tokens_out": 7, "usd": 0.25,
+        **left,
         "cards": {"left": 0}, "summaries": {"left": 0, "refused": 0},
         "sources": [{"source": "dialogue", "state": "walked"}]}) + "\n", "utf-8")
     print("paseka-engine night: done", file=sys.stderr)
@@ -343,10 +391,10 @@ class Engine(Daemon):
     interrupted = threading.Event()
     channel, handed = threading.Event(), queue.Queue()
     turns = itertools.count(1)
-    running, opens = "", False
+    running, opens, fails = "", False, ""
 
     def is_idle(self):
-        return {"idle": True, "version": "paseka-engine v9.9.9-0-gabcdef0"}
+        return {"idle": True, "version": f"paseka-engine {VERSION}"}
 
     def submit_turn(self):
         return {"accepted": True, "turn": self.take(self.given["prompt"], self.given.get("new", False)),
@@ -373,18 +421,23 @@ class Engine(Daemon):
         Engine.opens = new
         if new or not sessions:
             sessions.append([])
-        with (Path(sys.argv[0]).parent / "turns.ndjson").open("a", encoding="utf-8") as noted:
+        if "quota" in self.flags and not scripted(self.config):
+            Engine.fails = "quota_exhausted"
+        if "fails-once" in self.flags and not scripted(self.config):
+            Engine.fails = "" if prompt in [turn["prompt"] for turn in noted_turns()] else "failed"
+        with TURNS.open("a", encoding="utf-8") as noted:
             noted.write(json.dumps({"home": os.environ["HOME"], "prompt": prompt, "before": sessions[-1]}) + "\n")
         sessions[-1].append(prompt)
         Path(self.config["engine"]["journal"]).write_text(json.dumps(sessions), "utf-8")
         Engine.running = f"t-{next(self.turns)}"
         now = time.time()
-        usage = {"input": 5, "output": 2, "cache_read": 0, "cache_write": 0}
-        error = "Gateway(unavailable)" if "bad-request" in self.flags else None
+        usage = None if self.fails else {"input": 5, "output": 2, "cache_read": 0, "cache_write": 0}
+        route = None if self.fails else {"vendor": "anthropic", "model": model_of(self.config, self.flags),
+                                         "login_label": "a-login", "lease": "l-1"}
+        error = "Gateway(unavailable)" if "bad-request" in self.flags or self.fails else None
         if "no-trace" not in self.flags:
             with self.trace.open("a", encoding="utf-8") as trace:
-                trace.write(line("request", start=now, end=now, usage=usage, stop="end", error=error, route={
-                    "vendor": "anthropic", "model": "model-a", "login_label": "a-login", "lease": "l-1"}))
+                trace.write(line("request", start=now, end=now, usage=usage, stop="end", error=error, route=route))
         if "no-catalog" in self.flags:
             print("paseka-engine: plugins catalog: no answer; the prompt keeps its catalog", file=sys.stderr,
                   flush=True)
@@ -408,8 +461,8 @@ class Engine(Daemon):
         outcome = "completed" if running else self.mode
         answer = "calm" if "silent" not in self.flags else None
         if self.mode == "works":
-            answer, traced = work(self.config)
-            outcome = "completed" if answer else "failed"
+            answer, traced = (None, []) if self.fails else work(self.config)
+            outcome = self.fails or ("completed" if answer else "failed")
             with self.trace.open("a", encoding="utf-8") as trace:
                 trace.writelines(traced)
             if self.opens and "silent-new" in self.flags:
@@ -497,6 +550,8 @@ def serve_plugins(config: dict) -> None:
 def main() -> None:
     if Path(sys.argv[0]).name == "hive.py":
         return hive_cli()
+    if sys.argv[1:] == ["--version"]:
+        return print(f"{Path(sys.argv[0]).name} {VERSION}")
     name, config = Path(sys.argv[0]).name, Path(sys.argv[sys.argv.index("--config") + 1])
     mode = (Path(sys.argv[0]).parent / "mode").read_text("utf-8")
     if inherited := [k for k in os.environ if k.startswith("PASEKA_")]:
@@ -562,7 +617,11 @@ def install_stubs(build: Path) -> None:
         (hive / "texts" / f"{Path(name).name}.sample").write_text("SAMPLE\nBe brief.\n", "utf-8")
     with zipfile.ZipFile(hive / "wheels/wheel-1-py3-none-any.whl", "w") as wheel:
         wheel.writestr("wheel_of_the_hive.py", "")
-    this = f"#!{sys.executable} -I\n{Path(__file__).read_text('utf-8')}"
+    # A module of its own is compiled once and not at every start of a stub.
+    library = build / "stub"
+    library.mkdir()
+    shutil.copy(__file__, library / "stub.py")
+    this = f"#!{sys.executable} -I\nimport sys\nsys.path.insert(0, {str(library)!r})\nimport stub\nstub.main()\n"
     names = ("paseka-engine", "paseka-garden", "paseka-plugins", "paseka-hive-mcp", "hive-py/scripts/hive.py")
     for name, text in {**dict.fromkeys(names, this), "qb": IDLE, "paseka-memory": IDLE}.items():
         (build / name).write_text(text, "utf-8")
@@ -617,7 +676,3 @@ class StandCase(unittest.TestCase):
         import stand
         self.assertEqual(list(self.work.iterdir()), [])
         self.assertEqual(stand.processes_of(self.work), [])
-
-
-if __name__ == "__main__":
-    main()

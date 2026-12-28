@@ -63,7 +63,7 @@ def judge(args: argparse.Namespace) -> int:
     if args.work and not args.work.is_dir():
         raise InputError(f"--work {args.work} is not a directory")
     with ab.sole_use(args.run):
-        ab.drop_torn_lines(args.run)
+        ab.drop_torn_lines(args.run, ab.JOURNALS)
         pairs = len(ab.unjudged(read_run(args.run)))
     signals = stand.Signals()
     root = Path(tempfile.mkdtemp(prefix="sj-", dir=args.work)).resolve()

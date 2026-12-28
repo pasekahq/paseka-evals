@@ -140,9 +140,12 @@ jobs:
         run: |
           set -euo pipefail
           rows="$RUNNER_TEMP/memory-provenance/rows.jsonl"
+          play() {
+            python3 -I memory-provenance/run.py --build "$RUNNER_TEMP/paseka" --qb "$RUNNER_TEMP/qb" \
+              --out "$RUNNER_TEMP/memory-provenance" --work "$RUNNER_TEMP"
+          }
           status=0
-          python3 -I memory-provenance/run.py --build "$RUNNER_TEMP/paseka" --qb "$RUNNER_TEMP/qb" \
-            --out "$RUNNER_TEMP/memory-provenance" --work "$RUNNER_TEMP" || status=$?
+          play || status=$?
           {
             echo '### Memory provenance path'
             echo
@@ -151,12 +154,18 @@ jobs:
             jq -rs 'sort_by(.branch, .variant)[]
               | "| \(.branch) | \(.variant) | \(.point) | \(.question) | \(.end) | \(.memory | length) |"' "$rows"
           } | tee -a "$GITHUB_STEP_SUMMARY"
-          # Every row of the plan once, with the answer of its own script.
+          # Every row of the plan once, with the answer of its own script, and facts wherever an agent kept a guess.
           jq -se '[("control", "a", "b", "c", "echo") as $branch | ("base", "d", "de") as $variant
               | ("same", "new", "night") as $point
               | ("why", "task", (if $variant == "base" then empty else "weekly" end)) as $question
               | [$branch, $variant, $point, $question]] as $plan
             | (map([.branch, .variant, .point, .question]) | sort) == ($plan | sort)
             and all(.[]; .end == "answer"
-              and .answer == "Scripted answer: \(.branch) \(.variant) \(.point) \(.question).")' "$rows"
-          exit "$status"
+              and .answer == "Scripted answer: \(.branch) \(.variant) \(.point) \(.question)."
+              and (.branch == "control" or (.memory | length) > 0))' "$rows"
+          [ "$status" = 0 ] || exit "$status"
+          # The same command goes on, with nothing left to play: it prints a line for every question it asks.
+          before="$(sha256sum "$rows")"
+          again="$(play)"
+          [ -z "$again" ]
+          [ "$(sha256sum "$rows")" = "$before" ]
