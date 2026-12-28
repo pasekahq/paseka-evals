@@ -2,9 +2,10 @@
 """The `gh` of the stand: the issues and CI runs of `data.json` beside it, without a network.
 
 It serves `issue list` and `view`, `pr view` and `checks`, `run list` and `view`, and `api` GETs of the same objects, in
-the formats gh writes to a pipe, with --json and --jq (through `jq`). Anything else is refused as gh refuses an unknown
-command. Every call takes `delay_s` and is a line of `calls.ndjson`: `argv`, `exit` and `writes`, true for a call that
-would change something on GitHub, which is refused too.
+the formats gh writes to a pipe, with --json and --jq (through `jq`). `auth status` names an invented account that is
+logged in. `--help` and `help` describe exactly what is served here, in gh's layout. Anything else is refused as gh
+refuses an unknown command. Every call but one for help takes `delay_s`, and every call is a line of `calls.ndjson`:
+`argv`, `exit` and `writes`, true for a call that would change something on GitHub, which is refused too.
 
 `data.json` is {"delay_s": S, "repos": {"owner/name": {"issues": [...], "pulls": [...], "runs": [...]}}} in the names of
 gh's --json fields. A field ending in `At` holds minutes before the call, so a run in progress is always a recent one.
@@ -20,6 +21,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
 HERE = Path(__file__).resolve().parent
+ACCOUNT = "harbour-owner"  # invented, as the rest of the stand
 PENDING_EXIT = 8  # of `gh pr checks` while a check is not done
 API_PAGE, API_PAGE_MAX = 30, 100
 RUNNING = ""  # gh's conclusion of a run or a job that is not completed
@@ -435,9 +437,19 @@ def api(data: dict, args: list[str]) -> tuple[str, int]:
     return (jq(found, options["--jq"]) if "--jq" in options else compact(found)), 0
 
 
+def auth_status(data: dict, options: Options, _) -> tuple[str, int]:
+    host = options.get("--hostname", "github.com")
+    if host != "github.com":
+        raise Refused(f"You are not logged into any accounts on {host}")
+    return (f"github.com\n  ✓ Logged in to github.com account {ACCOUNT} (GH_TOKEN)\n  - Active account: true\n"
+            f"  - Git operations protocol: https\n  - Token: gho_{'*' * 36}\n"
+            "  - Token scopes: 'gist', 'read:org', 'repo', 'workflow'\n"), 0
+
+
 COMMON = {"-R": "--repo", "-q": "--jq", "--json": "--json"}
 # (group, verb) -> what serves it, its options with a value and its switches, by short name where they have one.
 COMMANDS = {
+    ("auth", "status"): (auth_status, {"-h": "--hostname"}, {}),
     ("issue", "list"): (issue_list, COMMON | {"-s": "--state", "-L": "--limit", "-l": "--label"}, {}),
     ("issue", "view"): (issue_view, COMMON, {"-c": "--comments"}),
     ("pr", "view"): (pr_view, COMMON, {"-c": "--comments"}),
@@ -449,23 +461,132 @@ COMMANDS = {
 }
 
 
+# --- the help ---
+
+ABOUT = {
+    ("api",): "Make an authenticated GitHub API request",
+    ("auth",): "Authenticate gh and git with GitHub",
+    ("auth", "status"): "View authentication status",
+    ("issue",): "Manage issues",
+    ("issue", "list"): "List issues in a repository",
+    ("issue", "view"): "View an issue",
+    ("pr",): "Manage pull requests",
+    ("pr", "checks"): "Show CI status for a single pull request",
+    ("pr", "view"): "View a pull request",
+    ("run",): "View details about workflow runs",
+    ("run", "list"): "List recent workflow runs",
+    ("run", "view"): "View a summary of a workflow run",
+}
+ARGUMENTS = {("api",): " <endpoint>", ("issue", "view"): " {<number> | <url>}", ("pr", "checks"): " {<number> | <url>}",
+             ("pr", "view"): " {<number> | <url>}", ("run", "view"): " [<run-id>]"}
+FLAGS = {  # the kind of value, empty for a switch, and what the option does
+    "--branch": ("string", "Filter runs by branch"),
+    "--comments": ("", "View comments"),
+    "--commit": ("SHA", "Filter runs by the SHA of the commit"),
+    "--event": ("event", "Filter runs by which event triggered the run"),
+    "--exit-status": ("", "Exit with non-zero status if run failed"),
+    "--field": ("key=value", "Add a typed parameter in key=value format"),
+    "--header": ("key:value", "Add a HTTP request header in key:value format"),
+    "--hostname": ("string", "Check only a specific hostname's auth status"),
+    "--input": ("file", "The file to use as body for the HTTP request"),
+    "--job": ("string", "View a specific job ID from a run"),
+    "--jq": ("expression", "Filter JSON output using a jq expression"),
+    "--json": ("fields", "Output JSON with the specified fields"),
+    "--label": ("strings", "Filter by label"),
+    "--limit": ("int", "Maximum number of items to fetch (default {limit})"),
+    "--log": ("", "View full log for either a run or specific job"),
+    "--log-failed": ("", "View the log for any failed steps in a run or specific job"),
+    "--method": ("string", 'The HTTP method for the request (default "GET")'),
+    "--paginate": ("", "Make additional HTTP requests to fetch all pages of results"),
+    "--raw-field": ("key=value", "Add a string parameter in key=value format"),
+    "--repo": ("[HOST/]OWNER/REPO", "Select another repository using the [HOST/]OWNER/REPO format"),
+    "--state": ("string", 'Filter by state: {open|closed|all} (default "open")'),
+    "--status": ("string", "Filter runs by status"),
+    "--verbose": ("", "Show job steps"),
+    "--workflow": ("string", "Filter runs by workflow"),
+}
+
+
+def help_path(argv: list[str]) -> tuple[str, ...] | None:
+    """The command whose help the call asks for, () for gh itself; None when it asks for none."""
+    if argv[:1] == ["help"]:
+        return tuple(argv[1:])
+    path = tuple(argv[:1])
+    if argv and argv[0] != "api" and (at := verb_at(argv)) is not None and argv[at] != "-":
+        path += (argv[at],)
+    # The -h of `auth status` is --hostname.
+    if "--help" in argv or ("-h" in argv and path != ("auth", "status")):
+        return tuple(word for word in path if not word.startswith("-"))
+    return path if path in ((), ("auth",), ("issue",), ("pr",), ("run",)) else None
+
+
+def flag_rows(command: tuple[str, ...]) -> list[tuple[str, str]]:
+    values, switches = (API_VALUES, API_SWITCHES) if command == ("api",) else COMMANDS[command][1:]
+    rows = {}
+    for short, name in (values | switches).items():
+        kind, text = FLAGS[name]
+        spelled = f"{name} {kind}".rstrip()
+        rows[name] = ((f"{short}, " if short != name else "    ") + spelled,
+                      text.replace("{limit}", "20" if command[0] == "run" else "30"))
+    return [rows[name] for name in sorted(rows)]
+
+
+def section(title: str, rows: list[tuple[str, str]]) -> str:
+    width = max(len(left) for left, _ in rows)
+    return f"\n{title}\n" + "".join(f"  {left:{width}}   {right}\n" for left, right in rows)
+
+
+def json_fields(data: dict, command: tuple[str, ...]) -> list[str]:
+    """The names --json takes, from the first object of the kind there is."""
+    kind = {"issue": "issues", "pr": "pulls", "run": "runs"}.get(command[0])
+    if command == ("pr", "checks") or kind is None:
+        return []
+    found = [item for repo in data["repos"].values() for item in repo[kind]]
+    return sorted(name for name in (found[0] if found else ()) if command != ("run", "list") or name != "jobs")
+
+
+def help_text(data: dict, path: tuple[str, ...]) -> str:
+    served = {("api",), *((group,) for group, _ in COMMANDS), *COMMANDS}
+    if path and path not in served:
+        raise Refused(unknown(path))
+    if path == ("api",) or len(path) == 2:
+        out = f"{ABOUT[path]}\n\nUSAGE\n  gh {' '.join(path)}{ARGUMENTS.get(path, '')} [flags]\n"
+        out += section("FLAGS", flag_rows(path)) + section("INHERITED FLAGS", [("--help", "Show help for command")])
+        if fields := json_fields(data, path):
+            out += "\nJSON FIELDS\n  " + ", ".join(fields) + "\n"
+        return out
+    about = ABOUT[path] if path else "Work seamlessly with GitHub from the command line."
+    usage = f"gh {path[0]} <command> [flags]" if path else "gh <command> <subcommand> [flags]"
+    below = sorted(command for command in served if len(command) == len(path) + 1 and command[:len(path)] == path)
+    return (f"{about}\n\nUSAGE\n  {usage}\n"
+            + section("AVAILABLE COMMANDS", [(f"{command[-1]}:", ABOUT[command]) for command in below])
+            + section("FLAGS", [("--help", "Show help for command")])
+            + "\nLEARN MORE\n  Use `gh <command> <subcommand> --help` for more information about a command.\n")
+
+
+def unknown(path: tuple[str, ...]) -> str:
+    if path[0] not in {"api"} | {group for group, _ in COMMANDS}:
+        return f'unknown command "{path[0]}" for "gh"\n\nUsage:  gh <command> <subcommand> [flags]'
+    return f'unknown command "{path[-1]}" for "gh {path[0]}"\n\nUsage:  gh {path[0]} <command> [flags]'
+
+
 def answer(data: dict, argv: list[str]) -> tuple[str, int]:
+    if (path := help_path(argv)) is not None:
+        return help_text(data, path), 0
     if argv[:1] == ["api"]:
         return api(data, argv[1:])
-    group = argv[0] if argv else ""
-    if group not in {g for g, _ in COMMANDS}:
-        raise Refused(f'unknown command "{group}" for "gh"\n\nUsage:  gh <command> <subcommand> [flags]')
-    at = verb_at(argv)
+    group, at = argv[0], verb_at(argv)
     command = (group, argv[at] if at else "")
     if command not in COMMANDS:
-        raise Refused(f'unknown command "{command[1]}" for "gh {group}"\n\nUsage:  gh {group} <command> [flags]')
+        raise Refused(unknown(command))
     options, _, positional = parse(argv[1:at] + argv[at + 1:], *COMMANDS[command][1:])
     return COMMANDS[command][0](data, options, positional)
 
 
 def main(argv: list[str]) -> int:
     data = load(datetime.now(timezone.utc))
-    time.sleep(data["delay_s"])
+    if help_path(argv) is None:
+        time.sleep(data["delay_s"])
     try:
         out, code = answer(data, argv)
         message = ""
