@@ -380,18 +380,19 @@ visibility = "public"
 [[eval.subeval]]
 id = "skill-selection.pick"
 stage = "turn"
-input = "skill-selection/cases.jsonl: 66 fictional owner requests (ru and en), 49 with a gold skill of paseka's core skills and plugins/*/skills/, 17 needing none (4 hard negatives); the skills index read from the paseka checkout"
+input = "skill-selection/cases.jsonl: 66 fictional owner requests (ru and en), 49 with a gold skill of paseka's core skills and plugins/*/skills/, 17 needing none (4 hard negatives); the system prompt of a default install and the engine's answers to skills_list and skill_view, captured from the engine of the newest paseka release"
 metrics = ["skills.selection_recall", "skills.selection_precision", "skills.none_accuracy",
-           "skills.selection_accuracy", "skills.invalid_answers", "skills.skipped_cases", "cost.tokens_in",
-           "cost.tokens_out", "cost.usd_api_equiv"]
+           "skills.selection_accuracy", "cost.tokens_in", "cost.tokens_out", "cost.usd_api_equiv"]
 model = "live"
-scorer = {id = "skill-gold", version = "1"}
+scorer = {id = "skill-gold", version = "2"}
 epochs = 1
 placement = "runner"
-# in: the system prompt with the 9 skills of paseka#1036 and plugins/ (2,231 bytes) and the request, UTF-8
-# bytes / 4, over the 66 cases (38,168); out: 5 per answer (330)
-cost_estimate = 38498
-command = 'python3 -I "$(dirname "$PASEKA_EVALS")/skill-selection/skill_selection.py" --paseka . --claude-bin "$CLAUDE_BIN" --model opus --out "$OUT" --run-id "$RUN_ID" --run-at "$RUN_AT" --run-source "$RUN_SOURCE" --run-url "$RUN_URL" --subject-commit "$PASEKA_COMMIT"'
+# in, UTF-8 bytes / 4 (577,494): the 49 skill cases take 3 model requests (list, view, reply), the 17 others 2
+# (list, reply); 181 requests x 9,200 bytes (system prompt 8,050, two tool definitions 1,150) = 1,665,200, the
+# owner's texts in each 15,361, the 1,700 bytes of the list answer in 115 requests 195,500, the opened skill's
+# answer in the last one 433,917; out: 250 per skill case, 200 per other (15,650)
+cost_estimate = 593144
+command = 'python3 -I "$(dirname "$PASEKA_EVALS")/skill-selection/skill_selection.py" --release "$PASEKA_RELEASE" --paseka . --claude-bin "$CLAUDE_BIN" --model opus --out "$OUT" --run-id "$RUN_ID" --run-at "$RUN_AT" --run-source "$RUN_SOURCE" --run-url "$RUN_URL" --subject-commit "$PASEKA_COMMIT"'
 launch = "subscription"
 
 # --- v1 records -> sub-evals ---
