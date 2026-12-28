@@ -117,11 +117,15 @@ class CaptureTest(Temporary):
         def lost_tool(release):
             write(release / "without.txt", "skill_view")
 
+        def late_catalog(release):
+            write(release / "log.txt", "paseka-engine: plugins catalog: no answer; the prompt keeps its catalog\n")
+
         def broken_host(release):
             write(release / "paseka-plugins", "#!/bin/sh\necho no landlock >&2\nexit 3\n")
 
         for name, damage, message in (("skill", lost_skill, "lacks the gold skills mail-triage"),
                                       ("tool", lost_tool, "failed|lacks skill_view"),
+                                      ("catalog", late_catalog, "lacks the plugin catalog: paseka-engine: plugins"),
                                       ("host", broken_host, "exited 3 before it was ready(.|\n)*no landlock")):
             with self.subTest(name):
                 release, paseka = fake_install(self.tmp / name)

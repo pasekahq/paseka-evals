@@ -2,7 +2,7 @@
 """A stub of `paseka-engine run` for the skill-selection tests: one turn at the C4G gateway of its config, with
 `skills_list` and `skill_view` over the skills directory. Its system prompt holds SOUL.md, the text of `prompt.txt`
 beside it, the MCP servers' names and, as the engine's does, the home and the working directory. `without.txt`
-beside it names a tool it does not offer."""
+beside it names a tool it does not offer, `log.txt` is what it writes to its log."""
 import http.client
 import json
 import os
@@ -58,6 +58,7 @@ def main() -> int:
     system = "\n\n".join([Path(engine["soul_file"]).read_text("utf-8").strip(), beside("prompt.txt"),
                           f"Servers: {engine['mcp_servers']}",
                           f"User home directory: {os.environ['HOME']}\nCurrent working directory: {os.getcwd()}"])
+    sys.stderr.write(beside("log.txt"))
     tools = [t for t in (tool("terminal", "command"), tool("skills_list", "category"), tool("skill_view", "name"))
              if t["name"] != beside("without.txt")]
     messages = [{"role": "user", "content": [{"type": "text", "text": argv[argv.index("--prompt") + 1]}]}]

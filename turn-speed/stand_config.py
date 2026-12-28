@@ -1,12 +1,15 @@
-"""The config of the stand's engine and garden: the default install's, rendered from `default/paseka.toml.in` as
+"""The config of the stand's daemons: the default install's, rendered from `default/paseka.toml.in` as
 deploy/bootstrap.sh of paseka renders it, with `DIFFERENCES` applied. Both files of `default/` are byte copies of
 paseka's deploy/."""
 
 import json
-import re
+import sys
 import tomllib
 from pathlib import Path
 from typing import NamedTuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from evals.default_install import fill  # noqa: E402
 
 DEFAULT = Path(__file__).resolve().parent / "default"
 OWNER_ID = "1001"
@@ -19,35 +22,25 @@ PARTS = {"full", "claude"}
 
 
 class Difference(NamedTuple):
-    """`key`, a dotted key or table, is `value` instead of the default install's; None leaves it out."""
+    """`key`, a dotted key, is `value` instead of the default install's."""
     key: str
     value: object
     reason: str
 
 
-# `{state}` and `{gateway}` in a value stand for the stand's state directory and the gateway socket in use.
+ANY_PORT = "127.0.0.1:0"
+# `{state}`, `{gateway}`, `{web_helper}` and `{listen}` in a value stand for the stand's state directory, the gateway
+# socket in use, the program of the fake web and the address the plugin host has taken.
 DIFFERENCES = (
     Difference("engine.detach_after", 0, "a long turn stays in the foreground, so its end is the end of the work"),
     Difference("engine.owner_call_budget", 0, "a long tool call stays in the turn, for the same reason"),
     Difference("engine.trace_file", "{state}/engine/trace.ndjson", "the row is read from the engine's trace"),
     Difference("qb.socket", "{gateway}", "the stand's own gateway, or the one of --gateway"),
     Difference("garden.owner", {"name": "Vera Example", "aliases": ["Vera"]}, "the garden knows the invented owner"),
-    Difference("engine.mcp_servers", None, "no plugin host runs, and the port of its url may be the machine's own"),
-    Difference("engine.mcp", None, "the engine refuses the section of a server `engine.mcp_servers` does not list"),
-    Difference("plugins", None, "a turn would call the plugin host for its goals and catalog"),
+    Difference("engine.web_helper", "{web_helper}", "the web is the scenario's, without a network"),
+    Difference("plugins.listen", ANY_PORT, "the default port may be taken on this machine, so the host picks one"),
+    Difference("engine.mcp.plugins.url", "http://{listen}/mcp", "follows the port the plugin host has taken"),
 )
-
-
-def fill(template: str, parts: set[str], values: dict[str, str]) -> str:
-    """`template` as bootstrap.sh's `fill` renders it: the lines of `parts` kept, each @KEY@ replaced."""
-    lines = []
-    for line in template.splitlines():
-        if tag := re.match(r"#([a-z_]+)(?: |$)", line):
-            if tag[1] not in parts:
-                continue
-            line = line[tag.end():]
-        lines.append(re.sub(r"@([A-Z_]+)@", lambda m: values[m[1]], line))
-    return "\n".join(lines) + "\n"
 
 
 def default_config(build: Path, home: Path, runtime: Path) -> dict:
@@ -59,19 +52,18 @@ def default_config(build: Path, home: Path, runtime: Path) -> dict:
         "BIN": str(build), "DATA": str(build), "CONF": str(conf), "MCP_SERVERS": "plugins"}))
 
 
-def stand_config(build: Path, home: Path, runtime: Path, gateway: Path) -> dict:
-    """`default_config` with every one of `DIFFERENCES`."""
+def stand_config(build: Path, home: Path, runtime: Path, gateway: Path, web_helper: Path,
+                 listen: str = ANY_PORT) -> dict:
+    """`default_config` with every one of `DIFFERENCES`. `listen` is known once the plugin host runs."""
     config = default_config(build, home, runtime)
-    places = {"state": home / ".local/state/paseka", "gateway": gateway}
+    places = {"state": home / ".local/state/paseka", "gateway": gateway, "web_helper": web_helper,
+              "listen": listen}
     for key, value, _ in DIFFERENCES:
         *path, last = key.split(".")
         table = config
         for name in path:
             table = table[name]
-        if value is None:
-            del table[last]
-        else:
-            table[last] = value.format(**places) if isinstance(value, str) else value
+        table[last] = value.format(**places) if isinstance(value, str) else value
     return config
 
 

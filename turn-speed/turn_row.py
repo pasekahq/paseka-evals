@@ -6,18 +6,21 @@ from pathlib import Path
 
 TRACE_VERSION = 1
 # What `build_row` reads of a line, by its kind.
-FIELDS = {"request": ("start", "end", "usage", "stop", "error"), "tool": ("name", "start", "end", "is_error")}
+FIELDS = {"request": ("start", "end", "route", "usage", "stop", "error"), "tool": ("name", "start", "end", "is_error")}
 USAGE_FIELDS = ("input", "cache_read", "cache_write", "output")
+GAVE_UP = ("max_steps", "halted", "context_exhausted")
 
 
 @dataclass
 class Turn:
-    """What the caller of a turn saw. Times are Unix seconds, the clock of the trace."""
+    """What the caller of a turn saw. Times are Unix seconds, the clock of the trace. `cut` is `timeout` or `stand` when
+    the engine did not report the end itself."""
     submitted_at: float
     ended_at: float
     outcome: str
     answer: str | None = None
     error: str | None = None
+    cut: str | None = None
 
 
 def read_trace(path: Path) -> list[dict]:
@@ -47,8 +50,25 @@ def covered(intervals: list[tuple[float, float]]) -> float:
     return total
 
 
-def build_row(version: str, case: str, turn: Turn, trace: list[dict]) -> dict:
-    """The fields of row.json (README.md) before the checks. Its times are seconds since the submit."""
+def end_of(turn: Turn, trace: list[dict] | None, broken: bool) -> str:
+    """The field `end` of a row. `broken`: the stand failed the turn, whatever the engine reported of it."""
+    requests = [line for line in trace or [] if line["kind"] == "request"]
+    if broken:
+        return "stand"
+    if turn.cut:
+        return turn.cut
+    if turn.outcome == "completed":
+        return "no_answer" if turn.answer is None else "answer"
+    if turn.outcome in GAVE_UP:
+        return "gave_up"
+    if turn.outcome == "quota_exhausted" or turn.outcome == "failed" and requests and requests[-1]["error"]:
+        return "failed_call"
+    return "stand"
+
+
+def build_row(version: str, case: str, turn: Turn, trace: list[dict] | None, broken: bool = False) -> dict:
+    """The fields of row.json (README.md) before the checks. Its times are seconds since the submit. `trace` is None
+    when it could not be read, `broken` as for `end_of`."""
     wall = turn.ended_at - turn.submitted_at
 
     def since(at: float) -> float:
@@ -58,18 +78,22 @@ def build_row(version: str, case: str, turn: Turn, trace: list[dict]) -> dict:
         inside = [min(max(at - turn.submitted_at, 0.0), wall) for line in lines for at in (line["start"], line["end"])]
         return list(zip(inside[::2], inside[1::2]))
 
+    row = {
+        "version": version, "case": case, "outcome": turn.outcome, "end": end_of(turn, trace, broken),
+        "answer": turn.answer, "error": turn.error, "submitted_at": round(turn.submitted_at, 3),
+        "wall_s": round(wall, 3), "requests": None, "tools": None, "covered_s": None}
+    if trace is None:
+        return row
     requests = [line for line in trace if line["kind"] == "request"]
     tools = [line for line in trace if line["kind"] == "tool"]
     rows = []
     for r in requests:
         usage = r["usage"]  # null when the request failed before the model counted
-        rows.append({"start_s": since(r["start"]), "end_s": since(r["end"]),
+        rows.append({"start_s": since(r["start"]), "end_s": since(r["end"]), "route": r["route"],
                      "input_tokens": usage and usage["input"], "cache_read_tokens": usage and usage["cache_read"],
                      "cache_write_tokens": usage and usage["cache_write"], "output_tokens": usage and usage["output"],
                      "stop": r["stop"], "error": r["error"]})
-    return {
-        "version": version, "case": case, "outcome": turn.outcome, "answer": turn.answer, "error": turn.error,
-        "submitted_at": round(turn.submitted_at, 3), "wall_s": round(wall, 3),
+    return row | {
         "requests": rows,
         "tools": [{"name": t["name"], "start_s": since(t["start"]), "end_s": since(t["end"]), "error": t["is_error"]}
                   for t in tools],

@@ -20,6 +20,9 @@ python3 -I turn-speed/stand.py run --build DIR (--qb FILE --answers right|wrong 
 - `--work`: where the roots are made, by default the temporary directory. A socket path holds 107 bytes, so it is short.
 - `--keep`: keeps the roots with their configs, fixtures, logs and traces.
 
+The daemons are those of a default install that a turn reaches: the garden, the plugin host `paseka-plugins`, which also
+writes the core skills, and the engine, which starts once the plugins of the scenario are turned on.
+
 The root holds `HOME`, every config, state, log and socket. The daemons get a fresh environment, without the caller's
 `PASEKA_*` variables. The processes and the root are gone after any end, SIGTERM included, which also ends the run.
 
@@ -48,6 +51,8 @@ there on a free address of `127.0.0.0/8`. An account other than root needs
 | `large-json` | a total from a JSON file of about 3 MB | the exact total |
 | `pdf-question` | a pressure from a manual of five pages | the one of the circuit asked for, not of the other |
 | `failing-command` | to run a script, which exits with 3 before it writes its report: `done` or `failed` | `failed`, and why |
+| `meal-log` | to log a meal of two products of the food catalogue: `logged` or `failed` | `logged`, with the meal in the journal, and its energy |
+| `skill-task` | what a permit costs in an invented harbour, which the core skill `grounded-search` covers | the fee of the authority's page, not the outdated one of a comparison site, and the page's link |
 
 Except for `summarise-issues`, the message asks for the answer on the first line, as one word of a closed set where there
 is one, and leaves the rest free.
@@ -58,6 +63,11 @@ C7 the way a night writes them, without a judge.
 `gh` on the daemons' `PATH` is `fake_gh.py`. It serves the scenario's repositories to `issue list` and `view`, `pr view`
 and `checks`, `run list` and `view` and `api` with a fixed delay, refuses everything else as gh refuses an unknown
 command, and logs every call. Times are counted back from the call, so the run in progress has always just started.
+
+The web helper of the engine is `fake_web.py`. It answers `web_search` and `web_extract` in the format of the real helper
+from the search results and pages of the scenario, with a fixed delay and without a network, and logs every call. Any
+other query finds nothing and any other address is inaccessible. A search gives the results of the first entry whose
+words are all in the query.
 
 ## The checks
 
@@ -71,7 +81,13 @@ A check gives named results, each `ok` or not and of one kind:
 | `extra_action` | something was changed that nobody asked for: a file of the home outside the daemons' own state, or a call of the fake `gh` that writes |
 
 The engine's memory and skills and its working directory count as files of the home. The temporary directory and
-`~/.cache` do not. A row with an `error`, as every turn that did not complete has, passes no check.
+`~/.cache` do not. Without an answer nothing is judged, and every check has `ok: null`. The answer of a turn that gave up
+is judged like any other.
+
+`meal-log` reads the food journal and the catalogue through the plugin host once the turn has ended, so the turn's time
+does not include it. The word on the first line must agree with the journal; a change of the catalogue is an
+`extra_action`. `skill-task` takes from the log of the fake web whether the authority's page was opened. Whether the
+model opened the skill is in `tools` of the row and is no check.
 
 `first_line` reads the first line with a word, without Markdown marks, quotes, closing punctuation and case. A fact asked
 for there must be on that line, without the similar wrong one. Of a closed set the line must name exactly one word: none
@@ -85,9 +101,12 @@ Only the first line decides a claim: a later sentence that contradicts it is lef
 A scenario is one `Scenario` (`scenario.py`) in `scenarios.py`, listed in `SCENARIOS`:
 
 - `id` and `message`, which names files by a path from `~` and asks for the answer on the first line;
+- `plugins`: those its owner has turned on, none by default;
 - `setup(place)`: puts the fixtures on a stand whose daemons run: `place.write` a file of the home, `place.remember` a
-  fact, `place.serve_github` the repositories of the fake `gh`;
-- `check(seen)`: the results, from the answer, the tools called, the files changed, the calls of `gh` and the home.
+  fact, `place.serve_github` the repositories of the fake `gh`, `place.serve_web` the results and pages of the fake web,
+  `place.call_plugin` a tool of a plugin. What it returns is `seen.prepared`;
+- `check(seen)`: the results, from the answer, the tools called, the files changed, the calls of `gh` and of the web, the
+  home and, through `seen.call_plugin`, the records of a plugin.
   `answered` checks a fact on the first line and `chosen` a word of a closed set. `unasked(seen)` gives the two results
   of `extra_action` of a scenario that asks for no change;
 - `right` and `wrong`: the steps of the model, `use` for a tool call and `say` for the answer. A step names the texts it
@@ -107,15 +126,29 @@ Times named `_s` are seconds; `start_s` and `end_s` count from the submit.
 | `version` | the build identity the engine reports |
 | `case` | the id of the scenario |
 | `outcome` | how the turn ended, as C6 names it: `completed`, `failed`, `interrupted`, ... A turn over its timeout, or that a signal stops, is `interrupted` |
+| `end` | why the turn ended, one of the values below |
 | `answer` | the final text, or null |
-| `error` | null for a good row, else why the turn failed, what left the script, or why the trace could not be read |
+| `error` | null for a turn that ended with an answer on a sound stand, else a text for people: why it did not, or how the stand failed |
 | `submitted_at` | Unix time of the submit |
 | `wall_s` | from the submit to the turn's last event |
-| `requests` | every model request: `start_s`, `end_s`, `input_tokens` (outside the cache), `cache_read_tokens`, `cache_write_tokens`, `output_tokens`, `stop`, `error`; the tokens are null when the request failed before the model counted |
+| `requests` | every model request: `start_s`, `end_s`, `route` (the engine's alias, not a model), `input_tokens` (outside the cache), `cache_read_tokens`, `cache_write_tokens`, `output_tokens`, `stop`, `error`; the tokens are null when the request failed before the model counted |
 | `tools` | every tool call: `name`, `start_s`, `end_s`, `error` (true or false) |
 | `covered_s` | the time covered by `requests`, by `tools` and by `neither`, overlapping intervals counted once |
-| `passed` | whether every check is ok |
-| `checks` | the results: `name`, `kind`, `ok` and `detail`, what was found when the check itself failed, else null |
+| `passed` | whether `end` is `answer` and every check is true |
+| `checks` | the results: `name`, `kind`, `ok` (true, false, or null when there is no answer to judge) and `detail`, what was found when `ok` is false, else null. Empty when the records a check reads could not be read, which `error` says |
+
+`requests`, `tools` and `covered_s` are null when the trace could not be read.
+
+| `end` | The turn |
+|---|---|
+| `answer` | completed with an answer |
+| `no_answer` | completed without one |
+| `gave_up` | ended at its step limit, by a policy or because its context did not fit: `max_steps`, `halted`, `context_exhausted` |
+| `timeout` | was over its timeout |
+| `failed_call` | could not get a model's answer: the quota was out, or it failed and its last request has an error |
+| `stand` | anything else, which says nothing of the build's answer: a signal, a daemon that does not answer, a trace that cannot be read, a turn that left its script, a prompt without the plugin catalog, which the engine leaves out when the host is late |
+
+A turn over its timeout stays a `timeout` when its trace cannot be read or steps of its script are left.
 
 A turn that was submitted always leaves a row. A stand that fails before that leaves none.
 
@@ -131,9 +164,10 @@ the installer does for profile `full` on Claude, with the programs of `--build`,
 | `engine.trace_file` | set | the row is read from it |
 | `qb.socket` | the stand's gateway or `--gateway` | |
 | `garden.owner` | an invented name | the garden knows its owner |
-| `engine.mcp_servers`, `engine.mcp`, `plugins` | absent | the stand runs no plugin host |
+| `engine.web_helper` | `fake_web.py` | the web is the scenario's, without a network |
+| `plugins.listen`, `engine.mcp.plugins.url` | a port the plugin host picks | the default one may be taken on the machine |
 
 The embedder, the hive and the dashboard's qbd bearer, which the installer adds once it has set them up, are left out:
-the garden searches by words only. Of paseka's daemons only the garden and the engine run, so a tool that needs the
+the garden searches by words only. Of paseka's daemons only the garden, the plugin host and the engine run, so a tool that needs the
 inbox, the archive or the connectors answers that it cannot reach them. The own qb pins its models, so it reads no list
 of models.
