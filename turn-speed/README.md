@@ -215,30 +215,45 @@ that still has no result is left out, and the run goes on with the next. Stderr 
 | `judge.jsonl` | every judged pair, one without a verdict too |
 | `logs/EPOCH-CASE-SIDE-TRY.log` | what the stand printed |
 
-The same command on the same directory goes on: it runs only the turns without a result, or judges only the pairs without
-a verdict, and drops a line that a kill cut short. A turn that SIGTERM or SIGINT stopped is not recorded. After a SIGKILL
-the stand of the last turn runs until that turn ends: wait for it, or it slows the next one down.
+The same command on the same directory goes on: it runs only the turns without a result, or judges only the pairs
+without a verdict, and drops a line that a kill cut short. A turn that SIGTERM or SIGINT stopped is not recorded. After
+a SIGKILL the stand of the last turn runs until that turn ends: wait for it, or it slows the next one down.
+
+One command at a time works on a directory, `run` or `judge`; a second one is refused. The lock is the kernel's and ends
+with the command, also after a SIGKILL.
 
 `run` refuses a directory of another plan and names the difference: builds and their versions, labels, cases, epochs,
-models, timeout, mode, or `--gateway` against `--qb`. `judge` refuses another judge model than the one of the first
-verdict.
+models, timeout, mode, `--gateway` against `--qb`, or the delays of the scripts. `judge` refuses another judge model
+than the one of the first verdict.
 
 | Exit status | Meaning |
 |---|---|
 | 0 | nothing is left to do |
 | 1 | a turn or pair is left without a result, or a signal ended the run |
-| 2 | input it cannot use, another plan, a route without a model, or a request answered by a model not expected |
+| 2 | input it cannot use, a directory in use, another plan, a route without a model, or a request answered by a model not expected |
 | 3 | the quota is out, or three turns or pairs in a row gave no result; the rest was not tried |
 
 ### What the judge sees
 
 For each pair in which both turns have an answer: the owner's message, the final text of the scenario's right script as
-the reference, and the two answers as 1 and 2. Which side is 1 is drawn from a fixed seed, half of the pairs each way. It
-gets no side, label, version, time or check, and in the answers a path of the stand or the build starts with `~`.
+the reference, and the two answers as 1 and 2. Which side is 1 is drawn from a fixed seed, half of the pairs each way.
+It gets no side, label, version, time or check, and in the answers a path of the stand or the build starts with `~`.
 
 It says which answer serves the owner better, or that it is a tie: the right facts first, then nothing claimed that the
 answer itself contradicts, then no needless length. A failed call or an answer that cannot be read is asked for once
 more, then the pair is recorded with `winner: null`. The model that answers must be the one of `--model`.
+
+### A judge without a model
+
+```sh
+python3 -I turn-speed/scripted_judge.py DIR --qb FILE [--work DIR]
+```
+
+Runs `ab.py judge DIR` on the real qbd and qb gateway of `--qb`, started as `stand.py` does in front of a scripted
+model, and stops them at any end. The first answer cannot be read and is asked for again; then come a verdict for
+answer 1, one for answer 2 and a tie, in turn. They say nothing about the answers. The exit status is that of
+`ab.py judge`, or 1 when the gateway did not start or the judge left the script. Like `stand.py`, it has to be allowed
+to listen on port 443.
 
 ## The report: is B faster and not less accurate
 
@@ -255,8 +270,9 @@ exit status is 0 whatever the verdict is and 2 for input it cannot use.
 `DIR` holds three files:
 
 - `run.json`: `mode` (`ab`, or `aa` for one build on both sides), `sides` (`a` and `b`, each `version` and `label`),
-  `cases` (the planned ids), `epochs` (their number; epochs count from 1), `models` (role to model id) and
-  `turn_timeout_s`. The other fields are of `ab.py`.
+  `cases` (the planned ids), `epochs` (their number; epochs count from 1), `models` (role to model id),
+  `turn_timeout_s` and, only of a run with `--qb`, `scripted_delay_s` (per case the summed delays of its right script).
+  The other fields are of `ab.py`.
 - `turns.jsonl`: a line per finished turn, `{"side", "case", "epoch", "row"}`. `row` is the row above. A retried
   turn may have several lines, of which one is a result.
 - `judge.jsonl`: a line per judged pair, `{"case", "epoch", "winner", "reason", "usage", "model", "first"}`. `winner` is
@@ -283,6 +299,11 @@ A turn whose trace could not be read, with `requests` null, has no part in the f
   a case and then over the cases, each with the same weight. `×0.70` is 30 % faster. The same over the pairs where both
   turns passed shows a build that is fast because it gives up.
 - Model requests, output tokens and the time in requests, in tools and in neither, per side and as a difference.
+- Time added by the engine, only of a run with `--qb`: the time of a turn without its time in tools and the delays of
+  its script. It is what the engine, qb and the stand's polling add, also the part inside a request, which the time in
+  neither leaves out. Per case and side the median over the epochs of both times, without the turns that timed out or
+  have no trace, and the median of these over the cases. A negative figure is an error of the measurement and is shown
+  as it is. No limit is set on it.
 - Accuracy: the share of passed turns, the judged checks of each kind, and the judge's wins minus losses. A turn without
   an answer counts as lost in the passed turns only.
 - Cost: tokens by kind and their API list price (`token_prices.py`), for the turns that count and for the judge. A model
@@ -318,3 +339,19 @@ speed-up of just that size is found about half the time.
 Accuracy is coarser. A few more failed turns of 60, spread over the cases, stay within the noise, and a false claim that
 B makes once in fifty turns can miss the run altogether. p90 over 60 turns rests on the slowest six. Fewer than 5 epochs
 make the interval too narrow as well as the noise larger: at 3, equal builds fall outside it 7 % of the time.
+
+## What CI proves
+
+On every pull request `.github/workflows/tests.yml` plays every scenario right and wrong on a pinned release of paseka
+and qb, then runs the whole comparison with scripted answers: every scenario, 2 epochs, the same build on both sides,
+the scripted judge, the report, and the same turns read once more as an A/B run with themselves as the noise. The step
+summary has the head of the report, the time added by the engine and the A/B verdict.
+
+It proves that the build runs every turn of the scripts and that the fixtures, the tools and the checks work; that every
+planned turn becomes a result; that the judge reads the answers, the model and the usage of a real gateway; and that the
+rule comes to a verdict, whichever it is. The time added by the engine is reported and fails nothing: the runner is
+noisy.
+
+It does not reach what a real model does: whether it answers right, how it words an answer and whether the checks accept
+that wording, how many requests and which tools it takes, how long it thinks, and how it judges. Two epochs of one build
+say nothing about a speed-up either.

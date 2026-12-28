@@ -343,6 +343,47 @@ class TurnSpeedReport(unittest.TestCase):
         self.assertAlmostEqual(time["noise"], max(time["high"], 1 / time["low"]), 3)
         self.assertGreater(time["smallest_speedup"], 0)
 
+    def scripted(self, delay_s: float) -> Recorded:
+        """An aa run of two cases on a scripted model whose turns have one second of neither. The turns of side A take
+        8, 15 and 22 seconds, 3, 6 and 9 of them in tools between the requests; those of B always 8."""
+        recorded = Recorded(1, "aa")
+        recorded.about.update(cases=CASES[:2], epochs=3, scripted_delay_s={CASES[0]: delay_s, CASES[1]: 1.5})
+        recorded.rows = {(side, case, epoch): turn_row(random.Random(0), case, 1 + 7 * (epoch if side == "a" else 1))
+                         for side in "ab" for case in CASES[:2] for epoch in (1, 2, 3)}
+        recorded.judge = {}
+        return recorded
+
+    def test_the_time_added_to_a_scripted_turn_leaves_out_its_tools_and_the_delays_of_the_script(self):
+        got = self.report(self.scripted(3.5), noise=False)["added_time"]
+        self.assertEqual(got["by_case"], {
+            CASES[0]: {"scripted_delay_s": 3.5, "a": {"added_s": 5.5, "neither_s": 1.0},
+                       "b": {"added_s": 1.5, "neither_s": 1.0}},
+            CASES[1]: {"scripted_delay_s": 1.5, "a": {"added_s": 7.5, "neither_s": 1.0},
+                       "b": {"added_s": 3.5, "neither_s": 1.0}}})
+        self.assertEqual(got["all"], {"a": {"added_s": 6.5, "neither_s": 1.0}, "b": {"added_s": 2.5, "neither_s": 1.0}})
+        self.assertIn("## Time added by the engine\n", self.page)
+        self.assertIn(f"| {CASES[0]} | 3.50 s | 5.50 s | 1.50 s | 1.00 s | 1.00 s |", self.page)
+        self.assertIn("| all cases |  | 6.50 s | 2.50 s | 1.00 s | 1.00 s |", self.page)
+
+    def test_a_negative_added_time_is_shown_as_it_is(self):
+        got = self.report(self.scripted(6), noise=False)["added_time"]
+        self.assertEqual(got["by_case"][CASES[0]]["b"]["added_s"], -1.0)
+        self.assertIn("| -1.00 s |", self.page)
+
+    def test_a_scripted_turn_that_timed_out_has_no_added_time(self):
+        late = self.scripted(3.5)
+        time_out(late.rows["b", CASES[0], 1])
+        time_out(late.rows["b", CASES[1], 1])
+        for epoch in (2, 3):
+            time_out(late.rows["b", CASES[1], epoch])
+        got = self.report(late, noise=False)["added_time"]
+        self.assertEqual((got["by_case"][CASES[0]]["b"], got["by_case"][CASES[1]]["b"], got["all"]["b"]),
+                         ({"added_s": 1.5, "neither_s": 1.0}, None, {"added_s": 1.5, "neither_s": 1.0}))
+
+    def test_a_run_on_a_live_model_has_no_added_time(self):
+        self.assertIsNone(self.report(Recorded(3, "aa"), noise=False)["added_time"])
+        self.assertNotIn("Time added by the engine", self.page)
+
     def test_the_smallest_speed_up_parts_what_reads_as_faster_from_what_does_not(self):
         smallest = self.report(Recorded(1, pace=0.7))["comparisons"]["time"]["smallest_speedup"]
         self.assertTrue(0.05 < smallest < 0.25, smallest)

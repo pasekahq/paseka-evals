@@ -10,10 +10,12 @@ asks the model of a gateway's route which answer of each pair is better and appe
 same command on the same directory goes on where the last one ended.
 
 Exit 0 when nothing is left to do, 1 when a turn or a pair is left without a result or a signal ended the run, 2 on
-input it cannot use, 3 when the quota is out or three turns or pairs in a row gave no result. Standard library only.
+input it cannot use or a directory another command works on, 3 when the quota is out or three turns or pairs in a row
+gave no result. Standard library only.
 """
 
 import argparse
+import fcntl
 import json
 import os
 import random
@@ -25,6 +27,8 @@ import sys
 import tempfile
 import time
 import tomllib
+from collections.abc import Iterator
+from contextlib import contextmanager
 from itertools import count
 from pathlib import Path
 
@@ -37,7 +41,7 @@ import stand  # noqa: E402
 import stand_config  # noqa: E402
 from evals import InputError  # noqa: E402
 from scenarios import SCENARIOS  # noqa: E402
-from turn_figures import JUDGE, RESULT, SIDES, read_run, sort_row  # noqa: E402
+from turn_figures import JUDGE, RESULT, SIDES, Result, Run, read_run, sort_row  # noqa: E402
 
 STAND = HERE / "stand.py"
 EPOCHS = 5
@@ -79,6 +83,24 @@ class Stop(Exception):
 
 
 # --- the files of a run ---
+
+@contextmanager
+def sole_use(out: Path) -> Iterator[None]:
+    """Keeps every other command off the directory `out`. The lock is the kernel's on the open directory: it is no file
+    and ends with the process."""
+    try:
+        held = os.open(out, os.O_RDONLY | os.O_DIRECTORY)
+    except OSError as e:
+        raise InputError(f"cannot open {out}: {e}") from e
+    try:
+        try:
+            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as e:
+            raise InputError(f"{out} is in use by another command") from e
+        yield
+    finally:
+        os.close(held)
+
 
 def append(path: Path, line: dict) -> None:
     """Adds a line to a JSONL file. ASCII only: `read_jsonl` also splits at the line separators of Unicode."""
@@ -159,17 +181,24 @@ def plan_of(args: argparse.Namespace) -> dict:
     builds = {"a": args.aa or args.a, "b": args.aa or args.b}
     labels = {"a": args.label_a, "b": args.label_b}
     cases = [case for case in SCENARIOS if not args.case or case in args.case]
-    return {
+    plan = {
         "mode": "aa" if args.aa else "ab",
         "sides": {side: {"version": version_of(build), "label": labels[side] or build.name, "build": str(build)}
                   for side, build in builds.items()},
         "cases": cases, "epochs": args.epochs, "models": models_of(args), "turn_timeout_s": args.turn_timeout,
         "answers_from": "gateway" if args.gateway else "script", "order": order_of(cases, args.epochs)}
+    if args.qb:
+        plan["scripted_delay_s"] = {case: round(sum(step.delay_s for step in SCENARIOS[case].right), 3)
+                                    for case in cases}
+    return plan
 
 
 def settings(plan: dict) -> dict:
     """What two runs of one plan have in common, by the name a message gives it."""
-    return {**{key: plan[key] for key in ("mode", "cases", "epochs", "turn_timeout_s", "answers_from")},
+    keys = ["mode", "cases", "epochs", "turn_timeout_s", "answers_from"]
+    if plan["answers_from"] == "script":
+        keys.append("scripted_delay_s")
+    return {**{key: plan[key] for key in keys},
             **{f"{key} of side {side}": value for side in SIDES for key, value in plan["sides"][side].items()},
             **{f"model of route {route}": model for route, model in plan["models"].items() if route != JUDGE}}
 
@@ -180,7 +209,6 @@ def open_run(out: Path, plan: dict) -> dict:
     if not (out / "run.json").exists():
         if any(path.exists() and path.stat().st_size for path in journals):
             raise InputError(f"{out} has turns and no run.json")
-        out.mkdir(parents=True, exist_ok=True)
         for path in journals:
             path.touch()
         write_plan(out, plan)
@@ -321,7 +349,14 @@ def run(args: argparse.Namespace) -> int:
             raise InputError(f"{path} does not exist")
     if args.work and not args.work.is_dir():
         raise InputError(f"--work {args.work} is not a directory")
-    plan = open_run(args.out, plan_of(args))
+    plan = plan_of(args)
+    args.out.mkdir(parents=True, exist_ok=True)
+    with sole_use(args.out):
+        return record(args, open_run(args.out, plan))
+
+
+def record(args: argparse.Namespace, plan: dict) -> int:
+    """Runs the turns of `plan` that have no result yet."""
     done = read_run(args.out).results
     recorder = Recorder(args, plan)
 
@@ -383,11 +418,22 @@ def stop_judge(number: int, _frame) -> None:
     raise Stop(f"stopped by {signal.Signals(number).name}", UNFINISHED)
 
 
+def unjudged(recorded: Run) -> list[tuple[str, int, Result, Result]]:
+    """The answered pairs without a verdict."""
+    return [pair for pair in recorded.answered_pairs() if pair[:2] not in recorded.winners]
+
+
 def judge(args: argparse.Namespace) -> int:
     for number in END_SIGNALS:
         signal.signal(number, stop_judge)
     if not args.gateway.exists():
         raise InputError(f"{args.gateway} does not exist")
+    with sole_use(args.run):
+        return judge_pairs(args)
+
+
+def judge_pairs(args: argparse.Namespace) -> int:
+    """Asks for the verdicts the run lacks."""
     out, plan = args.run, read_plan(args.run)
     drop_torn_lines(out)
     recorded = read_run(out)
@@ -417,7 +463,7 @@ def judge(args: argparse.Namespace) -> int:
               f"{progress.after_step(left - bool(winner))}", file=sys.stderr, flush=True)
         return winner is not None
 
-    return in_turn([pair for pair in recorded.answered_pairs() if pair[:2] not in recorded.winners], compare, "pairs")
+    return in_turn(unjudged(recorded), compare, "pairs")
 
 
 # --- the command line ---

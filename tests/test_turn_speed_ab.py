@@ -8,6 +8,7 @@ until SIGTERM. `fake.json` names the model that answers and the directory of tur
 import contextlib
 import io
 import json
+import os
 import re
 import shutil
 import signal
@@ -215,6 +216,8 @@ class SideBySide(unittest.TestCase):
         models = json.loads((self.out / "run.json").read_text("utf-8"))["models"]
         self.assertEqual(models, {"main": stand.MODELS["main"], "compact": stand.MODELS["small"],
                                   "small": stand.MODELS["small"]})
+        delays = json.loads((self.out / "run.json").read_text("utf-8"))["scripted_delay_s"]
+        self.assertEqual(delays, {CASES[0]: sum(step.delay_s for step in SCENARIOS[CASES[0]].right)})
         given = self.calls()[0]["argv"]
         for option, value in (("--qb", str(qb)), ("--answers", "right"), ("--turn-timeout", "7.0"),
                               ("--work", str(self.tmp))):
@@ -274,17 +277,41 @@ class SideBySide(unittest.TestCase):
         self.assertEqual({t["row"]["requests"][0]["model"] for t in self.turns()}, {"model-m"})
         self.assertNotRegex((self.out / "turns.jsonl").read_text("utf-8"), "vera-login|l-42")
 
-    def test_a_stopped_run_goes_on_after_a_torn_line_with_the_turns_it_lacks(self):
+    def held_run(self) -> subprocess.Popen:
+        """`ab.py run` in a process of its own, in a turn that lasts until a signal."""
         self.ends({f"slow {CASES[0]}": ["answer", "hold"]})
         command = ("import sys, pathlib; sys.path.insert(0, sys.argv[1]); import ab; "
                    "ab.STAND = pathlib.Path(sys.argv[2]); sys.exit(ab.main(sys.argv[3:]))")
         proc = subprocess.Popen([sys.executable, "-c", command, str(ROOT / "turn-speed"), str(self.stand),
-                                 *self.argv()], stderr=subprocess.PIPE, text=True)
+                                 *self.argv()], stderr=subprocess.PIPE, text=True,
+                                env={**os.environ, "TMPDIR": str(self.tmp)})
         self.addCleanup(proc.communicate)
         self.addCleanup(proc.kill)
         deadline = time.monotonic() + PATIENCE_S
-        while not (self.tmp / "holding").exists() and time.monotonic() < deadline:
+        while not (self.tmp / "holding").exists():
+            self.assertLess(time.monotonic(), deadline, "no turn was held")
             time.sleep(0.02)
+        return proc
+
+    def test_a_directory_in_use_is_refused_until_the_command_on_it_is_gone(self):
+        holder = self.held_run()
+        [stand_pid] = [int(p) for p in Path(f"/proc/{holder.pid}/task/{holder.pid}/children").read_text().split()]
+        self.addCleanup(lambda: Path(f"/proc/{stand_pid}").exists() and os.kill(stand_pid, signal.SIGKILL))
+        before = self.turns()
+        code, err = self.record()
+        self.assertEqual(code, 2)
+        self.assertIn(f"{self.out} is in use by another command", err)
+        code, err, bodies = self.judge(lambda _: {"winner": "tie", "reason": "x"})
+        self.assertEqual((code, bodies, self.turns()), (2, [], before))
+        self.assertIn("is in use by another command", err)
+        holder.kill()
+        holder.wait()
+        self.ends({})
+        code, err = self.record()
+        self.assertEqual((code, len(self.turns())), (0, 8), err)
+
+    def test_a_stopped_run_goes_on_after_a_torn_line_with_the_turns_it_lacks(self):
+        proc = self.held_run()
         proc.terminate()
         _, err = proc.communicate(timeout=PATIENCE_S)
         self.assertEqual(proc.returncode, 1, err)
@@ -456,4 +483,3 @@ class SideBySide(unittest.TestCase):
         code, err, bodies = self.judge(lambda _: {"winner": 1, "reason": "x"}, model="model-j")
         self.assertEqual((code, bodies), (2, []))
         self.assertIn(f"is {STUB_MODEL}, not model-j", err)
-

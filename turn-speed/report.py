@@ -13,7 +13,7 @@ import json
 import math
 import sys
 from pathlib import Path
-from statistics import fmean
+from statistics import fmean, median
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
@@ -97,6 +97,25 @@ def case_of(run: Run, case: str) -> dict:
     return {**out, "judge": judge_of(run, [case])}
 
 
+def added_time(run: Run) -> dict | None:
+    """Per case and side the medians over the epochs of the time of a turn without its tools and its script's delays, and
+    of the time in neither; `all` has the medians over the cases. None for a run on a live model."""
+    if run.scripted_delay_s is None:
+        return None
+
+    def medians(figures: list[dict]) -> dict | None:
+        return {key: round(median(f[key] for f in figures), 3) for key in ("added_s", "neither_s")} if figures else None
+
+    by_case = {}
+    for case in run.cases:
+        delay = run.scripted_delay_s[case]
+        by_case[case] = {"scripted_delay_s": delay, **{side: medians([
+            {"added_s": r.time_s - r.work["tools_s"] - delay, "neither_s": r.work["neither_s"]}
+            for r in run.of(side, case) if r.work and not r.timed_out]) for side in SIDES}}
+    return {"by_case": by_case,
+            "all": {side: medians([c[side] for c in by_case.values() if c[side]]) for side in SIDES}}
+
+
 def report_of(run: Run, noise: Run | None) -> dict:
     """Everything report.json holds."""
     short, claims = shortage(run), false_claims(run)
@@ -116,6 +135,7 @@ def report_of(run: Run, noise: Run | None) -> dict:
         "speed": {"target_s": TARGET_S, "timeout_s": run.turn_timeout_s,
                   **{side: speed_of(run.of_side(side)) for side in SIDES}},
         "comparisons": comparisons,
+        "added_time": added_time(run),
         "false_claims": {**claims, "new": new},
         "judge": {**judge_of(run, run.cases), "failed_calls": len(run.judge_calls) - len(run.winners)},
         "cost": {"prices": SOURCE,
@@ -158,6 +178,20 @@ def difference(c: dict) -> list[str]:
                  f"{amount(c['high'], c['unit'], True)})",
                  c["noise"] is not None and amount(c["noise"], c["unit"], True).replace("+", "±")]
     return [cells[0], cells[1] or "unknown", c["reading"] or "not read"]
+
+
+def added_section(added: dict) -> list[str]:
+    def row(name: str, delay: str, sides: dict) -> list[str]:
+        return [name, delay, *("none" if sides[side] is None else f"{sides[side][key]:.2f} s"
+                               for key in ("added_s", "neither_s") for side in SIDES)]
+
+    return ["## Time added by the engine", "",
+            "The time of a turn without its tools and the delays of the scripted model: what the engine, qb and the "
+            "stand's polling add. The median over the epochs; the last row is the median over the cases. A negative "
+            "figure is an error of the measurement.", "",
+            *table(["Case", "Delays of the script", "A adds", "B adds", "A in neither", "B in neither"],
+                   [*(row(case, f"{c['scripted_delay_s']:.2f} s", c) for case, c in added["by_case"].items()),
+                    row("all cases", "", added["all"])])]
 
 
 def cost_rows(costs: dict) -> list[list[str]]:
@@ -220,6 +254,8 @@ def page(report: dict) -> str:
             for name in names if (c := report["comparisons"].get(name))])
 
     lines += ["## Where the time goes", "", "Per turn, each case with the same weight.", "", *compared(WORK)]
+    if report["added_time"]:
+        lines += added_section(report["added_time"])
     lines += ["## Accuracy", "", *compared(ACCURACY)]
     judge, claims = report["judge"], report["false_claims"]
     claimed = [side.upper() + " in " + (", ".join(f"{c} ({n} turns)" for c, n in claims[side].items()) or "no case")
