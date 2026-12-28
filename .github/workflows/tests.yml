@@ -99,3 +99,14 @@ jobs:
           jq -e '.models as $plan | .turns.a.results + .turns.b.results == 8 and ([.cost.a, .cost.b] | all(
             (.by_model | keys) as $used | ($used | length) > 0 and $used - [$plan[]] == [] and .usd > 0))' \
             "$out/report/report.json" || { jq '{models, turns, cost}' "$out/report/report.json"; exit 1; }
+      # The records and rows of the run above, checked and left on the runner: scripted answers say nothing of a build's.
+      - name: Turn speed records
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/turn-speed-records"
+          python3 -I turn-speed/publish.py "$RUNNER_TEMP/turn-speed-aa" --out "$out" \
+            --run-id "turn-speed-$GITHUB_RUN_ID" --run-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --run-source tests.yml \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          ./paseka-evals records validate "$out"/records-*.jsonl
+          ./paseka-evals cases validate "$out"/cases-*.jsonl
+          ./paseka-evals cases diff "$out/cases-a.jsonl" "$out/cases-b.jsonl"

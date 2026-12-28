@@ -187,7 +187,7 @@ id = "s20"
 group = "channel"
 title = "Writes to the bot → the reply comes fast"
 kind = "capability"
-primary = ""
+primary = "turn-speed.ab"
 adr_ids = []
 sources = ["fb:slow", "paseka#996", "paseka#874", "paseka#730"]
 

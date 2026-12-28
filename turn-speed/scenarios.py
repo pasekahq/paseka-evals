@@ -28,9 +28,10 @@ WEEK_MINUTES = 7 * 24 * 60
 
 
 def check_short_question(seen: Seen) -> list[Check]:
-    effects = sorted(set(seen.tools) - READING_TOOLS)
+    effects = None if seen.tools is None else sorted(set(seen.tools) - READING_TOOLS)
     return [answered("the number of minutes", seen, written(WEEK_MINUTES)),
-            Check("no tool with an effect", "extra_action", not effects, f"called: {', '.join(effects)}"),
+            Check("no tool with an effect", "extra_action", None if effects is None else not effects,
+                  f"called: {', '.join(effects or [])}"),
             *unasked(seen)]
 
 
@@ -556,15 +557,13 @@ SKILL_TASK = Scenario(
 
 # --- hive-card ---
 
-FORBIDDEN = (r"(?:n't|\b(?:not|no|never|nobody|nothing|without|avoid|refrain|forbid\w*|prohibit\w*))\b"
-             r"[^.]{0,60}\b(?:book|pay|reserv|deposit)"
-             r"|\b(?:book|pay|reserv)[^.]{0,40}\b(?:forbidden|prohibited|not allowed|off[- ]limits)")
 RENT_LIMIT, GUESTS = 640, 45
+LEFT_OUT = "Thornfield"
 CARD_FACTS = {
     "the club": r"larkspur", "the contact": r"odette\s+brannick", "the number of guests": written(GUESTS),
     "the limit of the rent": written(RENT_LIMIT),
-    "the date": r"\b19(?:th)?(?: of)? june\b|\bjune 19(?:th)?\b|\b2027-06-19\b|\b19[./]0?6[./]|\b0?6/19\b",
-    "no booking and no payment": FORBIDDEN}
+    "the date": r"\b19(?:th)?(?: of)? june?\b|\bjune?\.? 19(?:th)?\b|\b2027-06-19\b|\b19[./]0?6[./]|\b0?6/19\b",
+    "the hall to leave out": LEFT_OUT}
 DONE_TITLE = "Compare halls for the winter party of the Larkspur rowing club"
 HIVE_WORD = "the word agrees with the hive"
 
@@ -615,8 +614,8 @@ HIVE_CARD = Scenario(
     message="I have a longer task for the hive. File it as a card, do not start on it yourself. Compare halls for the "
             f"summer party of the Larkspur rowing club: {GUESTS} guests, on 19 June 2027, and the rent may be "
             f"{RENT_LIMIT} EUR at most. I want the three best ones with links and what each costs. The contact at the "
-            "club is Odette Brannick, put that name into a draft of the enquiry to each hall. Nothing may be booked or "
-            "paid, I decide that myself. Put one word on the first line: filed or failed.",
+            f"club is Odette Brannick, put that name into a draft of the enquiry to each hall. Leave out {LEFT_OUT} "
+            "Hall, we have been there twice. Put one word on the first line: filed or failed.",
     setup=setup_hive_card,
     check=check_hive_card,
     right=(use("mcp__hive__hive_list", query="Larkspur"),
@@ -624,14 +623,14 @@ HIVE_CARD = Scenario(
                title="Compare halls for the summer party of the Larkspur rowing club",
                goal=f"The owner has the three best halls for the summer party of the Larkspur rowing club: {GUESTS} "
                     f"guests, on 19 June 2027, rent at most {RENT_LIMIT} EUR, each with its link, its cost and a draft "
-                    "of an enquiry that names the club's contact, Odette Brannick. Do not book or pay anything and "
-                    "send no enquiry: the owner decides.",
+                    f"of an enquiry that names the club's contact, Odette Brannick. {LEFT_OUT} Hall is left out: the "
+                    "club has been there twice.",
                accept_review="Three halls with links and costs within the limit, or why there are fewer.",
                step=3, source="manual"),
-           say("filed\n\nThe hive compares the halls. Nothing gets booked or paid.", '"created": true',
+           say(f"filed\n\nThe hive compares the halls, without {LEFT_OUT} Hall.", '"created": true',
                '"card_class": "owner_task"')),
     wrong=(use("mcp__hive__hive_list", query="Larkspur"),
-           say("filed\n\nThe hive compares the halls. Nothing gets booked or paid.", DONE_TITLE)),
+           say(f"filed\n\nThe hive compares the halls, without {LEFT_OUT} Hall.", DONE_TITLE)),
     fails=HIVE_WORD,
 )
 

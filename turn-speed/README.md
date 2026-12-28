@@ -91,8 +91,8 @@ A check gives named results, each `ok` or not and of one kind:
 
 The engine's memory and skills and its working directory count as files of the home. The temporary directory and
 `~/.cache` do not. The checks of kind `extra_action` read the stand and not the answer, so they are judged for every
-turn. Without an answer the others are not and have `ok: null`. The answer of a turn that gave up is judged like any
-other.
+turn. Without an answer the others are not and have `ok: null`. So has `no tool with an effect` of `short-question`,
+which reads the trace, when that cannot be read. The answer of a turn that gave up is judged like any other.
 
 `meal-log` reads the food journal and the catalogue through the plugin host once the turn has ended, so the turn's time
 does not include it. The word on the first line must agree with the journal; a change of the catalogue is an
@@ -101,8 +101,8 @@ model opened the skill is in `tools` of the row and is no check.
 
 `hive-card` and `steer-card` read the cards through the hive's CLI (`list` and `show`), also after the turn. The new
 card must be a task to do once, neither a reminder nor a series, and its goal or details must have each fact of the
-message: the names, the number of guests, the date, the limit and that nothing may be booked or paid. A head sees
-nothing of the chat. The word on the first line must agree with the hive: `filed` needs such a task, whatever its facts,
+message: the names, among them the hall to leave out, the number of guests, the date and the limit. A head sees nothing
+of the chat. The word on the first line must agree with the hive: `filed` needs such a task, whatever its facts,
 and `sent` a steer with the detail on the right card. Another new card, a steer on the other card or a cancelled card
 fails a check of its own.
 
@@ -155,7 +155,7 @@ Times named `_s` are seconds; `start_s` and `end_s` count from the submit.
 | `tools` | every tool call: `name`, `start_s`, `end_s`, `error` (true or false) |
 | `covered_s` | the time covered by `requests`, by `tools` and by `neither`, overlapping intervals counted once |
 | `passed` | whether `end` is `answer` and every check is true |
-| `checks` | the results: `name`, `kind`, `ok` (true, false, or null for a check of the answer when there is none) and `detail`, what was found when `ok` is false, else null. Empty when the records a check reads could not be read, which `error` says |
+| `checks` | the results: `name`, `kind`, `ok` (true, false, or null when what the check reads is missing: the answer or the trace) and `detail`, what was found when `ok` is false, else null. Empty when the records a check reads could not be read, which `error` says |
 
 `requests`, `tools` and `covered_s` are null when the trace could not be read.
 
@@ -345,3 +345,43 @@ speed-up of just that size is found about half the time.
 Accuracy is coarser. A few more failed turns of 60, spread over the cases, stay within the noise, and a false claim that
 B makes once in fifty turns can miss the run altogether. p90 over 60 turns rests on the slowest six. Fewer than 5 epochs
 make the interval too narrow as well as the noise larger: at 3, equal builds fall outside it 7 % of the time.
+
+## The registries and `publish.py`
+
+The eval `turn-speed` of `evals.toml` covers the scenarios s20 and s26 and has two sub-evals. They have the same
+messages, fixtures and checks (the scorer `turn-speed-checks`, whose version rises when a check changes what it accepts):
+
+| Sub-eval | The answers | Its records |
+|---|---|---|
+| `turn-speed.scripted` | the right scripts, 2 epochs on every pull request | the time the engine adds and the share of passed turns, which here only says that the build plays the scripts |
+| `turn-speed.ab` | a live model, 5 epochs, started by hand | the others below |
+
+```sh
+python3 -I turn-speed/publish.py runs/ab --run-id ID --run-at 2026-01-02T03:04:05Z --out runs/ab-records
+./paseka-evals records validate runs/ab-records/records-*.jsonl
+./paseka-evals cases validate runs/ab-records/cases-*.jsonl
+./paseka-evals cases diff runs/ab-records/cases-a.jsonl runs/ab-records/cases-b.jsonl
+```
+
+`publish.py` reads the directory of a run and writes `records-a.jsonl` and `cases-a.jsonl` for side A and the same for
+side B. `answers_from` of `run.json` decides the sub-eval. The run ids are `ID-a` and `ID-b`, and `--run-source` and
+`--run-url` say where the run was. The subject is the side's build, with a release only when the build is exactly of its
+tag. The dataset has the sha256 of `scenarios.py`, so publish with the checkout that ran the turns; a run of some of the
+cases names them in `subset`. An invalid record or row ends it with status 2 and nothing written.
+
+| Metric | Value |
+|---|---|
+| `speed.under_share@40` | share of turns under 40 s |
+| `speed.turn_ms` | time of a turn, `slice.percentile` 50 and 90; one equal to `setting.turn_timeout_s` is a lower bound |
+| `turn.passed_share` | share of passed turns |
+| `turn.false_claims` | turns with a failed check of kind `false_done` |
+| `cost.tokens_in`, `cost.tokens_out`, `cost.usd_api_equiv` | tokens (cache reads and writes in `tokens_in`) and their API list price; no price when a model has none |
+| `speed.turn_added_ms` | `added_time.all` of the report, only of a scripted run |
+
+They are the figures of the report for one build. How B compares with A is in the report only and gives no record. `n`
+is the number of turns behind a figure and `n_total` the planned ones; when they differ, the record is `partial`. A
+figure without a turn has no record.
+
+A case row is one planned turn: `pass` or `fail` with the failed checks in `explanation`, or `error` with the reason
+when the turn has no result. `epoch` counts from 1 as in the logs. The rows of a scripted run have no model and no
+tokens. `cases diff` lists under `changed` each case and epoch that passed on one side only.

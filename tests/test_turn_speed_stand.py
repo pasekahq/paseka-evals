@@ -331,12 +331,15 @@ class Command(StandCase):
                 self.assertEqual((row["end"], row["error"] is None, code), (end, end == "answer", int(end != "answer")))
                 self.assertFalse(row["passed"])
                 answered = mode.startswith("completed") and "silent" not in mode and "exits" not in mode
-                self.assertEqual(None in {c["ok"] for c in row["checks"]}, not (answered or "answered" in mode))
+                unjudged = {c["name"] for c in row["checks"] if c["ok"] is None}
+                self.assertEqual("the number of minutes" in unjudged, not (answered or "answered" in mode))
+                self.assertEqual("no tool with an effect" in unjudged, "no-trace" in mode)
 
     def test_a_turn_over_its_timeout_without_a_trace_is_still_a_timeout(self):
         _, row = self.turn("hold no-trace", "--turn-timeout", "0.3")
         self.assertEqual((row["end"], row["requests"], row["tools"], row["covered_s"]), ("timeout", None, None, None))
         self.assertIn("the turn did not end within 0.3 s; the trace: ", row["error"])
+        self.assertIsNone({c["name"]: c["ok"] for c in row["checks"]}["no tool with an effect"])
 
     def test_a_prompt_without_the_plugin_catalog_is_named(self):
         _, row = self.turn("completed no-catalog")

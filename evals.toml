@@ -395,6 +395,37 @@ cost_estimate = 593144
 command = 'python3 -I "$(dirname "$PASEKA_EVALS")/skill-selection/skill_selection.py" --release "$PASEKA_RELEASE" --paseka . --claude-bin "$CLAUDE_BIN" --model opus --out "$OUT" --run-id "$RUN_ID" --run-at "$RUN_AT" --run-source "$RUN_SOURCE" --run-url "$RUN_URL" --subject-commit "$PASEKA_COMMIT"'
 launch = "subscription"
 
+# whole turns of a throwaway install, timed and checked (turn-speed/README.md)
+[[eval]]
+id = "turn-speed"
+scenarios = ["s20", "s26"]
+cadence = "pr"
+visibility = "public"
+
+[[eval.subeval]]
+id = "turn-speed.scripted"
+stage = "turn"
+input = "turn-speed/scenarios.py: 12 messages of an invented owner, each on a throwaway install of a release with fixtures of its own; the model plays the right script of the scenario"
+metrics = ["speed.turn_added_ms", "turn.passed_share"]
+model = "none"
+scorer = {id = "turn-speed-checks", version = "1"}
+epochs = 2
+placement = "runner"
+cost_estimate = 0
+no_launch = "идёт в tests.yml на каждом PR: ответы модели там из сценария"
+
+[[eval.subeval]]
+id = "turn-speed.ab"
+stage = "turn"
+input = "the messages and fixtures of turn-speed.scripted, on two builds side by side, answered by the model behind a qb gateway"
+metrics = ["speed.under_share@40", "speed.turn_ms", "turn.passed_share", "turn.false_claims", "cost.tokens_in",
+           "cost.tokens_out", "cost.usd_api_equiv"]
+model = "live"
+scorer = {id = "turn-speed-checks", version = "1"}
+epochs = 5
+placement = "bitlaunch"
+no_launch = "нужны две сборки Пасеки и шлюз qb на подписке владельца: прогон запускают вручную на хосте"
+
 # --- v1 records -> sub-evals ---
 
 # the evals-snapshot workflow: S3 rerun from a published set, with the set's S2 figures beside it

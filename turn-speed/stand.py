@@ -370,7 +370,7 @@ class Stand:
         trace, broken = self.read(turn)
         seen = Seen(answer=turn.answer or "", home=self.home, prepared=prepared, call_plugin=self.call_plugin,
                     hive_cards=self.place.hive.all,
-                    tools=tuple(line["name"] for line in trace or [] if line["kind"] == "tool"),
+                    tools=None if trace is None else tuple(line["name"] for line in trace if line["kind"] == "tool"),
                     changed=changes(before, files_of(self.home)),
                     gh_calls=calls_of(self.github), web_calls=calls_of(self.web))
         checks = []
@@ -503,9 +503,8 @@ def judged(checks: list[Check], row: dict) -> dict:
     they read the stand."""
     rows = []
     for c in checks:
-        judgeable = row["answer"] is not None or c.kind == "extra_action"
-        rows.append({"name": c.name, "kind": c.kind, "ok": c.ok if judgeable else None,
-                     "detail": c.detail if judgeable and not c.ok else None})
+        ok = c.ok if row["answer"] is not None or c.kind == "extra_action" else None
+        rows.append({"name": c.name, "kind": c.kind, "ok": ok, "detail": c.detail if ok is False else None})
     return {"passed": row["end"] == "answer" and all(c["ok"] for c in rows), "checks": rows}
 
 

@@ -12,7 +12,7 @@
 #   site_check  the check id of the site's content/metrics.yaml the figure feeds, or "" for none
 #
 # The eight groups of the profile report and their figure names are kept (evals/profiles.py
-# FIGURES), so thresholds.toml stays valid. Added groups: aims, answer, archive, cost, plugin, release, skills.
+# FIGURES), so thresholds.toml stays valid. Added groups: aims, answer, archive, cost, plugin, release, skills, turn.
 # There is no group for the owner's garden or the Hive's host (ADR-0180 section 1).
 
 # --- e2e_errors: attribution of the recorded wrong answers (ADR-0180 section 7, link 6) ---
@@ -391,6 +391,22 @@ direction = "lower"
 stage = "turn"
 site_check = ""
 
+[[metric]]
+id = "speed.under_share@<k>"
+title = "Share of turns that end in less than k seconds"
+unit = "share"
+direction = "higher"
+stage = "turn"
+site_check = ""
+
+[[metric]]
+id = "speed.turn_added_ms"
+title = "Time the engine adds to a turn beside its tools and the model, median over the cases"
+unit = "ms"
+direction = "lower"
+stage = "turn"
+site_check = ""
+
 # --- tokens ---
 
 [[metric]]
@@ -579,6 +595,24 @@ id = "skills.skipped_cases"
 title = "Cases skipped because their gold skill is not in the catalog of the paseka checkout"
 unit = "count"
 direction = "lower"
+stage = "turn"
+site_check = ""
+
+# --- turn: whether a whole turn of the assistant did what the owner asked (turn-speed/publish.py) ---
+
+[[metric]]
+id = "turn.passed_share"
+title = "Share of turns that end with an answer and pass every check"
+unit = "share"
+direction = "higher"
+stage = "turn"
+site_check = ""
+
+[[metric]]
+id = "turn.false_claims"
+title = "Turns that claim something done or true that is not"
+unit = "count"
+direction = "zero"
 stage = "turn"
 site_check = ""
 

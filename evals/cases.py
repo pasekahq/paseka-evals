@@ -275,7 +275,8 @@ def _side(rows: list[dict]) -> dict:
 
 
 def diff(a: list[dict], b: list[dict]) -> dict:
-    """Counters of the rows of `a` and `b` paired by (subeval, case, epoch), and whether their models differ."""
+    """Counters of the rows of `a` and `b` paired by (subeval, case, epoch), the pairs whose verdicts differ, and
+    whether their models differ."""
     by_a = {pair_key(r): r["verdict"] for r in a}
     by_b = {pair_key(r): r["verdict"] for r in b}
     counters = dict.fromkeys(COUNTERS, 0)
@@ -292,5 +293,7 @@ def diff(a: list[dict], b: list[dict]) -> dict:
     side_a, side_b = _side(a), _side(b)
     differs = {"model": side_a["model"] != side_b["model"],
                "judge_model": side_a["judge_model"] != side_b["judge_model"]}
-    return {"a": side_a, "b": side_b, "counters": counters, "differs": differs,
+    changed = [{**dict(zip(("subeval", "case", "epoch"), key)), "a": by_a[key], "b": by_b[key]}
+               for key in sorted(by_a.keys() & by_b.keys()) if by_a[key] != by_b[key]]
+    return {"a": side_a, "b": side_b, "counters": counters, "changed": changed, "differs": differs,
             "comparable": not (differs["model"] or differs["judge_model"])}
