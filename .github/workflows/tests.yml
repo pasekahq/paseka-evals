@@ -82,3 +82,20 @@ jobs:
             done
           } | tee -a "$GITHUB_STEP_SUMMARY"
           exit "$status"
+      # The build and the qb of the step above on both sides, without a judge.
+      - name: Turn speed A/A run
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/turn-speed-aa"
+          python3 -I turn-speed/ab.py run --aa "$RUNNER_TEMP/paseka" --qb "$RUNNER_TEMP/qb" --answers right \
+            --case short-question --case failing-command --epochs 2 --out "$out" --work "$RUNNER_TEMP" || {
+            status=$?
+            tail -n 60 "$out"/logs/*.log
+            exit "$status"
+          }
+          python3 -I turn-speed/report.py "$out" --out "$out/report"
+          sed '/^## Speed/,$d' "$out/report/report.md" | tee -a "$GITHUB_STEP_SUMMARY"
+          # Eight results, and on each side a price for models that are all of the plan.
+          jq -e '.models as $plan | .turns.a.results + .turns.b.results == 8 and ([.cost.a, .cost.b] | all(
+            (.by_model | keys) as $used | ($used | length) > 0 and $used - [$plan[]] == [] and .usd > 0))' \
+            "$out/report/report.json" || { jq '{models, turns, cost}' "$out/report/report.json"; exit 1; }

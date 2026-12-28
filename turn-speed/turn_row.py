@@ -36,6 +36,9 @@ def read_trace(path: Path) -> list[dict]:
         missing = [name for name in fields if name not in line]
         if "usage" in fields and line.get("usage"):
             missing += [f"usage.{name}" for name in USAGE_FIELDS if name not in line["usage"]]
+        if "route" in fields and line.get("route") is not None and not (
+                isinstance(line["route"], dict) and isinstance(line["route"].get("model"), str)):
+            missing.append("route.model")
         if missing:
             raise ValueError(f"{where}, of kind {line['kind']}, has no {', '.join(missing)}")
     return lines
@@ -89,7 +92,9 @@ def build_row(version: str, case: str, turn: Turn, trace: list[dict] | None, bro
     rows = []
     for r in requests:
         usage = r["usage"]  # null when the request failed before the model counted
-        rows.append({"start_s": since(r["start"]), "end_s": since(r["end"]), "route": r["route"],
+        # The gateway's route, null before the first content. Its login has a name the owner gave: it stays out.
+        route = r["route"]
+        rows.append({"start_s": since(r["start"]), "end_s": since(r["end"]), "model": route and route["model"],
                      "input_tokens": usage and usage["input"], "cache_read_tokens": usage and usage["cache_read"],
                      "cache_write_tokens": usage and usage["cache_write"], "output_tokens": usage and usage["output"],
                      "stop": r["stop"], "error": r["error"]})
