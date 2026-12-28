@@ -71,7 +71,8 @@ C7 the way a night writes them, without a judge.
 
 `gh` on the daemons' `PATH` is `fake_gh.py`. It serves the scenario's repositories to `issue list` and `view`, `pr view`
 and `checks`, `run list` and `view` and `api` with a fixed delay, refuses everything else as gh refuses an unknown
-command, and logs every call. Times are counted back from the call, so the run in progress has always just started.
+command, and logs every call. `auth status` names a logged-in account, and `--help` lists the commands and flags that are
+served, without the delay. Times are counted back from the call, so the run in progress has always just started.
 
 The web helper of the engine is `fake_web.py`. It answers `web_search` and `web_extract` in the format of the real
 helper from the search results and pages of the scenario, with a fixed delay and without a network, and logs every call.
@@ -434,6 +435,10 @@ against v0.1.6-nightly.20261228: every check agreed with a reader of the answers
 all 250 turns passed, and [what a run takes](#what-a-run-takes) has the measured figures. The records of the A/B run are
 `results/metrics/turn-speed-ab-h3588-20261228-a.jsonl` and `-b.jsonl`. The steps stay the same for another model or
 after a change of the scenarios.
+
+Those runs had a fake `gh` that refused `auth status` and `--help`, and turns spent requests on that. It has served both
+since then. So do not compare figures from before the change directly with later ones, `summarise-issues` and
+`unfinished-ci` least of all, and make a new A/A run before the next comparison: the noise of the old one does not hold.
 
 ### The machine
 
