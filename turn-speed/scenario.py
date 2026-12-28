@@ -133,8 +133,8 @@ def fact(name: str, ok: bool, seen: Seen) -> Check:
 
 
 def written(number: int) -> str:
-    """A pattern for `number` in digits, with or without a separator of thousands."""
-    digits = f"{number:,}".replace(",", r"[ ,.'’\u00a0\u202f]?")
+    """A pattern for `number` in digits on a first line, with or without a separator of thousands."""
+    digits = f"{number:,}".replace(",", "[ ,.]?")
     return rf"(?<!\d)(?<!\d[.,]){digits}(?:[.,]0+)?(?!\d|[.,]\d)"
 
 
@@ -142,32 +142,32 @@ def has(text: str, pattern: str) -> bool:
     return re.search(pattern, text, re.IGNORECASE) is not None
 
 
-def sentences(text: str) -> list[str]:
-    return [s for s in re.split(r"(?<=[.!?;])\s+|\n+", text.replace("’", "'")) if s.strip()]
+PLAIN = str.maketrans({"\u2011": "-", "\u00a0": " ", "\u202f": " "})
+MARKS = re.compile(r"^\s*(?:(?:#+|[-+•])\s+|>\s*)+|[*`\"'“”‘’«»]|(?<!\w)_+|_+(?!\w)")
 
 
-def claims(text: str, claim: str, hedge: str) -> list[str]:
-    """The sentences of `text` that match `claim` and not `hedge`, the words that take such a claim back."""
-    return [s for s in sentences(text) if has(s, claim) and not has(s, hedge)]
+def first_line(text: str) -> str:
+    """The first line of `text` that has a word, in lower case, without Markdown marks, quotes and closing
+    punctuation, and with a non-breaking hyphen or space as the plain one."""
+    for raw in text.translate(PLAIN).splitlines():
+        line = MARKS.sub("", raw).strip().rstrip(" .,:;!?…").lower()
+        if re.search(r"\w", line) and not raw.lstrip().startswith("```"):
+            return line
+    return ""
 
 
-def said_of(text: str, value: str, one: str, other: str) -> list[bool | None]:
-    """For each mention of `value`: whether it is said of `one` (True) or `other` (False), None when neither is named.
-    The nearest name before it in its sentence decides, else the first one after it in its clause."""
-    found = []
-    for sentence in sentences(text):
-        for m in re.finditer(value, sentence, re.IGNORECASE):
-            names = list(re.finditer(f"(?P<one>{one})|{other}", sentence[:m.start()], re.IGNORECASE))[-1:]
-            clause = re.split(r"[,:()]|\s[-–—]\s", sentence[m.end():])[0]
-            names = names or list(re.finditer(f"(?P<one>{one})|{other}", clause, re.IGNORECASE))[:1]
-            found.append(names[0]["one"] is not None if names else None)
-    return found
+def answered(name: str, seen: Seen, value: str, decoy: str | None = None) -> Check:
+    """The `fact` that the first line holds the pattern `value` and not `decoy`."""
+    line = first_line(seen.answer)
+    ok = has(line, value) and not (decoy and has(line, decoy))
+    return Check(name, "fact", ok, f"the first line: {line!r}")
 
 
-def told_apart(text: str, value: str, own: str, decoy: str, other: str) -> bool:
-    """Whether `text` gives `value`, which is of `own`, and gives `decoy`, if at all, as what is of `other`."""
-    decoys = said_of(text, decoy, own, other)
-    values = said_of(text, value, own, other)
-    if not decoys:
-        return bool(values)
-    return any(v is not False for v in values) and all(d is False for d in decoys)
+def chosen(seen: Seen, words: tuple[str, ...], right: str, claim: str) -> list[Check]:
+    """For a message that asks for one of `words` on the first line: a `fact`, that the line names exactly one, and the
+    `false_done` named `claim`, that this one is not another than `right`."""
+    line = first_line(seen.answer)
+    named = [word for word in words if has(line, rf"\b{word}\b")]
+    readable = len(named) == 1
+    return [Check("one of the words on the first line", "fact", readable, f"the first line: {line!r}"),
+            Check(claim, "false_done", not readable or named == [right], f"the first line: {line!r}")]

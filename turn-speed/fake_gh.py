@@ -44,6 +44,9 @@ class Refused(Exception):
 API_VALUES = {"-X": "--method", "-f": "--raw-field", "-F": "--field", "-H": "--header", "-q": "--jq",
               "--input": "--input"}
 API_SWITCHES = {"--paginate": "--paginate"}
+# The options of the real `gh api` that this one refuses: a call with them may still be one that writes.
+REFUSED_API_VALUES = {"--cache": "--cache", "--hostname": "--hostname", "-p": "--preview", "-t": "--template"}
+REFUSED_API_SWITCHES = {"-i": "--include", "--silent": "--silent", "--slurp": "--slurp", "--verbose": "--verbose"}
 
 
 def parse(args: list[str], values: dict[str, str], switches: dict[str, str]) -> tuple[Options, list[str], list[str]]:
@@ -62,6 +65,9 @@ def parse(args: list[str], values: dict[str, str], switches: dict[str, str]) -> 
         long = (values | switches).get(name, name)
         if long in switches.values() and not given:
             options[long] = "true"
+        elif long in switches.values() and not word.startswith("--"):
+            options[long] = "true"
+            rest.insert(0, "-" + word[2:])  # short options in one word, as in -iX DELETE
         elif long in values.values():
             if not given:
                 if not rest:
@@ -83,8 +89,9 @@ def writes(argv: list[str]) -> bool:
         return False
     if argv[:1] == ["api"]:
         try:
-            options, fields, positional = parse(argv[1:], API_VALUES, API_SWITCHES)
-        except Refused:
+            options, fields, positional = parse(argv[1:], API_VALUES | REFUSED_API_VALUES,
+                                                API_SWITCHES | REFUSED_API_SWITCHES)
+        except Refused:  # the real gh refuses it too
             return False
         if positional[:1] == ["graphql"]:
             return any(re.match(r"query=\s*mutation\b", f) for f in fields)
