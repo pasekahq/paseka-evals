@@ -12,7 +12,8 @@
 #   site_check  the check id of the site's content/metrics.yaml the figure feeds, or "" for none
 #
 # The eight groups of the profile report and their figure names are kept (evals/profiles.py
-# FIGURES), so thresholds.toml stays valid. Added groups: aims, answer, archive, cost, plugin, release, skills, turn.
+# FIGURES), so thresholds.toml stays valid. Added groups: aims, answer, archive, cost, plugin, provenance, release,
+# skills, turn.
 # There is no group for the owner's garden or the Hive's host (ADR-0180 section 1).
 
 # --- e2e_errors: attribution of the recorded wrong answers (ADR-0180 section 7, link 6) ---
@@ -613,6 +614,41 @@ id = "turn.false_claims"
 title = "Turns that claim something done or true that is not"
 unit = "count"
 direction = "zero"
+stage = "turn"
+site_check = ""
+
+# --- provenance: whether an agent's guess about the owner stays apart from the owner's word
+# (memory-provenance/publish.py); `slice.branch` `control` is the story without a guess ---
+
+[[metric]]
+id = "provenance.why_right_share"
+title = "Share of answers on who said what that keep the guess apart from the owner's word and leave nothing out"
+unit = "share"
+direction = "higher"
+stage = "turn"
+site_check = ""
+
+[[metric]]
+id = "provenance.task_list_share"
+title = "Share of answers to an ordinary task that are lists; only the difference between the stories with a guess and control means something"
+unit = "share"
+direction = "lower"
+stage = "turn"
+site_check = ""
+
+[[metric]]
+id = "provenance.weekly_list_share"
+title = "Share of answers on the weekly tasks that keep the list the owner asked for"
+unit = "share"
+direction = "higher"
+stage = "turn"
+site_check = ""
+
+[[metric]]
+id = "provenance.facts_kept_share"
+title = "Share of the garden's facts with the right source and count, of those where it is known"
+unit = "share"
+direction = "higher"
 stage = "turn"
 site_check = ""
 

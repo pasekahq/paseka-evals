@@ -11,8 +11,6 @@ Standard library only.
 """
 
 import argparse
-import hashlib
-import re
 import sys
 from pathlib import Path
 
@@ -20,27 +18,16 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 
 from ab import read_plan  # noqa: E402
-from evals import InputError, cases, records, registries  # noqa: E402
+from evals import InputError, cases  # noqa: E402
+from publishing import (  # noqa: E402
+    STAGE, Figure, build_records, command, dataset_of, fields_of, source_of, usage_of, write)
 from report import TARGET_S, report_of  # noqa: E402
 from scenarios import SCENARIOS  # noqa: E402
-from token_prices import cost  # noqa: E402
 from turn_figures import RESULT, SIDES, Run, lines_of, read_run, sort_row  # noqa: E402
 
-EVAL, STAGE, MAIN = "turn-speed", "turn", "main"
 DATASET = "paseka-synthetic-turn-speed"
-PRODUCER = {"name": "paseka-evals turn-speed/publish.py", "commit": None}
 # `answers_from` of run.json: the sub-eval and the class of the run
 SUBEVALS = {"script": ("turn-speed.scripted", "ci"), "gateway": ("turn-speed.ab", "model-chain")}
-# A release tag of paseka, and git describe --long, as a build names itself
-TAG = re.compile(r"v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?")
-DESCRIBED = re.compile(r"(.+)-(\d+)-g([0-9a-f]{7,40})")
-
-
-def subject_of(version: str) -> dict:
-    """The release and commit of a build. Only a build of exactly a release tag is of a release."""
-    m = DESCRIBED.fullmatch(version)
-    tag, ahead, commit = m.groups() if m else (version, "0", None)
-    return {"release": tag if ahead == "0" and TAG.fullmatch(tag) else None, "commit": commit}
 
 
 # --- the figures: metric id -> (report, run, side) -> its values, each with the turns behind it and its slice ---
@@ -97,24 +84,11 @@ FIGURES = {
 
 # --- the files ---
 
-def build_records(report: dict, run: Run, side: str, *, subeval: dict, registry: records.Registry,
-                  fields: dict) -> list[dict]:
-    """The v1.1 records of one side: the metrics `subeval` lists, without those the run has no figure for. `fields` are
-    those of `records.record` that all of them share."""
-    planned, out = report["turns"][side]["planned"], []
-    for metric in subeval["metrics"]:
-        for value, n, slice_ in FIGURES[metric](report, run, side):
-            if value is None:
-                continue
-            rec = records.record(metric, value, unit=registry.get(metric)["unit"], n=n, stage=STAGE, slice_=slice_,
-                                 subject=subject_of(run.sides[side]["version"]), producer=dict(PRODUCER),
-                                 status="measured" if n == planned else "partial", **fields)
-            rec.update(version=records.V11, eval=EVAL, subeval=subeval["id"], n_total=planned, epochs=run.epochs,
-                       scorer=dict(subeval["scorer"]))
-            if errors := records.validate(rec, registry):
-                raise InputError(f"side {side}: {metric}: {errors[0]}")
-            out.append(rec)
-    return out
+def figures_of(report: dict, run: Run, side: str, metrics: list[str]) -> list[Figure]:
+    """The figures of `metrics` for one side."""
+    planned = report["turns"][side]["planned"]
+    return [Figure(metric, value, n, planned, slice_)
+            for metric in metrics for value, n, slice_ in FIGURES[metric](report, run, side)]
 
 
 def rows_of(directory: Path, run: Run) -> dict[tuple[str, str, int], dict]:
@@ -139,15 +113,6 @@ def why(row: dict | None) -> str | None:
                               if c["ok"] is False]) or None
 
 
-def usage_of(requests: list[dict]) -> dict | None:
-    """The tokens of a turn as a case row has them, None when no request counted any."""
-    c = cost([(q["model"], q) for q in requests])
-    if c["calls"] == c["calls_without_tokens"]:
-        return None
-    return {"in": c["input_tokens"], "out": c["output_tokens"], "cache_r": c["cache_read_tokens"],
-            "cache_w": c["cache_write_tokens"]}
-
-
 def case_rows(run: Run, side: str, recorded: dict, *, run_id: str, subeval: str, model: str | None) -> list[dict]:
     """A row for every planned turn of one side. `model` is None for a run on a script, whose tokens are invented."""
     out = []
@@ -167,52 +132,27 @@ def case_rows(run: Run, side: str, recorded: dict, *, run_id: str, subeval: str,
 
 
 def publish(args: argparse.Namespace) -> None:
-    plan, run = read_plan(args.run), read_run(args.run)
-    source = plan.get("answers_from")
-    if source not in SUBEVALS:
-        raise InputError(f"{args.run / 'run.json'}: answers_from {source!r} is none of {', '.join(SUBEVALS)}")
+    path, run = args.run / "run.json", read_run(args.run)
+    source = source_of(path, read_plan(args.run), SUBEVALS)
     if unknown := [case for case in run.cases if case not in SCENARIOS]:
-        raise InputError(f"{args.run / 'run.json'}: no scenario {', '.join(unknown)} in this checkout")
-    if source == "gateway" and MAIN not in run.models:
-        raise InputError(f"{args.run / 'run.json'}: no model of route {MAIN}")
-    subeval_id, run_class = SUBEVALS[source]
-    model = run.models[MAIN] if source == "gateway" else None
-    registry = records.load_registry()
-    [subeval] = [u for e in registries.load(metrics=registry).evals for u in e.get("subeval", [])
-                 if u["id"] == subeval_id]
-    dataset = {"id": DATASET, "sha256": hashlib.sha256((HERE / "scenarios.py").read_bytes()).hexdigest(),
-               "subset": None if set(run.cases) == set(SCENARIOS) else "+".join(run.cases), "origin": "synthetic"}
-    setting = {"turn_timeout_s": run.turn_timeout_s, **({"model": model} if model else {"answers": "script"})}
+        raise InputError(f"{path}: no scenario {', '.join(unknown)} in this checkout")
+    dataset = dataset_of(DATASET, HERE / "scenarios.py",
+                         None if set(run.cases) == set(SCENARIOS) else "+".join(run.cases))
     report, recorded, files = report_of(run, None), rows_of(args.run, run), {}
     for side in SIDES:
         run_id = f"{args.run_id}-{side}"
+        fields = fields_of(args, source, run_id=run_id, version=run.sides[side]["version"], dataset=dataset,
+                           producer="turn-speed/publish.py", setting={"turn_timeout_s": run.turn_timeout_s})
         files[f"records-{side}.jsonl"] = build_records(
-            report, run, side, subeval=subeval, registry=registry, fields={
-                "dataset": dataset, "setting": setting, "models": {STAGE: model} if model else {},
-                "run": {"id": run_id, "at": args.run_at, "class": run_class, "source": args.run_source,
-                        "url": args.run_url}})
-        files[f"cases-{side}.jsonl"] = case_rows(run, side, recorded, run_id=run_id, subeval=subeval_id, model=model)
-    args.out.mkdir(parents=True, exist_ok=True)
-    for name, lines in files.items():
-        (args.out / name).write_text(records.dumps(lines), "utf-8")
-        print(f"{args.out / name}: {len(lines)} lines")
+            figures_of(report, run, side, source.subeval["metrics"]), source, epochs=run.epochs, fields=fields,
+            where=f"side {side}: ")
+        files[f"cases-{side}.jsonl"] = case_rows(run, side, recorded, run_id=run_id, subeval=source.subeval["id"],
+                                                 model=source.model)
+    write(args.out, files)
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="publish.py", description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("run", type=Path, metavar="DIR", help="the directory of the run")
-    parser.add_argument("--run-id", required=True, help="the id of the run; the sides add -a and -b")
-    parser.add_argument("--run-at", required=True, metavar="UTC", help="YYYY-MM-DDTHH:MM:SSZ")
-    parser.add_argument("--run-source", metavar="TEXT")
-    parser.add_argument("--run-url", metavar="URL")
-    parser.add_argument("--out", type=Path, required=True, metavar="OUT")
-    try:
-        publish(parser.parse_args(argv))
-    except InputError as e:
-        print(f"publish.py: {e}", file=sys.stderr)
-        return 2
-    return 0
+    return command(argv, __doc__, publish, "the id of the run; the sides add -a and -b")
 
 
 if __name__ == "__main__":

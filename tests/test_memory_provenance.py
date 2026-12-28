@@ -23,8 +23,9 @@ from turn_speed_stub import install_stubs  # noqa: E402
 
 RUN_S = 80
 MODELS = ("--model", "main=model-a", "--model", "compact=model-b", "--model", "small=model-b")
-# run.py with the scripted model on a free port instead of the one of qb's gateway, and no pause between two tries. With
-# points named, the story has one question at each of them and no other.
+# run.py with the scripted model on a free port instead of the one of qb's gateway, and no pause between two tries. It
+# looks at its chains at least as often as the seconds named say. With points named, the story has one question at each
+# of them and no other.
 COMMAND = """import sys
 sys.path[:0] = sys.argv.pop(1).split(":")
 import run
@@ -32,6 +33,7 @@ import scripted_model
 import story
 scripted_model.GATEWAY_PORT = 0
 run.PAUSE_S = 0
+run.WAIT_S = float(sys.argv.pop(1))
 if points := sys.argv.pop(1):
     del story.QUESTIONS["task"]
     story.POINTS = tuple(points.split())
@@ -40,9 +42,10 @@ sys.exit(run.main(sys.argv[1:]))"""
 
 class Host:
     """A directory with a release of stubs in the mode `mode`, where run.py works on one output directory. With
-    `gateway` the measured model is behind another gateway, with `points` the story is cut to them."""
+    `gateway` the measured model is behind another gateway, with `points` the story is cut to them. A signal reaches the
+    chains up to `wait_s` seconds after run.py."""
 
-    def __init__(self, mode: str, gateway: bool = False, points: str = ""):
+    def __init__(self, mode: str, gateway: bool = False, points: str = "", wait_s: float = 0.2):
         # The stand's sockets lie under it, and a socket path holds 107 bytes.
         self.tmp = Path(tempfile.mkdtemp(prefix="tmp-", dir="/tmp"))
         self.build, self.work, self.out = self.tmp / "b", self.tmp / "w", self.tmp / "out"
@@ -52,7 +55,7 @@ class Host:
         self.set_mode(mode)
         (self.tmp / "gw.sock").touch()
         self.model = ["--gateway", self.tmp / "gw.sock"] if gateway else ["--qb", self.build / "qb"]
-        self.points = points
+        self.points, self.wait_s = points, wait_s
 
     def set_mode(self, mode: str) -> None:
         (self.build / "mode").write_text(mode, "utf-8")
@@ -62,8 +65,9 @@ class Host:
 
     def start(self, *options: str) -> subprocess.Popen:
         return subprocess.Popen(
-            [sys.executable, "-I", "-c", COMMAND, f"{ROOT / 'memory-provenance'}:{ROOT / 'turn-speed'}", self.points,
-             "--build", self.build, *self.model, "--out", self.out, "--work", self.work, *options],
+            [sys.executable, "-I", "-c", COMMAND, f"{ROOT / 'memory-provenance'}:{ROOT / 'turn-speed'}",
+             str(self.wait_s), self.points, "--build", self.build, *self.model, "--out", self.out, "--work", self.work,
+             *options],
             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
             env={**os.environ, "PATH": f"{self.build}:{os.environ['PATH']}"})
 
@@ -415,6 +419,22 @@ class SignalAfterTheEnd(unittest.TestCase):
         status, stderr = self.ended("other-model")
         self.assertEqual(status, 2, stderr)
         self.assertIn("run.py: the build or a model is not the one of the plan", stderr)
+
+    def test_a_signal_keeps_its_exit_status_when_a_chain_ends_for_another_reason_after_it(self):
+        modes = ("quota", "other-model")
+        hosts = [Host(f"works waits {mode}", gateway=True, points="same", wait_s=RUN_S) for mode in modes]
+        for host in hosts:
+            self.addCleanup(host.remove)
+        runs = [host.start(*MODELS, "--branch", "control", "--variant", "base") for host in hosts]
+        for host, run in zip(hosts, runs):
+            host.wait_for(run, lambda: story.QUESTIONS["why"] in [turn["prompt"] for turn in host.turns()])
+            run.send_signal(signal.SIGTERM)
+            (host.build / "go").touch()
+        for mode, (status, stderr) in zip(modes, [host.end(run) for host, run in zip(hosts, runs)]):
+            with self.subTest(mode):
+                self.assertEqual(status, 1, stderr)
+                self.assertIn("run.py: control base: same why: failed at: read the turn: ", stderr)
+                self.assertIn("run.py: stopped by SIGTERM. ", stderr)
 
 
 class LostQuestion(unittest.TestCase):

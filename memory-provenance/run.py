@@ -20,6 +20,7 @@ Standard library only.
 
 import argparse
 import json
+import mmap
 import multiprocessing
 import multiprocessing.connection
 import os
@@ -63,6 +64,23 @@ class Broken(Exception):
         self.status = status
 
 
+class RunSignals(Signals):
+    """The signals of a run and of its chains. A chain gets that of the run a moment later, and `run_stopped` tells it
+    at once."""
+
+    def __init__(self):
+        self.run, self.taken = os.getpid(), mmap.mmap(-1, 1)  # shared with the forked chains
+        super().__init__()
+
+    def on(self, number: int, frame) -> None:
+        if os.getpid() == self.run:
+            self.taken[0] = 1
+        super().on(number, frame)
+
+    def run_stopped(self) -> bool:
+        return self.taken[0] == 1
+
+
 def scripted(*texts: str) -> tuple[Step, ...]:
     return tuple(Step(delay_s=0, input_tokens=1200, output_tokens=40, text=text) for text in texts)
 
@@ -86,7 +104,7 @@ def failure_of(row: dict) -> Failure:
 class Chain:
     """One playing of a chain on a root of its own: its history, its states and its questions."""
 
-    def __init__(self, args: argparse.Namespace, plan: dict, chain: ChainId, signals: Signals, writing):
+    def __init__(self, args: argparse.Namespace, plan: dict, chain: ChainId, signals: RunSignals, writing):
         self.args, self.plan, self.id, self.signals, self.writing = args, plan, chain, signals, writing
         self.history = argparse.Namespace(build=args.build, qb=args.history_qb, gateway=None,
                                           turn_timeout=TURN_TIMEOUT_S)
@@ -145,7 +163,9 @@ class Chain:
             yield stand
         except (Failure, InputError, OSError, ValueError) as e:
             self.signals.disarm()
-            status = {QuotaOut: STOPPED, InputError: UNUSABLE}.get(type(e), UNFINISHED)
+            # The run ends with its first reason, so what a chain finds after the run's signal is none.
+            ends = {} if self.signals.run_stopped() else {QuotaOut: STOPPED, InputError: UNUSABLE}
+            status = ends.get(type(e), UNFINISHED)
             self.say(f"{what}: failed at: {stand.step}: {e}")
             stand.print_logs()
         finally:
@@ -249,7 +269,7 @@ class Chain:
                     raise failure_of(turn)
             good = True
         except Broken as e:
-            if e.status != UNFINISHED:
+            if e.status != UNFINISHED or self.signals.run_stopped():
                 raise
         again = again and not good and not self.signals.got
         if row and (good or not again and not self.signals.got):
@@ -318,7 +338,7 @@ def play(args: argparse.Namespace, plan: dict, waiting: list[ChainId]) -> None:
     without a result. The first reason to end the run lets the running chains play on and is the one it ends with; a
     signal stops them."""
     # A chain inherits the handling of signals, so that none is lost before it has its own.
-    fork, signals = multiprocessing.get_context("fork"), Signals()
+    fork, signals = multiprocessing.get_context("fork"), RunSignals()
     writing, running, end, told = fork.Lock(), [], None, False
     lost = in_a_row = 0
     while running or waiting and not (signals.got or end):

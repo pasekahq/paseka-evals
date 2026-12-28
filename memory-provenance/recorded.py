@@ -56,6 +56,10 @@ class Recorded:
             found |= dict.fromkeys((FACT, fact["text"]) for fact in row["memory"])
         return list(found)
 
+    def unread(self) -> list[tuple[str, str]]:
+        """Those of `texts` without a reading."""
+        return [text for text in self.texts() if text not in self.readings]
+
 
 def read_recorded(directory: Path) -> Recorded:
     """An InputError names a line that cannot be used. The rows of unfinished chains are left out."""
