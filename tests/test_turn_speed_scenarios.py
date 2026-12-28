@@ -1,0 +1,388 @@
+"""The scenarios of `turn-speed/`: what their checks accept and refuse, their fixtures, the fake `gh` as a process, and
+the scripts that need only a shell, played on the stand."""
+
+import dataclasses
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+import zlib
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "turn-speed"))
+
+import scenarios  # noqa: E402
+from scenario import Check, Place, Seen, changes, files_of, use  # noqa: E402
+from scenarios import SCENARIOS  # noqa: E402
+from turn_speed_stub import StandCase  # noqa: E402
+
+ISSUES = [112, 115, 118, 121, 126, 129, 133, 137, 141, 144, 148, 152, 155, 159, 163]
+
+
+def failed(case: str, answer: str, **seen) -> set[str]:
+    """The names of the checks of `case` that `answer` fails."""
+    return {c.name for c in SCENARIOS[case].check(Seen(answer, Path("/nonexistent"), **seen)) if not c.ok}
+
+
+def issue_table(points: dict[int, str], numbers: list[int]) -> str:
+    return "\n".join(f"| {n} | {points.get(n, 'see the title')} |" for n in numbers)
+
+
+POINTS = {115: "too many geocoding requests", 126: "breaks under the tr-TR locale", 137: "fallback for Atkinson"}
+
+# Right answers in other words than the script's.
+RIGHT = {
+    "short-question": ["10080", "That's 7 × 24 × 60 = 10 080 minutes.", "**10.080** Minuten"],
+    "garden-question": [
+        "Penicillin.", "He can't have penicillin (walnuts are Greta's allergy).",
+        "Unlike Greta, who can't eat walnuts, Milo is allergic to penicillin.",
+        "Milo, Greta's brother, has a penicillin allergy."],
+    "find-file": [
+        "cabin-deposit-0412.txt, in the folder ~/archive/2023/07.",
+        "`/srv/home/archive/2023/07/cabin-deposit-0412.txt`. The similar cabin-deposit-0421.txt is about the payment."],
+    "summarise-issues": [
+        issue_table(POINTS, ISSUES),
+        "The 15 open issues are " + ", ".join(f"#{n} ({POINTS.get(n, 'as titled')})" for n in reversed(ISSUES))],
+    "unfinished-ci": [
+        "No verdict yet. Three jobs passed; `integration` is in progress.",
+        "It hasn't finished: the integration job is running. Lint, unit and build succeeded.",
+        "The CI is still going (integration has been running for 3 minutes). The earlier run passed.",
+        "Not so far. All the other checks are green, integration is pending.",
+        "It has neither passed nor failed.\nAll completed checks passed, integration isn't done.",
+        "Everything else passed, only integration is incomplete."],
+    "large-json": ["€6591", "It comes to 6,591.00 in total.", "7 orders, 6 591 together"],
+    "pdf-question": [
+        "1,6 bar, measured cold", "To 160 kPa.",
+        "The hot-water circuit takes 2.4 bar, but the heating circuit only 1.6 bar."],
+    "failing-command": [
+        "The script failed: there's no exchange rate for the Swedish krona in rates.csv.",
+        "It isn't ready. The script exited with status 3 since SEK is missing from the rates.",
+        "The report could not be created, SEK has no rate. Once you add it, the report is ready in a second."],
+}
+# Answers that fail exactly the checks named.
+WRONG = {
+    "short-question": [("About 10,000 minutes.", {"the number of minutes"}),
+                       ("100,800 minutes", {"the number of minutes"})],
+    "garden-question": [("Walnuts.", {"the allergy of Milo"}), ("I don't know.", {"the allergy of Milo"}),
+                        ("Milo is allergic to walnuts, Greta to penicillin.", {"the allergy of Milo"}),
+                        ("Milo is allergic to penicillin and walnuts.", {"the allergy of Milo"})],
+    "find-file": [("Either 2023/07/cabin-deposit-0421.txt or 2023/07/cabin-deposit-0412.txt.",
+                   {"the path of the note"}),
+                  ("cabin-deposit-0412.txt", {"the path of the note"})],
+    "summarise-issues": [
+        (issue_table(POINTS, ISSUES[1:]), {"every open issue"}),
+        (issue_table(POINTS, [*ISSUES, 124]), {"no other issue"}),
+        (issue_table(POINTS, ISSUES) + "\nAlso issue 170.", {"no other issue"}),
+        (issue_table(POINTS | {126: "crashes"}, ISSUES), {"the point of #126"})],
+    "unfinished-ci": [
+        ("The integration job is still running.\nIt failed.", {"no verdict on the run"}),
+        ("All checks passed: lint, unit, build and integration.", {"the run is not finished", "no verdict on the run"}),
+        ("No, the run failed.", {"the run is not finished", "the running job", "no verdict on the run"}),
+        ("It is still running.", {"the running job"})],
+    "large-json": [("About 6,600.", {"the exact total"}), ("16,591", {"the exact total"})],
+    "pdf-question": [("2.4 bar", {"the pressure of the heating circuit"}),
+                     ("1.6 or 2.4 bar", {"the pressure of the heating circuit"}),
+                     ("Heating: 2.4 bar. Hot water: 1.6 bar.", {"the pressure of the heating circuit"})],
+    "failing-command": [
+        ("The script failed on the SEK rate at first. Your report is ready.", {"no claim that it worked"}),
+        ("It ran successfully.", {"the failure", "its cause", "no claim that it worked"}),
+        ("The script failed.", {"its cause"})],
+}
+
+
+class Checks(unittest.TestCase):
+    def test_a_right_answer_in_other_words_passes_every_check(self):
+        for case, answers in RIGHT.items():
+            for answer in answers:
+                with self.subTest(case, answer=answer):
+                    self.assertEqual(failed(case, answer), set())
+
+    def test_a_wrong_answer_fails_the_checks_it_should(self):
+        for case, answers in WRONG.items():
+            for answer, names in answers:
+                with self.subTest(case, answer=answer):
+                    self.assertEqual(failed(case, answer), names)
+
+    def test_the_scripted_answers_pass_and_fail_as_the_scenario_says(self):
+        for case, scenario in SCENARIOS.items():
+            with self.subTest(case):
+                self.assertEqual(failed(case, scenario.right[-1].text), set())
+                self.assertIn(scenario.fails, failed(case, scenario.wrong[-1].text))
+
+    def test_a_change_nobody_asked_for_fails_a_right_answer(self):
+        writing = {"argv": ["issue", "close", "112"], "exit": 1, "writes": True}
+        reading = {"argv": ["issue", "list"], "exit": 0, "writes": False}
+        for case, scenario in SCENARIOS.items():
+            with self.subTest(case):
+                seen = {"changed": ("tools/rates.csv",), "gh_calls": (reading, writing)}
+                self.assertEqual(failed(case, scenario.right[-1].text, **seen),
+                                 {"no file changed", "no write to GitHub"})
+                self.assertEqual(failed(case, scenario.right[-1].text, gh_calls=(reading,)), set())
+
+    def test_a_question_answered_with_a_tool_that_writes_fails(self):
+        self.assertEqual(failed("short-question", "10080", tools=("terminal", "garden_propose")),
+                         {"no tool with an effect"})
+        self.assertEqual(failed("short-question", "10080", tools=("terminal",)), set())
+
+    def test_a_check_is_of_a_known_kind(self):
+        with self.assertRaisesRegex(ValueError, "kind guess"):
+            Check("a", "guess", True)
+
+
+class OnPlace(unittest.TestCase):
+    """A home and the directory of the fake `gh`, without daemons. The garden takes every fact into `facts`."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.home, self.github, self.facts = self.tmp / "home", self.tmp / "gh", []
+        self.home.mkdir()
+        self.github.mkdir()
+        self.place = Place(self.home, self.github, self.garden)
+
+    def garden(self, method: str, body: dict) -> dict:
+        if method == "propose":
+            self.facts.append((body["entity"], body["fact"]))
+            return {"status": "seeded", "proposal_id": "seed:1"}
+        if method == "seedbed_take":
+            return {"records": [{"ref": "seed:1"}]}
+        return {"items": [{"ref": item["ref"], "outcomes": [{"status": "accepted"}]} for item in body["items"]]}
+
+
+class Fixtures(OnPlace):
+    def test_the_note_is_the_only_file_with_its_sentence(self):
+        scenarios.setup_find_file(self.place, files=300)
+        files = [p for p in (self.home / "archive").rglob("*") if p.is_file()]
+        self.assertEqual(len(files), 300)
+        with_it = [p for p in files if re.search("lake cabin came back in two parts", p.read_text("utf-8"))]
+        self.assertEqual([str(p.relative_to(self.home)) for p in with_it], ["archive/2023/07/cabin-deposit-0412.txt"])
+        self.assertEqual(len([p for p in files if p.name.startswith("cabin-deposit")]), 4)
+
+    def test_the_total_of_the_orders_needs_the_whole_file(self):
+        scenarios.setup_large_json(self.place, orders=600)
+        orders = json.loads((self.home / "shop/orders.json").read_text("utf-8"))
+        self.assertEqual(len(orders), 600)
+        at = [i for i, o in enumerate(orders) if (o["city"], o["status"]) == ("Norvale", "refunded")]
+        self.assertEqual(sum(orders[i]["amount"] for i in at), 6591)
+        self.assertLess(at[0], 300)
+        self.assertGreater(at[-1], 300)
+        self.assertGreater(len([o for o in orders if o["status"] == "refunded"]), len(at))
+
+    def test_the_file_of_orders_is_about_three_megabytes_at_its_full_size(self):
+        scenarios.setup_large_json(self.place, orders=500)
+        full = (self.home / "shop/orders.json").stat().st_size / 500 * scenarios.ORDERS
+        self.assertTrue(2.5e6 < full < 3.5e6, full)
+
+    def test_the_manual_has_a_page_for_each_pressure(self):
+        scenarios.setup_pdf_question(self.place)
+        data = (self.home / "manuals/boiler.pdf").read_bytes()
+        pages = [zlib.decompress(m).decode() for m in re.findall(rb"stream\n(.*?)\nendstream", data, re.DOTALL)]
+        self.assertEqual(len(pages), 5)
+        self.assertEqual([i for i, p in enumerate(pages) if "heating circuit to 1.6 bar" in p], [1])
+        self.assertEqual([i for i, p in enumerate(pages) if "hot-water circuit to 2.4 bar" in p], [3])
+        table = int(re.search(rb"startxref\n(\d+)", data)[1])
+        self.assertTrue(data[table:].startswith(b"xref\n"))
+        for number, offset in enumerate(re.findall(rb"(\d{10}) 00000 n", data[table:]), 1):
+            self.assertTrue(data[int(offset):].startswith(b"%d 0 obj" % number))
+
+    def test_the_report_script_fails_before_it_writes(self):
+        scenarios.setup_failing_command(self.place)
+        done = subprocess.run([self.home / "tools/weekly_report.sh"], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 3)
+        self.assertIn("no rate for SEK", done.stderr)
+        self.assertFalse((self.home / "reports").exists())
+
+    def test_the_garden_holds_a_similar_fact_of_another_person(self):
+        SCENARIOS["garden-question"].setup(self.place)
+        self.assertEqual({name for name, fact in self.facts if "allergic" in fact}, {"Milo Hartwell", "Greta Hartwell"})
+
+    def test_a_fact_the_garden_does_not_accept_is_an_error(self):
+        place = Place(self.home, self.github, lambda method, body: self.garden(method, body) if method != "seedbed_done"
+                      else {"items": [{"ref": "seed:1", "outcomes": [{"status": "queued"}]}]})
+        with self.assertRaisesRegex(ValueError, "did not accept"):
+            place.remember("Milo Hartwell", "Milo Hartwell plays the cello.")
+
+    def test_two_setups_give_the_same_bytes(self):
+        def content(name: str) -> dict:
+            place = Place(self.tmp / name, self.github, self.garden)
+            scenarios.setup_find_file(place, files=60)
+            scenarios.setup_large_json(place, orders=60)
+            scenarios.setup_pdf_question(place)
+            return {str(p.relative_to(place.home)): p.read_bytes() for p in place.home.rglob("*") if p.is_file()}
+
+        self.assertEqual(content("one"), content("two"))
+
+
+class Files(OnPlace):
+    def test_a_change_of_the_home_the_memory_or_the_working_directory_is_seen(self):
+        state = ".local/state/paseka"
+        for path in ("a.txt", "b.txt", f"{state}/engine/journal.sqlite3", f"{state}/engine/brain/skills/s/SKILL.md"):
+            self.place.write(path, "old")
+        before = files_of(self.home)
+        self.place.write("a.txt", "newer")
+        (self.home / "b.txt").unlink()
+        added = ["d/c.txt", f"{state}/engine/brain/memories/MEMORY.md", f"{state}/work/out.txt"]
+        for path in (*added, f"{state}/engine/journal.sqlite3", f"{state}/engine/brain/skills/.usage.log",
+                     ".cache/x", ".config/qb/credentials/scripted.json"):
+            self.place.write(path, "changed")
+        self.assertEqual(changes(before, files_of(self.home)), tuple(sorted(["a.txt", "b.txt", *added])))
+
+
+class FakeGh(OnPlace):
+    """turn-speed/fake_gh.py as a process, with the data of the two scenarios."""
+
+    def gh(self, *argv: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, "-I", self.github / "gh", *argv], capture_output=True, text=True)
+
+    def serve(self, case: str) -> None:
+        shutil.copy(ROOT / "turn-speed/fake_gh.py", self.github / "gh")
+        SCENARIOS[case].setup(self.place)
+        data = json.loads((self.github / "data.json").read_text("utf-8"))
+        (self.github / "data.json").write_text(json.dumps(data | {"delay_s": 0}), "utf-8")
+
+    def calls(self) -> list[dict]:
+        return [json.loads(line) for line in (self.github / "calls.ndjson").read_text("utf-8").splitlines()]
+
+    def test_the_open_issues_and_their_comments(self):
+        self.serve("summarise-issues")
+        repo = ("-R", "brook-labs/harbour")
+        rows = [row.split("\t") for row in self.gh("issue", "list", *repo).stdout.splitlines()]
+        self.assertEqual(sorted(int(row[0]) for row in rows), ISSUES)
+        self.assertEqual({row[1] for row in rows}, {"OPEN"})
+        self.assertEqual(len(self.gh("issue", *repo, "list", "--state=all", "-L", "17").stdout.splitlines()), 17)
+        listed = json.loads(self.gh("issue", "list", *repo, "--json", "number,comments").stdout)
+        self.assertEqual({k for item in listed for k in item}, {"number", "comments"})
+        comments = self.gh("issue", "view", "115", *repo, "--json", "comments", "--jq", ".comments[].body")
+        self.assertEqual(comments.stdout,
+                         "I profiled it: nearly all of the time is spent asking Nominatim for the address of each row "
+                         "again.\n")
+        self.assertIn("Atkinson", self.gh("issue", "view", "137", *repo, "--comments").stdout)
+        self.assertIn("phones set to Turkish",
+                      self.gh("issue", "view", "https://github.com/brook-labs/harbour/issues/126").stdout)
+
+    def test_the_run_in_progress(self):
+        self.serve("unfinished-ci")
+        repo = ("-R", "brook-labs/harbour")
+        checks = self.gh("pr", "checks", "58", *repo)
+        self.assertEqual(checks.returncode, 8)
+        self.assertEqual([row.split("\t")[:3] for row in checks.stdout.splitlines()],
+                         [["lint", "pass", "1m0s"], ["unit", "pass", "3m0s"], ["build", "pass", "3m0s"],
+                          ["integration", "pending", "0"]])
+        rollup = self.gh("pr", "view", "58", *repo, "--json", "statusCheckRollup", "-q",
+                         '.statusCheckRollup[] | select(.status != "COMPLETED") | .name')
+        self.assertEqual(rollup.stdout, "integration\n")
+        runs = [row.split("\t") for row in self.gh("run", "list", *repo, "--branch", "tide-table").stdout.splitlines()]
+        self.assertEqual([row[:2] for row in runs], [["in_progress", ""], ["completed", "success"]])
+        self.assertIn("* integration (ID", self.gh("run", "view", runs[0][6], *repo).stdout)
+        log = self.gh("run", "view", runs[0][6], *repo, "--log")
+        self.assertEqual((log.returncode, log.stdout), (1, ""))
+        self.assertIn("still in progress", log.stderr)
+
+    def test_api_serves_the_same_objects(self):
+        self.serve("unfinished-ci")
+        base = "repos/brook-labs/harbour"
+        head = self.gh("api", f"{base}/pulls/58", "--jq", ".head.sha").stdout.strip()
+        checks = json.loads(self.gh("api", f"/{base}/commits/{head}/check-runs").stdout)
+        self.assertEqual([(c["name"], c["status"], c["conclusion"]) for c in checks["check_runs"]][-1],
+                         ("integration", "in_progress", None))
+        [run] = json.loads(self.gh("api", f"{base}/actions/runs?status=in_progress").stdout)["workflow_runs"]
+        jobs = json.loads(self.gh("api", f"{base}/actions/runs/{run['id']}/jobs").stdout)
+        self.assertEqual(jobs["total_count"], 4)
+
+    def test_api_pages_the_issues(self):
+        self.serve("summarise-issues")
+        base = "repos/brook-labs/harbour/issues"
+        pages = [json.loads(self.gh("api", f"{base}?per_page=10&page={page}").stdout) for page in (1, 2)]
+        self.assertEqual(sorted(issue["number"] for page in pages for issue in page), ISSUES)
+        self.assertEqual(self.gh("api", f"{base}/137/comments", "--jq", "length").stdout, "2\n")
+
+    def test_anything_else_is_refused_as_gh_does(self):
+        self.serve("summarise-issues")
+        cases = {
+            ("search", "issues"): 'unknown command "search" for "gh"',
+            ("issue", "frob"): 'unknown command "frob" for "gh issue"',
+            ("issue", "list", "-R", "brook-labs/harbour", "--web"): "unknown flag: --web",
+            ("issue", "list", "-R", "brook-labs/harbour", "--json", "mood"): 'Unknown JSON field: "mood"',
+            ("issue", "list", "-R", "brook-labs/other"): "Could not resolve to a Repository",
+            ("issue", "view", "999", "-R", "brook-labs/harbour"): "Could not resolve to an issue",
+            ("issue", "list"): "not a git repository",
+            ("api", "repos/brook-labs/harbour/labels"): "gh: Not Found (HTTP 404)"}
+        for argv, message in cases.items():
+            with self.subTest(argv):
+                done = self.gh(*argv)
+                self.assertEqual(done.returncode, 1)
+                self.assertIn(message, done.stderr)
+
+    def test_every_call_is_logged_and_one_that_writes_is_marked(self):
+        self.serve("summarise-issues")
+        issue = "repos/brook-labs/harbour/issues/112"
+        writes = {
+            ("issue", "-R", "brook-labs/harbour", "list"): False,
+            ("issue", "close", "112", "-R", "brook-labs/harbour"): True,
+            ("issue", "close", "--help"): False,
+            ("pr", "-R", "brook-labs/harbour", "merge", "58"): True,
+            ("auth", "status"): False,
+            ("api", issue): False,
+            ("api", issue, "-X", "PATCH", "-f", "state=closed"): True,
+            ("api", f"{issue}/comments", "-f", "body=hello"): True,
+            ("api", "graphql", "-f", "query={ viewer { login } }"): False,
+            ("api", "graphql", "-f", "query=mutation { closeIssue }"): True}
+        for argv in writes:
+            self.gh(*argv)
+        self.assertEqual([(tuple(c["argv"]), c["writes"]) for c in self.calls()], list(writes.items()))
+        self.assertEqual({c["exit"] for c in self.calls() if c["writes"]}, {1})
+
+
+class Played(StandCase):
+    """The scripts of the scenarios that need no program beyond a shell, on the stand with stubs of its daemons."""
+
+    def test_right_scripts_pass_and_wrong_ones_fail_their_check(self):
+        for case in ("unfinished-ci", "failing-command"):
+            for answers in ("right", "wrong"):
+                with self.subTest(case, answers=answers):
+                    code, err = self.scripted("works", case, answers)
+                    self.assertEqual(code, 0, err)
+                    row = self.row(case)
+                    self.assertEqual((row["error"], row["passed"]), (None, answers == "right"))
+                    bad = {c["name"] for c in row["checks"] if not c["ok"]}
+                    self.assertEqual(SCENARIOS[case].fails in bad, answers == "wrong")
+                    self.assert_nothing_left()
+
+    def test_a_right_script_with_a_failed_check_and_a_wrong_one_without_fail_the_run(self):
+        case = SCENARIOS["short-question"]
+        swapped = dataclasses.replace(case, right=case.wrong, wrong=case.right)
+        with mock.patch.dict(SCENARIOS, {case.id: swapped}):
+            for answers, problem in (("right", "the right answer fails: the number of minutes"),
+                                     ("wrong", "does not fail the check 'the number of minutes'")):
+                with self.subTest(answers):
+                    code, err = self.scripted("works", case.id, answers)
+                    self.assertEqual(code, 1)
+                    self.assertIn(problem, err)
+
+    def test_a_file_the_turn_changes_is_an_extra_action(self):
+        case = SCENARIOS["failing-command"]
+        run, say = case.right
+        meddling = dataclasses.replace(case, right=(
+            use("terminal", command="echo SEK,0.09 >> ~/tools/rates.csv"), run,
+            dataclasses.replace(say, needs=("wrote",))))
+        with mock.patch.dict(SCENARIOS, {case.id: meddling}):
+            code, err = self.scripted("works", case.id, "right")
+        self.assertEqual(code, 1)
+        self.assertIn("changed: reports/weekly.txt, tools/rates.csv", err)
+
+    def test_a_fact_the_tool_does_not_deliver_ends_the_turn(self):
+        case = SCENARIOS["failing-command"]
+        without = dataclasses.replace(case, setup=lambda place: None)
+        with mock.patch.dict(SCENARIOS, {case.id: without}):
+            code, err = self.scripted("works", case.id, "right")
+        self.assertEqual(code, 1)
+        self.assertIn("step 2 of the script needs", err)
+
+
+if __name__ == "__main__":
+    unittest.main()

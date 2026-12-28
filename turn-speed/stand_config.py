@@ -28,6 +28,7 @@ class Difference(NamedTuple):
 # `{state}` and `{gateway}` in a value stand for the stand's state directory and the gateway socket in use.
 DIFFERENCES = (
     Difference("engine.detach_after", 0, "a long turn stays in the foreground, so its end is the end of the work"),
+    Difference("engine.owner_call_budget", 0, "a long tool call stays in the turn, for the same reason"),
     Difference("engine.trace_file", "{state}/engine/trace.ndjson", "the row is read from the engine's trace"),
     Difference("qb.socket", "{gateway}", "the stand's own gateway, or the one of --gateway"),
     Difference("garden.owner", {"name": "Vera Example", "aliases": ["Vera"]}, "the garden knows the invented owner"),

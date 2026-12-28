@@ -1,18 +1,26 @@
-"""Stands for `paseka-garden`, `paseka-engine` and `qb` of turn-speed/stand.py, by the name it is started under.
+"""What the tests of turn-speed/ share: stubs of `paseka-garden`, `paseka-engine` and `qb`, which this file is by the
+name it is started under, and `StandCase`, which runs stand.py on them.
 
-The file `mode` beside it says what the engine does with its turn: `completed`, `failed`, `hold` (it runs until
-interrupted, and leaves a process of a tool behind) or `asks N` (N requests to the scripted model, then completed);
-`no-garden` makes the garden exit at its start.
+The file `mode` beside a stub says what the engine does with its turn: `completed`, `failed`, `hold` (it runs until
+interrupted, and leaves a process of a tool behind), `asks N` (N requests to the scripted model, then completed) or
+`works` (it runs the `terminal` calls of the scripted model until the model answers); `no-garden` makes the garden exit
+at its start.
 """
+import contextlib
+import io
 import json
 import os
+import shutil
 import signal
 import socketserver
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import tomllib
+import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler
@@ -23,14 +31,35 @@ def line(kind: str, **fields) -> str:
     return json.dumps({"v": 1, "at": time.time(), "kind": kind, "session": 1, "turn": 1, **fields}) + "\n"
 
 
-def ask_model(count: int) -> None:
+def ask_model(messages: list[dict]) -> list[dict]:
+    """The events of the scripted model's answer; none when it refuses."""
     config = tomllib.loads((Path(os.environ["HOME"]) / ".config/qb/gateway.toml").read_text("utf-8"))
     url = config["logins"][0]["base_url"] + "/v1/messages"
-    for _ in range(count):
-        try:
-            urllib.request.urlopen(urllib.request.Request(url, b'{"model": "m"}')).read()
-        except urllib.error.HTTPError as e:
-            e.close()
+    body = json.dumps({"model": "m", "messages": messages}).encode()
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, body)) as answer:
+            lines = answer.read().decode().splitlines()
+    except urllib.error.HTTPError as e:
+        e.close()
+        return []
+    return [json.loads(text.removeprefix("data: ")) for text in lines if text.startswith("data: ")]
+
+
+def work() -> tuple[str | None, list[str]]:
+    """The model's final text, None when it refused a request, and the trace lines of the tool calls."""
+    messages, traced = [], []
+    while events := ask_model(messages):
+        if text := [e["delta"]["text"] for e in events if e.get("delta", {}).get("type") == "text_delta"]:
+            return text[0], traced
+        command = json.loads(next(e for e in events if e["type"] == "content_block_delta")["delta"]["partial_json"])
+        start = time.time()
+        done = subprocess.run(["bash", "-c", command["command"]], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True)
+        traced.append(line("tool", name="terminal", start=start, end=time.time(), is_error=False))
+        result = json.dumps({"output": done.stdout, "exit_code": done.returncode, "error": None}, ensure_ascii=False)
+        messages += [{"role": "assistant", "content": []},
+                     {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "x", "content": result}]}]
+    return None, traced
 
 
 class Engine(BaseHTTPRequestHandler):
@@ -60,12 +89,18 @@ class Engine(BaseHTTPRequestHandler):
             print(f"tool {tool.pid}", flush=True)
             self.interrupted.wait(30)
         if self.mode.startswith("asks "):
-            ask_model(int(self.mode.removeprefix("asks ")))
+            for _ in range(int(self.mode.removeprefix("asks "))):
+                ask_model([])
+        answer = "calm"
+        if self.mode == "works":
+            answer, traced = work()
+            with self.trace.open("a", encoding="utf-8") as trace:
+                trace.writelines(traced)
         end = {"seq": 2, "type": "end", "outcome": "completed"}
-        if self.mode == "failed":
+        if self.mode == "failed" or answer is None:
             end.update(outcome="failed", line="gateway error: the stub's own")
             return {"turn": "t-1", "state": "ended", "events": [end | {"seq": 1}]}
-        return {"turn": "t-1", "state": "ended", "events": [{"seq": 1, "type": "final", "text": "calm"}, end]}
+        return {"turn": "t-1", "state": "ended", "events": [{"seq": 1, "type": "final", "text": answer}, end]}
 
     def interrupt(self):
         self.interrupted.set()
@@ -102,6 +137,61 @@ def main() -> None:
         print(f"paseka-engine ready {engine['c6_socket']}", flush=True)
         server.serve_forever()
     signal.pause()
+
+
+ROOT = Path(__file__).resolve().parent.parent
+WAIT_S = 20
+
+
+class StandCase(unittest.TestCase):
+    """stand.py `run` from its command line, with this file as every binary."""
+
+    def setUp(self):
+        # The stand's sockets lie under it, and a socket path holds 107 bytes.
+        self.tmp = Path(tempfile.mkdtemp(prefix="tst-", dir="/tmp"))
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.work, self.build = self.tmp / "w", self.tmp / "b"
+        self.work.mkdir()
+        self.build.mkdir()
+        for name in ("paseka-engine", "paseka-garden", "qb"):
+            binary = self.build / name
+            binary.write_text(f"#!{sys.executable} -I\n{Path(__file__).read_text('utf-8')}", "utf-8")
+            binary.chmod(0o755)
+
+    def argv(self, mode: str, case: str, *options: str) -> list[str]:
+        (self.build / "mode").write_text(mode, "utf-8")
+        return ["run", "--case", case, "--build", str(self.build), "--out", str(self.tmp / "out"),
+                "--work", str(self.work), *options]
+
+    def start(self, mode: str, case: str, *options: str) -> subprocess.Popen:
+        """stand.py on a gateway that is never asked."""
+        proc = subprocess.Popen([sys.executable, "-I", str(ROOT / "turn-speed/stand.py"),
+                                 *self.argv(mode, case, "--gateway", str(self.tmp / "gw.sock"), *options)],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                env={**os.environ, "PASEKA_ENGINE_TRACE_FILE": "/nonexistent/trace"})
+        self.addCleanup(proc.communicate)
+        self.addCleanup(proc.kill)
+        return proc
+
+    def scripted(self, mode: str, case: str, answers: str) -> tuple[int, str]:
+        """The exit status and the stderr of stand.py in this process, with the scripted model on a free port."""
+        import scripted_model
+        import stand
+        for number in (signal.SIGTERM, signal.SIGINT):
+            self.addCleanup(signal.signal, number, signal.getsignal(number))
+        err = io.StringIO()
+        with (unittest.mock.patch.object(scripted_model, "GATEWAY_PORT", 0),
+              contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err)):
+            code = stand.main(self.argv(mode, case, "--qb", str(self.build / "qb"), "--answers", answers))
+        return code, err.getvalue()
+
+    def row(self, case: str) -> dict:
+        return json.loads((self.tmp / "out" / case / "row.json").read_text("utf-8"))
+
+    def assert_nothing_left(self):
+        import stand
+        self.assertEqual(list(self.work.iterdir()), [])
+        self.assertEqual(stand.processes_of(self.work), [])
 
 
 if __name__ == "__main__":

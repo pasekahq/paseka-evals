@@ -1,7 +1,8 @@
 # Repository checks on every PR and push to main: shell syntax of the tracked scripts, the committed
 # scenario and eval registries, private data in the committed files, the manual-only trigger of the
 # workflows reaching the Claude token, the stdlib-only unittest suite under tests/ (no third-party
-# installs), and one scripted turn of a pinned paseka release on the stand of turn-speed/.
+# installs), and the scenarios of turn-speed/ on a pinned paseka release, with scripted right and wrong
+# answers.
 name: tests
 
 on:
@@ -39,6 +40,8 @@ jobs:
         run: ./paseka-evals workflows check
       - name: Unit tests
         run: python3 -I -m unittest discover -s tests -v
+      - name: PDF text for the turn speed stand
+        run: sudo apt-get install -y --no-install-recommends poppler-utils || { sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils; }
       # The qb binary is the one ecosystem.lock of the paseka release names: change both together.
       - name: Turn speed stand
         env:
@@ -60,10 +63,22 @@ jobs:
           # qb's gateway may connect to port 443 only, where the scripted model has to listen.
           sudo sysctl -w net.ipv4.ip_unprivileged_port_start=443
           status=0
-          python3 -I turn-speed/stand.py smoke --build "$RUNNER_TEMP/paseka" --qb "$RUNNER_TEMP/qb" \
-            --out "$RUNNER_TEMP/turn-speed" --work "$RUNNER_TEMP" || status=$?
-          if [ -f "$RUNNER_TEMP/turn-speed/row.json" ]; then
-            { echo '### Turn speed stand'; echo '```json'; cat "$RUNNER_TEMP/turn-speed/row.json"; echo '```'; } \
-              | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
+          rows="$RUNNER_TEMP/turn-speed"
+          for answers in right wrong; do
+            mkdir -p "$rows/$answers"
+            python3 -I turn-speed/stand.py run --case all --answers "$answers" --build "$RUNNER_TEMP/paseka" \
+              --qb "$RUNNER_TEMP/qb" --out "$rows/$answers" --work "$RUNNER_TEMP" || status=$?
+          done
+          {
+            echo '### Turn speed stand'
+            echo
+            echo 'With wrong answers no case may pass.'
+            echo
+            echo '| answers | case | passed | wall time, s | neither, s |'
+            echo '|---|---|---|---|---|'
+            for answers in right wrong; do
+              find "$rows/$answers" -name row.json -exec jq -r --arg answers "$answers" \
+                '"| \($answers) | \(.case) | \(.passed) | \(.wall_s) | \(.covered_s.neither) |"' {} + | sort
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
           exit "$status"
