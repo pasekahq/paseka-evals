@@ -2,8 +2,9 @@
 # workflow_dispatch (by hand, or by site-run.yml for the site's button): `plan` writes the token estimate
 # to the run summary; `run` takes the subscription token of the environment expensive-evals (main only,
 # no reviewer), runs one at a time, and before every sub-eval stops when the subscription's seven-day
-# utilisation is at or above the ceiling. Each sub-eval's `command` runs in a
-# checkout of pasekahq/paseka main. `./paseka-evals workflows check` keeps this trigger manual.
+# utilisation is at or above the ceiling. Each sub-eval's `command` runs in a checkout of pasekahq/paseka main;
+# that of skill-selection.pick in one at the tag of the newest release, whose unpacked build is PASEKA_RELEASE.
+# `./paseka-evals workflows check` keeps this trigger manual.
 name: expensive-evals
 run-name: expensive-evals ${{ inputs.request || 'manual' }} ${{ inputs.subevals }}
 
@@ -101,6 +102,28 @@ jobs:
           "$bin" --version
           echo "CLAUDE_BIN=$bin" >> "$GITHUB_ENV"
           echo "paseka commit: $(git -C paseka rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+      # The newest published release, a nightly included, checked against its sha256 file.
+      - name: Release build
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: paseka-x86_64-unknown-linux-musl.tar.gz
+        run: |
+          if ! grep -q "^skill-selection\.pick"$'\t' "$RUNNER_TEMP/commands.tsv"; then exit 0; fi
+          tag=$(gh api repos/pasekahq/paseka/releases --jq '[.[] | select(.draft | not)] | first | .tag_name')
+          gh release download "$tag" -R pasekahq/paseka -p "$ASSET" -p "$ASSET.sha256" -D "$RUNNER_TEMP/download"
+          (cd "$RUNNER_TEMP/download" && sha256sum --check --strict "$ASSET.sha256")
+          mkdir "$RUNNER_TEMP/paseka-release"
+          tar -xzf "$RUNNER_TEMP/download/$ASSET" -C "$RUNNER_TEMP/paseka-release"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "paseka release of skill-selection.pick: $tag" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.release.outputs.tag != ''
+        with:
+          repository: pasekahq/paseka
+          ref: refs/tags/${{ steps.release.outputs.tag }}
+          path: paseka-at-release
+          persist-credentials: false
       # A command that writes $OUT/records.jsonl gets its run's identity here; `publish` uploads that file.
       - name: Sub-evals
         env:
@@ -110,8 +133,7 @@ jobs:
           CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
         run: |
           export PASEKA_EVALS="$GITHUB_WORKSPACE/paseka-evals/paseka-evals"
-          PASEKA_COMMIT=$(git -C paseka rev-parse HEAD)
-          export PASEKA_COMMIT
+          export PASEKA_RELEASE="$RUNNER_TEMP/paseka-release"
           export RUN_SOURCE="$GITHUB_REPOSITORY expensive-evals"
           export RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
           while IFS=$'\t' read -r -u 3 id cmd; do
@@ -122,7 +144,11 @@ jobs:
             RUN_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
             export RUN_AT
             mkdir -p "$OUT"
-            (cd paseka && bash -c "$cmd")
+            checkout=paseka
+            if [[ "$id" == skill-selection.pick ]]; then checkout=paseka-at-release; fi
+            PASEKA_COMMIT=$(git -C "$checkout" rev-parse HEAD)
+            export PASEKA_COMMIT
+            (cd "$checkout" && bash -c "$cmd")
             echo "::endgroup::"
           done 3< "$RUNNER_TEMP/commands.tsv"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
