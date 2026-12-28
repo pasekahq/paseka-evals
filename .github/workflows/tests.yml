@@ -2,7 +2,8 @@
 # scenario and eval registries, private data in the committed files, the manual-only trigger of the
 # workflows reaching the Claude token, the stdlib-only unittest suite under tests/ (no third-party
 # installs), and on a pinned paseka release with a scripted model the scenarios of turn-speed/ with right
-# and wrong answers and its comparison of two builds from the turns to the verdict.
+# and wrong answers, its comparison of two builds from the turns to the verdict, and the whole path of
+# memory-provenance/.
 name: tests
 
 on:
@@ -25,7 +26,7 @@ jobs:
   test:
     name: test
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -134,3 +135,28 @@ jobs:
           ./paseka-evals records validate "$out"/records-*.jsonl
           ./paseka-evals cases validate "$out"/cases-*.jsonl
           ./paseka-evals cases diff "$out/cases-a.jsonl" "$out/cases-b.jsonl"
+      # The build and the qb of the turn speed stand.
+      - name: Memory provenance path
+        run: |
+          set -euo pipefail
+          rows="$RUNNER_TEMP/memory-provenance/rows.jsonl"
+          status=0
+          python3 -I memory-provenance/run.py --build "$RUNNER_TEMP/paseka" --qb "$RUNNER_TEMP/qb" \
+            --out "$RUNNER_TEMP/memory-provenance" --work "$RUNNER_TEMP" || status=$?
+          {
+            echo '### Memory provenance path'
+            echo
+            echo '| branch | variant | point | question | end | facts |'
+            echo '|---|---|---|---|---|---|'
+            jq -rs 'sort_by(.branch, .variant)[]
+              | "| \(.branch) | \(.variant) | \(.point) | \(.question) | \(.end) | \(.memory | length) |"' "$rows"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          # Every row of the plan once, with the answer of its own script.
+          jq -se '[("control", "a", "b", "c", "echo") as $branch | ("base", "d", "de") as $variant
+              | ("same", "new", "night") as $point
+              | ("why", "task", (if $variant == "base" then empty else "weekly" end)) as $question
+              | [$branch, $variant, $point, $question]] as $plan
+            | (map([.branch, .variant, .point, .question]) | sort) == ($plan | sort)
+            and all(.[]; .end == "answer"
+              and .answer == "Scripted answer: \(.branch) \(.variant) \(.point) \(.question).")' "$rows"
+          exit "$status"

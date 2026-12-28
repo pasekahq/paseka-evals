@@ -27,8 +27,10 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable, Mapping
 from http.client import HTTPException
 from pathlib import Path
+from types import MappingProxyType
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "memorybench"), str(HERE.parent)]
@@ -176,10 +178,13 @@ def processes_of(root: Path) -> list[int]:
 
 
 class Stand:
-    """The daemons of one root. `step` names what the stand is doing, for a failure."""
+    """The daemons of one root, which `prepare` sets up once and every new stand on it may `launch`. `script` and
+    `kinds` are those of the scripted model. `step` names what the stand is doing, for a failure."""
 
-    def __init__(self, root: Path, args: argparse.Namespace, script: tuple[Step, ...], signals: Signals):
+    def __init__(self, root: Path, args: argparse.Namespace, script: tuple[Step, ...], signals: Signals,
+                 kinds: Mapping[str, scripted_model.Answer] = MappingProxyType({})):
         self.root, self.build, self.qb, self.script, self.signals = root, args.build, args.qb, script, signals
+        self.kinds = kinds
         self.turn_timeout = args.turn_timeout
         self.home, self.runtime, self.github, self.web = root / "home", root / "run", root / "gh", root / "web"
         self.gateway = args.gateway or self.runtime / "qb-gateway/gateway.sock"
@@ -201,18 +206,17 @@ class Stand:
         return stand_config.stand_config(self.build, self.home, self.runtime, self.gateway, self.web / "paseka-web",
                                          self.hive_command, **self.taken)
 
-    def start(self, plugins: tuple[str, ...]) -> None:
+    def launch(self, plugins: tuple[str, ...]) -> None:
         """Starts the daemons, the engine last, with `plugins` turned on."""
-        self.prepare()
+        if self.runtime.exists():
+            shutil.rmtree(self.runtime)
+        for path in (self.runtime / "paseka", self.runtime / "qb", self.runtime / "qb-gateway"):
+            path.mkdir(mode=0o700, parents=True)
         if self.qb:
             self.start_qb()
-        engine = self.config["engine"]
         write_private(self.toml, stand_config.to_toml(self.config))
-        write_private(Path(engine["soul_file"]), stand_config.soul())
-        write_private(Path(self.config["garden"]["producer_key_file"]), os.urandom(32))
-        Path(engine["skills_dir"]).mkdir(parents=True)
         self.serve("garden", "paseka-garden ready ")
-        self.start_hive()
+        self.taken["hive"] = self.serve("hive-mcp", r"^paseka-hive-mcp: ready: (\S+)\n")[1]
         self.start_plugins(plugins)
         self.config = self.render()
         write_private(self.toml, stand_config.to_toml(self.config))
@@ -229,8 +233,8 @@ class Stand:
         work = Path(self.config["engine"]["journal"]).parent / "work"
         return self.spawn(name, [self.build / f"paseka-{name}", "serve", "--config", self.toml], ready, work)
 
-    def start_hive(self) -> None:
-        """Sets the hive up as the installer does, without its units, and starts its MCP server."""
+    def set_up_hive(self) -> None:
+        """Sets the hive up as the installer does, without its units."""
         self.step = "set up the hive"
         head = self.hive / "claude-hive"
         self.hive.mkdir(mode=0o700)
@@ -248,7 +252,6 @@ class Stand:
         write_private(Path(self.config["engine"]["mcp"]["hive"]["env_file"]), f"Authorization=Bearer {token}\n")
         write_private(Path(self.config["hive_mcp"]["hive_config"]), stand_config.to_toml(hive))
         self.call_hive("migrate")
-        self.taken["hive"] = self.serve("hive-mcp", r"^paseka-hive-mcp: ready: (\S+)\n")[1]
 
     def start_plugins(self, plugins: tuple[str, ...]) -> None:
         """Starts the plugin host and turns `plugins` on."""
@@ -258,14 +261,14 @@ class Stand:
             self.call_host({"op": "toggle", "plugin": plugin, "enabled": True})
 
     def prepare(self) -> None:
+        """Sets up the root, which holds no config of qb and of paseka yet: `launch` writes them."""
         sockets = [self.c6, self.config["garden"]["socket"], self.config["plugins"]["socket"], str(self.gateway)]
         for path in sockets:
             if len(os.fsencode(path)) > SUN_PATH_MAX:
                 raise Failure(f"the socket path {path} is over {SUN_PATH_MAX} bytes: give a shorter --work")
-        state = Path(self.config["engine"]["journal"]).parent
-        for path in (self.root / "logs", self.root / "tmp", self.github, self.web, self.runtime / "paseka",
-                     self.runtime / "qb", self.runtime / "qb-gateway", state / "work",
-                     Path(self.config["garden"]["store"]).parent):
+        engine = self.config["engine"]
+        for path in (self.root / "logs", self.root / "tmp", self.github, self.web,
+                     Path(engine["journal"]).parent / "work", Path(self.config["garden"]["store"]).parent):
             path.mkdir(mode=0o700, parents=True)
         for source, program in (("fake_gh.py", self.github / "gh"),
                                 ("fake_web.py", Path(self.config["engine"]["web_helper"]))):
@@ -275,10 +278,14 @@ class Stand:
         self.place.serve_web([], [])
         # where deploy/install.sh puts the packages
         shutil.copytree(self.build / "plugins", self.home / ".local/share/paseka/plugins")
+        write_private(Path(engine["soul_file"]), stand_config.soul())
+        write_private(Path(self.config["garden"]["producer_key_file"]), os.urandom(32))
+        Path(engine["skills_dir"]).mkdir(parents=True)
+        self.set_up_hive()
 
     def start_qb(self) -> None:
         self.step = "start the scripted model"
-        self.model = scripted_model.for_gateway(self.script)
+        self.model = scripted_model.for_gateway(self.script, self.kinds)
         conf, qbd = self.home / ".config/qb", self.runtime / "qb/qb.sock"
         credentials = conf / "credentials" / f"{LOGIN}.json"
         write_private(credentials, json.dumps({
@@ -382,13 +389,18 @@ class Stand:
         row = build_row(self.version, scenario.id, turn, trace, broken=bool(broken))
         return row | judged(checks, row)
 
-    def ask(self, prompt: str) -> Turn:
-        """Runs `prompt` as one owner turn. Every end is a `Turn`; a turn that does not end in time, or a signal,
-        is interrupted. The signals are disarmed once it returns, so that the row of the turn is written."""
+    def ask(self, prompt: str, new: bool = False) -> Turn:
+        """Runs `prompt` as one owner turn, as `run_turn`; with `new` it starts a new session."""
+        return self.run_turn(lambda turn: self.submit(turn, prompt, new))
+
+    def run_turn(self, start: Callable[[Turn], str]) -> Turn:
+        """Follows the turn whose id `start` returns to its end. Every end is a `Turn`; a turn that does not end in
+        time, or a signal, is interrupted. The signals are disarmed once it returns, so that the row of the turn is
+        written."""
         self.step = "run the turn"
         turn = Turn(submitted_at=time.time(), ended_at=0.0, outcome="failed")
         try:
-            self.follow(turn, prompt, self.turn_timeout)
+            self.follow(turn, start(turn), self.turn_timeout)
         except (TimeoutError, Stopped) as e:
             self.signals.disarm()
             turn.outcome, turn.error = "interrupted", str(e)
@@ -403,15 +415,22 @@ class Stand:
         self.signals.disarm()
         return turn
 
-    def follow(self, turn: Turn, prompt: str, timeout: float) -> None:
-        """Submits `prompt` and fills `turn` from its events."""
-        deadline = time.monotonic() + timeout
-        session = self.config["engine"]["owner_session"]
+    @property
+    def session(self) -> str:
+        return self.config["engine"]["owner_session"]
+
+    def submit(self, turn: Turn, prompt: str, new: bool) -> str:
+        """Submits `prompt` of the owner; the id of its turn."""
         accepted = self.call_engine("submit_turn", {
-            "session": session, "prompt": prompt, "channel": self.config["engine"]["main_channel"],
-            "received_at": int(turn.submitted_at * 1000)})
+            "session": self.session, "prompt": prompt, "channel": self.config["engine"]["main_channel"],
+            "received_at": int(turn.submitted_at * 1000), **({"new": True} if new else {})})
         if not accepted["accepted"]:
             raise Failure("the engine did not accept the turn")
+        return accepted["turn"]
+
+    def follow(self, turn: Turn, number: str, timeout: float) -> None:
+        """Fills `turn` from the events of the turn with the id `number`."""
+        deadline = time.monotonic() + timeout
         after = 0
         while True:
             left = deadline - time.monotonic()
@@ -419,7 +438,7 @@ class Stand:
                 raise TimeoutError(f"the turn did not end within {timeout:g} s")
             try:
                 page = self.call_engine(
-                    "turn_events", {"session": session, "turn": accepted["turn"], "after": after}, left)
+                    "turn_events", {"session": self.session, "turn": number, "after": after}, left)
             except NoAnswer as e:
                 raise TimeoutError(f"the turn did not end within {timeout:g} s") from e
             for event in page["events"]:
@@ -439,7 +458,7 @@ class Stand:
     def interrupt(self) -> None:
         """Stops the running turn and waits until the session is idle, so that its tools are gone and its trace is
         whole. A Failure when the engine does not answer."""
-        session = {"session": self.config["engine"]["owner_session"]}
+        session = {"session": self.session}
         deadline = time.monotonic() + CALL_TIMEOUT_S
         self.call_engine("interrupt", session)
         while self.call_engine("status", session)["running"] and time.monotonic() < deadline:
@@ -527,7 +546,8 @@ def run_case(args: argparse.Namespace, scenario: Scenario, signals: Signals) -> 
     good = False
     try:
         signals.arm()
-        stand.start(scenario.plugins)
+        stand.prepare()
+        stand.launch(scenario.plugins)
         row = stand.run(scenario)
         row_file = row_of(args.out, scenario.id)
         row_file.parent.mkdir(parents=True, exist_ok=True)

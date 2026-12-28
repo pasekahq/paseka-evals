@@ -6,14 +6,18 @@ import random
 import re
 import socketserver
 import threading
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from types import MappingProxyType
 
 # The sandbox of qb's gateway connects to this port only, on any address.
 GATEWAY_PORT = 443
 ADDRESS_TRIES = 20
 RESULTS_SHOWN = 1000
+OPENING_SHOWN = 80
+
+Answer = Callable[[str], str]  # of the text of a request's last message; a ValueError says why there is none
 
 
 @dataclass(frozen=True)
@@ -61,7 +65,7 @@ def filled(given: dict, results: str) -> dict:
             for name, value in given.items()}
 
 
-def stream(step: Step, number: int, model: str) -> bytes:
+def stream(step: Step, number: str, model: str) -> bytes:
     """The server-sent events of `step`, the answer to request `number` for `model`."""
     if step.text:
         blocks = [({"type": "text", "text": ""}, {"type": "text_delta", "text": step.text})]
@@ -85,16 +89,30 @@ def stream(step: Step, number: int, model: str) -> bytes:
     return "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events).encode()
 
 
+def system_texts(body: dict) -> list[str]:
+    """The texts of the system prompt of the request `body`: the gateway puts one of its own before the client's."""
+    system = body.get("system", [])
+    return [system] if isinstance(system, str) else [block["text"] for block in system]
+
+
+def last_text(messages: list[dict]) -> str:
+    content = messages[-1]["content"]
+    return content if isinstance(content, str) else "\n".join(b["text"] for b in content if b["type"] == "text")
+
+
 class ScriptedModel(ThreadingHTTPServer):
-    """Answers the n-th `POST /v1/messages` with the n-th step of `script`. A request past the script, without a text
-    its step needs or of another path gets an error the engine does not retry, and `problems` names it."""
+    """Answers a `POST /v1/messages` whose system prompt opens with a key of `kinds` by that kind, in any order and
+    number, and the n-th of the others with the n-th step of `script`. A request past the script, without a text its
+    step needs, without an answer of its kind or of another path gets an error the engine does not retry, and
+    `problems` names it."""
 
     daemon_threads = True
 
-    def __init__(self, script: Sequence[Step], address: tuple[str, int]):
+    def __init__(self, script: Sequence[Step], address: tuple[str, int],
+                 kinds: Mapping[str, Answer] = MappingProxyType({})):
         super().__init__(address, Handler)
-        self.script = script
-        self.asked = 0
+        self.script, self.kinds = script, kinds
+        self.asked = self.kinds_asked = 0
         self.refused: list[str] = []
         self.lock = threading.Lock()
         self.closing = threading.Event()
@@ -105,13 +123,33 @@ class ScriptedModel(ThreadingHTTPServer):
         # HTTPServer's own looks up the address's name, which can wait for a resolver.
         socketserver.TCPServer.server_bind(self)
 
-    def next_step(self, messages: list[dict]) -> tuple[int, Step | None]:
-        """The number of this request from 1 and its step, None when it gets none."""
+    def step_of(self, body: dict) -> tuple[str, Step | None]:
+        """The id of the request `body` and its step, None when it gets none."""
+        texts = system_texts(body)
+        for opening, answer in self.kinds.items():
+            if any(text.startswith(opening) for text in texts):
+                return self.step_of_kind(opening, answer, last_text(body["messages"]))
+        number, step = self.next_step(body["messages"], texts)
+        return str(number), step
+
+    def step_of_kind(self, opening: str, answer: Answer, prompt: str) -> tuple[str, Step | None]:
+        with self.lock:
+            self.kinds_asked += 1
+            number = f"kind_{self.kinds_asked}"
+            try:
+                return number, Step(delay_s=0, input_tokens=900, output_tokens=60, text=answer(prompt))
+            except ValueError as e:
+                self.refused.append(f"the request {opening!r}: {e}")
+                return number, None
+
+    def next_step(self, messages: list[dict], system: list[str]) -> tuple[int, Step | None]:
+        """The number from 1 of this request among those of no kind and its step, None when it gets none."""
         with self.lock:
             self.asked += 1
             if self.asked > len(self.script):
+                opened = f"; its system prompt opens with {[t[:OPENING_SHOWN] for t in system]}" if self.kinds else ""
                 self.refused.append(
-                    f"model request {self.asked} is past the end of the script of {len(self.script)} steps")
+                    f"model request {self.asked} is past the end of the script of {len(self.script)} steps{opened}")
                 return self.asked, None
             step = self.script[self.asked - 1]
             results = tool_results(messages)
@@ -148,7 +186,7 @@ class Handler(BaseHTTPRequestHandler):
             self.server.refuse(f"POST {self.path}")
             return self.fail(404, "not_found_error")
         body = json.loads(raw)
-        number, step = self.server.next_step(body["messages"])
+        number, step = self.server.step_of(body)
         if step is None:
             return self.fail(400, "invalid_request_error")
         self.server.closing.wait(step.delay_s)
@@ -176,12 +214,12 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def for_gateway(script: Sequence[Step]) -> ScriptedModel:
+def for_gateway(script: Sequence[Step], kinds: Mapping[str, Answer]) -> ScriptedModel:
     """A scripted model on a free loopback address at the one port qb's gateway may connect to."""
     for _ in range(ADDRESS_TRIES):
         host = "127.%d.%d.%d" % (random.randint(1, 254), random.randint(0, 254), random.randint(1, 254))
         try:
-            return ScriptedModel(script, (host, GATEWAY_PORT))
+            return ScriptedModel(script, (host, GATEWAY_PORT), kinds)
         except PermissionError as e:
             raise PermissionError(e.errno, f"cannot listen on port {GATEWAY_PORT}, the only one the sandbox of qb's "
                                   "gateway connects to: run `sysctl -w net.ipv4.ip_unprivileged_port_start=443` "

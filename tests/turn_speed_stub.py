@@ -1,22 +1,30 @@
-"""What the tests of turn-speed/ share: stubs of `paseka-garden`, `paseka-plugins`, `paseka-hive-mcp`, `paseka-engine`,
-`qb` and the hive's CLI, which this file is by the name it is started under, and `StandCase`, which runs stand.py on
-them.
+"""What the tests of turn-speed/ and memory-provenance/ share: stubs of `paseka-garden`, `paseka-plugins`,
+`paseka-hive-mcp`, `paseka-engine` and the hive's CLI, which this file is by the name it is started under, `IDLE`, the
+stub of `qb` and `paseka-memory`, and `StandCase`, which runs stand.py on them.
 
 The file `mode` beside a stub says what the engine does with its turn: `hold` (it runs until interrupted, and leaves a
 process of a tool behind), `asks N` (N requests to the scripted model, then completed), `works` (it runs the calls of
 the scripted model until the model answers) or an outcome of C6. After it may stand `answered` (another outcome than
-`completed` with an answer), `silent` (`completed` without one), `bad-request` (the trace has an error of the request),
-`no-trace`, `no-catalog` (the engine did not get the plugin catalog), `no-hive` (nor the tools of the hive), `exits`
-(the engine is gone before the turn ends) and `host-exits` (the plugin host is). `no-garden` makes the garden exit at
-its start.
+`completed` with an answer), `silent` (`completed` without one), `silent-new` (so ends a turn that opens another
+session), `bad-request` (the trace has an error of the request), `no-trace`, `no-catalog` (the engine did not get the
+plugin catalog), `no-hive` (nor the tools of the hive), `exits` (the engine is gone before the turn ends),
+`host-exits` (the plugin host is) and `night-fails` (the night exits with an error). `no-garden` makes the garden exit
+at its start.
+
+The engine keeps its sessions in its journal and notes each turn, with what its session held before, in the file
+`turns.ndjson` beside the stub. The garden keeps its records and facts in its store. A night asks the scripted model
+about both, and a fact of the owner's own words ends those the garden had. On another gateway than the stand's own a
+turn that `works` answers "calm", and a night keeps every record.
 
 The hive keeps its cards in one JSON file. A pass starts the configured program of the heads for each card that waits.
 """
 import argparse
 import contextlib
 import io
+import itertools
 import json
 import os
+import queue
 import shutil
 import signal
 import socket
@@ -28,7 +36,6 @@ import threading
 import time
 import tomllib
 import unittest
-import unittest.mock
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -41,11 +48,12 @@ def line(kind: str, **fields) -> str:
     return json.dumps({"v": 1, "at": time.time(), "kind": kind, "session": 1, "turn": 1, **fields}) + "\n"
 
 
-def ask_model(messages: list[dict]) -> list[dict]:
+def ask_model(messages: list[dict], system: str = "") -> list[dict]:
     """The events of the scripted model's answer; none when it refuses."""
     config = tomllib.loads((Path(os.environ["HOME"]) / ".config/qb/gateway.toml").read_text("utf-8"))
     url = config["logins"][0]["base_url"] + "/v1/messages"
-    body = json.dumps({"model": "m", "messages": messages}).encode()
+    body = json.dumps({"model": "m", "messages": messages, "system": [
+        {"type": "text", "text": text} for text in ("The gateway's own.", system)]}).encode()
     try:
         with urllib.request.urlopen(urllib.request.Request(url, body)) as answer:
             lines = answer.read().decode().splitlines()
@@ -185,12 +193,23 @@ def serve_hive(config: dict) -> None:
     signal.pause()
 
 
+def scripted(config: dict) -> bool:
+    """Whether the gateway in use is the stand's own, with the scripted model behind it."""
+    return Path(config["qb"]["socket"]).is_relative_to(os.environ["XDG_RUNTIME_DIR"])
+
+
+def text_of(events: list[dict]) -> str:
+    return "".join(e["delta"]["text"] for e in events if e.get("delta", {}).get("type") == "text_delta")
+
+
 def work(config: dict) -> tuple[str | None, list[str]]:
     """The model's final text, None when it refused a request, and the trace lines of the tool calls."""
+    if not scripted(config):
+        return "calm", []
     messages, traced = [], []
     while events := ask_model(messages):
-        if text := [e["delta"]["text"] for e in events if e.get("delta", {}).get("type") == "text_delta"]:
-            return text[0], traced
+        if text := text_of(events):
+            return text, traced
         name = next(e for e in events if e["type"] == "content_block_start")["content_block"]["name"]
         given = json.loads(next(e for e in events if e["type"] == "content_block_delta")["delta"]["partial_json"])
         start = time.time()
@@ -201,28 +220,171 @@ def work(config: dict) -> tuple[str | None, list[str]]:
     return None, traced
 
 
-class Engine(BaseHTTPRequestHandler):
-    mode, flags, trace, config = "", set(), Path(), {}
-    interrupted = threading.Event()
+class Daemon(BaseHTTPRequestHandler):
+    """A socket whose methods get the fields of the request in `given`."""
+    given: dict = {}
 
     def do_POST(self):
-        self.rfile.read(int(self.headers["content-length"]))
+        self.given = json.loads(self.rfile.read(int(self.headers["content-length"])))
         body = json.dumps(getattr(self, self.path.removeprefix("/v1/"))()).encode()
         self.send_response(200)
         self.send_header("content-length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
+    def log_message(self, *_):
+        pass
+
+
+def call(sock: str, method: str, body: dict) -> dict:
+    data = json.dumps(body).encode()
+    with socket.socket(socket.AF_UNIX) as conn, conn.makefile("rwb") as stream:
+        conn.connect(sock)
+        stream.write(b"POST /v1/%s HTTP/1.0\r\ncontent-length: %d\r\n\r\n%s" % (method.encode(), len(data), data))
+        stream.flush()
+        return json.loads(stream.read().split(b"\r\n\r\n", 1)[1])
+
+
+class Garden(Daemon):
+    store = Path()
+
+    @contextlib.contextmanager
+    def kept(self):
+        """The records and facts of the store, written back at the end."""
+        held = {"next": 1, "seeds": [], "facts": []}
+        if self.store.exists():
+            held = json.loads(self.store.read_text("utf-8"))
+        yield held
+        self.store.write_text(json.dumps(held), "utf-8")
+
+    def propose(self):
+        with self.kept() as held:
+            ref = f"seed:{held['next']}"
+            held["next"] += 1
+            held["seeds"].append({"ref": ref, "candidate": self.given, "written_at": time.time()})
+        return {"proposal_id": ref, "status": "seeded"}
+
+    def seedbed_take(self):
+        with self.kept() as held:
+            return {"records": held["seeds"]}
+
+    def seedbed_done(self):
+        with self.kept() as held:
+            for item in self.given["items"]:
+                [seed] = [seed for seed in held["seeds"] if seed["ref"] == item["ref"]]
+                held["seeds"].remove(seed)
+                if seed["candidate"]["source_kind"] == "raw":
+                    for fact in held["facts"]:
+                        fact["valid_to"] = seed["written_at"]
+                held["facts"] += [fact_of(seed, f"f{item['ref'][5:]}", text) for text in item["facts"]]
+        return {}
+
+    def search(self):
+        with self.kept() as held:
+            facts = [fact for fact in held["facts"] if "valid_to" not in fact]
+            facts += [fact_of(seed, seed["ref"], seed["candidate"]["fact"]) | {"unprocessed": True}
+                      for seed in held["seeds"]]
+        return {"facts": [fact for fact in facts if self.given["q"] in fact["fact"].lower()]}
+
+    def person_facts(self):
+        with self.kept() as held:
+            return {"facts": [fact for fact in held["facts"] if "valid_to" in fact]}
+
+
+def fact_of(seed: dict, number: str, text: str) -> dict:
+    """A fact of C7 with nothing the garden may leave out but its id, kind and source kind."""
+    return {"fact": text, "entity": "owner", "valid_from": seed["written_at"], "score": 1, "fact_id": number,
+            "source_ref": seed["candidate"]["source_ref"], "kind": "person",
+            "source_kind": seed["candidate"]["source_kind"]}
+
+
+def sessions_of(config: dict) -> list[list[str]]:
+    """What was said to the engine, by session."""
+    journal = Path(config["engine"]["journal"])
+    return json.loads(journal.read_text("utf-8")) if journal.exists() else []
+
+
+def night(config: dict, flags: set[str]) -> None:
+    if "night-fails" in flags:
+        sys.exit("paseka-engine night: failed: the stub's own")
+    garden = config["garden"]["socket"]
+
+    def asked(system: str, prompt: str) -> dict:
+        return json.loads(text_of(ask_model([{"role": "user", "content": prompt}], system)) or "null")
+
+    seeds = call(garden, "seedbed_take", {})["records"]
+    if seeds:
+        lines = [json.dumps({"ref": seed["ref"], "text": seed["candidate"]["fact"]}) for seed in seeds]
+        sorted_ = asked("You sort notes into a garden.", "\n".join(lines)) if scripted(config) else {
+            "records": [{"ref": seed["ref"], "candidates": [seed["candidate"]]} for seed in seeds]}
+        call(garden, "seedbed_done", {"items": [
+            {"ref": r["ref"], "facts": [c["fact"] for c in r["candidates"]]} for r in sorted_["records"]]})
+    said = [prompt for session in sessions_of(config) for prompt in session]
+    lines = [f"[{n}] 2026-01-02 03:04 user: {prompt}" for n, prompt in enumerate(said, 1)]
+    taken = asked("You sort a personal archive into a garden.", "\n".join(lines)) if scripted(config) else {
+        "candidates": []}
+    for candidate in taken["candidates"]:
+        seed = call(garden, "propose", {"fact": candidate["fact"], "source_kind": "raw", "source_ref": "archive:1"})
+        call(garden, "seedbed_done", {"items": [{"ref": seed["proposal_id"], "facts": [candidate["fact"]]}]})
+    counts = ("waiting", "left", "deferred", "judge_failures", "judge_dropped", "judge_timeouts", "merge_failures",
+              "merge_dropped", "merge_timeouts")
+    runs = Path(config["night"]["state"]) / "runs"
+    runs.mkdir()
+    (runs / "1.jsonl").write_text(json.dumps({
+        "type": "total", "stop": "done", "error": None, "pull_error": None, "over_limit": [],
+        "hint_wait_timed_out": False, **dict.fromkeys(counts, 0),
+        "cards": {"left": 0}, "summaries": {"left": 0, "refused": 0},
+        "sources": [{"source": "dialogue", "state": "walked"}]}) + "\n", "utf-8")
+    print("paseka-engine night: done", file=sys.stderr)
+
+
+class Engine(Daemon):
+    mode, flags, trace, config = "", set(), Path(), {}
+    interrupted = threading.Event()
+    channel, handed = threading.Event(), queue.Queue()
+    turns = itertools.count(1)
+    running, opens = "", False
+
     def is_idle(self):
         return {"idle": True, "version": "paseka-engine v9.9.9-0-gabcdef0"}
 
     def submit_turn(self):
+        return {"accepted": True, "turn": self.take(self.given["prompt"], self.given.get("new", False)),
+                "queue_depth": 0}
+
+    def inbox_turns(self):
+        self.channel.set()
+        return {"turn": self.handed.get()}
+
+    def inject(self):
+        if not self.channel.is_set():
+            return {"accepted": False, "retry_after_s": 1}
+        self.channel.clear()
+        turn = self.take(self.given["prompt"], False)
+        self.handed.put(turn)
+        return {"accepted": True, "session_id": "s", "turn": turn}
+
+    def report_delivery(self):
+        return {"ok": self.given["turn"] == self.running}
+
+    def take(self, prompt: str, new: bool) -> str:
+        """Starts a turn: its id."""
+        sessions = sessions_of(self.config)
+        Engine.opens = new
+        if new or not sessions:
+            sessions.append([])
+        with (Path(sys.argv[0]).parent / "turns.ndjson").open("a", encoding="utf-8") as noted:
+            noted.write(json.dumps({"home": os.environ["HOME"], "prompt": prompt, "before": sessions[-1]}) + "\n")
+        sessions[-1].append(prompt)
+        Path(self.config["engine"]["journal"]).write_text(json.dumps(sessions), "utf-8")
+        Engine.running = f"t-{next(self.turns)}"
         now = time.time()
         usage = {"input": 5, "output": 2, "cache_read": 0, "cache_write": 0}
         error = "Gateway(unavailable)" if "bad-request" in self.flags else None
         if "no-trace" not in self.flags:
-            self.trace.write_text(line("request", start=now, end=now, usage=usage, stop="end", error=error, route={
-                "vendor": "anthropic", "model": "model-a", "login_label": "a-login", "lease": "l-1"}), "utf-8")
+            with self.trace.open("a", encoding="utf-8") as trace:
+                trace.write(line("request", start=now, end=now, usage=usage, stop="end", error=error, route={
+                    "vendor": "anthropic", "model": "model-a", "login_label": "a-login", "lease": "l-1"}))
         if "no-catalog" in self.flags:
             print("paseka-engine: plugins catalog: no answer; the prompt keeps its catalog", file=sys.stderr,
                   flush=True)
@@ -230,7 +392,7 @@ class Engine(BaseHTTPRequestHandler):
             print("paseka-engine: Failed to connect to MCP server 'hive': refused", file=sys.stderr, flush=True)
         if "host-exits" in self.flags:
             ask_host(self.config, {"op": "exit"})
-        return {"accepted": True, "turn": "t-1", "queue_depth": 0}
+        return self.running
 
     def turn_events(self):
         if "exits" in self.flags:
@@ -250,12 +412,14 @@ class Engine(BaseHTTPRequestHandler):
             outcome = "completed" if answer else "failed"
             with self.trace.open("a", encoding="utf-8") as trace:
                 trace.writelines(traced)
+            if self.opens and "silent-new" in self.flags:
+                answer = None
         events = [{"seq": 2, "type": "end", "outcome": outcome}]
         if outcome in ("failed", "quota_exhausted"):
             events[0]["line"] = "gateway error: the stub's own"
         if answer and (outcome == "completed" or "answered" in self.flags):
             events.insert(0, {"seq": 1, "type": "final", "text": answer})
-        return {"turn": "t-1", "state": "ended", "events": events}
+        return {"turn": self.running, "state": "ended", "events": events}
 
     def interrupt(self):
         self.interrupted.set()
@@ -263,9 +427,6 @@ class Engine(BaseHTTPRequestHandler):
 
     def status(self):
         return {"running": not self.interrupted.is_set(), "queue_depth": 0}
-
-    def log_message(self, *_):
-        pass
 
 
 GROUNDED_SEARCH = "# Grounded search\n\n- Prefer the primary source.\n"
@@ -323,7 +484,7 @@ class PluginHost(socketserver.StreamRequestHandler):
 
 def serve_plugins(config: dict) -> None:
     skill = Path(config["engine"]["skills_dir"]) / "core/grounded-search/SKILL.md"
-    skill.parent.mkdir(parents=True)
+    skill.parent.mkdir(parents=True, exist_ok=True)
     skill.write_text(GROUNDED_SEARCH, "utf-8")
     host, port = config["plugins"]["listen"].split(":")
     listener = socket.create_server((host, int(port)))
@@ -341,13 +502,14 @@ def main() -> None:
     if inherited := [k for k in os.environ if k.startswith("PASEKA_")]:
         sys.exit(f"{name}: the stand passed on {inherited}")
     signal.signal(signal.SIGTERM, lambda *_: os._exit(0))
-    if name == "qb":
-        print({"daemon": "info: qbd: listening on x", "gateway": "info: qb gateway: listening on x"}[sys.argv[1]],
-              flush=True)
-    elif name == "paseka-garden":
+    if name == "paseka-garden":
         if mode == "no-garden":
             sys.exit("paseka-garden: the stub's store is refused")
-        print("paseka-garden ready x", flush=True)
+        garden = tomllib.loads(config.read_text("utf-8"))["garden"]
+        Garden.store = Path(garden["store"])
+        server = socketserver.UnixStreamServer(garden["socket"], Garden)
+        print(f"paseka-garden ready {garden['socket']}", flush=True)
+        server.serve_forever()
     elif name == "paseka-plugins":
         serve_plugins(tomllib.loads(config.read_text("utf-8")))
     elif name == "paseka-hive-mcp":
@@ -355,14 +517,16 @@ def main() -> None:
     else:
         Engine.config = tomllib.loads(config.read_text("utf-8"))
         engine = Engine.config["engine"]
+        Engine.mode, *flags = [mode] if mode.startswith("asks ") else mode.split()
+        Engine.flags, Engine.trace = set(flags), Path(engine["trace_file"])
+        if sys.argv[1] == "night":
+            return night(Engine.config, Engine.flags)
         listed = [server.strip() for server in engine.get("mcp_servers", "").split(",")]
         if unlisted := engine.get("mcp", {}).keys() - set(listed):
             sys.exit(f"paseka-engine: {sorted(unlisted)} not listed in engine.mcp_servers")
         for server in engine["mcp"].values():
             host = urllib.parse.urlsplit(server["url"])
             socket.create_connection((host.hostname, host.port)).close()
-        Engine.mode, *flags = [mode] if mode.startswith("asks ") else mode.split()
-        Engine.flags, Engine.trace = set(flags), Path(engine["trace_file"])
         server = socketserver.ThreadingUnixStreamServer(engine["c6_socket"], Engine)
         server.daemon_threads = True
         print(f"paseka-engine ready {engine['c6_socket']}", flush=True)
@@ -372,6 +536,37 @@ def main() -> None:
 
 ROOT = Path(__file__).resolve().parent.parent
 WAIT_S = 20
+
+
+# What only has to say that it is ready.
+IDLE = """#!/bin/sh
+case $1 in
+daemon) echo 'info: qbd: listening on x' ;;
+gateway) echo 'info: qb gateway: listening on x' ;;
+serve) echo 'paseka-memory ready x' ;;
+esac
+exec sleep 600
+"""
+
+
+def install_stubs(build: Path) -> None:
+    """Makes `build` a release of stubs, with the binary of qb beside it."""
+    seed = build / "plugins/nutrition/seed/products.json"
+    seed.parent.mkdir(parents=True)
+    seed.write_text(json.dumps(PRODUCTS), "utf-8")
+    hive = build / "hive-py"
+    for part in ("scripts", "texts", "wheels"):
+        (hive / part).mkdir(parents=True)
+    texts = tomllib.loads((ROOT / "turn-speed/default/hive.toml.in").read_text("utf-8"))["texts"]
+    for name in texts.values():
+        (hive / "texts" / f"{Path(name).name}.sample").write_text("SAMPLE\nBe brief.\n", "utf-8")
+    with zipfile.ZipFile(hive / "wheels/wheel-1-py3-none-any.whl", "w") as wheel:
+        wheel.writestr("wheel_of_the_hive.py", "")
+    this = f"#!{sys.executable} -I\n{Path(__file__).read_text('utf-8')}"
+    names = ("paseka-engine", "paseka-garden", "paseka-plugins", "paseka-hive-mcp", "hive-py/scripts/hive.py")
+    for name, text in {**dict.fromkeys(names, this), "qb": IDLE, "paseka-memory": IDLE}.items():
+        (build / name).write_text(text, "utf-8")
+        (build / name).chmod(0o755)
 
 
 class StandCase(unittest.TestCase):
@@ -384,22 +579,7 @@ class StandCase(unittest.TestCase):
         self.work, self.build = self.tmp / "w", self.tmp / "b"
         self.work.mkdir()
         self.build.mkdir()
-        seed = self.build / "plugins/nutrition/seed/products.json"
-        seed.parent.mkdir(parents=True)
-        seed.write_text(json.dumps(PRODUCTS), "utf-8")
-        hive = self.build / "hive-py"
-        for part in ("scripts", "texts", "wheels"):
-            (hive / part).mkdir(parents=True)
-        texts = tomllib.loads((ROOT / "turn-speed/default/hive.toml.in").read_text("utf-8"))["texts"]
-        for name in texts.values():
-            (hive / "texts" / f"{Path(name).name}.sample").write_text("SAMPLE\nBe brief.\n", "utf-8")
-        with zipfile.ZipFile(hive / "wheels/wheel-1-py3-none-any.whl", "w") as wheel:
-            wheel.writestr("wheel_of_the_hive.py", "")
-        for name in ("paseka-engine", "paseka-garden", "paseka-plugins", "paseka-hive-mcp", "qb",
-                     "hive-py/scripts/hive.py"):
-            binary = self.build / name
-            binary.write_text(f"#!{sys.executable} -I\n{Path(__file__).read_text('utf-8')}", "utf-8")
-            binary.chmod(0o755)
+        install_stubs(self.build)
 
     def argv(self, mode: str, case: str, *options: str) -> list[str]:
         (self.build / "mode").write_text(mode, "utf-8")
@@ -418,6 +598,8 @@ class StandCase(unittest.TestCase):
 
     def scripted(self, mode: str, case: str, answers: str) -> tuple[int, str]:
         """The exit status and the stderr of stand.py in this process, with the scripted model on a free port."""
+        import unittest.mock  # not above: it is a third of a stub's start
+
         import scripted_model
         import stand
         for number in (signal.SIGTERM, signal.SIGINT):
