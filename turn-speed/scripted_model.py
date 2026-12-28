@@ -5,22 +5,26 @@ import json
 import random
 import socketserver
 import threading
+from collections.abc import Sequence
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # The sandbox of qb's gateway connects to this port only, on any address.
 GATEWAY_PORT = 443
 ADDRESS_TRIES = 20
+RESULTS_SHOWN = 1000
 
 
 @dataclass(frozen=True)
 class Step:
-    """One answer: a text, or tool calls as (name, input) pairs, sent `delay_s` after its request arrived."""
+    """One answer: a text, or tool calls as (name, input) pairs, sent `delay_s` after its request arrived. It is given
+    only to a request whose newest tool results hold every text of `needs`."""
     delay_s: float
     input_tokens: int
     output_tokens: int
     text: str = ""
     calls: tuple[tuple[str, dict], ...] = ()
+    needs: tuple[str, ...] = ()
 
     def __post_init__(self):
         if bool(self.text) == bool(self.calls):
@@ -28,6 +32,20 @@ class Step:
 
     def __str__(self):
         return f"text {self.text[:40]!r}" if self.text else "calls of " + ", ".join(name for name, _ in self.calls)
+
+
+def tool_results(messages: list[dict]) -> str:
+    """The text of the tool results after the last answer of the model in `messages`."""
+    texts = []
+    for message in reversed(messages):
+        if message["role"] == "assistant":
+            break
+        blocks = message["content"] if isinstance(message["content"], list) else []
+        for block in blocks:
+            if block["type"] == "tool_result":
+                content = block.get("content", "")  # the vendor's API lets an empty result leave it out
+                texts += [content] if isinstance(content, str) else [c["text"] for c in content if c["type"] == "text"]
+    return "\n".join(texts)
 
 
 def stream(step: Step, number: int, model: str) -> bytes:
@@ -55,12 +73,12 @@ def stream(step: Step, number: int, model: str) -> bytes:
 
 
 class ScriptedModel(ThreadingHTTPServer):
-    """Answers the n-th `POST /v1/messages` with the n-th step of `script`. A request past the script or of another
-    path gets an error the engine does not retry, and `problems` names it."""
+    """Answers the n-th `POST /v1/messages` with the n-th step of `script`. A request past the script, without a text
+    its step needs or of another path gets an error the engine does not retry, and `problems` names it."""
 
     daemon_threads = True
 
-    def __init__(self, script: list[Step], address: tuple[str, int]):
+    def __init__(self, script: Sequence[Step], address: tuple[str, int]):
         super().__init__(address, Handler)
         self.script = script
         self.asked = 0
@@ -74,14 +92,21 @@ class ScriptedModel(ThreadingHTTPServer):
         # HTTPServer's own looks up the address's name, which can wait for a resolver.
         socketserver.TCPServer.server_bind(self)
 
-    def next_step(self) -> tuple[int, Step | None]:
-        """The number of this request from 1 and its step, None past the script."""
+    def next_step(self, messages: list[dict]) -> tuple[int, Step | None]:
+        """The number of this request from 1 and its step, None when it gets none."""
         with self.lock:
             self.asked += 1
-            if self.asked <= len(self.script):
-                return self.asked, self.script[self.asked - 1]
-            self.refused.append(f"model request {self.asked} is past the end of the script of {len(self.script)} steps")
-            return self.asked, None
+            if self.asked > len(self.script):
+                self.refused.append(
+                    f"model request {self.asked} is past the end of the script of {len(self.script)} steps")
+                return self.asked, None
+            step = self.script[self.asked - 1]
+            results = tool_results(messages)
+            if missing := [text for text in step.needs if text not in results]:
+                self.refused.append(f"step {self.asked} of the script needs {missing} in the tool results, "
+                                    f"which are {results[:RESULTS_SHOWN]!r}")
+                return self.asked, None
+            return self.asked, step
 
     def refuse(self, what: str) -> None:
         with self.lock:
@@ -102,15 +127,16 @@ class ScriptedModel(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
-        body = self.rfile.read(int(self.headers["content-length"]))
+        raw = self.rfile.read(int(self.headers["content-length"]))
         if self.path != "/v1/messages":
             self.server.refuse(f"POST {self.path}")
             return self.fail(404, "not_found_error")
-        number, step = self.server.next_step()
+        body = json.loads(raw)
+        number, step = self.server.next_step(body["messages"])
         if step is None:
             return self.fail(400, "invalid_request_error")
         self.server.closing.wait(step.delay_s)
-        self.reply(200, "text/event-stream", stream(step, number, json.loads(body)["model"]))
+        self.reply(200, "text/event-stream", stream(step, number, body["model"]))
 
     def do_GET(self):
         self.server.refuse(f"GET {self.path}")
@@ -134,7 +160,7 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def for_gateway(script: list[Step]) -> ScriptedModel:
+def for_gateway(script: Sequence[Step]) -> ScriptedModel:
     """A scripted model on a free loopback address at the one port qb's gateway may connect to."""
     for _ in range(ADDRESS_TRIES):
         host = "127.%d.%d.%d" % (random.randint(1, 254), random.randint(0, 254), random.randint(1, 254))

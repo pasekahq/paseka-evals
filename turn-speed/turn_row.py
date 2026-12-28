@@ -5,6 +5,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 TRACE_VERSION = 1
+# What `build_row` reads of a line, by its kind.
+FIELDS = {"request": ("start", "end", "usage", "stop", "error"), "tool": ("name", "start", "end", "is_error")}
+USAGE_FIELDS = ("input", "cache_read", "cache_write", "output")
 
 
 @dataclass
@@ -18,10 +21,20 @@ class Turn:
 
 
 def read_trace(path: Path) -> list[dict]:
+    """The lines of the trace at `path`; a ValueError names a line `build_row` could not read."""
     lines = [json.loads(line) for line in path.read_text("utf-8").splitlines()]
-    for line in lines:
+    for number, line in enumerate(lines, 1):
+        where = f"{path.name}: line {number}"
+        if not isinstance(line, dict) or "kind" not in line:
+            raise ValueError(f"{where} has no 'kind'")
         if line.get("v") != TRACE_VERSION:
-            raise ValueError(f"{path.name}: a line of version {line.get('v')}, this reader knows {TRACE_VERSION}")
+            raise ValueError(f"{where} is of version {line.get('v')}, this reader knows {TRACE_VERSION}")
+        fields = FIELDS.get(line["kind"], ())
+        missing = [name for name in fields if name not in line]
+        if "usage" in fields and line.get("usage"):
+            missing += [f"usage.{name}" for name in USAGE_FIELDS if name not in line["usage"]]
+        if missing:
+            raise ValueError(f"{where}, of kind {line['kind']}, has no {', '.join(missing)}")
     return lines
 
 
@@ -35,7 +48,7 @@ def covered(intervals: list[tuple[float, float]]) -> float:
 
 
 def build_row(version: str, case: str, turn: Turn, trace: list[dict]) -> dict:
-    """The fields of row.json (README.md). Its times are seconds since the submit."""
+    """The fields of row.json (README.md) before the checks. Its times are seconds since the submit."""
     wall = turn.ended_at - turn.submitted_at
 
     def since(at: float) -> float:

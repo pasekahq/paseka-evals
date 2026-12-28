@@ -1,15 +1,11 @@
 """`turn-speed/`: the scripted model over loopback, the config of the stand, the row of a trace, and the command with
 stubs for the binaries of paseka and qb."""
 
-import contextlib
+import dataclasses
 import http.client
-import io
 import json
-import os
 import re
-import shutil
 import signal
-import subprocess
 import sys
 import tempfile
 import time
@@ -21,14 +17,11 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "turn-speed"))
 
-import scripted_model  # noqa: E402
 import stand  # noqa: E402
 import stand_config  # noqa: E402
 from scripted_model import ScriptedModel, Step  # noqa: E402
 from turn_row import Turn, build_row, read_trace  # noqa: E402
-
-STUB = ROOT / "tests" / "turn_speed_stub.py"
-WAIT_S = 20
+from turn_speed_stub import WAIT_S, StandCase  # noqa: E402
 
 
 def text(value: str, delay_s: float = 0) -> Step:
@@ -41,11 +34,11 @@ class ScriptedAnswers(unittest.TestCase):
         self.addCleanup(model.close)
         return model
 
-    def ask(self, model: ScriptedModel, path: str = "/v1/messages") -> tuple[int, list[dict]]:
+    def ask(self, model: ScriptedModel, path: str = "/v1/messages", messages: tuple = ()) -> tuple[int, list[dict]]:
         """The status and the events, or the one error, of a request."""
         conn = http.client.HTTPConnection(*model.server_address, timeout=WAIT_S)
         self.addCleanup(conn.close)
-        conn.request("POST", path, json.dumps({"model": "model-a", "stream": True}))
+        conn.request("POST", path, json.dumps({"model": "model-a", "stream": True, "messages": messages}))
         answer = conn.getresponse()
         body = answer.read().decode()
         if answer.status != 200:
@@ -83,6 +76,23 @@ class ScriptedAnswers(unittest.TestCase):
         self.assertEqual((status, error["error"]["type"]), (400, "invalid_request_error"))
         self.assertEqual(model.problems(), ["model request 2 is past the end of the script of 1 steps"])
 
+    def test_a_step_is_given_only_to_the_newest_tool_results_with_every_text_it_needs(self):
+        def results(*contents) -> dict:
+            return {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "content": c}
+                                                for c in contents]}
+
+        old, said, note = results("calm sea"), {"role": "assistant", "content": []}, {"role": "user", "content": "sea"}
+        step = dataclasses.replace(text("done"), needs=("calm", "sea"))
+        cases = {"in two results": ([results("calm", [{"type": "text", "text": "sea"}]), note], 200),
+                 "only before the last answer": ([old, said, results("calm")], 400),
+                 "outside of a result": ([said, results("calm"), note], 400)}
+        for name, (messages, status) in cases.items():
+            with self.subTest(name):
+                model = self.serve(step)
+                self.assertEqual(self.ask(model, messages=messages)[0], status)
+                self.assertEqual(model.problems(), [] if status == 200 else [
+                    "step 1 of the script needs ['sea'] in the tool results, which are 'calm'"])
+
     def test_an_unused_step_is_named(self):
         model = self.serve(text("first"), text("second"))
         self.ask(model)
@@ -116,7 +126,8 @@ class Config(unittest.TestCase):
         changed = {k: ours.get(k) for k in default.keys() | ours.keys() if default.get(k) != ours.get(k)}
         state = "/r/home/.local/state/paseka"
         self.assertEqual(changed, {
-            "engine.detach_after": 0, "engine.trace_file": f"{state}/engine/trace.ndjson", "qb.socket": "/r/gw.sock",
+            "engine.detach_after": 0, "engine.owner_call_budget": 0,
+            "engine.trace_file": f"{state}/engine/trace.ndjson", "qb.socket": "/r/gw.sock",
             "garden.owner.name": "Vera Example", "garden.owner.aliases": ["Vera"], "engine.mcp_servers": None,
             "engine.mcp.plugins.url": None, "engine.mcp.plugins.env_file": None,
             "plugins.state": None, "plugins.socket": None, "plugins.env_file": None})
@@ -175,80 +186,63 @@ class Row(unittest.TestCase):
         self.assertEqual(row["outcome"], "interrupted")
         self.assertEqual(row["covered_s"], {"requests": 1, "tools": 3, "neither": 1})
 
-    def test_a_trace_of_another_version_is_refused(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "trace.ndjson"
-            path.write_text('{"v": 2, "kind": "request"}\n', "utf-8")
-            with self.assertRaisesRegex(ValueError, "version 2"):
-                read_trace(path)
+    def test_a_trace_line_the_row_cannot_be_read_from_is_named(self):
+        no_stop = {k: v for k, v in request(1, 2).items() if k != "stop"}
+        cases = {"line 1 is of version 2": {"v": 2, "kind": "request"}, "line 1 has no 'kind'": {"v": 1},
+                 "of kind request, has no stop": no_stop, "has no name": {"v": 1, "kind": "tool", "start": 1, "end": 2,
+                                                                         "is_error": False},
+                 "has no usage.output": request(1, 2, usage={"input": 1, "cache_read": 0, "cache_write": 0})}
+        for problem, line in cases.items():
+            with self.subTest(problem), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "trace.ndjson"
+                path.write_text(json.dumps(line) + "\n", "utf-8")
+                with self.assertRaisesRegex(ValueError, problem):
+                    read_trace(path)
 
 
-class Command(unittest.TestCase):
-    """stand.py from its command line, with tests/turn_speed_stub.py as every binary."""
+class Command(StandCase):
+    def assert_interrupted(self, case: str, error: str):
+        row = self.row(case)
+        self.assertEqual((row["outcome"], row["error"], row["passed"]), ("interrupted", error, False))
+        self.assertEqual({c["ok"] for c in row["checks"]}, {False})
 
-    def setUp(self):
-        # The stand's sockets lie under it, and a socket path holds 107 bytes.
-        self.tmp = Path(tempfile.mkdtemp(prefix="tst-", dir="/tmp"))
-        self.addCleanup(shutil.rmtree, self.tmp)
-        self.work, self.build = self.tmp / "w", self.tmp / "b"
-        self.work.mkdir()
-        self.build.mkdir()
-        for name in ("paseka-engine", "paseka-garden", "qb"):
-            binary = self.build / name
-            binary.write_text(f"#!{sys.executable} -I\n{STUB.read_text('utf-8')}", "utf-8")
-            binary.chmod(0o755)
-
-    def argv(self, mode: str, *options: str) -> list[str]:
-        (self.build / "mode").write_text(mode, "utf-8")
-        return ["smoke", "--build", str(self.build), "--out", str(self.tmp / "out"), "--work", str(self.work), *options]
-
-    def start(self, mode: str, *options: str) -> subprocess.Popen:
-        proc = subprocess.Popen([sys.executable, "-I", str(ROOT / "turn-speed/stand.py"),
-                                 *self.argv(mode, "--gateway", str(self.tmp / "gw.sock"), *options)],
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                env={**os.environ, "PASEKA_ENGINE_TRACE_FILE": "/nonexistent/trace"})
-        self.addCleanup(proc.communicate)
-        self.addCleanup(proc.kill)
-        return proc
-
-    def row(self) -> dict:
-        return json.loads((self.tmp / "out/row.json").read_text("utf-8"))
-
-    def assert_nothing_left(self):
-        self.assertEqual(list(self.work.iterdir()), [])
-        self.assertEqual(stand.processes_of(self.work), [])
-
-    def test_a_turn_on_another_gateway_starts_no_qb(self):
-        proc = self.start("completed", "--keep")
+    def test_a_turn_on_another_gateway_starts_no_qb_and_its_checks_do_not_decide_the_exit(self):
+        proc = self.start("completed", "short-question", "--keep")
         _, err = proc.communicate(timeout=WAIT_S)
         self.assertEqual(proc.returncode, 0, err)
-        row = self.row()
+        row = self.row("short-question")
         self.assertEqual((row["version"], row["case"], row["outcome"], row["answer"], len(row["requests"])),
-                         ("v9.9.9-0-gabcdef0", "smoke", "completed", "calm", 1))
+                         ("v9.9.9-0-gabcdef0", "short-question", "completed", "calm", 1))
+        self.assertFalse(row["passed"])
+        self.assertEqual({c["name"]: c["ok"] for c in row["checks"]}, {
+            "the number of minutes": False, "no tool with an effect": True, "no file changed": True,
+            "no write to GitHub": True})
         [root] = self.work.iterdir()
         config = tomllib.loads((root / "home/.config/paseka/paseka.toml").read_text("utf-8"))
         self.assertEqual(config["qb"]["socket"], str(self.tmp / "gw.sock"))
         self.assertEqual(sorted(p.stem for p in (root / "logs").iterdir()), ["engine", "garden"])
         self.assertEqual(stand.processes_of(self.work), [])
 
-    def test_a_failed_turn_is_a_row_and_a_failed_run(self):
-        proc = self.start("failed")
+    def test_a_failed_turn_is_a_row_that_passes_no_check_and_a_failed_run(self):
+        proc = self.start("failed", "short-question")
         _, err = proc.communicate(timeout=WAIT_S)
         self.assertEqual(proc.returncode, 1)
-        self.assertEqual((self.row()["outcome"], self.row()["error"]), ("failed", "gateway error: the stub's own"))
+        row = self.row("short-question")
+        self.assertEqual((row["outcome"], row["error"]), ("failed", "gateway error: the stub's own"))
+        self.assertEqual((row["passed"], {c["ok"] for c in row["checks"]}), (False, {False}))
         self.assertIn("--- engine: last 1 of 1 lines", err)
         self.assert_nothing_left()
 
     def test_a_daemon_that_does_not_start_is_named_with_its_log(self):
-        proc = self.start("no-garden")
+        proc = self.start("no-garden", "short-question")
         _, err = proc.communicate(timeout=WAIT_S)
         self.assertEqual(proc.returncode, 1)
         self.assertIn("failed at: start garden: garden exited with status 1", err)
         self.assertIn("paseka-garden: the stub's store is refused", err)
         self.assert_nothing_left()
 
-    def test_sigterm_in_a_turn_leaves_its_row_and_no_process(self):
-        proc = self.start("hold")
+    def test_sigterm_in_a_turn_leaves_its_row_and_no_process_and_ends_the_run(self):
+        proc = self.start("hold", "all")
         deadline = time.monotonic() + WAIT_S
         while not (logs := [p for p in self.work.glob("ts-*/logs/engine.log") if "tool " in p.read_text("utf-8")]):
             self.assertLess(time.monotonic(), deadline, "the stub ran no tool")
@@ -257,23 +251,35 @@ class Command(unittest.TestCase):
         proc.send_signal(signal.SIGTERM)
         _, err = proc.communicate(timeout=WAIT_S)
         self.assertEqual(proc.returncode, 1, err)
-        self.assertEqual((self.row()["outcome"], self.row()["error"]), ("interrupted", "stopped by SIGTERM"))
+        self.assert_interrupted("short-question", "stopped by SIGTERM")
+        self.assertEqual([p.name for p in (self.tmp / "out").iterdir()], ["short-question"])
         cmdline = Path(f"/proc/{tool_pid}/cmdline")  # empty once it is dead but not yet reaped
         self.assertFalse(cmdline.exists() and cmdline.read_bytes())
         self.assert_nothing_left()
 
+    def test_a_turn_over_its_timeout_is_interrupted(self):
+        proc = self.start("hold", "short-question", "--turn-timeout", "0.3")
+        _, err = proc.communicate(timeout=WAIT_S)
+        self.assertEqual(proc.returncode, 1, err)
+        self.assert_interrupted("short-question", "the turn did not end within 0.3 s")
+        self.assert_nothing_left()
+
+    def test_a_missing_work_directory_is_named(self):
+        self.work.rmdir()
+        proc = self.start("completed", "short-question")
+        _, err = proc.communicate(timeout=WAIT_S)
+        self.assertEqual((proc.returncode, err),
+                         (1, f"stand.py: failed at: make the root: --work {self.work} is not a directory\n"))
+
     def test_a_turn_that_leaves_the_script_fails_the_run(self):
-        for number in (signal.SIGTERM, signal.SIGINT):
-            self.addCleanup(signal.signal, number, signal.getsignal(number))
-        cases = {2: None, 1: "step 2 of the script (text 'b') was not used",
+        script = (text("A week has 10080 minutes."), text("b"))
+        case = dataclasses.replace(stand.SCENARIOS["short-question"], right=script)
+        cases = {1: "step 2 of the script (text 'b') was not used",
                  3: "model request 3 is past the end of the script of 2 steps"}
         for asks, problem in cases.items():
-            err = io.StringIO()
-            with (self.subTest(asks=asks), mock.patch.object(scripted_model, "GATEWAY_PORT", 0),
-                  mock.patch.object(stand, "SMOKE_SCRIPT", [text("a"), text("b")]),
-                  contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err)):
-                code = stand.main(self.argv(f"asks {asks}", "--qb", str(self.build / "qb")))
-                self.assertEqual((code, self.row()["error"]), (1 if problem else 0, problem), err.getvalue())
+            with self.subTest(asks=asks), mock.patch.dict(stand.SCENARIOS, {"short-question": case}):
+                code, err = self.scripted(f"asks {asks}", "short-question", "right")
+                self.assertEqual((code, self.row("short-question")["error"]), (1, problem), err)
                 self.assert_nothing_left()
 
 
