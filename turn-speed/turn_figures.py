@@ -11,12 +11,10 @@ from operator import itemgetter
 from pathlib import Path
 from statistics import fmean
 
-HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent)]
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from evals import InputError  # noqa: E402
 from evals.records import read_jsonl  # noqa: E402
-from stand import TURN_TIMEOUT_S  # noqa: E402
 
 SIDES = ("a", "b")
 KINDS = ("fact", "record", "false_done", "extra_action")
@@ -38,17 +36,17 @@ def trace_unreadable(row: dict) -> bool:
     return any(part.startswith("the trace: ") for part in (row["error"] or "").split("; "))
 
 
-def timed_out(row: dict) -> bool:
+def timed_out(row: dict, timeout_s: float) -> bool:
     """Whether the turn timeout ended the turn; a signal or an engine that did not take the turn interrupts it too."""
-    return (row["outcome"] == "interrupted" and row["wall_s"] >= TURN_TIMEOUT_S
+    return (row["outcome"] == "interrupted" and row["wall_s"] >= timeout_s
             and not row["error"].startswith("stopped by "))
 
 
-def sort_row(row: dict) -> str:
+def sort_row(row: dict, timeout_s: float) -> str:
     """RESULT when the build brought the turn to its end or to the timeout, else what kept it from doing so:
     FAILED_CALL or STAND_FAILURE."""
     outcome = row["outcome"]
-    if timed_out(row):
+    if timed_out(row, timeout_s):
         return RESULT
     if outcome == "quota_exhausted":
         return FAILED_CALL
@@ -70,24 +68,25 @@ class Result:
     timed_out: bool
     passed: bool
     answered: bool
-    checks: list[dict]
+    checks: list[dict]  # the judged ones, `ok` true or false
     requests: list[dict]
     work: dict | None  # None when the trace of a timed-out turn cannot be read
 
 
-def result_of(row: dict) -> Result:
-    late = timed_out(row)
-    unknown = {c["kind"] for c in row["checks"]} - set(KINDS)
-    if unknown:
-        raise InputError(f"unknown kind of check {sorted(unknown)}")
+def result_of(row: dict, timeout_s: float) -> Result:
+    late = timed_out(row, timeout_s)
+    for c in row["checks"]:
+        if c["kind"] not in KINDS or not (c["ok"] is None or isinstance(c["ok"], bool)):
+            raise InputError(f"check {c['name']!r} has kind {c['kind']!r} and ok {c['ok']!r}")
     work = None if trace_unreadable(row) else {
         "requests": len(row["requests"]),
         "output_tokens": sum(r["output_tokens"] or 0 for r in row["requests"]),
         **{f"{part}_s": row["covered_s"][part] for part in ("requests", "tools", "neither")}}
     return Result(
-        time_s=TURN_TIMEOUT_S if late else row["wall_s"], timed_out=late,
+        time_s=timeout_s if late else row["wall_s"], timed_out=late,
         passed=row["passed"] and row["outcome"] == "completed" and row["error"] is None,
-        answered=row["answer"] is not None, checks=row["checks"], requests=row["requests"], work=work)
+        answered=row["answer"] is not None, checks=[c for c in row["checks"] if c["ok"] is not None],
+        requests=row["requests"], work=work)
 
 
 @dataclass
@@ -97,6 +96,7 @@ class Run:
     models: dict
     cases: list[str]
     epochs: int
+    turn_timeout_s: float
     results: dict[tuple[str, str, int], Result] = field(default_factory=dict)
     left_out: Counter = field(default_factory=Counter)  # (side, case, FAILED_CALL or STAND_FAILURE)
     winners: dict[tuple[str, int], str] = field(default_factory=dict)
@@ -132,7 +132,7 @@ def read_run(directory: Path) -> Run:
     try:
         about = json.loads(path.read_text("utf-8"))
         run = Run(about["mode"], {s: {k: about["sides"][s][k] for k in ("version", "label")} for s in SIDES},
-                  about["models"], about["cases"], about["epochs"])
+                  about["models"], about["cases"], about["epochs"], about["turn_timeout_s"])
     except (OSError, ValueError) as e:
         raise InputError(f"cannot read {path}: {e}") from e
     except KeyError as e:
@@ -143,6 +143,8 @@ def read_run(directory: Path) -> Run:
         raise InputError(f"{path}: the two sides of an aa run are of different versions")
     if not run.cases or len(set(run.cases)) != len(run.cases) or run.epochs < 1:
         raise InputError(f"{path}: a run has at least one epoch and one case, each case once")
+    if run.turn_timeout_s <= 0:
+        raise InputError(f"{path}: turn_timeout_s is not positive")
 
     def planned(line: dict) -> tuple[str, int]:
         if line["case"] not in run.cases or line["epoch"] not in range(1, run.epochs + 1):
@@ -153,13 +155,13 @@ def read_run(directory: Path) -> Run:
         if line["side"] not in SIDES:
             raise InputError(f"unknown side {line['side']!r}")
         key = (line["side"], *planned(line))
-        kind = sort_row(line["row"])
+        kind = sort_row(line["row"], run.turn_timeout_s)
         if kind != RESULT:
             run.left_out[(*key[:2], kind)] += 1
         elif key in run.results:
             raise InputError("a second result of this side, case and epoch")
         else:
-            run.results[key] = result_of(line["row"])
+            run.results[key] = result_of(line["row"], run.turn_timeout_s)
 
     def judged(line: dict) -> None:
         case, epoch = planned(line)
@@ -226,7 +228,7 @@ def effect_of(by_case: list[list[float]]) -> Effect | None:
 
 
 def kind_share(kind: str):
-    """The share of a turn's checks of `kind` that are ok, None without one."""
+    """The share of a turn's judged checks of `kind` that are ok, None without one."""
     def share(r: Result) -> float | None:
         ok = [c["ok"] for c in r.checks if c["kind"] == kind]
         return fmean(ok) if ok else None

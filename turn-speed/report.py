@@ -22,7 +22,7 @@ from evals import InputError  # noqa: E402
 from token_prices import SOURCE, TOKENS, cost  # noqa: E402
 from turn_figures import (  # noqa: E402
     ACCURACY, FAILED_CALL, JUDGE, JUDGE_MEASURE, MEASURES, SIDES, STAND_FAILURE, TIME, TIME_PASSED,
-    TURN_TIMEOUT_S, Effect, Result, Run, check_noise, decide, false_claims, judge_shortage, measured, read_run, reading,
+    Effect, Result, Run, check_noise, decide, false_claims, judge_shortage, measured, read_run, reading,
     shortage, side_mean, smallest_speedup)
 
 TARGET_S = 40
@@ -113,7 +113,7 @@ def report_of(run: Run, noise: Run | None) -> dict:
         "noise_run": noise and {"version": noise.sides["a"]["version"], "epochs": noise.epochs},
         "verdict": verdict, "shortage": short + judge_shortage(run),
         "turns": {side: turns_of(run, side, run.cases) for side in SIDES},
-        "speed": {"target_s": TARGET_S, "timeout_s": TURN_TIMEOUT_S,
+        "speed": {"target_s": TARGET_S, "timeout_s": run.turn_timeout_s,
                   **{side: speed_of(run.of_side(side)) for side in SIDES}},
         "comparisons": comparisons,
         "false_claims": {**claims, "new": new},
@@ -211,7 +211,8 @@ def page(report: dict) -> str:
         [c["title"], f"{c['pairs']} in {c['cases']} cases", *difference(c)]
         for name in timed for c in [report["comparisons"][name]]])
     if any(report["speed"][side]["timeouts"] for side in SIDES):
-        lines += [f"A turn that ran into the timeout counts as {TURN_TIMEOUT_S} s, a lower bound of its time.", ""]
+        lines += [f"A turn that ran into the timeout counts as {report['speed']['timeout_s']} s, a lower bound of its "
+                  "time.", ""]
 
     def compared(names: tuple[str, ...]) -> list[str]:
         return table(["Figure", "A", "B", "B minus A (95 % interval)", "Noise", "B is"], [

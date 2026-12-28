@@ -78,10 +78,12 @@ exit status is 0 whatever the verdict is and 2 for input it cannot use.
 `DIR` holds three files:
 
 - `run.json`: `mode` (`ab`, or `aa` for one build on both sides), `sides` (`a` and `b`, each `version` and `label`),
-  `cases` (the planned ids), `epochs` (their number; epochs count from 1) and `models` (role to model id).
+  `cases` (the planned ids), `epochs` (their number; epochs count from 1), `models` (role to model id) and
+  `turn_timeout_s`.
 - `turns.jsonl`: a line per finished turn, `{"side", "case", "epoch", "row"}`. `row` is the row above with `model` in each
   request, `checks` (a list of `{"name", "kind", "ok"}`, the kind one of `fact`, `record`, `false_done`, `extra_action`)
-  and `passed`. A retried turn may have several lines, of which one is a result.
+  and `passed`. `ok` is true, false or null; null means that the check was not judged, because the turn left no answer to
+  judge. A retried turn may have several lines, of which one is a result.
 - `judge.jsonl`: a line per judged pair, `{"case", "epoch", "winner", "reason", "usage", "model"}`. `winner` is `a`, `b`,
   `tie`, or null for a call that failed; `usage` has the four token fields of a request, or is null.
 
@@ -103,7 +105,8 @@ exit status is 0 whatever the verdict is and 2 for input it cannot use.
   a case and then over the cases, each with the same weight. `×0.70` is 30 % faster. The same over the pairs where both
   turns passed shows a build that is fast because it gives up.
 - Model requests, output tokens and the time in requests, in tools and in neither, per side and as a difference.
-- Accuracy: the share of passed turns, the checks of each kind, and the judge's wins minus losses.
+- Accuracy: the share of passed turns, the judged checks of each kind, and the judge's wins minus losses. A turn without
+  an answer counts as lost in the passed turns only.
 - Cost: tokens by kind and their API list price (`token_prices.py`), for the turns that count and for the judge. A model
   without a price there has tokens only, and so has the total.
 
