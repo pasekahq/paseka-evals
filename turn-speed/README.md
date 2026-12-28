@@ -429,8 +429,11 @@ files. They are not kept.
 
 ## The first live runs
 
-The checks are proved on scripted answers only, so the first runs go in three steps: a short trial, the A/A run and the
-A/B run.
+The first runs go in three steps: a short trial, the A/A run and the A/B run. They were done on 2026-12-28 with v0.1.5
+against v0.1.6-nightly.20261228: every check agreed with a reader of the answers of the trial and of the first A/A epoch,
+all 250 turns passed, and [what a run takes](#what-a-run-takes) has the measured figures. The records of the A/B run are
+`results/metrics/turn-speed-ab-h3588-20261228-a.jsonl` and `-b.jsonl`. The steps stay the same for another model or
+after a change of the scenarios.
 
 ### The machine
 
@@ -603,7 +606,7 @@ A check that refuses a right answer, or accepts a wrong one, is fixed before the
 the answer as a case of `tests/test_turn_speed_scenarios.py`, and the version of the scorer in `evals.toml`. The
 recorded rows keep the old results, so a fixed check needs a run in a new directory.
 
-The second purpose is to replace the assumptions of [the estimate](#what-a-run-takes). This prints them as measured:
+The second purpose is to compare the run with [the figures of the first one](#what-a-run-takes). This prints them:
 
 ```sh
 jq -s 'def mean: add / length;
@@ -620,7 +623,7 @@ The last command shows how much of the five-hour and the seven-day window of the
 from the answers, so take the figures before the trial from `/usage` of Claude Code. The difference is the trial's
 share, unless the subscription was used elsewhere meanwhile.
 
-Go on to the A/A run when every check agrees with your reading and the corrected estimate fits the windows.
+Go on to the A/A run when every check agrees with your reading and the time and the tokens fit the windows.
 
 ### The A/A run
 
@@ -668,37 +671,39 @@ subscription's account.
 
 ### What a run takes
 
-These are estimates, not measurements. Only the second for the stand comes from CI; the trial replaces the others.
+Measured on 2026-12-28 on a rented server with 6 vCPUs and 16 GB, over the 240 turns and 120 judge calls of the A/A and
+the A/B run, with Opus 5.6 on the route `main` and Sonnet 5.6 as the judge:
 
-| Assumption | Value | Why |
+| Figure | Value | Note |
 |---|---|---|
-| `s`, seconds of a turn | 30 | a guess; the engine, qb and the polling add about 0.06 s of it |
-| the stand, seconds a turn | 1 | measured in CI |
-| `r`, requests a turn | 4 | the right scripts have 1 to 4, 2.4 on average, and a model takes detours |
-| `p`, prompt tokens a request | 15,000 | the system prompt of a default install is 7,977 bytes, about 2,000 tokens; the tool definitions are more, and the results of the tools come on top |
-| `c`, cached share of the prompt | 0.75 | the first of 4 requests writes the cache and the others read it; the rest counts as written |
-| `o`, output tokens a request, with thinking | 500 | a guess |
-| a judge call | 8 s, 1,500 input and 500 output tokens | a guess; the message, the reference and two answers |
+| `s`, seconds of a turn | 7.4 | 1 to 26, by the scenario; the engine, qb and the polling add about 0.1 s of it |
+| the stand, seconds a turn | 1.9 | the time of the runs outside the turns |
+| `r`, requests a turn | 2.85 | the right scripts have 2.4 on average |
+| `p`, prompt tokens a request | 34,300 | the first request of a turn has about 31,000 already: the system prompt and 55 tools |
+| `c`, cached share of the prompt | 0.63 | the first request of a turn never found the cache warm |
+| `o`, output tokens a request, with thinking | 184 | |
+| a judge call | 1.6 s, 700 input and 170 output tokens | |
 
 With `T` turns (cases × epochs × 2) and `J` judge calls (cases × epochs, more when an answer cannot be read):
 
 ```text
-seconds = T × (s + 1) + J × 8
-tokens  = T × r × (p + o) + J × (1,500 + 500)
-USD     = (T × r × (p × (c × 0.20 + (1 − c) × 8) + o × 20) + J × (1,500 × 2 + 500 × 10)) / 1,000,000
+seconds = T × (s + 1.9) + J × 1.6
+tokens  = T × r × (p + o) + J × (700 + 170)
+USD     = (T × r × (p × (c × 0.20 + (1 − c) × 8) + o × 20) + J × (700 × 2 + 170 × 10)) / 1,000,000
 ```
 
 The prices are those of `token_prices.py`: Opus for the turns, Sonnet for the judge.
 
 | Run | Turns | Judge calls | Time | Tokens | List price |
 |---|---|---|---|---|---|
-| trial, 5 cases, 1 epoch | 10 | 5 | 6 min | 0.6 million | $1.73 |
-| A/A, 12 cases, 5 epochs | 120 | 60 | 70 min | 7.6 million | $20.76 |
-| A/B, 12 cases, 5 epochs | 120 | 60 | 70 min | 7.6 million | $20.76 |
+| trial, 5 cases, 1 epoch | 10 | 5 | 2 min | 1.0 million | $2.99 |
+| A/A, 12 cases, 5 epochs | 120 | 60 | 20 min | 11.6 million | $36.76 |
+| A/B, 12 cases, 5 epochs | 120 | 60 | 20 min | 12.1 million | $37.83 |
 
-The cached share weighs most: with nothing cached the turns of the A/A run cost $62 instead of $20. On a subscription
-the price is not billed. The tokens count against its windows, and how much of a window they take is unknown before the
-trial.
+The time leaves out the pause for reading. The cached share weighs most in the price: what the first requests write to
+the cache is most of it. On a subscription the price is not billed. The three runs took at most 2 points of the
+seven-day window of a Max 20x plan, which other work used at the same time. The vendor reported no five-hour window for
+that login, so its share is not known.
 
 ### When a run stops
 
@@ -727,7 +732,7 @@ Against it, or open:
 
 - No live turn was tried with such a token through qb.
 - A job on a hosted runner ends after 6 hours, and the job of `expensive-evals.yml` after 90 minutes. The A/A and the
-  A/B run with their judge take about 140 by the estimate.
+  A/B run with their judge took about 41 on a rented server.
 - Runners are shared and differ from each other. The noise of an A/A run holds for the machine it ran on, so both runs
   belong into one job.
 - There is one subscription secret, behind the protected environment `expensive-evals`. The model's commands run as the
@@ -746,9 +751,7 @@ It would need a workflow, or a `command` of `turn-speed.ab` in `evals.toml` with
 
 Open until a live run:
 
-- whether the checks accept the wording of a right answer and refuse that of a wrong one;
-- how many requests and which tools a turn takes, and how long the model thinks;
-- how the judge decides on real answers, and whether its answer can be read;
+- whether the checks refuse the wording of a wrong live answer: none of the 250 turns gave one;
 - a request that has tokens and whose route names no model: `ab.py` does not refuse it, and `report.py` fails when it
   sums the tokens by model;
 - the real Claude Code CLI with the MCP server of `skill-selection/`, whose tools it shows as `mcp__skills__*`;
