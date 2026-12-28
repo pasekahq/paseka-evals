@@ -1,7 +1,7 @@
 # Repository checks on every PR and push to main: shell syntax of the tracked scripts, the committed
 # scenario and eval registries, private data in the committed files, the manual-only trigger of the
-# workflows reaching the Claude token, and the stdlib-only unittest suite under tests/ (no
-# third-party installs, nothing to pin).
+# workflows reaching the Claude token, the stdlib-only unittest suite under tests/ (no third-party
+# installs), and one scripted turn of a pinned paseka release on the stand of turn-speed/.
 name: tests
 
 on:
@@ -24,7 +24,7 @@ jobs:
   test:
     name: test
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,3 +39,31 @@ jobs:
         run: ./paseka-evals workflows check
       - name: Unit tests
         run: python3 -I -m unittest discover -s tests -v
+      # The qb binary is the one ecosystem.lock of the paseka release names: change both together.
+      - name: Turn speed stand
+        env:
+          PASEKA_URL: https://github.com/pasekahq/paseka/releases/download/v0.1.6-nightly.20261228/paseka-x86_64-unknown-linux-musl.tar.gz
+          PASEKA_SHA256: 9fb14320e73d4812f6a61276643d6d567b9ab6a0adef8a75fe25008b6b61f4d8
+          QB_URL: https://github.com/pasekahq/quota-balancer/releases/download/v0.7.1/qb-x86_64-unknown-linux-musl
+          QB_SHA256: 581a347ef704792375639bb9f30068e9bc905b874b19522ef86136d57e429d8d
+        run: |
+          set -euo pipefail
+          fetch() {
+            curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 --output "$3" "$1"
+            echo "$2  $3" | sha256sum --check --strict -
+          }
+          fetch "$PASEKA_URL" "$PASEKA_SHA256" "$RUNNER_TEMP/paseka.tar.gz"
+          fetch "$QB_URL" "$QB_SHA256" "$RUNNER_TEMP/qb"
+          chmod +x "$RUNNER_TEMP/qb"
+          mkdir "$RUNNER_TEMP/paseka"
+          tar -xzf "$RUNNER_TEMP/paseka.tar.gz" -C "$RUNNER_TEMP/paseka"
+          # qb's gateway may connect to port 443 only, where the scripted model has to listen.
+          sudo sysctl -w net.ipv4.ip_unprivileged_port_start=443
+          status=0
+          python3 -I turn-speed/stand.py smoke --build "$RUNNER_TEMP/paseka" --qb "$RUNNER_TEMP/qb" \
+            --out "$RUNNER_TEMP/turn-speed" --work "$RUNNER_TEMP" || status=$?
+          if [ -f "$RUNNER_TEMP/turn-speed/row.json" ]; then
+            { echo '### Turn speed stand'; echo '```json'; cat "$RUNNER_TEMP/turn-speed/row.json"; echo '```'; } \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
