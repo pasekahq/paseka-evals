@@ -1,13 +1,18 @@
-"""What the tests of turn-speed/ share: stubs of `paseka-garden`, `paseka-plugins`, `paseka-engine` and `qb`, which
-this file is by the name it is started under, and `StandCase`, which runs stand.py on them.
+"""What the tests of turn-speed/ share: stubs of `paseka-garden`, `paseka-plugins`, `paseka-hive-mcp`, `paseka-engine`,
+`qb` and the hive's CLI, which this file is by the name it is started under, and `StandCase`, which runs stand.py on
+them.
 
 The file `mode` beside a stub says what the engine does with its turn: `hold` (it runs until interrupted, and leaves a
 process of a tool behind), `asks N` (N requests to the scripted model, then completed), `works` (it runs the calls of
 the scripted model until the model answers) or an outcome of C6. After it may stand `answered` (another outcome than
 `completed` with an answer), `silent` (`completed` without one), `bad-request` (the trace has an error of the request),
-`no-trace`, `no-catalog` (the engine did not get the plugin catalog), `exits` (the engine is gone before the turn
-ends) and `host-exits` (the plugin host is). `no-garden` makes the garden exit at its start.
+`no-trace`, `no-catalog` (the engine did not get the plugin catalog), `no-hive` (nor the tools of the hive), `exits`
+(the engine is gone before the turn ends) and `host-exits` (the plugin host is). `no-garden` makes the garden exit at
+its start.
+
+The hive keeps its cards in one JSON file. A pass starts the configured program of the heads for each card that waits.
 """
+import argparse
 import contextlib
 import io
 import json
@@ -27,6 +32,7 @@ import unittest.mock
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
@@ -71,9 +77,112 @@ def run_tool(config: dict, name: str, given: dict) -> str:
     if name == "skill_view":
         [skill] = Path(config["engine"]["skills_dir"]).glob(f"*/{given['name']}/SKILL.md")
         return json.dumps({"success": True, "content": skill.read_text("utf-8")})
+    if name.startswith("mcp__hive__"):
+        return json.dumps({"result": "", "structuredContent": hive_tool(config["hive_mcp"], name, given)})
     answer = ask_host(config, {"op": "call", "plugin": "nutrition", "tool": name.removeprefix("mcp__plugins__"),
                                "args": given})
     return json.dumps({"result": "", "structuredContent": answer.get("result")})
+
+
+def hive_tool(server: dict, name: str, given: dict) -> dict:
+    """What `paseka-hive-mcp` makes of one call through the hive's CLI."""
+    verb = name.removeprefix("mcp__hive__hive_")
+    argv = {"create": lambda: ["--json", "--created-by", "secretary", *(
+                word for key, value in given.items()
+                for word in ({"details": "--body"}.get(key, "--" + key.replace("_", "-")), str(value)))],
+            "list": lambda: ["--json", *(word for key, value in given.items() for word in (f"--{key}", value))],
+            "steer": lambda: [given["card_id"], given["note"]],
+            "cancel": lambda: [given["card_id"], given["reason"]]}[verb]()
+    done = subprocess.run([server["hive_command"], verb, *argv], stdout=subprocess.PIPE, text=True, check=True,
+                          env={"HIVE_CONFIG": server["hive_config"], "PATH": os.environ["PATH"]})
+    if verb == "list":
+        return {"cards": [{"card_id": card["id"], "round": 1, "state": card["state"], "title": card["title"]}
+                          for card in json.loads(done.stdout)]}
+    if verb == "create":
+        made = json.loads(done.stdout)
+        return {"card_class": "owner_task", "card_id": made["id"], "created": True, "state": made["state"]}
+    return {"message": done.stdout.strip(), "ok": True}
+
+
+def hive_cli() -> None:
+    """The hive's CLI on a store that `migrate` makes."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    import wheel_of_the_hive  # noqa: F401  the release's CLI needs its wheels too
+    config = tomllib.loads(Path(os.environ["HIVE_CONFIG"]).read_text("utf-8"))
+    store = Path(config["db"])
+    parser = argparse.ArgumentParser()
+    verbs = parser.add_subparsers(dest="verb")
+    for verb in ("migrate", "tick"):
+        verbs.add_parser(verb)
+    create = verbs.add_parser("create")
+    for name in ("title", "goal", "step", "source", "created-by"):
+        create.add_argument(f"--{name}", required=True)
+    for name in ("body", "accept-review", "script", "deliver", "reminder", "cron"):
+        create.add_argument(f"--{name}")
+    listed = verbs.add_parser("list")
+    listed.add_argument("--state", action="append")
+    listed.add_argument("--query", default="")
+    for verb in (create, listed, shown := verbs.add_parser("show")):
+        verb.add_argument("--json", action="store_true", required=True)
+    shown.add_argument("card")
+    for verb, words in (("steer", "text"), ("cancel", "reason")):
+        changed = verbs.add_parser(verb)
+        changed.add_argument("card")
+        changed.add_argument(words)
+    args = parser.parse_args()
+    if args.verb == "migrate":
+        texts = [Path(os.environ["HIVE_CONFIG"]).parent / text for text in config["texts"].values()]
+        if "SAMPLE" in "".join(text.read_text("utf-8") for text in texts):
+            sys.exit("hive: a text still has the first line of its sample")
+        store.write_text("{}", "utf-8")
+        return
+    cards = json.loads(store.read_text("utf-8"))
+    if args.verb == "create":
+        number = f"h_{len(cards) + 1:08x}"
+        cards[number] = {"id": number, "title": args.title, "goal": args.goal, "body": args.body or "",
+                         "state": "created", "version": 1, "kind": "recurring" if args.cron else "task",
+                         "reminder": args.reminder, "script": args.script, "block_reason": None, "steers": [],
+                         "runs": []}
+        print(json.dumps({"id": number, "created": True, "state": "created"}))
+    elif args.verb == "list":
+        print(json.dumps([{key: card[key] for key in ("id", "title", "state")} for card in cards.values()
+                          if card["state"] in (args.state or [card["state"]]) and args.query in card["title"]]))
+    elif args.verb == "show":
+        print(json.dumps(cards[args.card]))
+    elif args.verb == "steer":
+        cards[args.card]["steers"].append({"by": "secretary", "text": args.text})
+        print(f"{args.card} steer 1 recorded")
+    elif args.verb == "cancel":
+        cards[args.card].update(state="cancelled", version=cards[args.card]["version"] + 1)
+        print(f"{args.card} cancelled")
+    else:
+        for card in cards.values():
+            if card["state"] == "created" and card["script"]:
+                subprocess.run(["sh", card["script"]], stdout=subprocess.DEVNULL, check=True)
+                card["state"] = "done"
+            elif card["state"] == "created":
+                head = subprocess.Popen(config["vendors"]["claude"]["binary"], stdin=subprocess.PIPE,
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+                                        env={**os.environ, **config["head_env"]})
+                # The runner of the real hive holds the head's input open; here a process of its own does.
+                subprocess.Popen(["sleep", "60"], stdin=subprocess.DEVNULL, stdout=head.stdin,
+                                 stderr=subprocess.DEVNULL, start_new_session=True)
+                card.update(state="running", runs=[{"status": "running", "error": None, "pid": head.pid}])
+    store.write_text(json.dumps(cards), "utf-8")
+
+
+def serve_hive(config: dict) -> None:
+    server = config["hive_mcp"]
+    token = Path(server["token_file"]).read_text("utf-8")
+    sent = Path(config["engine"]["mcp"]["hive"]["env_file"]).read_text("utf-8")
+    if not Path(tomllib.loads(Path(server["hive_config"]).read_text("utf-8"))["db"]).exists():
+        sys.exit("paseka-hive-mcp: the hive has no store")
+    if sent != f"Authorization=Bearer {token}\n":
+        sys.exit("paseka-hive-mcp: the engine sends another token")
+    host, port = server["listen"].split(":")
+    listener = socket.create_server((host, int(port)))
+    print(f"paseka-hive-mcp: ready: {host}:{listener.getsockname()[1]}", file=sys.stderr, flush=True)
+    signal.pause()
 
 
 def work(config: dict) -> tuple[str | None, list[str]]:
@@ -117,6 +226,8 @@ class Engine(BaseHTTPRequestHandler):
         if "no-catalog" in self.flags:
             print("paseka-engine: plugins catalog: no answer; the prompt keeps its catalog", file=sys.stderr,
                   flush=True)
+        if "no-hive" in self.flags:
+            print("paseka-engine: Failed to connect to MCP server 'hive': refused", file=sys.stderr, flush=True)
         if "host-exits" in self.flags:
             ask_host(self.config, {"op": "exit"})
         return {"accepted": True, "turn": "t-1", "queue_depth": 0}
@@ -223,6 +334,8 @@ def serve_plugins(config: dict) -> None:
 
 
 def main() -> None:
+    if Path(sys.argv[0]).name == "hive.py":
+        return hive_cli()
     name, config = Path(sys.argv[0]).name, Path(sys.argv[sys.argv.index("--config") + 1])
     mode = (Path(sys.argv[0]).parent / "mode").read_text("utf-8")
     if inherited := [k for k in os.environ if k.startswith("PASEKA_")]:
@@ -237,14 +350,17 @@ def main() -> None:
         print("paseka-garden ready x", flush=True)
     elif name == "paseka-plugins":
         serve_plugins(tomllib.loads(config.read_text("utf-8")))
+    elif name == "paseka-hive-mcp":
+        serve_hive(tomllib.loads(config.read_text("utf-8")))
     else:
         Engine.config = tomllib.loads(config.read_text("utf-8"))
         engine = Engine.config["engine"]
-        listed = engine.get("mcp_servers", "").split(",")
+        listed = [server.strip() for server in engine.get("mcp_servers", "").split(",")]
         if unlisted := engine.get("mcp", {}).keys() - set(listed):
             sys.exit(f"paseka-engine: {sorted(unlisted)} not listed in engine.mcp_servers")
-        host = urllib.parse.urlsplit(engine["mcp"]["plugins"]["url"])
-        socket.create_connection((host.hostname, host.port)).close()
+        for server in engine["mcp"].values():
+            host = urllib.parse.urlsplit(server["url"])
+            socket.create_connection((host.hostname, host.port)).close()
         Engine.mode, *flags = [mode] if mode.startswith("asks ") else mode.split()
         Engine.flags, Engine.trace = set(flags), Path(engine["trace_file"])
         server = socketserver.ThreadingUnixStreamServer(engine["c6_socket"], Engine)
@@ -271,7 +387,16 @@ class StandCase(unittest.TestCase):
         seed = self.build / "plugins/nutrition/seed/products.json"
         seed.parent.mkdir(parents=True)
         seed.write_text(json.dumps(PRODUCTS), "utf-8")
-        for name in ("paseka-engine", "paseka-garden", "paseka-plugins", "qb"):
+        hive = self.build / "hive-py"
+        for part in ("scripts", "texts", "wheels"):
+            (hive / part).mkdir(parents=True)
+        texts = tomllib.loads((ROOT / "turn-speed/default/hive.toml.in").read_text("utf-8"))["texts"]
+        for name in texts.values():
+            (hive / "texts" / f"{Path(name).name}.sample").write_text("SAMPLE\nBe brief.\n", "utf-8")
+        with zipfile.ZipFile(hive / "wheels/wheel-1-py3-none-any.whl", "w") as wheel:
+            wheel.writestr("wheel_of_the_hive.py", "")
+        for name in ("paseka-engine", "paseka-garden", "paseka-plugins", "paseka-hive-mcp", "qb",
+                     "hive-py/scripts/hive.py"):
             binary = self.build / name
             binary.write_text(f"#!{sys.executable} -I\n{Path(__file__).read_text('utf-8')}", "utf-8")
             binary.chmod(0o755)

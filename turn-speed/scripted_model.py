@@ -3,10 +3,11 @@
 import errno
 import json
 import random
+import re
 import socketserver
 import threading
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # The sandbox of qb's gateway connects to this port only, on any address.
@@ -16,9 +17,15 @@ RESULTS_SHOWN = 1000
 
 
 @dataclass(frozen=True)
+class Found:
+    """An argument of a call that only the newest tool results hold: the first group of `pattern` in them."""
+    pattern: str
+
+
+@dataclass(frozen=True)
 class Step:
     """One answer: a text, or tool calls as (name, input) pairs, sent `delay_s` after its request arrived. It is given
-    only to a request whose newest tool results hold every text of `needs`."""
+    only to a request whose newest tool results hold every text of `needs` and every argument that is `Found`."""
     delay_s: float
     input_tokens: int
     output_tokens: int
@@ -46,6 +53,12 @@ def tool_results(messages: list[dict]) -> str:
                 content = block.get("content", "")  # the vendor's API lets an empty result leave it out
                 texts += [content] if isinstance(content, str) else [c["text"] for c in content if c["type"] == "text"]
     return "\n".join(texts)
+
+
+def filled(given: dict, results: str) -> dict:
+    """The arguments `given` with each `Found` replaced from `results`, which hold it."""
+    return {name: re.search(value.pattern, results)[1] if isinstance(value, Found) else value
+            for name, value in given.items()}
 
 
 def stream(step: Step, number: int, model: str) -> bytes:
@@ -102,11 +115,14 @@ class ScriptedModel(ThreadingHTTPServer):
                 return self.asked, None
             step = self.script[self.asked - 1]
             results = tool_results(messages)
-            if missing := [text for text in step.needs if text not in results]:
+            missing = [text for text in step.needs if text not in results]
+            missing += [value.pattern for _, given in step.calls for value in given.values()
+                        if isinstance(value, Found) and not re.search(value.pattern, results)]
+            if missing:
                 self.refused.append(f"step {self.asked} of the script needs {missing} in the tool results, "
                                     f"which are {results[:RESULTS_SHOWN]!r}")
                 return self.asked, None
-            return self.asked, step
+            return self.asked, replace(step, calls=tuple((tool, filled(given, results)) for tool, given in step.calls))
 
     def refuse(self, what: str) -> None:
         with self.lock:

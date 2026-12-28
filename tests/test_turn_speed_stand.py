@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "turn-speed"))
 
 import stand  # noqa: E402
 import stand_config  # noqa: E402
-from scripted_model import ScriptedModel, Step  # noqa: E402
+from scripted_model import Found, ScriptedModel, Step  # noqa: E402
 from turn_row import Turn, build_row, read_trace  # noqa: E402
 from turn_speed_stub import WAIT_S, StandCase  # noqa: E402
 
@@ -93,6 +93,21 @@ class ScriptedAnswers(unittest.TestCase):
                 self.assertEqual(model.problems(), [] if status == 200 else [
                     "step 1 of the script needs ['sea'] in the tool results, which are 'calm'"])
 
+    def test_an_argument_is_taken_from_the_newest_tool_results(self):
+        step = Step(delay_s=0, input_tokens=1, output_tokens=1,
+                    calls=(("show", {"card": Found(r'"id": "(h_\d)", "sea": "calm"'), "brief": True}),))
+        cases = {'[{"id": "h_1", "sea": "rough"}, {"id": "h_2", "sea": "calm"}]': ({"card": "h_2", "brief": True}, []),
+                 '[{"id": "h_1", "sea": "rough"}]': (None, ["step 1 of the script needs"])}
+        for result, (given, problems) in cases.items():
+            with self.subTest(result):
+                model = self.serve(step)
+                _, events = self.ask(model, messages=(
+                    {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "content": result}]},))
+                sent = [json.loads(e["delta"]["partial_json"]) for e in events if e["type"] == "content_block_delta"]
+                self.assertEqual(sent, [given] if given else [])
+                self.assertEqual([p[:len(start)] for p, start in zip(model.problems(), problems, strict=True)],
+                                 problems)
+
     def test_an_unused_step_is_named(self):
         model = self.serve(text("first"), text("second"))
         self.ask(model)
@@ -119,30 +134,47 @@ def leaves(table: dict, prefix: str = "") -> dict:
 
 class Config(unittest.TestCase):
     PLACES = (Path("/b"), Path("/r/home"), Path("/r/run"))
-    TAKEN = (Path("/r/gw.sock"), Path("/r/web/helper"), "127.0.0.1:4711")
+    TAKEN = (Path("/r/gw.sock"), Path("/r/web/helper"), Path("/r/hive/cli"), "127.0.0.1:4711", "127.0.0.1:4712")
+    PROGRAMS = (Path("/r/hive/cli"), Path("/r/hive/head"))
+
+    def changed(self, default: dict, ours: dict) -> dict:
+        default, ours = leaves(default), leaves(ours)
+        return {k: ours.get(k) for k in default.keys() | ours.keys() if default.get(k) != ours.get(k)}
 
     def test_the_stand_differs_from_a_default_install_only_as_listed(self):
-        default = leaves(stand_config.default_config(*self.PLACES))
-        ours = leaves(stand_config.stand_config(*self.PLACES, *self.TAKEN))
-        changed = {k: ours.get(k) for k in default.keys() | ours.keys() if default.get(k) != ours.get(k)}
+        changed = self.changed(stand_config.default_config(*self.PLACES),
+                               stand_config.stand_config(*self.PLACES, *self.TAKEN))
         state = "/r/home/.local/state/paseka"
         self.assertEqual(changed, {
             "engine.detach_after": 0, "engine.owner_call_budget": 0,
             "engine.trace_file": f"{state}/engine/trace.ndjson", "qb.socket": "/r/gw.sock",
             "garden.owner.name": "Vera Example", "garden.owner.aliases": ["Vera"],
             "engine.web_helper": "/r/web/helper", "plugins.listen": "127.0.0.1:0",
-            "engine.mcp.plugins.url": "http://127.0.0.1:4711/mcp"})
+            "engine.mcp.plugins.url": "http://127.0.0.1:4711/mcp", "hive_mcp.listen": "127.0.0.1:0",
+            "engine.mcp.hive.url": "http://127.0.0.1:4712/mcp", "hive_mcp.hive_command": "/r/hive/cli"})
+
+    def test_the_hive_differs_from_a_default_install_only_as_listed(self):
+        changed = self.changed(stand_config.default_hive_config(*self.PLACES),
+                               stand_config.stand_hive_config(*self.PLACES, *self.PROGRAMS))
+        self.assertEqual(changed, {
+            "launcher": "popen", "vendors.claude.binary": ["/r/hive/head"], "resources.enabled": False,
+            "card_show_command": "/r/hive/cli show"})
 
     def test_a_default_install_is_the_full_profile_on_claude(self):
         config = stand_config.default_config(*self.PLACES)
         self.assertEqual(config["engine"]["routes"]["main"]["context_length"], 1000000)
         self.assertEqual(config["garden"]["socket"], "/r/run/paseka/garden.sock")
         self.assertNotIn("embedder", config["garden"])
-        self.assertNotIn("@", json.dumps(config))
+        self.assertEqual(config["engine"]["mcp_servers"], "plugins, hive")
+        hive = stand_config.default_hive_config(*self.PLACES)
+        self.assertEqual(config["hive_mcp"]["hive_config"], hive["head_env"]["HIVE_CONFIG"])
+        self.assertEqual(config["garden"]["producer_key_file"], hive["inbox_producer_key_file"])
+        self.assertNotIn("@", json.dumps([config, hive]))
 
     def test_the_written_file_holds_the_config(self):
-        config = stand_config.stand_config(*self.PLACES, *self.TAKEN)
-        self.assertEqual(tomllib.loads(stand_config.to_toml(config)), config)
+        for config in (stand_config.stand_config(*self.PLACES, *self.TAKEN),
+                       stand_config.stand_hive_config(*self.PLACES, *self.PROGRAMS)):
+            self.assertEqual(tomllib.loads(stand_config.to_toml(config)), config)
 
 
 T0 = 1000.0
@@ -211,7 +243,12 @@ class Command(StandCase):
         row = self.row(case)
         self.assertEqual((row["outcome"], row["end"], row["error"], row["passed"]),
                          ("interrupted", end, error, False))
-        self.assertEqual({(c["ok"], c["detail"]) for c in row["checks"]}, {(None, None)})
+        self.assert_only_the_stand_is_judged(row)
+
+    def assert_only_the_stand_is_judged(self, row: dict):
+        """After a turn without an answer that changed nothing."""
+        self.assertEqual({(c["kind"] == "extra_action", c["ok"], c["detail"]) for c in row["checks"]},
+                         {(True, True, None), (False, None, None)})
 
     def turn(self, mode: str, *options: str) -> tuple[int, dict]:
         """The exit status and the row of `short-question` on a gateway that is never asked."""
@@ -235,16 +272,17 @@ class Command(StandCase):
         [root] = self.work.iterdir()
         config = tomllib.loads((root / "home/.config/paseka/paseka.toml").read_text("utf-8"))
         self.assertEqual(config["qb"]["socket"], str(self.tmp / "gw.sock"))
-        self.assertEqual(sorted(p.stem for p in (root / "logs").iterdir()), ["engine", "garden", "plugins"])
+        self.assertEqual(sorted(p.stem for p in (root / "logs").iterdir()), ["engine", "garden", "hive-mcp", "plugins"])
         self.assertEqual(stand.processes_of(self.work), [])
 
-    def test_a_failed_turn_is_a_row_with_no_check_judged_and_a_failed_run(self):
+    def test_a_failed_turn_is_a_row_with_only_the_stand_judged_and_a_failed_run(self):
         proc = self.start("failed", "short-question")
         _, err = proc.communicate(timeout=WAIT_S)
         self.assertEqual(proc.returncode, 1)
         row = self.row("short-question")
         self.assertEqual((row["outcome"], row["error"]), ("failed", "gateway error: the stub's own"))
-        self.assertEqual((row["passed"], {c["ok"] for c in row["checks"]}), (False, {None}))
+        self.assertFalse(row["passed"])
+        self.assert_only_the_stand_is_judged(row)
         self.assertIn("--- engine: last 1 of 1 lines", err)
         self.assert_nothing_left()
 
@@ -302,11 +340,25 @@ class Command(StandCase):
         self.assertEqual(row["error"], "the prompt lacks the plugin catalog: paseka-engine: plugins catalog: "
                                        "no answer; the prompt keeps its catalog")
 
+    def test_a_model_without_the_tools_of_the_hive_is_named(self):
+        _, row = self.turn("completed no-hive")
+        self.assertEqual((row["end"], row["error"]), (
+            "stand", "the model lacks tools: paseka-engine: Failed to connect to MCP server 'hive': refused"))
+
+    def test_heads_that_run_are_gone_after_a_turn_that_is_cut(self):
+        proc = self.start("hold", "steer-card", "--turn-timeout", "0.3")
+        _, err = proc.communicate(timeout=WAIT_S)
+        self.assertEqual(proc.returncode, 1, err)
+        self.assert_interrupted("steer-card", "timeout", "the turn did not end within 0.3 s")
+        self.assert_nothing_left()
+
     def test_only_a_completed_turn_with_every_check_true_passes(self):
         good, bad = stand.Check("a", "fact", True), stand.Check("b", "fact", False, "found c")
+        still, meddled = (stand.Check("d", "extra_action", ok, "changed e") for ok in (True, False))
         cases = [("answer", "calm", [good], True, [True]), ("answer", "calm", [good, bad], False, [True, False]),
                  ("gave_up", "calm", [good], False, [True]), ("stand", "calm", [good], False, [True]),
-                 ("no_answer", None, [good, bad], False, [None, None])]
+                 ("no_answer", None, [good, bad], False, [None, None]),
+                 ("no_answer", None, [still, meddled], False, [True, False])]
         for end, answer, checks, passed, oks in cases:
             with self.subTest(end, answer=answer):
                 fields = stand.judged(checks, {"end": end, "answer": answer})
