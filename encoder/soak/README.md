@@ -8,11 +8,11 @@ vector is still byte-exact at the end.
 
 Everything is stdlib Python 3.10+. The harness uses the product repository's own e2e helpers
 (`ci/garden_e2e.py`, `ci/garden_e2e_lib.py`, `ci/garden_run.py`, `ci/inbox_load.py`) at the
-commit under test. It uses the names from after the rename to paseka (`ad841564`, 2026-11-29) and
-was last run for 10 minutes on v0.1.6-nightly.20261229. For a commit before the rename take
-this directory at `e72737c4`. Pass the helpers' directory with `--ci` (or `PASEKA_CI`). Nothing here
-reads a host name, an IP or a fixed path. All data is synthetic: the corpus is built from the kit's
-`synthetic-664.jsonl`.
+commit under test. That commit must have paseka `11f8e9c9` (2026-12-22), which gave them the `judge`
+the harness calls. For a commit before the rename to paseka (`ad841564`, 2026-11-29) take this
+directory at `e72737c4`; the commits between the two are not supported. Pass the helpers' directory
+with `--ci` (or `PASEKA_CI`). Nothing here reads a host name, an IP or a fixed path. All data is
+synthetic: the corpus is built from the kit's `synthetic-664.jsonl`.
 
 ## Files
 
@@ -145,6 +145,12 @@ the smallest corpus where every entity has 3 facts, so the judge gets hinted ite
 spreads passages over 200 synthetic people. Add `--stop-file /tmp/soak-smoke/STOP` to test the
 stop file, or end the run with `timeout -s TERM`. The daemon runs under `setsid`, so a signal to
 the driver's process group does not reach it.
+
+A smoke shows that the harness works with the commit, not that the daemon's memory is flat: the limits
+are a rate per hour, so a few minutes leave 5 to 15 kB for a process that is still settling. On
+v0.1.6-nightly.20261229 a 10-minute smoke on a 3-core host ended as FAIL for the daemon's memory growth
+(68 kB RSS and 33 kB dirty against 15 kB) and its open files (13, in one sample 16, against a spread of
+2). Every other check passed.
 
 ## Full 24 h run on a rented machine (BitLaunch, 1 GB / 1 vCPU)
 

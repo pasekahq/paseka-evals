@@ -2,6 +2,7 @@
 a stub of the product's e2e helpers. No daemon is started."""
 
 import json
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -11,6 +12,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "encoder" / "soak"))
 
+import soak  # noqa: E402
 import soakstats  # noqa: E402
 
 NAME = "end-of-run checks ran (reference bytes, integrity)"
@@ -151,6 +153,22 @@ def meminfo():
 
 
 class MatrixRows(unittest.TestCase):
+    def test_a_sample_counts_the_current_facts_that_do_not_wait_for_the_judge(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "garden.sqlite3"
+            with sqlite3.connect(db) as c:
+                c.executescript("""
+                    CREATE TABLE facts (seq INTEGER, id TEXT, superseded_at INTEGER, sensitivity TEXT);
+                    INSERT INTO facts VALUES (1, 'in', NULL, 'private'), (2, 'closed', 9, 'private'),
+                        (3, 'secret', NULL, 'secret'), (4, 'waits', NULL, 'public'), (5, 'no vector', NULL, 'public');
+                    CREATE TABLE fact_vectors (fact INTEGER);
+                    INSERT INTO fact_vectors VALUES (1), (2), (3), (4);
+                    CREATE TABLE reconcile_queue (fact TEXT);
+                    INSERT INTO reconcile_queue VALUES ('waits');
+                    CREATE TABLE model_checks (passed_at INTEGER, failed_at INTEGER);""")
+            counts, _ = soak.store_counts(db)
+        self.assertEqual((counts["vectors"], counts["matrix_rows"]), (4, 1))
+
     def test_memory_is_measured_against_the_rows_the_daemon_holds(self):
         """A vector of a fact that waits for the judge is not in memory and explains no growth."""
         def explained(**store):
