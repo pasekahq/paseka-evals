@@ -387,8 +387,9 @@ a model on the Claude subscription. Nothing starts it but a manual dispatch:
    оценки") per sub-eval, the total, and the weekly ceiling. It fails, and nothing runs, for an
    unknown or repeated sub-eval, one placed on `bitlaunch`, or one without a `command`.
 2. Job `run` takes the environment `expensive-evals` (deployments from `main` only, no required
-   reviewer: it starts right away) and runs one at a time (concurrency group `expensive-evals`, never cancelled), for at most 90
-   minutes. It checks out pasekahq/paseka main, installs the Claude Code CLI pinned by paseka's
+   reviewer: it starts right away) and runs one at a time (concurrency group `expensive-evals`), for at most 90
+   minutes. A run that starts meanwhile waits and cancels neither the running nor a waiting one (`queue: max`: up to
+   100 wait, GitHub cancels any beyond). It checks out pasekahq/paseka main, installs the Claude Code CLI pinned by paseka's
    `ci/claude-cli` lockfile, for `skill-selection.pick` downloads the newest paseka release (nightlies included,
    checked against its sha256 file) and checks out paseka at its tag, and for each sub-eval in order runs `paseka-evals ceiling` and then the
    sub-eval's `command` in the checkout of main (`skill-selection.pick`: in that of the tag, with `PASEKA_RELEASE`
@@ -402,8 +403,8 @@ a `claude setup-token` token of the subscription kept as a secret of the environ
 Claude Code's `/usage` (`seven_day.utilization`, no model tokens). A `claude setup-token` token has only the
 scope `user:inference`, and that endpoint answers it 403 (no `user:profile`); then `ceiling` sends one
 `POST /v1/messages` of one output token to the newest Haiku of `GET /v1/models` (else `claude-haiku-4-5`)
-and reads the header `anthropic-ratelimit-unified-7d-utilization` of the answer (a share of the weekly
-limit, an error answer such as 429 included). It exits 0 below the ceiling and 1 at or above it. It exits
+and reads the header `anthropic-ratelimit-unified-7d-utilization` of the answer (read as a share of the weekly
+limit whatever its size, 1.02 as 102 %; an error answer such as 429 included). It exits 0 below the ceiling and 1 at or above it. It exits
 2, so the run stops, when the token is missing or the usage cannot be read: another HTTP error of the
 usage endpoint (401, 404, …), no answer, an answer without a number in `seven_day.utilization`, or a
 probe answer without a non-negative number in that header.
