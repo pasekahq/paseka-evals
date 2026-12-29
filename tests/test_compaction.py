@@ -346,6 +346,7 @@ class FailedCalls(unittest.TestCase):
             self.run_cli("ask")
         self.assertEqual(self.rows(self.run_cli("report")),
                          ["| A | 1 | 0 | 4 | 2 | 2 | 0 | 0 |", "| B | 1 | 0 | 4 | 0 | 4 | 0 | 0 |"])
+        self.answers = lambda purpose, n: "I do not remember that."
         self.run_cli("ask", "--max-questions", "2")  # a narrower call does not narrow the count
         self.assertEqual(self.report_row(self.run_cli("report"), "B"), "| B | 1 | 0 | 4 | 2 | 2 | 0 | 0 |")
 
