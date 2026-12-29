@@ -252,7 +252,36 @@ class SnapshotSetTest(unittest.TestCase):
             self.assertIn("bad.tar.gz: refusing member '../outside.txt'", str(cm.exception))
             self.assertFalse((d / "out" / "outside.txt").exists())
 
+    def test_build_refuses_a_run_cut_short(self):
+        def cut(name, change):
+            with self.subTest(name), tempfile.TemporaryDirectory() as d:
+                d = Path(d)
+                meta = make_run(d / "run")
+                ck_path = d / "run" / "src" / "memorybench" / "data" / "runs" / RUN / "checkpoint.json"
+                ck = json.loads(ck_path.read_text())
+                change(ck["questions"])
+                ck_path.write_text(json.dumps(ck))
+                with self.assertRaises(SystemExit) as cm:
+                    snapshots.build(d / "run", meta, d / "run" / "ctx", d / "assets", "abcdef1")
+                self.assertIn("conv-9-q2", str(cm.exception))
+                self.assertFalse((d / "assets").exists())
+        cut("the judge call failed", lambda qs: qs["conv-9-q2"]["phases"].update(evaluate={"status": "failed"}))
+        cut("no score", lambda qs: qs["conv-9-q2"]["phases"].update(evaluate={"status": "completed"}))
+        cut("never answered", lambda qs: qs["conv-9-q2"]["phases"].update(answer={"status": "pending"}))
+        cut("never asked", lambda qs: qs.pop("conv-9-q2"))
+
     # --- the figures ---
+
+    def test_figures_refuse_a_question_without_a_verdict(self):
+        key = (RUN, "conv-9-q2")
+        data = dict(self.data, verdicts={**self.data["verdicts"], key: {"status": "failed", "score": None}})
+        with self.assertRaises(SystemExit) as cm:
+            figures.figures(data, self.snap, self.meta, None)
+        self.assertIn("conv-9-q2", str(cm.exception))
+        # a question the answer run was not given has no row, and is not in the count
+        left_out = {k: v for k, v in self.data["verdicts"].items() if k != key}
+        recs, _ = figures.figures(dict(self.data, verdicts=left_out), self.snap, self.meta, None)
+        self.assertEqual([r["n"] for r in recs if r["metric"] == "e2e_errors.total" and r["slice"] == {}], [5])
 
     def test_records_are_valid(self):
         reg = records.load_registry()
@@ -317,6 +346,24 @@ class SnapshotSetTest(unittest.TestCase):
 
 
 class AnalyzeRecords(unittest.TestCase):
+    def test_a_run_cut_short_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d) / "run"
+            (Path(d) / "meta.json").write_text(json.dumps(make_run(root)))
+            cmd = [sys.executable, "-I", str(REPO / "memorybench" / "analyze.py"), "--records", str(Path(d) / "r.jsonl"),
+                   "--meta", str(Path(d) / "meta.json"), RUN]
+            env = {**os.environ, "PASEKA_EVAL_ROOT": str(root)}
+            self.assertEqual(subprocess.run(cmd, env=env, capture_output=True).returncode, 0)
+            (Path(d) / "r.jsonl").unlink()
+            ck_path = root / "src" / "memorybench" / "data" / "runs" / RUN / "checkpoint.json"
+            ck = json.loads(ck_path.read_text())
+            ck["questions"]["conv-9-q2"]["phases"]["evaluate"] = {"status": "failed"}
+            ck_path.write_text(json.dumps(ck))
+            done = subprocess.run(cmd, env=env, capture_output=True, text=True)
+            self.assertEqual(done.returncode, 1)
+            self.assertIn("conv-9-q2", done.stderr)
+            self.assertFalse((Path(d) / "r.jsonl").exists())
+
     def test_accuracy_false_premise_and_answer_tokens(self):
         meta = {"run": {"id": "r", "at": "2026-12-12T00:00:00Z", "class": "model-chain", "source": None, "url": None},
                 "subject": {"release": None, "commit": None}, "models": {"night": "a", "answer": "b", "judge": "c"},

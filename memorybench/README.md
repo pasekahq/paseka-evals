@@ -143,6 +143,12 @@ The two outputs together are `results/metrics/memorybench-2026-12-12.jsonl`. Bui
 again from the run directory gives the same sha256 (`snapshots.py build --root ... --meta ...
 --context-tokens <dir of context-at-k.ts output> --out assets`).
 
+A run cut short is refused, not published over fewer questions: `snapshots.py build` and `answers`,
+`analyze.py --records` and `figures.py` exit with an error naming the first question without an answer or a
+verdict, `build` also one of the selection file that the run lacks. `answers` also refuses a run whose search
+results (the files its checkpoint names) are not those of the input set's S3. Resume the run in MemoryBench,
+then build again.
+
 ### Pin, fetch and publish
 
 A pin file is one line, `<repo> <tag> <sha256 of the set's index.json>`, separated by single

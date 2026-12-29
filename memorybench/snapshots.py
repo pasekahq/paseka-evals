@@ -36,7 +36,8 @@ six (no release): `figures.py --set DIR` and `analyze.py --index DIR/index.json 
 read it. `--input-set` is the input set unpacked by `extract`, `--pin-line` its pin line. RUN_ROOT
 holds `src/memorybench/data/runs/<run>/` (checkpoint.json, prompts/) of every run of RUN_META, whose
 runs are the set's (`--run SET_RUN=MB_RUN` when the run's own MemoryBench run has another name);
-every question S3 searched must be among the run's. The harness inputs are RUN_ROOT's `adapter/harness.patch`
+every question S3 searched must be among the run's, and the search results the run answered from (the files its
+checkpoint names) must be S3's. The harness inputs are RUN_ROOT's `adapter/harness.patch`
 and `adapter/pstack.py` when present, else this checkout's.
 
 RUN_ROOT is the run's directory as `pipeline.py` left it: `bin/SHA256SUMS`, `adapter/`,
@@ -45,6 +46,10 @@ the night's `night/cassette.jsonl` when `pstack.py night --record` wrote one),
 `src/memorybench/data/{benchmarks,runs}/` and `logs/latency-<run>.json`. Nothing of a
 container's `paseka.toml` (host paths) and no log goes into a snapshot. `--context-tokens` holds
 `<run>.jsonl` of `scripts/context-at-k.ts`.
+
+`build` and `answers` refuse a run with a question that was not answered and judged, before they write anything:
+its accuracy would be over fewer questions than it names. `build` also refuses one that lacks a question of its
+selection file.
 """
 import argparse
 import gzip
@@ -137,6 +142,27 @@ class Run:
 
     def dataset_file(self, ds: str) -> Path:
         return self.mb / "data" / "benchmarks" / self.meta["datasets"][ds]["path"]
+
+    def result_file(self, q: dict) -> Path | None:
+        """The search result file the checkpoint names for a question, the one its answer was made from."""
+        rf = q["phases"].get("search", {}).get("resultFile")
+        if not rf:
+            return None
+        return Path(rf) if os.path.isabs(rf) else self.mb / rf
+
+
+def refuse_unfinished(run: str, questions: dict) -> None:
+    """Exit when a question of a run's checkpoint has no answer or no verdict."""
+    def lacks(q: dict) -> str | None:
+        answer, verdict = q["phases"].get("answer", {}), q["phases"].get("evaluate", {})
+        if answer.get("status") != "completed":
+            return "answer"
+        return None if verdict.get("status") == "completed" and verdict.get("score") is not None else "verdict"
+
+    left = [(qid, what) for qid, q in sorted(questions.items()) if (what := lacks(q))]
+    if left:
+        raise SystemExit(f"run {run}: {len(left)} of {len(questions)} question(s) unfinished, first {left[0][0]} "
+                         f"(no {left[0][1]}): resume the run until every question is answered and judged")
 
 
 def locomo_evidence(qa: dict, sample: str) -> list[str]:
@@ -247,9 +273,8 @@ def build_search(run: Run, d: Path, ctx_dir: Path) -> None:
     for r in run.meta["runs"]:
         (d / "results" / r).mkdir(parents=True)
         for qid, q in sorted(run.checkpoints[r]["questions"].items()):
-            rf = q["phases"].get("search", {}).get("resultFile")
-            if rf:
-                p = Path(rf) if os.path.isabs(rf) else run.mb / rf
+            p = run.result_file(q)
+            if p:
                 shutil.copyfile(p, d / "results" / r / f"{qid}.json")
         lat = run.root / "logs" / f"latency-{r}.json"
         if lat.exists():
@@ -327,6 +352,13 @@ def finish(stage_dir: Path, kind: str, name: str, info: dict, out: Path) -> dict
 
 def build(root: Path, meta: dict, ctx_dir: Path, out: Path, builder_commit: str | None) -> dict:
     run = Run(root, meta)
+    for r, rm in meta["runs"].items():
+        questions = run.checkpoints[r]["questions"]
+        lacking = sorted(set((root / "selection" / rm["selection"]).read_text().split()) - set(questions))
+        if lacking:
+            raise SystemExit(f"run {r}: {len(lacking)} question(s) of {rm['selection']} not in the run, "
+                             f"first {lacking[0]}")
+        refuse_unfinished(r, questions)
     identity = meta["subject"]["identity"]
     models = meta["models"]
     bins = sha256_file(root / "bin" / "SHA256SUMS")
@@ -599,6 +631,11 @@ def harness_inputs(root: Path, run: Run, meta: dict) -> dict:
             "provider": sha256_file(provider) if provider.is_file() else None, "pstack": sha256_file(pick("pstack.py"))}
 
 
+def search_results(path: Path | None) -> list | None:
+    """The results in a search result file, None without one."""
+    return json.loads(path.read_text())["results"] if path is not None and path.is_file() else None
+
+
 def answers(root: Path, meta: dict, input_set: Path, pin_line: str, out: Path, dirs: dict[str, str] | None = None,
             builder_commit: str | None = None) -> dict:
     """S4 and S5 of an answer run on the S3 of the unpacked set `input_set` (pin line `pin_line`) into the new
@@ -622,6 +659,12 @@ def answers(root: Path, meta: dict, input_set: Path, pin_line: str, out: Path, d
         if lacking:
             raise SystemExit(f"run {r}: {len(lacking)} question(s) of S3 {n3} not in the answer run, "
                              f"first {lacking[0]}: not an answer run on this S3")
+        other = [qid for qid, q in sorted(ck["questions"].items())
+                 if search_results(run.result_file(q)) != search_results(input_set / n3 / "results" / r / f"{qid}.json")]
+        if other:
+            raise SystemExit(f"run {r}: the search results of {len(other)} question(s) are not those of S3 {n3}, "
+                             f"first {other[0]}: not an answer run on this S3")
+        refuse_unfinished(r, ck["questions"])
     if out.exists():
         raise SystemExit(f"{out} exists")
     out.mkdir(parents=True)
