@@ -2,10 +2,12 @@
 
 import hashlib
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from datetime import datetime, timezone
+from unittest import mock
 
 from evals_fixtures import run_main  # puts the checkout root on sys.path
 
@@ -281,19 +283,23 @@ OTHER = "pasekahq/paseka-evals snapshots-memorybench-2026-12-12 " + "7" * 64
 
 
 class FakeGh:
-    def __init__(self, issues, assets=None, deploys=(), sets=(), runs=None):
+    def __init__(self, issues, assets=None, deploys=(), sets=(), runs=None, fails=None):
+        """`fails`: part of a path -> the HTTP status (None: no answer) of each next call of it, "ok" to answer."""
         self.issues, self.assets, self.deploys, self.calls = issues, assets, list(deploys), []
-        self.sets, self.runs = list(sets), runs or {}
+        self.sets, self.runs, self.fails = list(sets), runs or {}, {k: list(v) for k, v in (fails or {}).items()}
 
     def api(self, path, method="GET", fields=None):
         self.calls.append((method, path, fields))
+        for part, statuses in self.fails.items():
+            if part in path and statuses and (status := statuses.pop(0)) != "ok":
+                raise site_host.GhError(f"HTTP {status}", status)
         if method != "GET":
             return {}
         if "/issues?" in path:
             return self.issues
         if path.endswith("/releases/tags/site-runs"):
             if self.assets is None:
-                raise InputError("404")
+                raise site_host.GhError("HTTP 404", 404)
             return {"assets": [{"name": n, "updated_at": t} for n, t in self.assets.items()]}
         if "/releases?" in path:
             return [{"tag_name": t, "published_at": at, "draft": False} for t, at in self.sets]
@@ -355,6 +361,88 @@ class Poll(unittest.TestCase):
         site_host.poll(self.regs, gh, FakeHive("done"), "o/r", "o/site")
         self.assertIn(("POST", "repos/o/r/issues/7/labels", {"labels": ["site-run:failed"]}), gh.calls)
         self.assertFalse(any(c[1].endswith("/dispatches") for c in gh.calls))
+
+    def test_a_done_card_is_failed_only_after_github_said_its_asset_is_missing(self):
+        done = issue(labels=("site-run", "site-run:card"))
+        asset, release = "abcd1234-memorybench.answer.jsonl", "/releases/tags/site-runs"
+        # the release cannot be read: the poll stops with the error, the issue stays open for the next one
+        for status in (502, 403, None):
+            gh = FakeGh([done], assets={asset: "2026-12-20T12:00:00Z"}, fails={release: [status]})
+            with self.subTest(status), self.assertRaises(InputError):
+                site_host.poll(self.regs, gh, FakeHive("done"), "o/r", "o/site")
+            self.assertEqual([c for c in gh.calls if c[0] != "GET"], [])
+        # the asset is not there yet when the poll starts, and the second read fails: open too
+        gh = FakeGh([done], assets={}, fails={release: ["ok", 502]})
+        out = site_host.poll(self.regs, gh, FakeHive("done"), "o/r", "o/site")
+        self.assertEqual([c for c in gh.calls if c[0] != "GET"], [])
+        self.assertIn("#7: left open for the next poll: HTTP 502", out)
+
+        # the card uploads it between the poll's first read and the look at the card
+        class Uploading(FakeHive):
+            def create(self, **kw):
+                gh.assets = {asset: "2026-12-20T12:00:00Z"}
+                return super().create(**kw)
+        gh = FakeGh([done], assets={})
+        site_host.poll(self.regs, gh, Uploading("done"), "o/r", "o/site")
+        self.assertIn(("POST", "repos/o/r/issues/7/labels", {"labels": ["site-run:done"]}), gh.calls)
+
+    def test_a_fresh_check_github_did_not_answer_leaves_the_issue_open(self):
+        fresh = {**issue(given=site.FRESH), "created_at": ""}
+
+        def unpublished(url):
+            raise OSError("HTTP Error 404")
+
+        def poll(status):
+            gh, hive = FakeGh([fresh], fails={"/workflows/site-run.yml/runs": [status]}), FakeHive()
+            out = site_host.poll(self.regs, gh, hive, "o/r", "o/site", fetcher=unpublished)
+            self.assertEqual(hive.created, [])
+            return gh, out
+        for status in (502, 429, None):
+            with self.subTest(status):
+                gh, out = poll(status)
+                self.assertEqual([c for c in gh.calls if c[0] != "GET"], [])
+                self.assertIn(f"#7: left open for the next poll: HTTP {status}", out)
+        # a call GitHub refuses for good still closes it
+        gh, _ = poll(404)
+        self.assertIn(("POST", "repos/o/r/issues/7/labels", {"labels": ["site-run:failed"]}), gh.calls)
+
+    def test_a_fresh_part_that_kept_its_stage_during_the_poll_is_not_failed(self):
+        fresh = {**issue(given=site.FRESH), "created_at": ""}
+        ran = {"site-run.yml": [{"display_title": "site-run abcd1234 memorybench.search-rerun", "status": "completed",
+                                 "conclusion": "success", "html_url": "u"}]}
+        kept = {f"abcd1234-memorybench.search-rerun-S3.{x}": "2026-12-20T12:00:00Z" for x in ("tar.gz", "json")}
+
+        def unpublished(url):
+            raise OSError("HTTP Error 404")
+
+        class Uploading(FakeGh):
+            def api(self, path, method="GET", fields=None):
+                if "/workflows/site-run.yml/runs" in path:
+                    self.assets = kept
+                return super().api(path, method, fields)
+        for gh, line in ((Uploading([fresh], assets={}, runs=ran), "the next poll dispatches its snapshot-build"),
+                         (FakeGh([fresh], assets={}, runs=ran, fails={"/tags/site-runs": ["ok", 502]}),
+                          "left open for the next poll: HTTP 502")):
+            out = site_host.poll(self.regs, gh, FakeHive(), "o/r", "o/site", fetcher=unpublished)
+            self.assertEqual([c for c in gh.calls if c[0] != "GET" and "/issues/" in c[1]], [])
+            self.assertTrue(any(line in x for x in out), out)
+        # its files are really missing: failed
+        gh = FakeGh([fresh], assets={}, runs=ran)
+        site_host.poll(self.regs, gh, FakeHive(), "o/r", "o/site", fetcher=unpublished)
+        self.assertIn(("POST", "repos/o/r/issues/7/labels", {"labels": ["site-run:failed"]}), gh.calls)
+
+    def test_gh_errors_carry_the_status_gh_prints(self):
+        def fails(stderr=None):
+            if stderr is None:
+                return mock.patch.object(site_host.subprocess, "run", side_effect=subprocess.TimeoutExpired("gh", 60))
+            return mock.patch.object(site_host.subprocess, "run",
+                                     return_value=subprocess.CompletedProcess([], 1, "", stderr))
+        for stderr, status, refused in (("gh: Not Found (HTTP 404)", 404, True), ("gh: HTTP 502", 502, False),
+                                        ("gh: API rate limit exceeded (HTTP 403)", 403, False),
+                                        ("error connecting to api.github.com", None, False), (None, None, False)):
+            with self.subTest(stderr), fails(stderr), self.assertRaises(site_host.GhError) as cm:
+                site_host.Gh().api("repos/o/r")
+            self.assertEqual((cm.exception.status, cm.exception.refused), (status, refused))
 
     def test_host_card_names_its_input_and_keeps_its_stages(self):
         name = "bench-search-v0.1.0-179ca2bf-1a2b-s1"
