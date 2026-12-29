@@ -131,9 +131,9 @@ def page(said: dict) -> str:
                          [c for c in said["cells"] if c["ask"] == "unsure"])]))
     out.append("## What was wrong\n\n" + table(["branch", "message", "score", "fault", "answers"], [
         [NAMES[w["branch"]], w["ask"], w["score"], w["fault"], w["n"]] for w in said["wrong"]]))
-    out.append("## What the garden held after the night\n\n" + table(["branch", "nights", "facts", "texts"], [
+    out.append("## What the garden held after the night\n\n" + table(["branch", "nights", "facts", "the first five, with their state"], [
         [NAMES[k["branch"]], k["nights"], len(k["facts"]),
-         "<br>".join(f"{n}x {text}" for text, n in Counter(f["text"] for f in k["facts"]).most_common(5))]
+         "<br>".join(f"{f['state']}: {f['text']}" for f in k["facts"][:5])]
         for k in said["garden"]]))
     cost_ = said["cost"]
     out.append("## Cost\n\n" + table(["part", "calls", "tokens", "list price, USD"], [
