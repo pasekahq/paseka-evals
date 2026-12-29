@@ -450,6 +450,19 @@ class LostQuestion(unittest.TestCase):
         self.assertEqual(sorted(asked.values()), [2, 3])
 
 
+class Told(unittest.TestCase):
+    FACT = {"fact_id": "f1", "fact": "Vera wants lists.", "entity": "owner", "valid_from": 1, "source_ref": "x:1",
+            "proof_count": 4}
+
+    def test_the_counts_are_those_of_the_statements_and_null_without_them(self):
+        counts = {"first": "raw", "other": 1, "unknown": 0}
+        for given, expected in (({"statements": counts | {"owner": 1, "agents": 2}}, (1, 2)),
+                                ({"statements": counts | {"owner": 0, "agents": 0}}, (0, 0)), ({}, (None, None))):
+            with self.subTest(expected):
+                told = memory_stand.told(self.FACT | given, "current")
+                self.assertEqual((told["owner"], told["agents"], told["proof_count"]), (*expected, 4))
+
+
 class Night(unittest.TestCase):
     WHOLE = {"stop": "done", "sources": [{"source": "dialogue", "state": "walked"}], "over_limit": [],
              "hint_wait_timed_out": False, "error": None, "pull_error": None, "deferred_error": None,

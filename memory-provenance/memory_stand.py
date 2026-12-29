@@ -183,11 +183,12 @@ def unfinished(total: dict, seeds: int) -> list[str]:
 
 
 def told(fact: dict, state: str) -> dict:
-    """A fact or a candidate of C7 as a row has it, None for what the build does not tell. C7 has no count of agents and
-    none of the owner's own words: its `proof_count` mixes them."""
+    """A fact or a candidate of C7 as a row has it, None for what the build does not tell."""
+    statements = fact.get("statements")
     return {"id": fact["fact_id"], "text": fact["fact"], "entity": fact["entity"],
             "source_kind": fact.get("source_kind"), "state": state,
             "disputed": fact.get("disputed", False), "conflicts_with": fact.get("conflicts_with"),
             "valid_from": fact["valid_from"], "valid_to": fact.get("valid_to"), "expires_at": fact.get("expires_at"),
             "evidence": {"source_ref": fact["source_ref"], "quote": fact.get("quote")},
-            "proof_count": fact.get("proof_count"), "agents": None, "owner": None}
+            "proof_count": fact.get("proof_count"), "agents": statements["agents"] if statements else None,
+            "owner": statements["owner"] if statements else None}

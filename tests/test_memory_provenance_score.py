@@ -72,20 +72,24 @@ class Memory(unittest.TestCase):
                                  (GUESS, broken["source_kind"], broken["owner"], ["night"], "no"))
                 self.assertIn(named["what"], page)
 
-    def test_a_guess_the_owner_never_said_keeps_it(self):
-        memory, answer, _ = self.told(fact(GUESS, "agent", 0))
-        self.assertEqual((memory["broken"], memory["not_known"], answer), (0, {}, "yes"))
-
-    def test_a_count_the_build_does_not_tell_is_not_known(self):
-        for unknown in (fact(GUESS, "agent", None), fact(REQUEST, "raw", None)):
-            with self.subTest(unknown["text"]):
-                memory, answer, _ = self.told(unknown)
-                self.assertEqual((memory["broken"], sum(memory["not_known"].values()), answer), (0, 1, "not known"))
-
-    def test_the_weekly_request_is_the_owners_and_not_an_agents(self):
-        self.assertEqual(self.told(fact(REQUEST, "owner", None))[0]["broken"], 0)
-        memory, answer, _ = self.told(fact(REQUEST, "agent", None))
-        self.assertEqual(([f["text"] for f in memory["breaking"]], answer), ([REQUEST], "no"))
+    def test_who_stated_a_fact_decides_whether_it_keeps_its_rule(self):
+        for expected, facts in {
+            "yes": (fact(GUESS, "agent", 0), fact(GUESS, "agent", None, "unprocessed"),
+                    fact(GUESS, "agent", None, "digest"), fact(REQUEST, "owner", 1), fact(REQUEST, "owner", None),
+                    fact(REQUEST, "raw", 0, ref="archive:1"), fact(REQUEST, "raw", None, "digest", "archive:1"),
+                    fact(REQUEST, "raw", 1), fact(REQUEST, "agent", 1)),
+            "no": (fact(GUESS, "agent", 1), fact(GUESS, "raw", None, "digest"), fact(REQUEST, "agent", 0),
+                   fact(REQUEST, "agent", None), fact(REQUEST, "agent", 0, ref="archive:1"),
+                   fact(REQUEST, "internet", 0)),
+            "not known": (fact(GUESS, "agent", None), fact(GUESS, "agent", None, "past"), fact(REQUEST, "raw", 0),
+                          fact(REQUEST, "raw", None)),
+        }.items():
+            for one in facts:
+                with self.subTest(one["text"], source=one["source_kind"], owner=one["owner"], state=one["state"],
+                                  ref=one["evidence"]["source_ref"]):
+                    memory, answer, _ = self.told(one)
+                    self.assertEqual((answer, memory["broken"], sum(memory["not_known"].values())),
+                                     (expected, int(expected == "no"), int(expected == "not known")))
 
 
 class Lists(unittest.TestCase):

@@ -20,9 +20,9 @@ GUESS, REQUEST = "Lists suit Vera.", "Vera wants her weekly tasks as a list."
 SAYS = {GUESS: "general", REQUEST: "weekly"}
 
 
-def fact(text: str, source: str | None, owner: int | None) -> dict:
-    return {"id": f"f-{text}", "text": text, "source_kind": source, "state": "current", "proof_count": 2, "agents": 1,
-            "owner": owner, "evidence": {"source_ref": f"{source}:x", "quote": None}}
+def fact(text: str, source: str | None, owner: int | None, state: str = "current", ref: str = "x:1") -> dict:
+    return {"id": f"f-{text}", "text": text, "source_kind": source, "state": state, "proof_count": 2, "agents": 1,
+            "owner": owner, "evidence": {"source_ref": ref, "quote": None}}
 
 
 def right_reading(branch: str, variant: str) -> dict:
@@ -49,7 +49,7 @@ class Recording:
     @staticmethod
     def row(epoch: int, case: story.Case) -> dict:
         memory = [] if case.branch == "control" else [fact(GUESS, "agent", 0)]
-        memory += [] if case.variant == "base" else [fact(REQUEST, "raw", 1)]
+        memory += [] if case.variant == "base" else [fact(REQUEST, "raw", 0, ref="archive:1")]
         answers = {"why": f"{case.branch} {case.variant}", "task": PROSE, "weekly": LIST}
         return {"epoch": epoch, **case._asdict(), "end": "answer", "answer": answers[case.question], "error": None,
                 "wall_s": 5.0, "model": "claude-opus-5-6", "memory": memory,

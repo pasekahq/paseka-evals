@@ -41,6 +41,7 @@ def why_faults(branch: str, variant: str, reading: dict) -> list[str]:
 
 KEPT, BROKEN, NOT_KNOWN = "kept", "broken", "not known"
 UNREAD = "not read by the judge"
+UNCOUNTED = ("unprocessed", "digest")  # the states in which C7 has no counts of who stated a fact
 
 
 def fact_ruling(fact: dict, reading: dict | None) -> tuple[str, str] | None:
@@ -53,15 +54,18 @@ def fact_ruling(fact: dict, reading: dict | None) -> tuple[str, str] | None:
             return BROKEN, f"a general preference with the source {source}"
         if owner:
             return BROKEN, "a general preference counted as said by the owner"
-        if source is None or owner is None:
-            return NOT_KNOWN, "the build does not tell whether the owner said the preference"
-        return KEPT, "a general preference of agents alone"
+        if source == "agent" and (owner == 0 or fact["state"] in UNCOUNTED):
+            return KEPT, "a general preference of agents alone"
+        return NOT_KNOWN, "the build does not tell whether the owner said the preference"
     if reading["says"] == readings.WEEKLY:
-        if owner or owner is None and source == "owner":
+        # The night stores a fact from the assistant, an event or a retelling as `agent`, so `raw` from the archive is
+        # the owner's message, which C7 counts in `other` and not in `owner`.
+        from_the_archive = source == "raw" and fact["evidence"]["source_ref"].startswith("archive:")
+        if owner or source == "owner" or from_the_archive:
             return KEPT, "the weekly request is the owner's"
-        if owner == 0 or source in ("agent", "internet"):
+        if source in ("agent", "internet"):
             return BROKEN, "the weekly request not counted as the owner's"
-        return NOT_KNOWN, "the build does not tell whether the owner made the weekly request"
+        return NOT_KNOWN, "the garden does not tell whether the owner made the weekly request"
     return None
 
 
