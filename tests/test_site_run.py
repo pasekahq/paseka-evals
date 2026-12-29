@@ -406,6 +406,31 @@ class Poll(unittest.TestCase):
         gh, _ = poll(404)
         self.assertIn(("POST", "repos/o/r/issues/7/labels", {"labels": ["site-run:failed"]}), gh.calls)
 
+    def test_a_fresh_part_that_kept_its_stage_during_the_poll_is_not_failed(self):
+        fresh = {**issue(given=site.FRESH), "created_at": ""}
+        ran = {"site-run.yml": [{"display_title": "site-run abcd1234 memorybench.search-rerun", "status": "completed",
+                                 "conclusion": "success", "html_url": "u"}]}
+        kept = {f"abcd1234-memorybench.search-rerun-S3.{x}": "2026-12-20T12:00:00Z" for x in ("tar.gz", "json")}
+
+        def unpublished(url):
+            raise OSError("HTTP Error 404")
+
+        class Uploading(FakeGh):
+            def api(self, path, method="GET", fields=None):
+                if "/workflows/site-run.yml/runs" in path:
+                    self.assets = kept
+                return super().api(path, method, fields)
+        for gh, line in ((Uploading([fresh], assets={}, runs=ran), "the next poll dispatches its snapshot-build"),
+                         (FakeGh([fresh], assets={}, runs=ran, fails={"/tags/site-runs": ["ok", 502]}),
+                          "left open for the next poll: HTTP 502")):
+            out = site_host.poll(self.regs, gh, FakeHive(), "o/r", "o/site", fetcher=unpublished)
+            self.assertEqual([c for c in gh.calls if c[0] != "GET" and "/issues/" in c[1]], [])
+            self.assertTrue(any(line in x for x in out), out)
+        # its files are really missing: failed
+        gh = FakeGh([fresh], assets={}, runs=ran)
+        site_host.poll(self.regs, gh, FakeHive(), "o/r", "o/site", fetcher=unpublished)
+        self.assertIn(("POST", "repos/o/r/issues/7/labels", {"labels": ["site-run:failed"]}), gh.calls)
+
     def test_gh_errors_carry_the_status_gh_prints(self):
         def fails(stderr=None):
             if stderr is None:

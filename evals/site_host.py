@@ -153,6 +153,8 @@ def fresh_input(regs, gh, repo: str, req: dict, issue: dict, published: dict, no
     if runs and runs[0].get("status") == "completed":
         if runs[0].get("conclusion") != "success":
             raise InputError(f"свежий прогон «{part['id']}» этого запроса упал: {runs[0].get('html_url')}")
+        if all(a in assets(gh, repo) for a in kept):  # uploaded after this poll read the release
+            return None, f"{part['id']} kept {u['input_stage']}: the next poll dispatches its snapshot-build"
         raise InputError(f"свежий прогон «{part['id']}» прошёл, но не сохранил {', '.join(kept)} в {site.RELEASE}")
     created = issue.get("created_at") or ""
     age = now - datetime.strptime(created, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp() \
