@@ -1,7 +1,7 @@
 # S2 (night) replayed from S1 and the recorded night cassette of a snapshot set with the caller's
 # paseka binaries (paseka ADR-0180 section 5 item 2). When every container replays: the gardener
 # figures as `paseka-metric` records of a `replay` run, uploaded as artifact
-# `metrics-night-replay`. On a miss or a set without a cassette: a `model-stage needed` notice and
+# `metrics-night-replay` (input `metrics-artifact`). On a miss or a set without a cassette: a `model-stage needed` notice and
 # the outcomes as an artifact, and the job succeeds. No model call, no token: no gateway socket is
 # configured, every night's model socket is the replay proxy's. Any other failure fails the job;
 # the caller decides that it gates nothing.
@@ -38,6 +38,14 @@ on:
         description: Name of the artifact of the outcomes and misses when the replay needs a model stage
         type: string
         default: night-replay-outcomes
+      metrics-artifact:
+        description: Name of the artifact of the records and the replayed snapshot.json; a run that calls this workflow more than once gives each call its own
+        type: string
+        default: metrics-night-replay
+      run-id-suffix:
+        description: Appended with a dash to the run id of the records, so that two calls of one run stay two runs; empty adds nothing
+        type: string
+        default: ''
     outputs:
       outcome:
         description: '`replayed` (records uploaded) or `model-stage` (notice and outcomes uploaded)'
@@ -172,6 +180,7 @@ jobs:
                 echo "::error title=night-replay::night_replay.py exited 3 without a model-stage line"
                 exit 1
               }
+              line=${line%%; outcomes in *} # a path of this runner; the outcomes are the artifact
               echo "::notice title=night-replay::$line"
               {
                 echo "### night-replay: model stage needed"
@@ -191,11 +200,12 @@ jobs:
           META: ${{ steps.set.outputs.meta }}
           EVALS_SHA: ${{ steps.self.outputs.sha }}
           RUN_AT: ${{ steps.self.outputs.at }}
+          RUN_ID_SUFFIX: ${{ inputs.run-id-suffix }}
         run: |
           mkdir "$OUT"
           python3 -I paseka-evals/memorybench/figures.py --set "$RUNNER_TEMP/replayed" --meta "$META" \
             --producer-commit "$EVALS_SHA" --input-stage S1 \
-            --run-id "night-replay-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --run-class replay --run-at "$RUN_AT" \
+            --run-id "night-replay-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT${RUN_ID_SUFFIX:+-$RUN_ID_SUFFIX}" --run-class replay --run-at "$RUN_AT" \
             --run-source "$GITHUB_REPOSITORY $GITHUB_WORKFLOW night-replay" \
             --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT" \
             --out "$OUT/records.jsonl"
@@ -228,7 +238,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ steps.replay.outputs.outcome == 'replayed' }}
         with:
-          name: metrics-night-replay
+          name: ${{ inputs.metrics-artifact }}
           path: metrics-night-replay/
           retention-days: 90
           if-no-files-found: error

@@ -347,16 +347,18 @@ its own paseka binaries; it calls no model and configures no gateway socket or t
 | `set` | `snapshots/memorybench-2026-12-18-opus.pin` | a pin file in paseka-evals, whose run meta is `memorybench/runs/<pin name>.json`, or `synthetic`: the set `synthetic.py build` writes with the caller's binaries, run meta `synthetic/meta.json` |
 | `pin-line` | empty | the snapshot set as a pin line kept by the caller; when set, `set` is not used and the run meta is `memorybench/runs/<set>.json` (`publish.py run-meta`), a missing one failing the job |
 | `outcomes-artifact` | `night-replay-outcomes` | the name of the outcomes artifact |
+| `metrics-artifact` | `metrics-night-replay` | the name of the records artifact; a run that calls the workflow more than once gives each call its own |
+| `run-id-suffix` | empty | appended with a dash to the records' run id, for the same case |
 
 It checks out paseka-evals at the commit the workflow was called from (`job.workflow_sha`),
 fetches the pinned set with `publish.py fetch` (a malformed `pin-line` fails the job naming
 `pin-line`) or builds and extracts the synthetic one, and runs
 `night_replay.py`. On exit 0 it writes the gardener figures of the replayed S2 with `figures.py`
-under a `replay` run (id `night-replay-<run id>-<attempt>`, the job's start time, the caller's
+under a `replay` run (id `night-replay-<run id>-<attempt>[-<run-id-suffix>]`, the job's start time, the caller's
 repository and workflow, the run attempt's URL), validates them with `paseka-evals records
-validate`, gives them in the job summary and a notice each, and uploads artifact
-`metrics-night-replay`: `records.jsonl` and the replayed S2's `snapshot.json`. On exit 3 it gives
-the `model-stage needed` line as a notice titled `night-replay`, uploads `replayed/outcomes/`
+validate`, gives them in the job summary and a notice each, and uploads them as
+`metrics-artifact`: `records.jsonl` and the replayed S2's `snapshot.json`. On exit 3 it gives
+the `model-stage needed` line, without the path, as a notice titled `night-replay`, uploads `replayed/outcomes/`
 (each container's outcome and misses) as `outcomes-artifact`, and succeeds. Any other exit or
 failed step fails the job. The workflow output `outcome` is `replayed` or `model-stage`.
 

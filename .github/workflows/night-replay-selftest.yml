@@ -67,6 +67,8 @@ jobs:
       binaries-artifact: night-replay-paseka-bin
       set: synthetic
       outcomes-artifact: night-replay-outcomes-synthetic
+      metrics-artifact: metrics-night-replay-synthetic
+      run-id-suffix: synthetic
 
   published:
     name: published
@@ -77,6 +79,8 @@ jobs:
     with:
       binaries-artifact: night-replay-paseka-bin
       outcomes-artifact: night-replay-outcomes-published
+      metrics-artifact: metrics-night-replay-published
+      run-id-suffix: published
 
   pin-line:
     name: pin-line
@@ -88,6 +92,8 @@ jobs:
       binaries-artifact: night-replay-paseka-bin
       pin-line: pasekahq/paseka-evals snapshots-memorybench-2026-12-12 7253aa2a639eb19c610482cc67c9c7aabf6561025af7c9ae13d5106ec8d1a312
       outcomes-artifact: night-replay-outcomes-pin-line
+      metrics-artifact: metrics-night-replay-pin-line
+      run-id-suffix: pin-line
 
   outcomes:
     name: outcomes
@@ -112,7 +118,7 @@ jobs:
           fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: metrics-night-replay
+          name: metrics-night-replay-synthetic
           path: metrics-night-replay
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -134,6 +140,7 @@ jobs:
           snap = json.loads((metrics / "snapshot.json").read_text())
           runs = {(r["run"]["class"], r["dataset"]["origin"]) for r in recs}
           assert recs and runs == {("replay", "synthetic")}, runs
+          assert all(r["run"]["id"].endswith("-synthetic") for r in recs), {r["run"]["id"] for r in recs}
           assert all(r["metric"].startswith("gardener.") for r in recs), [r["metric"] for r in recs]
           assert snap["kind"] == "bench-garden" and snap["replay"] is True, snap
           got = {p.name: json.loads(p.read_text())["outcome"] for p in sorted(outcomes.glob("*.json"))}
