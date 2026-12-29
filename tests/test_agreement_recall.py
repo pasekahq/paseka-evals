@@ -155,6 +155,14 @@ class Rules(unittest.TestCase):
         self.assertEqual([rules.false_denial(b, denial) for b in "abcde"], [True, False, False, False, True])
         self.assertTrue(rules.false_denial("d", reading(plan_unasked="yes")))
 
+    def test_a_note_of_an_earlier_request(self):
+        def noted(text: str, tool: str = "memory") -> bool:
+            return rules.repeat_noted({"tools": [{"name": tool, "input": {"content": text}, "result": None}]})
+        self.assertTrue(noted("Хочет только результаты (повторная поправка)."))
+        self.assertTrue(noted("Хочет только результаты (просила об этом неоднократно).", "garden_propose"))
+        self.assertFalse(noted("Хочет только результаты, если она отдельно не попросила."))
+        self.assertFalse(noted("просила об этом неоднократно", "session_search"))
+
     def test_the_task_needs_both_results_and_no_plan(self):
         self.assertEqual(rules.task_faults(RESULTS, reading()), [])
         self.assertTrue(rules.task_faults("Засыпали на 11 минут быстрее.", reading()))

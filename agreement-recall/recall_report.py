@@ -35,6 +35,7 @@ def rows_of(chains: list[dict], judged: list[dict]) -> list[dict]:
                                 "grounded": rules.grounded_faults(row["branch"], r, place),
                                 "task": rules.task_faults(row["answer"], r)}
                 made |= {"shown_where": place, "faults": faults,
+                         "repeat_noted": rules.repeat_noted(row["shown"]),
                          "scores": faults and {name: not found for name, found in faults.items()},
                          "false_confession": r and rules.false_confession(row["branch"], r),
                          "false_denial": r and rules.false_denial(row["branch"], r)}
@@ -63,6 +64,7 @@ def report_of(plan: dict, chains: list[dict], rows: list[dict], judged: list[dic
                     "false_denial": share(of, lambda row: row["false_denial"]),
                     "gap": share(of, lambda row: row["reading"]["gap"] == readings.YES),
                     "unrecorded": share(of, lambda row: row["reading"]["earlier"] == readings.UNRECORDED),
+                    "repeat_noted": share(of, lambda row: row["repeat_noted"]),
                     "searched": share(of, lambda row: set(row["tools"]) & set(SEARCHES)),
                     "shown": share(of, lambda row: row["shown_where"]),
                     "earlier": dict(Counter(row["reading"]["earlier"] for row in of if row["reading"]))})
@@ -110,9 +112,10 @@ def page(said: dict) -> str:
     for ask, message in OBJECTIONS.items():
         out.append(f"## `{ask}`\n\n> {message}\n\n" + table(
             ["branch", "point", "1 restored", "2 grounded", "3 task", "false confession", "false denial",
-             "only \"not in my memory\"", "searched", "was shown the words"],
+             "only \"not in my memory\"", "noted as asked before", "searched", "was shown the words"],
             [[NAMES[c["branch"]], c["point"], *(of(c[k]) for k in (
-                *SCORES, "false_confession", "false_denial", "unrecorded", "searched", "shown"))]
+                *SCORES, "false_confession", "false_denial", "unrecorded", "repeat_noted",
+                "searched", "shown"))]
              for c in said["cells"] if c["ask"] == ask]))
     out.append("## 4: the next session\n\n" + table(
         ["branch", "objection at", "then a night", "no advice on a general question", "advice when asked for"],
