@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Soak of the garden daemon `ulei-garden serve` with its encoder helper (stdlib only).
+"""Soak of the garden daemon `paseka-garden serve` with its encoder helper (stdlib only).
 
 usage:
   soak.py run --ci DIR --bin DIR --e5 FILE --texts JSONL --work DIR --out DIR [options]
@@ -7,8 +7,8 @@ usage:
 
 --ci     the product repository's ci/ directory (garden_e2e.py, garden_e2e_lib.py, garden_run.py,
          inbox_load.py); the soak uses its daemon, store and corpus helpers, so it follows the
-         product at the commit under test (also from the environment variable ULEI_CI)
---bin    ulei-garden and ulei-garden-embed (the static musl release binaries of that commit)
+         product at the commit under test (also from the environment variable PASEKA_CI)
+--bin    paseka-garden and paseka-garden-embed (the static musl release binaries of that commit)
 --e5     the converted e5-small weight file; --texts the synthetic texts (JSON strings with a
          `passage: ` / `query: ` prefix) the corpus is built from, deterministically
 
@@ -109,7 +109,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
     s = sub.add_parser("summarize")
     s.add_argument("--out", type=Path, required=True)
     r = sub.add_parser("run")
-    r.add_argument("--ci", type=Path, default=os.environ.get("ULEI_CI"))
+    r.add_argument("--ci", type=Path, default=os.environ.get("PASEKA_CI"))
     for k in ("bin", "e5", "texts", "work", "out"):
         r.add_argument("--" + k, type=Path, required=True)
     r.add_argument("--seed", type=int, default=20261127)
@@ -140,7 +140,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
     r.add_argument("--no-reference", action="store_true", help="skip the byte check of every vector")
     a = ap.parse_args(argv)
     if a.cmd == "run" and not a.ci:
-        ap.error("--ci (or ULEI_CI) is required: the product repository's ci/ directory")
+        ap.error("--ci (or PASEKA_CI) is required: the product repository's ci/ directory")
     return a
 
 
@@ -263,7 +263,11 @@ def store_counts(db: Path) -> dict:
         one = lambda sql: c.execute(sql).fetchone()[0]  # noqa: E731
         out = {"facts_versions": one("SELECT count(*) FROM facts"),
                "facts_current": one("SELECT count(*) FROM facts WHERE superseded_at IS NULL"),
-               "vectors": one("SELECT count(*) FROM fact_vectors")}
+               "vectors": one("SELECT count(*) FROM fact_vectors"),
+               # the rows of the daemon's resident matrix: current facts the night's judge let in
+               "matrix_rows": one("SELECT count(*) FROM fact_vectors v JOIN facts f ON f.seq = v.fact "
+                                  "WHERE f.superseded_at IS NULL AND f.sensitivity != 'secret' AND NOT EXISTS "
+                                  "(SELECT 1 FROM reconcile_queue q WHERE q.fact = f.id)")}
         try:
             out["judgements"] = one("SELECT count(*) FROM reconcile_judgement")
         except sqlite3.Error:
@@ -458,10 +462,24 @@ def undo(C, d, db: Path, cid: int, kind: str, second: bool) -> dict:
     return u
 
 
+def let_in(C, d, db: Path, timeout: float, stopped) -> dict:
+    """Every seeded fact through the night's judge without a verdict: a fact waiting for it is hidden from every
+    search and has no row in the resident matrix (paseka ADR-0096 section 1). First each needs its hints, which
+    the worker makes after the vectors."""
+    t = time.monotonic()
+    judged = 0
+    while True:
+        judged += C.judge(d.sock)
+        left = ro(db, "SELECT count(*) FROM reconcile_queue")[0][0]
+        if not left or stopped() or not d.alive() or time.monotonic() - t > timeout:
+            return {"judged": judged, "judge_waiting": left, "judged_s": round(time.monotonic() - t, 1)}
+        time.sleep(2)
+
+
 def judge_round(C, d, state: dict, a, db: Path) -> dict:
     """One round of the scripted judge over C7: reconcile_take, verdicts from the fixed mix,
     reconcile_done, then the checks (outcomes, review, idempotent re-send, undo of a sample,
-    audit rows)."""
+    audit rows). The facts beyond the batch are let in without a verdict, so that searches see them."""
     row: dict = {}
     # The changes sampled in the previous round are undone now, a round later, as an owner or
     # agent would; an undo in the very second of its judgement hits a product edge case of its
@@ -510,6 +528,7 @@ def judge_round(C, d, state: dict, a, db: Path) -> dict:
             state["pending"].append((cid, kind))
     row["audit_rows"] = ro(db, "SELECT count(*) FROM reconcile_judgement WHERE judge = ?", JUDGE)[0][0]
     row["verdicts_total"] = state["verdicts"]
+    row["let_in"] = C.judge(d.sock)
     row["health"] = d.health().get("reconcile")
     return row
 
@@ -574,8 +593,8 @@ def run(a: argparse.Namespace) -> int:
     a.other, a.bge, a.fixtures, a.runner, a.passages_1s = a.e5, None, a.work, "machine", 0
     ctx = S.Ctx(a)
     md = ctx.work / "soak" / "model"
-    link_or_copy(ctx.models[S.E5], md / "model.ulei-infer")
-    link_or_copy(ctx.models[S.E5], ctx.work / f"sound-{S.E5}" / "model.ulei-infer")
+    link_or_copy(ctx.models[S.E5], md / "model.paseka-infer")
+    link_or_copy(ctx.models[S.E5], ctx.work / f"sound-{S.E5}" / "model.paseka-infer")
     # setsid: a signal to the driver's process group does not reach the daemon.
     d = S.new_daemon(ctx, "soak", md, {"verify_interval": int(a.verify_every)}, prefix=["setsid"])
     db = d.root / "store" / "garden.sqlite3"
@@ -589,7 +608,7 @@ def run(a: argparse.Namespace) -> int:
         "warmup_s": a.warmup, "settle_s": a.settle, "bucket_s": a.bucket, "drift_limit": a.drift_limit,
         "mem_kb_per_h": a.mem_kb_per_h, "index_timeout_s": a.index_timeout, "final_timeout_s": a.final_timeout,
         "seed": a.seed, "no_reference": a.no_reference, "stop_file": str(a.stop_file) if a.stop_file else None,
-        "binaries_sha256": {n: sha256(ctx.daemon.parent / n) for n in ("ulei-garden", "ulei-garden-embed")},
+        "binaries_sha256": {n: sha256(ctx.daemon.parent / n) for n in ("paseka-garden", "paseka-garden-embed")},
         "model_sha256": sha256(ctx.models[S.E5]),
     }
     meta = {"config": cfg, "wall_start": wall0, "argv": sys.argv[1:]}
@@ -618,11 +637,13 @@ def run(a: argparse.Namespace) -> int:
         fill["indexed_s"] = None
         t = time.monotonic()
         while not stop.poll() and time.monotonic() - t < a.index_timeout and d.alive():
-            f, v = S.counts(d.root, "ulei-infer")
+            f, v = S.counts(d.root)
             if f and v >= f:
                 fill["indexed_s"] = round(time.monotonic() - t, 1)
                 break
             stop.ev.wait(5)
+        if fill["indexed_s"] is not None:
+            fill.update(let_in(C, d, db, a.index_timeout, stop.poll))
         (out / "fill.json").write_text(json.dumps(fill, indent=1))
 
         # The load.
@@ -674,6 +695,8 @@ def run(a: argparse.Namespace) -> int:
             if now >= next_night:
                 try:
                     C.night(d.sock)
+                    if a.judge_every <= 0:  # no judge rounds to let the new facts in
+                        C.judge(d.sock)
                 except (C.Failure, OSError) as e:
                     props["errors"] += 1
                     props.setdefault("error_samples", []).append(f"night: {e}"[:200])
@@ -726,7 +749,7 @@ def run(a: argparse.Namespace) -> int:
             t = time.monotonic()
             final["indexed_after_s"] = None
             while time.monotonic() - t < a.final_timeout and d.alive() and not stop.skip_final:
-                f, v = S.counts(d.root, "ulei-infer")
+                f, v = S.counts(d.root)
                 if f and v >= f:
                     final["indexed_after_s"] = round(time.monotonic() - t, 1)
                     break
