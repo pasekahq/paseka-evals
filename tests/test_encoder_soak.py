@@ -96,7 +96,11 @@ def new_daemon(ctx, name, model_dir, schedule=None, prefix=None, store_from=None
     with sqlite3.connect(root / "store" / "garden.sqlite3") as c:
         c.execute("CREATE TABLE fact_vectors (dim INTEGER)")
         c.execute("INSERT INTO fact_vectors VALUES (384)")
-    return Daemon(root)
+        c.execute("CREATE TABLE reconcile_queue (fact TEXT)")
+        c.executemany("INSERT INTO reconcile_queue VALUES (?)", [(i,) for i in range(5)])
+    d = Daemon(root)
+    d.sock = str(root / "store" / "garden.sqlite3")  # the stub's judge empties the queue there
+    return d
 
 
 def counts(root):
@@ -108,6 +112,9 @@ def reference_check(res, ctx, root, model, label=""):
     return {"facts": 5, "wrong": []}
 """
 STUB_LIB = """
+import sqlite3
+
+
 class Failure(Exception):
     pass
 
@@ -125,6 +132,11 @@ def night(sock, batch=100):
     return {"accepted": 5}
 
 
+def judge(sock, batch=100):
+    with sqlite3.connect(sock) as c:
+        return c.execute("DELETE FROM reconcile_queue").rowcount
+
+
 def timed_search(sock, op, text, k=None):
     return {"lexical_only": False}, 0.001, None
 
@@ -136,6 +148,20 @@ def safe_sample(pid):
 def meminfo():
     return {"MemAvailable": 1}
 """
+
+
+class MatrixRows(unittest.TestCase):
+    def test_memory_is_measured_against_the_rows_the_daemon_holds(self):
+        """A vector of a fact that waits for the judge is not in memory and explains no growth."""
+        def explained(**store):
+            samples = [{"t_rel": t, "daemon": {"rss_kb": 1000 + t, "dirty_kb": 1000, "fds": 1, "threads": 1},
+                        "store": {"facts_versions": t, "vectors": t, **{k: f(t) for k, f in store.items()}}}
+                       for t in range(0, 60, 5)]
+            with tempfile.TemporaryDirectory() as tmp:
+                got = soakstats.memory({"config": CONFIG, "out": tmp}, samples, 60, [], soakstats.Checks())
+            return got["daemon"]["rss_kb"]["explained_by_matrix_kb"]
+        self.assertEqual(explained(matrix_rows=lambda t: 0), 0)
+        self.assertEqual(explained(), round(55 * 1.5))  # an older run's samples
 
 
 class Driver(unittest.TestCase):
@@ -155,10 +181,12 @@ class Driver(unittest.TestCase):
                  str(tmp / "work"), "--out", str(tmp / "out"), "--duration", "1s", "--initial-facts", "5",
                  "--kill-every", "0", "--judge-every", "0"], capture_output=True, text=True, timeout=60)
             self.assertTrue((tmp / "out" / "final.json").exists(), done.stderr)
+            self.assertTrue((tmp / "out" / "soak.json").exists(), done.stderr)
             run, fill, final = (json.loads((tmp / "out" / f"{f}.json").read_text()) for f in ("run", "fill", "final"))
         self.assertEqual({k for k, v in run["config"]["binaries_sha256"].items() if v},
                          {"paseka-garden", "paseka-garden-embed"})
         self.assertIsNotNone(fill["indexed_s"])
+        self.assertEqual((fill["judged"], fill["judge_waiting"]), (5, 0))  # the seeded facts are open to search
         self.assertEqual(final["checks"], [])  # an exception in the run is a check of its own
         self.assertIsNotNone(final["indexed_after_s"])
         self.assertEqual(final["reference"]["facts"], 5)

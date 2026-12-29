@@ -198,11 +198,12 @@ def memory(run: dict, samples: list[dict], load_s: float, kills: list[dict], ck:
         ts = [s["t_rel"] for s in win]
         hours = (ts[-1] - ts[0]) / 3600
         facts = [s.get("store", {}).get("facts_versions") for s in win]
-        vecs = [s.get("store", {}).get("vectors") for s in win]
+        # a run from before `matrix_rows` was sampled: every vector had its row
+        vecs = [s.get("store", {}).get("matrix_rows", s.get("store", {}).get("vectors")) for s in win]
         if None not in vecs and None not in facts:
             vslope = slope(ts, vecs) * 3600
             d["facts_versions"] = {"first": facts[0], "last": facts[-1], "slope_per_h": rnd(slope(ts, facts) * 3600)}
-            d["vectors"] = {"first": vecs[0], "last": vecs[-1], "slope_per_h": rnd(vslope)}
+            d["matrix_rows"] = {"first": vecs[0], "last": vecs[-1], "slope_per_h": rnd(vslope)}
             for key in ("rss_kb", "rss_anon_kb", "dirty_kb"):
                 if key not in d:
                     continue
@@ -235,7 +236,7 @@ def memory(run: dict, samples: list[dict], load_s: float, kills: list[dict], ck:
         q = mem_part(sel, "daemon", dkeys)
         q["from_s"], q["to_s"] = round(lo), round(hi)
         if len(sel) >= 10:
-            vecs = [s.get("store", {}).get("vectors") or 0 for s in sel]
+            vecs = [s.get("store", {}).get("matrix_rows", s.get("store", {}).get("vectors")) or 0 for s in sel]
             q["vectors_added"] = vecs[-1] - vecs[0]
             for key in ("rss_kb", "rss_anon_kb"):
                 if key in q:
@@ -384,6 +385,9 @@ def summarize(out: Path) -> dict:
                {"accepted": fill["night"].get("accepted", 0), "seeded": fill["seeded"]}, "equal")
         ck.add("initial index complete", fill.get("indexed_s") is not None, fill.get("indexed_s"),
                cfg["index_timeout_s"])
+        if "judge_waiting" in fill:  # not in the files of an older run
+            ck.add("no seeded fact waits for the judge, hidden from search", fill["judge_waiting"] == 0,
+                   {k: fill[k] for k in ("judged", "judge_waiting", "judged_s")}, "0 waiting")
     last = samples[-1] if samples else {}
     props = last.get("proposes") or {}
     ck.add("soak proposes: seeded, or refused by the secret screen", props.get("other", 0) == 0 and props.get("errors", 0) == 0,

@@ -263,7 +263,11 @@ def store_counts(db: Path) -> dict:
         one = lambda sql: c.execute(sql).fetchone()[0]  # noqa: E731
         out = {"facts_versions": one("SELECT count(*) FROM facts"),
                "facts_current": one("SELECT count(*) FROM facts WHERE superseded_at IS NULL"),
-               "vectors": one("SELECT count(*) FROM fact_vectors")}
+               "vectors": one("SELECT count(*) FROM fact_vectors"),
+               # the rows of the daemon's resident matrix: current facts the night's judge let in
+               "matrix_rows": one("SELECT count(*) FROM fact_vectors v JOIN facts f ON f.seq = v.fact "
+                                  "WHERE f.superseded_at IS NULL AND f.sensitivity != 'secret' AND NOT EXISTS "
+                                  "(SELECT 1 FROM reconcile_queue q WHERE q.fact = f.id)")}
         try:
             out["judgements"] = one("SELECT count(*) FROM reconcile_judgement")
         except sqlite3.Error:
@@ -458,10 +462,24 @@ def undo(C, d, db: Path, cid: int, kind: str, second: bool) -> dict:
     return u
 
 
+def let_in(C, d, db: Path, timeout: float, stopped) -> dict:
+    """Every seeded fact through the night's judge without a verdict: a fact waiting for it is hidden from every
+    search and has no row in the resident matrix (paseka ADR-0096 section 1). First each needs its hints, which
+    the worker makes after the vectors."""
+    t = time.monotonic()
+    judged = 0
+    while True:
+        judged += C.judge(d.sock)
+        left = ro(db, "SELECT count(*) FROM reconcile_queue")[0][0]
+        if not left or stopped() or not d.alive() or time.monotonic() - t > timeout:
+            return {"judged": judged, "judge_waiting": left, "judged_s": round(time.monotonic() - t, 1)}
+        time.sleep(2)
+
+
 def judge_round(C, d, state: dict, a, db: Path) -> dict:
     """One round of the scripted judge over C7: reconcile_take, verdicts from the fixed mix,
     reconcile_done, then the checks (outcomes, review, idempotent re-send, undo of a sample,
-    audit rows)."""
+    audit rows). The facts beyond the batch are let in without a verdict, so that searches see them."""
     row: dict = {}
     # The changes sampled in the previous round are undone now, a round later, as an owner or
     # agent would; an undo in the very second of its judgement hits a product edge case of its
@@ -510,6 +528,7 @@ def judge_round(C, d, state: dict, a, db: Path) -> dict:
             state["pending"].append((cid, kind))
     row["audit_rows"] = ro(db, "SELECT count(*) FROM reconcile_judgement WHERE judge = ?", JUDGE)[0][0]
     row["verdicts_total"] = state["verdicts"]
+    row["let_in"] = C.judge(d.sock)
     row["health"] = d.health().get("reconcile")
     return row
 
@@ -623,6 +642,8 @@ def run(a: argparse.Namespace) -> int:
                 fill["indexed_s"] = round(time.monotonic() - t, 1)
                 break
             stop.ev.wait(5)
+        if fill["indexed_s"] is not None:
+            fill.update(let_in(C, d, db, a.index_timeout, stop.poll))
         (out / "fill.json").write_text(json.dumps(fill, indent=1))
 
         # The load.
@@ -674,6 +695,8 @@ def run(a: argparse.Namespace) -> int:
             if now >= next_night:
                 try:
                     C.night(d.sock)
+                    if a.judge_every <= 0:  # no judge rounds to let the new facts in
+                        C.judge(d.sock)
                 except (C.Failure, OSError) as e:
                     props["errors"] += 1
                     props.setdefault("error_samples", []).append(f"night: {e}"[:200])

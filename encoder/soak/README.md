@@ -9,7 +9,7 @@ vector is still byte-exact at the end.
 Everything is stdlib Python 3.10+. The harness uses the product repository's own e2e helpers
 (`ci/garden_e2e.py`, `ci/garden_e2e_lib.py`, `ci/garden_run.py`, `ci/inbox_load.py`) at the
 commit under test. It uses the names from after the rename to paseka (`ad841564`, 2026-11-29) and
-was last checked with a short soak of v0.1.6-nightly.20261229. For a commit before the rename take
+was last run for 10 minutes on v0.1.6-nightly.20261229. For a commit before the rename take
 this directory at `e72737c4`. Pass the helpers' directory with `--ci` (or `PASEKA_CI`). Nothing here
 reads a host name, an IP or a fixed path. All data is synthetic: the corpus is built from the kit's
 `synthetic-664.jsonl`.
@@ -33,7 +33,9 @@ results go to `$SOAK_RESULTS` (default `results/`). Neither is under version con
    virtualisation, `free`, os-release, cgroup controllers), plus `meminfo`, `/proc/stat`, `vmstat`,
    `loadavg` and `uptime` at the start and at the end.
 2. It seeds `--initial-facts` passages through `propose` and runs the night (`seedbed_take` / `seedbed_done`),
-   then waits until every fact has a vector.
+   then waits until every fact has a vector and lets them all through the night's judge without a
+   verdict. Since paseka `11f8e9c9` (2026-12-22) a fact that waits for the judge is hidden from every
+   search and has no row in the resident matrix.
 3. It runs the load for `--duration`:
    - one query every `--query-every`, `search` and `pointers` in turn, with short, medium and long texts;
    - one new fact every `--fact-every`, except inside `--no-facts A:B`;
@@ -67,7 +69,8 @@ results go to `$SOAK_RESULTS` (default `results/`). Neither is under version con
   judge audit rows), `health`, MemAvailable and the CPU busy/steal/iowait shares since the last
   sample. The summary reports:
   - the daemon's slopes (kB/h) after `--warmup`;
-  - the growth explained by the resident matrix, which is new vectors × dim × 4 bytes;
+  - the growth explained by the resident matrix, which is its new rows × dim × 4 bytes. The rows are
+    the vectors of current facts that do not wait for the judge (`matrix_rows` of a sample);
   - the residual, and kB per vector added;
   - the slope inside the no-facts phase;
   - the helper's slopes over the phase without kills, and its number of lives there.
@@ -84,6 +87,9 @@ results go to `$SOAK_RESULTS` (default `results/`). Neither is under version con
   - every `--judge-undo-every`-th applied change is undone at the next round. The undo must give state
     `undone`, and for a merge or supersede the restored version must be current. A second undo of the
     same change must be refused with `invalid_request`.
+
+  The other facts that wait then are let in without a verdict (`let_in`), so that searches see the new
+  facts too. With `--judge-every 0` this happens after each night.
 
   This drives the garden's side of night stage d directly over C7. `paseka-engine` and a fake C4G gateway are
   not involved. The engine's stage d is tested in the product's `ci/night_run.py`.
