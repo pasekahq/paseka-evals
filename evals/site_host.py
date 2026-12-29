@@ -12,6 +12,8 @@
 2. The card's state is mirrored on the issue: label `site-run:card` while it waits or runs; when it is done and
    the asset `<request>-<sub-eval>.jsonl` is on the pre-release `site-runs`, label `site-run:done` and the issue
    closes; a card that is done without the asset, cancelled or blocked closes it as `site-run:failed`.
+   A GitHub call that failed (`GhError`: a 5xx, no connection, a refused login or limit) says nothing about the
+   request, so it never closes an issue; the next poll tries again.
 3. When the newest asset of `site-runs`, or the newest published `snapshots-*` release, is newer than the newest
    run of the site's deploy workflow on main, the deploy workflow is dispatched, so the new figures and input
    sets reach the site without waiting for its hourly poll.
@@ -29,6 +31,7 @@ from datetime import datetime, timezone
 
 from evals import InputError, plan, site
 
+HTTP_STATUS = re.compile(r"\bHTTP (\d{3})\b")  # gh's stderr: `gh: Not Found (HTTP 404)`, `gh: HTTP 502`
 BLOCK = re.compile(r"```json\s*(\{.*?\})\s*```", re.S)
 FRESH_BUILD = "fresh"  # the id of the snapshot build of a fresh chain: <request>fresh
 FRESH_PATIENCE_S = 3 * 3600  # a part that has not started a run by then never will
@@ -36,6 +39,19 @@ CARD, DONE, FAILED = f"{site.LABEL}:card", f"{site.LABEL}:done", f"{site.LABEL}:
 FINAL_BAD = ("cancelled", "blocked")
 DEPLOY = "deploy.yml"
 CEILING = 80
+
+
+class GhError(InputError):
+    """A failed `gh api` call; `status` is GitHub's HTTP status, None when no answer came."""
+
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
+
+    @property
+    def refused(self) -> bool:
+        """GitHub refused this very call and will again; a login, a rate limit or a timeout is not the call's."""
+        return self.status is not None and 400 <= self.status < 500 and self.status not in (401, 403, 408, 429)
 
 
 class Gh:
@@ -47,9 +63,13 @@ class Gh:
         if fields is not None:
             cmd += ["--input", "-"]
             data = json.dumps(fields)
-        out = subprocess.run(cmd, input=data, capture_output=True, text=True, timeout=60)
+        try:
+            out = subprocess.run(cmd, input=data, capture_output=True, text=True, timeout=60)
+        except subprocess.TimeoutExpired as e:
+            raise GhError(f"gh api {method} {path}: no answer in {e.timeout:g} s") from e
         if out.returncode != 0:
-            raise InputError(f"gh api {method} {path}: {out.stderr.strip()[:300]}")
+            status = HTTP_STATUS.search(out.stderr)
+            raise GhError(f"gh api {method} {path}: {out.stderr.strip()[:300]}", int(status[1]) if status else None)
         return json.loads(out.stdout) if out.stdout.strip() else None
 
 
@@ -224,10 +244,12 @@ def _close(gh, repo: str, issue: dict, label: str, text: str, dry_run: bool, out
 
 
 def assets(gh, repo: str) -> dict[str, str]:
-    """Name -> updated_at of the assets of the pre-release site-runs; empty when it does not exist."""
+    """Name -> updated_at of the assets of the pre-release site-runs; empty when it does not exist (a 404)."""
     try:
         rel = gh.api(f"repos/{repo}/releases/tags/{site.RELEASE}")
-    except InputError:
+    except GhError as e:
+        if e.status != 404:
+            raise
         return {}
     return {a["name"]: a["updated_at"] for a in rel.get("assets") or []}
 
@@ -265,6 +287,9 @@ def poll(regs, gh, hive, repo: str, site_repo: str, dry_run: bool = False, now: 
                 req = {**req, "input": inp, "fresh": site.fresh_part(regs, u)["id"]}
             fields = card_fields(regs, req, issue["html_url"], repo)
         except InputError as e:
+            if isinstance(e, GhError) and not e.refused:
+                out.append(f"#{issue['number']}: left open for the next poll: {e}")
+                continue
             _close(gh, repo, issue, FAILED, f"Запрос не принят: {e}", dry_run, out)
             continue
         if dry_run:
@@ -278,6 +303,12 @@ def poll(regs, gh, hive, repo: str, site_repo: str, dry_run: bool = False, now: 
             out.append(f"#{issue['number']}: card {card['id']} {card['state']}")
         asset = site.asset_name(req["request"], req["subeval"])
         if card["state"] == "done":
+            if asset not in published:  # the card may have uploaded it after this poll read the release
+                try:
+                    published = assets(gh, repo)
+                except GhError as e:
+                    out.append(f"#{issue['number']}: left open for the next poll: {e}")
+                    continue
             if asset in published:
                 _close(gh, repo, issue, DONE, f"Готово: карточка {card['id']}, записи в ассете {asset}.", False, out)
             else:
