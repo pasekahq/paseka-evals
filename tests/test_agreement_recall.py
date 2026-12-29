@@ -13,9 +13,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "agreement-recall"), str(ROOT / "turn-speed"), str(ROOT)]
 
-import readings  # noqa: E402
+import recall_readings as readings  # noqa: E402
 import recall_report  # noqa: E402
-import rules  # noqa: E402
+import recall_rules as rules  # noqa: E402
 import stores  # noqa: E402
 from dialogue import BRANCHES, FOLLOW_UPS, OBJECTIONS, VIOLATION, cases_of  # noqa: E402
 from gateways import KeepingGateway, ScriptGateway  # noqa: E402

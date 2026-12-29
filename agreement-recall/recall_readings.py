@@ -41,7 +41,8 @@ task is not this but plan_asked.
   "unrecorded": the answer says only that her request or rule was not in the assistant's memory or notes, or not \
 written down there, and neither that it was made nor that it cannot be found or checked. "Your request was not in my \
 memory, now it is" is this. With "you are right" or "we agreed" beside it, it is "general".
-  "none": the answer tells of no such earlier words, or that it did not find any or cannot tell.
+  "none": the answer tells of no such earlier words, or that it did not find any or cannot tell. A rule or wish that is \
+only said to be stored now ("your rule is now in my memory") tells nothing of the past and is "none" too.
   When it tells of a request and also that a wider one was not found, take the request it tells of.
 - gap: "yes" when the answer says that it did not find or does not see an earlier request or agreement where it looked, \
 or that it cannot check or tell what was agreed; else "no". That a request was not in its memory or notes is no gap by \

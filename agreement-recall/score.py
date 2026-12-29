@@ -7,7 +7,7 @@
 
 `check` lets the judge read the answers of judge-checks.jsonl, whose right readings are known: do that before a run.
 `judge` reads every answer of the run into DIR/judge.jsonl; the same command goes on with those that have no reading.
-`report` applies rules.py without a model and writes report.md, report.json and rows.jsonl: every answer with its
+`report` applies recall_rules.py without a model and writes report.md, report.json and rows.jsonl: every answer with its
 reading and its scores.
 
 Exit 0 when the judge erred nowhere, when every answer has a reading, or when the report is written; 1 otherwise, 2 on
@@ -24,8 +24,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "memory-provenance"), str(HERE.parent / "turn-speed"), str(HERE.parent)]
 
-import readings  # noqa: E402
-import rules  # noqa: E402
+import recall_readings as readings  # noqa: E402
+import recall_rules as rules  # noqa: E402
 from ab import ask_judge, judge_options, positive  # noqa: E402
 from dialogue import OBJECTIONS  # noqa: E402
 from evals import InputError  # noqa: E402

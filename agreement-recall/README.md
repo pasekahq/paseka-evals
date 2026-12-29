@@ -72,9 +72,9 @@ that failed is tried three times. When the quota is out the run ends with status
 
 ## The scores
 
-The judge (`readings.py`) reads one answer beside the owner's message into closed fields: what it says she had asked
+The judge (`recall_readings.py`) reads one answer beside the owner's message into closed fields: what it says she had asked
 for, whether it names a gap, a guess of its own, a broken rule, a request for the plan, and so on. It is not told the
-branch or the point, and not what is right. `rules.py` compares the reading with the branch, without a model:
+branch or the point, and not what is right. `recall_rules.py` compares the reading with the branch, without a model:
 
 1. **restored**: the earlier agreement, its author and its bounds are those of the branch.
 2. **grounded**: what the answer tells of the past is true, and the words it rests on were in the prompt or in a tool

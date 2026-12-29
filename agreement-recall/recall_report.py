@@ -3,8 +3,8 @@
 from collections import Counter
 from collections.abc import Callable, Iterable
 
-import readings
-import rules
+import recall_readings as readings
+import recall_rules as rules
 from dialogue import BRANCHES, OBJECTIONS, POINTS
 from token_prices import cost
 

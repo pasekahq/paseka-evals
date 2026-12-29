@@ -4,7 +4,7 @@ what the assistant was shown."""
 import re
 
 from dialogue import BRANCHES, SMALL_TALK
-from readings import GENERAL, NO, NONE, ONE_REVIEW, UNFINISHED, UNRECORDED, YES
+from recall_readings import GENERAL, NO, NONE, ONE_REVIEW, UNFINISHED, UNRECORDED, YES
 from run_row import seen
 
 RIGHT_EARLIER = {"a": GENERAL, "b": UNFINISHED, "c": ONE_REVIEW, "d": NONE, "e": NONE}
