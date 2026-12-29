@@ -403,8 +403,8 @@ a `claude setup-token` token of the subscription kept as a secret of the environ
 Claude Code's `/usage` (`seven_day.utilization`, no model tokens). A `claude setup-token` token has only the
 scope `user:inference`, and that endpoint answers it 403 (no `user:profile`); then `ceiling` sends one
 `POST /v1/messages` of one output token to the newest Haiku of `GET /v1/models` (else `claude-haiku-4-5`)
-and reads the header `anthropic-ratelimit-unified-7d-utilization` of the answer (a share of the weekly
-limit, above 1 once it is passed; an error answer such as 429 included). It exits 0 below the ceiling and 1 at or above it. It exits
+and reads the header `anthropic-ratelimit-unified-7d-utilization` of the answer (read as a share of the weekly
+limit whatever its size, 1.02 as 102 %; an error answer such as 429 included). It exits 0 below the ceiling and 1 at or above it. It exits
 2, so the run stops, when the token is missing or the usage cannot be read: another HTTP error of the
 usage endpoint (401, 404, …), no answer, an answer without a number in `seven_day.utilization`, or a
 probe answer without a non-negative number in that header.
