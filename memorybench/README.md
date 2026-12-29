@@ -124,6 +124,12 @@ parent, inputs, model and cost and every path with its sha256. No `paseka.toml` 
 log and no host name goes in. `NOTICE.md` beside the assets carries the licences and the
 attribution: LoCoMo and everything derived from it is CC BY-NC 4.0.
 
+Correction: the published `NOTICE.md` of `snapshots-memorybench-2026-12-18-opus` says that its Paseka binaries are v0.1.0.
+They are v0.1.3-nightly.20261218. The sets derived from it, `snapshots-site-*` of 2026-12-20, carry the same file; their
+S3 to S5 come from v0.1.4-nightly.20261220. The files stay as they are: a set's `index.json` holds the sha256 of its
+notice, and a pin the sha256 of that index. A derived set always carries its parent's notice, so the release of a
+stage is the `subject` of its `snapshot.json`.
+
 ```sh
 python3 -I memorybench/publish.py fetch --pin snapshots/memorybench-2026-12-12.pin --dest set
 python3 -I memorybench/figures.py --set set --meta memorybench/runs/memorybench-2026-12-12.json \
@@ -215,14 +221,16 @@ python3 -I memorybench/figures.py --set rerun --meta memorybench/runs/memorybenc
 
 Each container of the selection gets its own `paseka-garden serve` on a 0600 copy of its S2
 garden in a short temporary directory (a Unix socket path is at most 107 bytes), stopped when its
-questions are done or on any failure; a garden that does not start, a search that fails or a
+questions are done or on any failure. The search starts once no fact lacks a vector: a model other than the one the set
+was built with embeds them all again. A garden that does not start, gave up on a fact or still lacks vectors after 2 minutes, a search that fails or a
 search reply without well-formed facts stops the rerun with the container's name and the question.
 A fact's cited turn comes from `figures.Container`, the one `source_ref` to turn mapping. `rerun` is a new set: the `bench-search` snapshot (per
 question `results/<run>/<questionId>.json` with `latencyMs`, `snapshot.json` naming the parent
 S2, the garden's `--version`, the binaries' sha256, the setting and the selection's sha256),
 `index.json` naming it as S3, and links to the input set's other snapshots. Its records carry the
 rerun binaries as `subject` for retrieval, speed and the attribution of the recorded wrong
-answers; the garden's figures keep S2's. Of that attribution only `not_searched`, `not_found` and
+answers, and as `setting.embedder` the meta's id only when `--model` is the meta's file, else `sha256:<12 hex digits>`
+(the attribution names the embedder only in that second case); the garden's figures keep S2's. Of that attribution only `not_searched`, `not_found` and
 `model_ignored` are written: the total, `gardener_lost` and `no_evidence` are figures of the
 recorded answers and their garden, not of the rerun's binaries. The rerun S3 has no `context-tokens.jsonl` (MemoryBench's
 tokenizer is not run) and no isolated latency pass, so `tokens.context_per_question` is the
@@ -743,7 +751,9 @@ Records, each with the snapshot name of the stage it reads, dataset `paseka-synt
 | `speed.turn_ms`, slice `{"turn": "answer"}` (median) and with `"percentile": 95` | S4's recorded `durationMs` | S4 |
 
 The models come from `model` of S2's, S4's and S5's `snapshot.json`. Every record is
-`harness-only` when one of them is the stub's `synthetic-stub`, else `measured`; a night with a
+`harness-only` in a run of class `replay` and when one of the models is the stub's `synthetic-stub`. In another run the
+records of a stage of `mode` `replay` are: S2's and `e2e_errors.gardener_lost` when every night is, S4's and S5's when
+S4 is, S5's when S5 is. All others are `measured`, those of live answers on a replayed garden included; a night with a
 turn served from a cassette (`served` above 0 in `nights.jsonl`: replayed, or resumed in a record)
 gives a `harness-only` wall time; only a night whose turns were all asked live is `measured`.
 A share over nothing (no recalled fact, a day without raw items) has no record.

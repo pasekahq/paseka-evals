@@ -402,7 +402,8 @@ def build(root: Path, meta: dict, ctx_dir: Path, out: Path, builder_commit: str 
         entries.append({"stage": "S5", **finish(d5, "bench-verdicts", n5, i5, out)})
 
     notice = out / "NOTICE.md"
-    notice.write_text(NOTICE)
+    release, commit = common["subject"]["release"], common["subject"]["commit"]
+    notice.write_text(NOTICE.format(binaries=f"release\n{release}" if release else f"build of commit\n{commit}"))
     index = {"kind": SET_KIND, "version": 1, "set": meta["run"]["id"],
              "release": meta["release"], "builder": {"name": "paseka-evals memorybench/snapshots.py",
                                                      "commit": builder_commit},
@@ -464,8 +465,7 @@ and `bench-verdicts`: https://github.com/supermemoryai/memorybench at 5d50af45.
 
 ## Paseka
 
-The Paseka binaries that built the archive, the garden and the search results are the release
-v0.1.0 of https://github.com/pasekahq/paseka . No data of a Paseka user is in these snapshots.
+The Paseka binaries that built the archive, the garden and the search results are the {binaries} of https://github.com/pasekahq/paseka . No data of a Paseka user is in these snapshots.
 """
 
 

@@ -26,7 +26,7 @@ from pathlib import Path
 # `python3 -I` leaves the script's own directory off sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from figures import Container, SnapshotSet, read_selection  # noqa: E402
-from pstack import paseka_env, post  # noqa: E402
+from pstack import SETTLE_TIMEOUT_S, paseka_env, post  # noqa: E402
 from snapshots import canonical, sha256_bytes, sha256_file, snapshot_name, write_snapshot_json  # noqa: E402
 
 KIND = "bench-search"
@@ -113,13 +113,14 @@ class Garden:
                 self.proc = subprocess.Popen([binary, "serve", "--config", cfg],
                                              stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                              start_new_session=True, env=paseka_env(binary))
-            self.health = self.wait_ready()
+            self.wait_ready()
+            self.health = self.wait_embedded()
         except BaseException:
             self.stop()
             raise
         return self
 
-    def wait_ready(self) -> dict:
+    def wait_ready(self) -> None:
         deadline = time.monotonic() + START_TIMEOUT_S
         health = None
         while time.monotonic() < deadline:
@@ -134,9 +135,31 @@ class Garden:
                 if health["version"] != self.version:
                     raise self.fail(f"the garden reports {health['version']!r}, --version printed {self.version!r}")
                 if health["dense"] == "ready":
-                    return health
+                    return
             time.sleep(0.05)
         raise self.fail(f"not ready after {START_TIMEOUT_S:.0f} s; last health {health}")
+
+    def wait_embedded(self, timeout: float | None = None) -> dict:
+        """The garden's health once no fact lacks a vector of its model: with another model than the store's
+        vectors the garden embeds every fact again in the background, and a search meanwhile misses the rest."""
+        timeout = SETTLE_TIMEOUT_S if timeout is None else timeout
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                health = post(str(self.sock), "health", {})
+            except (OSError, RuntimeError, ValueError, http.client.HTTPException) as e:
+                raise self.fail(f"no health while it embeds its facts: {e!r}, exit code {self.proc.poll()}") from e
+            missing = health.get("vectors_missing")
+            if health["dense"] == "ready":
+                if missing == 0:
+                    return health
+                if missing is None:
+                    raise self.fail(f"its health has no vectors_missing: {health}")
+                if missing == health.get("passages_skipped"):
+                    raise self.fail(f"{missing} facts it gave up on have no vector: {health}")
+            if time.monotonic() > deadline:
+                raise self.fail(f"not ready with a vector of every fact after {timeout:g} s: {health}")
+            time.sleep(0.05)
 
     def search(self, q: str, k: int) -> tuple[dict, float]:
         t0 = time.perf_counter()

@@ -212,8 +212,18 @@ def metrics(s: JunkSet, questions: list[dict], evidence: dict, run: dict) -> tup
     chains = [chain(q, evidence, s, cited, answers[q["id"]], verdicts[q["id"]]) for q in questions]
     rows = [{"run": run["id"], **c["row"]} for c in chains]
     gold = [c for c in chains if c["gold"]]
-    harness = any(STUB_MODEL in m.split("+") for m in s.models.values())
-    status = "harness-only" if harness else "measured"
+    nights = {n["day"]: n for n in read_jsonl(s.garden / "nights.jsonl", ("day", "wall_s", "served"))}
+    # recorded answers measure the harness and not the model that gave them (ADR-0180): in a replay run or a stub's
+    # every figure, else those read of a stage that was replayed; a verdict also depends on the answer
+    harness = set()
+    if run["class"] == "replay" or any(STUB_MODEL in m.split("+") for m in s.models.values()):
+        harness = set(KINDS)
+    if all(n.get("mode") == "replay" for n in nights.values()):
+        harness.add("bench-garden")
+    if s.info["bench-answers"].get("mode") == "replay":
+        harness |= {"bench-answers", "bench-verdicts"}
+    if s.info["bench-verdicts"].get("mode") == "replay":
+        harness.add("bench-verdicts")
     dataset = {"id": DATASET, "sha256": s.info["bench-sources"]["inputs"]["slice"], "subset": s.subset,
                "origin": "synthetic"}
     out = []
@@ -224,7 +234,7 @@ def metrics(s: JunkSet, questions: list[dict], evidence: dict, run: dict) -> tup
             metric, round(value, 6) if isinstance(value, float) else value, unit=m["unit"], n=n, dataset=dataset,
             stage=m["stage"] if m["stage"] != "*" else slice_["stage"], run=run, producer=PRODUCER, slice_=slice_,
             setting=setting, subject=s.info[kind]["subject"], models=models, output_snapshot=s.name(kind),
-            status=status_ or status))
+            status=status_ or ("harness-only" if kind in harness else "measured")))
 
     night, answer, judge = ({k: s.models[k]} for k in ("night", "answer", "judge"))
     every = {**night, **answer, **judge}
@@ -270,11 +280,13 @@ def metrics(s: JunkSet, questions: list[dict], evidence: dict, run: dict) -> tup
     wrong = [r["link"] for r in rows if r["link"]]
     add("e2e_errors.total", len(wrong), len(rows), "bench-verdicts", every, setting=a_setting)
     for e in ERRORS:
-        add(f"e2e_errors.{e}", wrong.count(e), len(rows), "bench-verdicts", every, setting=a_setting)
+        # the garden alone decides that it lost the evidence
+        of_garden = e == "gardener_lost" and "bench-garden" in harness
+        add(f"e2e_errors.{e}", wrong.count(e), len(rows), "bench-verdicts", every, setting=a_setting,
+            status_="harness-only" if of_garden else None)
     # tokens and time
     route2 = {"route": s.info["bench-garden"]["inputs"]["route"]}
     raw = {d: len(items) for d, items in partition(slice_items(s.dir["bench-sources"] / "slice"), s.dates).items()}
-    nights = {n["day"]: n for n in read_jsonl(s.garden / "nights.jsonl", ("day", "wall_s", "served"))}
     used = {}
     for d in s.dates:
         if d not in nights:
@@ -303,7 +315,8 @@ def metrics(s: JunkSet, questions: list[dict], evidence: dict, run: dict) -> tup
     add("speed.turn_ms", pct(ms, 50), len(ms), "bench-answers", answer, {"turn": "answer"}, st4)
     add("speed.turn_ms", pct(ms, 95), len(ms), "bench-answers", answer, {"turn": "answer", "percentile": 95}, st4)
 
-    table = [f"{len(gold)} of {len(rows)} questions with gold, status {status}",
+    table = [f"{len(gold)} of {len(rows)} questions with gold, "
+             f"harness-only: {', '.join(k for k in KINDS if k in harness) or 'none'}",
              f"{'link':<12} {'pass':>4} {'of':>4}"]
     for name in ("in_archive", "extracted", *(f"found@{k}" for k in KS), "recalled", "correct"):
         table.append(f"{name:<12} {sum(c['row']['links'][name] for c in gold):>4} {len(gold):>4}")
