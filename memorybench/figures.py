@@ -8,7 +8,9 @@
 
 DIR is a snapshot set unpacked by `snapshots.py extract` (index.json and one directory per
 snapshot) or written by `search_rerun.py` or `night_replay.py`. `--selection` restricts every figure and the
-attribution to the listed question ids. A record's `run` is the meta's unless `--run-*` name a run
+attribution to the listed question ids; where that leaves out questions of a subset, its records carry
+`slice.selection`, the first 12 hex digits of the sha256 of the sorted ids kept, so they never share a
+comparison key with the whole run. A record's `run` is the meta's unless `--run-*` name a run
 of its own, such as a CI rerun of S3; a replayed S2 (`"replay": true` in its `snapshot.json`)
 needs a run of its own of class `replay`. A record's `output_snapshot` is the set's snapshot its figure is
 measured on; its `input_snapshot` the set's snapshot of `--input-stage`, the stage the run read (S2 for an S3
@@ -40,9 +42,13 @@ per question category:
 - `e2e_errors.*`: every wrong verdict of S5 attributed to one link: `not_searched` (no S3
   result), `no_evidence` (the question has no evidence annotation), `gardener_lost` (no current
   fact cites a gold turn), `not_found` (a fact cites one, but none is in the top k), else
-  `model_ignored` (a fact citing gold was in the top k and the answer is still wrong).
+  `model_ignored` (a fact citing gold was in the top k and the answer is still wrong). When S5's
+  answers were given on another S3 than the set's (a search rerun), only `not_searched`, `not_found`
+  and `model_ignored` are written: the total and the other links are figures of the old answers and
+  their garden, not of the rerun's binaries.
 """
 import argparse
+import hashlib
 import json
 import sqlite3
 import statistics
@@ -60,6 +66,8 @@ MEASURED_IN_REPLAY = ("gardener.fact_date_wrong_share",)
 # the stages of a set and their snapshot kinds (snapshots.py STAGES)
 STAGE_KINDS = (("S0", "bench-sources"), ("S1", "bench-archive"), ("S2", "bench-garden"), ("S3", "bench-search"),
                ("S4", "bench-answers"), ("S5", "bench-verdicts"))
+# the links of a wrong answer that measure the search, written for a rerun of it
+SEARCH_LINKS = ("not_searched", "not_found", "model_ignored")
 
 
 def pct(xs: list[float], p: float) -> float | None:
@@ -133,6 +141,11 @@ class SnapshotSet:
     def info(self, kind: str) -> dict:
         return json.loads((self.root / self.by_kind[kind]["name"] / "snapshot.json").read_text())
 
+    def answered_on_another_search(self) -> bool:
+        """Whether the verdicts are of answers given on another S3 than the set's, as in a search rerun."""
+        answers, search = self.by_kind.get("bench-answers"), self.name("bench-search")
+        return answers is not None and search is not None and answers.get("parent") not in (None, search)
+
 
 def read_selection(path: Path, questions: list[dict]) -> list[dict]:
     """The questions whose id is listed in `path`, one per line; an id no question has is an error."""
@@ -141,6 +154,11 @@ def read_selection(path: Path, questions: list[dict]) -> list[dict]:
     if unknown:
         raise SystemExit(f"{path}: {len(unknown)} ids are not questions of the set's S0, e.g. {unknown[:3]}")
     return [q for q in questions if q["questionId"] in ids]
+
+
+def selection_id(ids: list[str]) -> str:
+    """The identity of a selected part of a run: the same questions have the same one, whatever their file."""
+    return hashlib.sha256("".join(f"{i}\n" for i in sorted(ids)).encode()).hexdigest()[:12]
 
 
 def night_totals(reports: list[list[dict]]) -> dict:
@@ -257,7 +275,7 @@ def load(snap: SnapshotSet) -> dict:
         for line in (s5 / "verdicts.jsonl").read_text().splitlines():
             o = json.loads(line)
             verdicts[(o["run"], o["questionId"])] = o
-    return {"sources": sources, "questions": questions, "containers": containers, "results": results,
+    return {"sources": sources, "questions": questions, "all_questions": questions, "containers": containers, "results": results,
             "context": ctx, "isolated": isolated, "verdicts": verdicts}
 
 
@@ -343,6 +361,7 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
         return snap.info(kind)["subject"] if snap.dir(kind) else None
 
     searched = snap.dir("bench-search") is not None
+    old_answers = snap.answered_on_another_search()
     # the attribution of a wrong answer moves with the search it is checked against
     subject_of = {"bench-search": subject("bench-search"), "bench-garden": subject("bench-garden"),
                   "bench-verdicts": subject("bench-search" if searched else "bench-verdicts")}
@@ -350,6 +369,11 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
     producer = {"name": PRODUCER, "commit": producer_commit}
     search_setting = {"k": search_k, "embedder": meta["embedder"]["id"]}
     models_night = {"night": meta["models"]["night"]}
+
+    whole_run = defaultdict(int)
+    for q in data["all_questions"]:
+        whole_run[(q["dataset"], q["subset"])] += 1
+    selected = {}  # slice key of the group being written: a strict part of its subsets names itself
 
     def add(metric, value, unit, n, ds, subset, stage, snapshot_kind, slice_=None, setting=None, models=None):
         harness_only = replayed and snapshot_kind == "bench-garden" and metric not in MEASURED_IN_REPLAY
@@ -359,7 +383,7 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
             # an S0 dataset without `origin` is a public benchmark's
             "dataset": {"id": ds, "sha256": sources[ds]["sha256"], "subset": subset,
                         "origin": sources[ds].get("origin", "public")},
-            "slice": slice_ or {}, "setting": setting or {}, "stage": stage,
+            "slice": {**(slice_ or {}), **selected}, "setting": setting or {}, "stage": stage,
             "subject": subject_of[snapshot_kind],
             "models": models if models is not None else models_night, "input_snapshot": input_snapshot,
             "output_snapshot": snap.name(snapshot_kind),
@@ -374,6 +398,8 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
 
     for ds, subset, qs in groups(data["questions"]):
         runs = sorted({q["run"] for q in qs})
+        whole = sum(whole_run[(ds, sub)] for sub in {q["subset"] for q in qs})
+        selected = {"selection": selection_id([q["questionId"] for q in qs])} if len(qs) < whole else {}
         # retrieval
         if data["results"]:
             for sl, sq in slices(qs):
@@ -471,6 +497,8 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
                 stages = {"total": "judge", "not_searched": "search", "no_evidence": "judge",
                           "gardener_lost": "night", "not_found": "search", "model_ignored": "answer"}
                 for key, stage in stages.items():
+                    if old_answers and key not in SEARCH_LINKS:
+                        continue
                     add(f"e2e_errors.{key}", counts[key], "count", len(judged), ds, subset, stage, "bench-verdicts",
                         sl, {"k": search_k}, all_models)
     return recs, per_q

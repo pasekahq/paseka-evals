@@ -11,9 +11,12 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "memorybench"))
+sys.path.insert(0, str(REPO))
 
+import figures  # noqa: E402
 import search_rerun  # noqa: E402
 import snapshots  # noqa: E402
+from evals import records  # noqa: E402
 from test_memorybench_snapshots import TAG, make_run  # noqa: E402
 
 VERSION = "paseka-garden v9.9.9-0-gabcdef12"
@@ -140,6 +143,11 @@ class SearchRerunTest(unittest.TestCase):
         links = {(o := json.loads(x))["questionId"]: o["link"] for x in per_q.read_text().splitlines()}
         return [json.loads(x) for x in out.read_text().splitlines()], links
 
+    @staticmethod
+    def overall(recs: list[dict], metric: str) -> dict:
+        """The record of every selected question, not of one category."""
+        return next(r for r in recs if r["metric"] == metric and set(r["slice"]) <= {"selection"})
+
     def test_rerun_of_a_selection_feeds_the_figures_with_the_rerun_subject(self):
         bin_dir, before = fake_bin(self.root, "ok"), self.garden_bytes()
         out = self.root / "rerun"
@@ -163,7 +171,10 @@ class SearchRerunTest(unittest.TestCase):
                 self.assertEqual(r["subject"], rerun_subject, r["metric"])
             if r["metric"].startswith("retrieval."):
                 self.assertEqual(r["output_snapshot"], snap["name"])
-        hit1 = next(r for r in recs if r["metric"] == "retrieval.hit@1" and r["slice"] == {})
+        # the recorded answers' total and the links before the search are no figures of the rerun
+        self.assertEqual({r["metric"] for r in recs if r["metric"].startswith("e2e_errors.")},
+                         {"e2e_errors.not_searched", "e2e_errors.not_found", "e2e_errors.model_ignored"})
+        hit1 = self.overall(recs, "retrieval.hit@1")
         # q1 (gold turn 3), q2 (gold 4 and 5, first at rank 3), q4 (gold 6 at rank 5)
         self.assertEqual((hit1["value"], hit1["n"]), (0.0, 3))
         # the published S3 had q2 not found and q4 never searched
@@ -236,7 +247,7 @@ class SearchRerunTest(unittest.TestCase):
         self.assertTrue(all(r["run"] == ci_run for r in recs))
         metrics = {r["metric"] for r in recs}
         self.assertFalse({m for m in metrics if m.startswith("cost.")})
-        self.assertTrue({"retrieval.mrr", "gardener.accepted_facts", "e2e_errors.total"} <= metrics)
+        self.assertTrue({"retrieval.mrr", "gardener.accepted_facts", "e2e_errors.not_found"} <= metrics)
         self.assertEqual(next(r for r in recs if r["metric"] == "retrieval.mrr")["subject"],
                          {"release": "v9.9.9", "commit": "abcdef12"})
 
@@ -257,14 +268,40 @@ class SearchRerunTest(unittest.TestCase):
         recs, links = self.figures(self.set, "--selection", str(self.selection))
         self.assertEqual(links, {"conv-9-q1": "gardener_lost", "conv-9-q2": "not_found",
                                  "conv-9-q4": "not_searched"})
-        total = next(r for r in recs if r["metric"] == "e2e_errors.total" and r["slice"] == {})
+        total = self.overall(recs, "e2e_errors.total")
         self.assertEqual((total["value"], total["n"]), (3, 3))
-        hit = next(r for r in recs if r["metric"] == "retrieval.hit@30" and r["slice"] == {})
+        hit = self.overall(recs, "retrieval.hit@30")
         self.assertEqual((hit["value"], hit["n"]), (0.0, 2))
         cov = next(r for r in recs if r["metric"] == "gardener.evidence_coverage")
         # gold turns 3, 4, 5, 6 of the three questions; turn 3 only by a superseded fact
         self.assertEqual((cov["value"], cov["n"]), (0.75, 4))
         self.assertTrue(all(r["subject"] == {"release": "v0.0.1", "commit": "abcdef1"} for r in recs))
+
+    def test_a_strict_selection_shares_no_comparison_key_with_the_whole_run(self):
+        def keys(*extra):
+            return {records.comparison_key(r) for r in self.figures(self.set, *extra)[0]}
+
+        def selection(name, ids):
+            (self.root / name).write_text("\n".join(ids))
+            return "--selection", str(self.root / name)
+        whole = keys()
+        part = keys("--selection", str(self.selection))
+        self.assertTrue(part)
+        self.assertFalse(part & whole)
+        # the same questions from another file, in another order: the same keys; other questions: other keys
+        self.assertEqual(keys(*selection("again.txt", ["conv-9-q4", "", "conv-9-q1", "conv-9-q2"])), part)
+        self.assertFalse(keys(*selection("other.txt", ["conv-9-q1", "conv-9-q2"])) & part)
+        # a selection that leaves nothing out is the whole run
+        ids = [q["questionId"] for q in figures.load(figures.SnapshotSet(self.set))["questions"]]
+        self.assertEqual(keys(*selection("all.txt", ids)), whole)
+
+    def test_a_selection_of_one_whole_subset_keeps_its_keys(self):
+        snap = figures.SnapshotSet(self.set)
+        data = figures.load(snap)
+        # a second subset whose questions the selection leaves out
+        data["all_questions"] = data["questions"] + [{**q, "subset": "other"} for q in data["questions"]]
+        recs, _ = figures.figures(data, snap, self.meta, None)
+        self.assertFalse([r for r in recs if "selection" in r["slice"]])
 
     def test_figures_selection_with_an_unknown_id_is_an_error(self):
         sel = self.root / "bad.txt"
