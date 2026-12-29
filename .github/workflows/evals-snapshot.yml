@@ -192,14 +192,15 @@ jobs:
           import sys
 
           HEAD = ("retrieval.hit@5", "retrieval.recall@30", "retrieval.mrr")
-          LINKS = ("total", "gardener_lost", "not_found", "model_ignored", "not_searched", "no_evidence")
+          # the links that measure the search; the total and the rest are the published answers'
+          LINKS = ("not_found", "model_ignored", "not_searched")
 
 
           def read(path):
               out = {}
               for line in open(path, encoding="utf-8"):
                   r = json.loads(line)
-                  if r["slice"] == {} and (r["metric"] in HEAD or r["metric"].startswith("e2e_errors.")):
+                  if set(r["slice"]) <= {"selection"} and (r["metric"] in HEAD or r["metric"].startswith("e2e_errors.")):
                       out.setdefault(f"{r['dataset']['id']} {r['dataset']['subset']}", {})[r["metric"]] = r
               return out
 
@@ -210,7 +211,7 @@ jobs:
               figs = [f"{m.split('.', 1)[1]} {new[m]['value']:.3f} ({old[m]['value']:.3f})" for m in HEAD]
               errs = [f"{k} {new['e2e_errors.' + k]['value']} ({old['e2e_errors.' + k]['value']})" for k in LINKS]
               print(f"{subset}, {new['retrieval.mrr']['n']} q: {', '.join(figs)}; "
-                    f"e2e_errors of {new['e2e_errors.total']['n']} judged: {', '.join(errs)}")
+                    f"e2e_errors of {new['e2e_errors.not_found']['n']} judged: {', '.join(errs)}")
           PY
           {
             echo "### evals-snapshot: rerun S3 (published S3 in brackets)"

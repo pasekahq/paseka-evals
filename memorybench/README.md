@@ -222,9 +222,16 @@ question `results/<run>/<questionId>.json` with `latencyMs`, `snapshot.json` nam
 S2, the garden's `--version`, the binaries' sha256, the setting and the selection's sha256),
 `index.json` naming it as S3, and links to the input set's other snapshots. Its records carry the
 rerun binaries as `subject` for retrieval, speed and the attribution of the recorded wrong
-answers; the garden's figures keep S2's. The rerun S3 has no `context-tokens.jsonl` (MemoryBench's
+answers; the garden's figures keep S2's. Of that attribution only `not_searched`, `not_found` and
+`model_ignored` are written: the total, `gardener_lost` and `no_evidence` are figures of the
+recorded answers and their garden, not of the rerun's binaries. The rerun S3 has no `context-tokens.jsonl` (MemoryBench's
 tokenizer is not run) and no isolated latency pass, so `tokens.context_per_question` is the
 chars / 4 estimate.
+
+A `--selection` that leaves out questions of a subset marks the subset's records with
+`slice.selection` (the first 12 hex digits of the sha256 of its sorted question ids), so they
+never share a comparison key with the whole run; a selection that keeps a whole subset, as both
+files of `selection/` do for the published sets, changes no key.
 
 The records' `run` is the meta's unless `figures.py` gets a run of its own (`--run-id`,
 `--run-class`, `--run-at`, optional `--run-source` and `--run-url`); under a run of its own the
@@ -252,7 +259,7 @@ selections, writes the records with `figures.py` under a `ci` run (id
 the run attempt's URL) and validates them with `paseka-evals records validate`. Artifact
 `metrics-evals-snapshot` holds `records.jsonl`, `attribution.jsonl` (per question the link of a
 wrong answer) and the rerun S3's `snapshot.json`. The job summary and a notice per subset give
-`hit@5`, `recall@30`, `mrr` and the `e2e_errors` attribution beside the fetched set's published
+`hit@5`, `recall@30`, `mrr` and the three search links of `e2e_errors` beside the fetched set's published
 S3 on the same selection. Any failed step fails the job; the caller decides that it gates nothing.
 
 `.github/workflows/evals-snapshot-selftest.yml` calls it on pull requests and pushes to main that
