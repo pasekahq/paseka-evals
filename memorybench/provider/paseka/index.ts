@@ -225,7 +225,7 @@ export class PasekaProvider implements Provider {
       // Exit 3 with proxy.exit 3: the recording lacks some turns, the night itself ran
       const night = e?.code === 3 ? JSON.parse(String(e.stdout).trim().split("\n").pop() || "{}") : {}
       if (night.proxy?.exit !== 3) throw e
-      logger.info(
+      logger.warn(
         `Night for ${containerTag}: ${night.proxy.unrecorded} request(s) not recorded in ${cassette}; see ${night.proxy.unrecorded_file}`
       )
       out = night

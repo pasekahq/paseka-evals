@@ -21,8 +21,10 @@ is forwarded, and recorded, with FILE as its system prompt: a prompt the engine 
 it serves the answers of a key in cassette order, and a key it does not hold, or asked more often
 than recorded, is a miss: a 503 `unavailable` C4G `Error`, which the night takes as a failed turn,
 and a line with the unified diff against the nearest recorded request in `--misses` (default
-`<cassette>.misses.jsonl`) and on stderr. SIGTERM or SIGINT stops the proxy; it exits 3 when
-any request was missed or left unrecorded, so the caller knows a model-stage is needed.
+`<cassette>.misses.jsonl`) and on stderr. A request it refuses before the lookup has no key and is a
+line `{"key": null, "reason"}` there. SIGTERM or SIGINT stops the proxy; it exits 3 when any request
+was missed, refused or left unrecorded, so the caller knows a model-stage is needed. A client that
+closes before its request head ended asked nothing: one line on stderr, not counted.
 
 `request` is `{"method", "path", "body"}` with the turn body's fields that differ between two
 nights over one input removed, and the key is the sha256 of its canonical JSON. In paseka
@@ -153,11 +155,15 @@ def headers_of(lines: list[str]) -> dict:
 
 
 def read_cassette(path: str, key=key_of) -> list[dict]:
-    """The entries of a cassette; exits when an entry's key is not `key` of its request."""
+    """The entries of a cassette; exits when a line is not JSON (a crash cut it) or an entry's key is not
+    `key` of its request."""
     entries = []
-    with open(path) as f:
+    with open(path, "rb") as f:  # a cut inside a character fails on its own line, not in the reader
         for n, line in enumerate(f, 1):
-            entry = json.loads(line)
+            try:
+                entry = json.loads(line)
+            except ValueError as e:
+                raise SystemExit(f"{path}:{n}: not a JSON line, cut by a crash? Remove it to go on: {e}") from None
             if key(entry["request"]) != entry["key"]:
                 raise SystemExit(f"{path}:{n}: the key does not match its request")
             entries.append(entry)
@@ -229,6 +235,11 @@ class Proxy(socketserver.ThreadingUnixStreamServer):
         self.write(self.failed, {"key": key, "reason": reason})
         self.fail(f"{reason}; {key or 'a request without a key'} not recorded")
 
+    def refused(self, reason: str) -> None:
+        """A replayed request refused before its lookup, so no miss counted it."""
+        self.write(self.failed, {"key": None, "reason": reason})
+        self.fail(f"c4g_proxy replay: refused a request without a key: {reason}")
+
     def fail(self, message: str) -> None:
         with self.lock:
             self.failures += 1
@@ -262,7 +273,11 @@ class Handler(socketserver.StreamRequestHandler):
     def handle(self) -> None:
         key = None
         try:
-            _, lines = read_head(self.rfile)
+            try:
+                _, lines = read_head(self.rfile)
+            except ConnectionError as e:
+                print(f"c4g_proxy: a client left before its request: {e}", file=sys.stderr, flush=True)
+                return
             method, path, _ = (lines[0].split(" ") + ["", ""])[:3]
             headers = headers_of(lines)
             if (method, path) != TURN:
@@ -287,6 +302,8 @@ class Handler(socketserver.StreamRequestHandler):
         except Refused as e:
             if self.server.upstream is not None:
                 self.server.unrecorded(key, e.message)
+            elif key is None:  # with a key it is a miss, counted already
+                self.server.refused(e.message)
             self.error(e.status, {"class": e.cls, "retryable": False, "message": e.message})
 
     def error(self, status: int, error: dict) -> None:
@@ -400,7 +417,7 @@ def main(argv: list[str]) -> int:
         server.close_files()
         os.unlink(a.listen)
     if server.failures:
-        print(f"c4g_proxy {a.mode}: {server.failures} request(s) missed or not recorded", file=sys.stderr)
+        print(f"c4g_proxy {a.mode}: {server.failures} request(s) missed, refused or not recorded", file=sys.stderr)
         return EXIT_INCOMPLETE
     return 0
 

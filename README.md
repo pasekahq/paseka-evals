@@ -879,8 +879,13 @@ python3 -I evals/c4g_proxy.py replay --listen SOCK --cassette FILE [--misses FIL
   - the client gets a 503 `unavailable` C4G `Error`, and the night fails that turn;
   - the miss and the unified diff against the nearest recorded request go to `--misses`
     (default `<cassette>.misses.jsonl`) and to stderr.
-- SIGTERM or SIGINT stops either mode. Exit 0, or 3 when a request was missed or left
-  unrecorded: the stage needs a model run (`model-stage`).
+  A request the proxy refuses before the lookup counts as a failure too, a line `{"key": null,
+  "reason"}` there.
+- A line of a cassette that is not JSON (a crash cut it) stops the proxy at its start, by file and
+  line number. The proxy never cuts the file itself.
+- SIGTERM or SIGINT stops either mode. Exit 0, or 3 when a request was missed, refused or left
+  unrecorded: the stage needs a model run (`model-stage`). A client that closes before its request
+  head ended is one line on stderr and not counted.
 
 A miss is the cassette's invalidation signal. Cassettes are not yet named by the release's
 prompt-file hashes (ADR-0125 section 7.2). The Claude CLI boundary (`evals/fake_claude.py`) does
