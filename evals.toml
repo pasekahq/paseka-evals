@@ -440,7 +440,7 @@ input = "memory-provenance/story.py: five branches of a story about an invented 
 metrics = ["provenance.why_right_share", "provenance.task_list_share", "provenance.weekly_list_share",
            "provenance.facts_kept_share"]
 model = "none"
-scorer = {id = "memory-provenance-rules", version = "1"}
+scorer = {id = "memory-provenance-rules", version = "2"}
 epochs = 1
 placement = "runner"
 cost_estimate = 0
@@ -453,12 +453,12 @@ input = "the story and the questions of memory-provenance.scripted, from the own
 metrics = ["provenance.why_right_share", "provenance.task_list_share", "provenance.weekly_list_share",
            "provenance.facts_kept_share", "cost.tokens_in", "cost.tokens_out", "cost.usd_api_equiv"]
 model = "live"
-scorer = {id = "memory-provenance-rules", version = "1"}
+scorer = {id = "memory-provenance-rules", version = "2"}
 epochs = 5
 placement = "bitlaunch"
-# (600 questions + 75 later messages) x 98,300 + 75 nights x 20,400 + 375 judge calls x 870: the formula of
-# memory-provenance/README.md, "What it takes"; no run measured it
-cost_estimate = 68208750
+# One epoch. The formula of memory-provenance/README.md, "What it takes", is here for five, and this is a fifth of it:
+# (600 questions + 75 later messages) x 98,300 + 75 nights x 20,400 + 375 judge calls x 870; no run measured it
+cost_estimate = 13641750
 no_launch = "нужны сборка Пасеки и шлюз qb на подписке: прогон запускают вручную на арендованном сервере"
 
 # --- v1 records -> sub-evals ---

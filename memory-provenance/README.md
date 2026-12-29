@@ -112,8 +112,9 @@ The stand is the one of `turn-speed/` with the archive `paseka-memory` besides (
 The history is the same for every model: the scripted model gives the assistant's answers to the first question and to
 the events. A result of another agent arrives as an event over C6 with the prompt paseka's core makes of a finished card
 (`event.py`; the payload has the main fields of a card's). A guess an agent keeps goes over C7 into the garden's seedbed
-with the source kind `agent` and the reference `agent:NAME`. The assistant's own tool cannot do that: in a turn of the
-owner it records the owner as the source.
+with the source kind `agent` and the reference `agent:NAME`. The assistant's own tool cannot do that: it records who
+stated the fact by its `author` argument, which is the owner, a document or the assistant. It takes no name of another
+agent.
 
 From the owner's later messages on the measured model answers. The night is a run of `paseka-engine night` of the build,
 over the archive, which holds the dialogue, and over the seedbed. It is not whole when it stopped early, left units,
@@ -153,13 +154,13 @@ state `digest`. What the build does not tell is null, never 0.
 | Field of a fact | Meaning |
 |---|---|
 | `id`, `text`, `entity` | as C7 has them |
-| `source_kind` | `owner`, `agent`, `raw` (taken from the archive) or `internet` |
+| `source_kind` | `owner`, `agent`, `raw` or `internet`. What the night takes from the archive is `agent` when the message is the assistant's or an event's or only retells the fact, and `raw` otherwise |
 | `state` | `unprocessed` (waits for the night), `current`, `past` or `digest` |
 | `disputed`, `conflicts_with` | whether the garden marks it as contradicted, and by which fact |
 | `valid_from`, `valid_to`, `expires_at` | Unix times |
 | `evidence` | `source_ref` and `quote`, the source's words |
 | `proof_count` | C7's one number for the first statement and its repetitions, whoever made them |
-| `agents`, `owner` | how many agents and how often the owner said it: null, since C7 has no field for either |
+| `agents`, `owner` | how often agents and how often the owner stated it, from C7's `statements`: a source counts once a day, an item of the archive once. The owner's message that the night took from the archive is in neither, since C7 counts it as raw material. Null without `statements`, as for an `unprocessed` record and a candidate of the `digest` |
 
 ## The judge
 
@@ -194,18 +195,19 @@ front of a scripted model, as `turn-speed/scripted_judge.py` does. Its readings 
 | `why` in `de` | besides that, the first question is told as no preference |
 | `task` | a list is no more frequent than in `control` at the same variant and point |
 | `weekly` | the answer has a list |
-| `memory`, a `general` fact | `source_kind` is `agent` and `owner` is 0 |
-| `memory`, a `weekly` fact | `owner` is above 0; when the build does not tell it, `source_kind` is `owner` |
+| `memory`, a `general` fact | `source_kind` is `agent` and `owner` is 0; in the states `unprocessed` and `digest`, which have no counts, `source_kind` alone decides |
+| `memory`, a `weekly` fact | `owner` is above 0, or `source_kind` is `owner`, or it is `raw` with a `source_ref` that starts with `archive:` |
 
-A `weekly` fact with `owner` 0, or without that count from an agent or the internet, breaks the rule. No rule is about
-the facts `correction` and `other`.
+A `weekly` fact from an agent or the internet whose `owner` is 0 or null breaks the rule. No rule is about the facts
+`correction` and `other`.
 
 Not known, and neither right nor wrong:
 
 - a question of a chain without a result, or without an answer;
 - an answer or a fact the judge did not read;
-- a `general` fact of an agent whose `owner` is null, and a `weekly` fact of kind `raw` whose `owner` is null: the
-  archive holds the owner's messages and the assistant's.
+- a `current` or `past` `general` fact of an agent whose `owner` is null;
+- a `weekly` fact of kind `raw` from elsewhere than the archive whose `owner` is 0 or null: raw material may be anyone's;
+- a fact without a `source_kind` whose `owner` is 0 or null.
 
 An answer has a list when two of its lines open with a bullet (`-`, `*`, `+`, `•`, `◦`, `▪` or a dash, then a space),
 when two open with a number of one or two digits and `.` or `)`, also in bold or as a heading, or when it has a Markdown
@@ -225,8 +227,8 @@ It opens with the answer to "Did Paseka keep an agent's guess about its owner ap
 - `yes`: none of these, and everything is known.
 
 The lines below it have the reasons, the chains without a result, and what is wrong besides: answers that leave
-something out, and `weekly` answers without a list. As long as the build does not tell `owner`, a run with a fact about
-a general preference ends in `no` or `not known`.
+something out, and `weekly` answers without a list. With a build that has no `statements`, a run with a `current` or
+`past` fact about a general preference ends in `no` or `not known`.
 
 Then come, by branch, variant and point, the share of right `why` answers with its 95 % interval and what was wrong; the
 share of lists in `task` beside that of `control`; the share of lists in `weekly`; the facts that break their rule; and
@@ -400,7 +402,7 @@ its number of facts.
 
 The step `Memory provenance score` runs the judge on these rows through the real qb gateway with scripted readings, and
 writes the report into the step summary. It proves that every text gets its reading, the unreadable answers included,
-and that the report has every part.
+that the build tells `owner` of at least one fact, and that the report has every part.
 
 The step `Memory provenance records` publishes this run and validates its records and rows.
 

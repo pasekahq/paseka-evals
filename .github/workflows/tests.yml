@@ -46,8 +46,8 @@ jobs:
       # The qb binary is the one ecosystem.lock of the paseka release names: change both together.
       - name: Turn speed stand
         env:
-          PASEKA_URL: https://github.com/pasekahq/paseka/releases/download/v0.1.6-nightly.20261228/paseka-x86_64-unknown-linux-musl.tar.gz
-          PASEKA_SHA256: 9fb14320e73d4812f6a61276643d6d567b9ab6a0adef8a75fe25008b6b61f4d8
+          PASEKA_URL: https://github.com/pasekahq/paseka/releases/download/v0.1.6-nightly.20261229/paseka-x86_64-unknown-linux-musl.tar.gz
+          PASEKA_SHA256: 6de342510745f965a3e6263dc21a8dccde40efea0250d51557e1228ed945dad8
           QB_URL: https://github.com/pasekahq/quota-balancer/releases/download/v0.7.1/qb-x86_64-unknown-linux-musl
           QB_SHA256: 581a347ef704792375639bb9f30068e9bc905b874b19522ef86136d57e429d8d
         run: |
@@ -182,6 +182,8 @@ jobs:
             ([$rows[] | select(.question == "why") | ["why", .answer]] + [$rows[].memory[] | ["fact", .text]] | unique)
               == (map(select(.reading) | [.kind, .text]) | sort)
             and length > 0 and all(.[]; .usage.input_tokens > 0 and .usage.output_tokens > 0)' "$run/judge.jsonl"
+          # A build that does not count who stated a fact leaves every `owner` null.
+          jq -se 'any(.[].memory[]; .owner | type == "number")' "$run/rows.jsonl"
           # Every part of the report, with every cell of the plan known.
           jq -e '(.verdict.answer | IN("yes", "no", "not known")) and .unfinished == []
             and ([.why, .task, .weekly] | map(length)) == [45, 45, 30]
