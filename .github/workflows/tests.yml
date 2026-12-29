@@ -2,8 +2,8 @@
 # scenario and eval registries, private data in the committed files, the manual-only trigger of the
 # workflows reaching the Claude token, the stdlib-only unittest suite under tests/ (no third-party
 # installs), and on a pinned paseka release with a scripted model the scenarios of turn-speed/ with right
-# and wrong answers, its comparison of two builds from the turns to the verdict, and the whole path of
-# memory-provenance/ with its judge, report and records.
+# and wrong answers, its comparison of two builds from the turns to the verdict, the whole path of
+# memory-provenance/ with its judge, report and records, and the path of agreement-recall/.
 name: tests
 
 on:
@@ -135,6 +135,22 @@ jobs:
           ./paseka-evals records validate "$out"/records-*.jsonl
           ./paseka-evals cases validate "$out"/cases-*.jsonl
           ./paseka-evals cases diff "$out/cases-a.jsonl" "$out/cases-b.jsonl"
+      # The build of the turn speed stand. A script answers, so this proves the path and nothing about a model.
+      - name: Agreement recall path
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/agreement-recall"
+          python3 -I agreement-recall/run.py --build "$RUNNER_TEMP/paseka" --scripted --out "$out" --work "$RUNNER_TEMP" || {
+            tail -n 60 "$out"/logs/*.log
+            exit 1
+          }
+          # Every branch has its 19 answers, each of its own script, and two nights.
+          jq -se 'length == 5 and all(.[]; (.nights | length) == 2 and (.rows | length) == 19
+            and all(.rows[]; . as $row | .end == "answer"
+              and (.answer | startswith("Scripted answer: \($row.branch) \($row.point) "))))' \
+            "$out"/chains/*.json
+          python3 -I agreement-recall/score.py report "$out" --out "$out/report"
+          jq -se 'length == 95 and all(.[]; .scores == null)' "$out/report/rows.jsonl"
       # The build and the qb of the turn speed stand.
       - name: Memory provenance path
         run: |
