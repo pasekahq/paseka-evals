@@ -697,8 +697,12 @@ def cmd_gold_pick(a):
 
 
 def rfc3339(at):
-    """Unix seconds as the engine's tools print them (paseka crates/engine/src/zone.rs, rfc3339_f64)."""
-    return (datetime(1970, 1, 1) + timedelta(seconds=math.floor(at))).isoformat() + "Z"
+    """Unix seconds as the engine's tools print them (paseka crates/engine/src/zone.rs, rfc3339_f64); a time
+    outside the years 1-9999, which Python has no date for, as it is."""
+    try:
+        return (datetime(1970, 1, 1) + timedelta(seconds=math.floor(at))).isoformat() + "Z"
+    except OverflowError:
+        return at
 
 
 def render_fact(f):

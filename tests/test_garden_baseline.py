@@ -349,6 +349,7 @@ class GardenBaseline(unittest.TestCase):
         self.assertEqual(shown, {"fact": "f", "entity": "owner", "valid_from": "2025-11-26T00:00:00Z",
                                  "valid_to": "1969-12-31T23:59:59Z", "source_kind": "night"})
         self.assertNotIn("valid_to", baseline.render_fact({"fact": "f", "entity": "owner", "valid_from": 0}))
+        self.assertEqual(baseline.rfc3339(1.8e12), 1.8e12)
 
     def judge(self):
         """judge-facts and gold-eval against the stubs."""
