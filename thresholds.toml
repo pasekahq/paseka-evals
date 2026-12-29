@@ -1,11 +1,23 @@
 # Thresholds checked by `paseka-evals profile`; format in README.md, section Runner.
 # Entries stay `report` until their metric has a baseline (ADR-0125 section 8.2).
 
+# Lexical-only search (`--embedder none`) on the synthetic corpus without filler, paseka CI job `evals-fast`: a
+# floor a little below the measured 0.552 (en) and 0.579 (ru), the same from 2026-12-23 to 2026-12-29. It shows a
+# drop, it is not the target of hybrid search.
 [[threshold]]
 metric = "retrieval.recall@3"
-label = "synthetic"
+profile = "fast"
+label = "synthetic-en"
 op = ">="
-value = 0.9
+value = 0.50
+mode = "report"
+
+[[threshold]]
+metric = "retrieval.recall@3"
+profile = "fast"
+label = "synthetic-ru"
+op = ">="
+value = 0.53
 mode = "report"
 
 [[threshold]]
