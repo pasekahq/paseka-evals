@@ -456,11 +456,13 @@ def run_site(args: argparse.Namespace) -> int:
         for k, v in out.items():
             print(f"{k}={v}")
         return 0
-    actions = site_host.poll(regs, site_host.Gh(), site_host.Hive(args.hive), args.repo, args.site_repo,
-                             dry_run=args.dry_run)
+    actions, errors = site_host.poll(regs, site_host.Gh(), site_host.Hive(args.hive), args.repo, args.site_repo,
+                                     dry_run=args.dry_run)
     for line in actions:
         print(line)
-    return 0
+    for e in errors:
+        print(f"paseka-evals: error: {e}", file=sys.stderr)
+    return 2 if errors else 0
 
 
 COMMANDS = {"profile": run_profile, "table": run_table, "records": run_records, "cases": run_cases,

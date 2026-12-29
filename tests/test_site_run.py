@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -283,8 +285,10 @@ OTHER = "pasekahq/paseka-evals snapshots-memorybench-2026-12-12 " + "7" * 64
 
 
 class FakeGh:
-    def __init__(self, issues, assets=None, deploys=(), sets=(), runs=None, fails=None):
-        """`fails`: part of a path -> the HTTP status (None: no answer) of each next call of it, "ok" to answer."""
+    def __init__(self, issues, assets=None, deploys=(), sets=(), runs=None, fails=None, failed=()):
+        """`fails`: part of a path -> the HTTP status (None: no answer) of each next call of it, "ok" to answer;
+        `deploys` and `failed`: when the site's good and failed deploys were started."""
+        self.failed = list(failed)
         self.issues, self.assets, self.deploys, self.calls = issues, assets, list(deploys), []
         self.sets, self.runs, self.fails = list(sets), runs or {}, {k: list(v) for k, v in (fails or {}).items()}
 
@@ -309,7 +313,8 @@ class FakeGh:
         if "/actions/workflows/site-run.yml/runs" in path or "/actions/workflows/snapshot-build.yml/runs" in path:
             return {"workflow_runs": []}
         if "/actions/workflows/deploy.yml/runs" in path:
-            return {"workflow_runs": [{"event": "push", "created_at": t, "conclusion": "success"} for t in self.deploys]}
+            return {"workflow_runs": [{"event": "push", "created_at": t, "conclusion": "success"} for t in self.deploys]
+                    + [{"event": "workflow_dispatch", "created_at": t, "conclusion": "failure"} for t in self.failed]}
         raise AssertionError(path)
 
 
@@ -349,7 +354,7 @@ class Poll(unittest.TestCase):
         gh = FakeGh([issue(labels=("site-run", "site-run:card"))],
                     assets={"abcd1234-memorybench.answer.jsonl": "2026-12-20T12:00:00Z"},
                     deploys=["2026-12-20T11:00:00Z"])
-        out = site_host.poll(self.regs, gh, FakeHive("done"), "o/r", "o/site")
+        out, _ = site_host.poll(self.regs, gh, FakeHive("done"), "o/r", "o/site")
         self.assertIn(("POST", "repos/o/r/issues/7/labels", {"labels": ["site-run:done"]}), gh.calls)
         self.assertIn(("PATCH", "repos/o/r/issues/7", {"state": "closed"}), gh.calls)
         self.assertIn(("POST", "repos/o/site/actions/workflows/deploy.yml/dispatches", {"ref": "main"}), gh.calls)
@@ -373,7 +378,7 @@ class Poll(unittest.TestCase):
             self.assertEqual([c for c in gh.calls if c[0] != "GET"], [])
         # the asset is not there yet when the poll starts, and the second read fails: open too
         gh = FakeGh([done], assets={}, fails={release: ["ok", 502]})
-        out = site_host.poll(self.regs, gh, FakeHive("done"), "o/r", "o/site")
+        out, _ = site_host.poll(self.regs, gh, FakeHive("done"), "o/r", "o/site")
         self.assertEqual([c for c in gh.calls if c[0] != "GET"], [])
         self.assertIn("#7: left open for the next poll: HTTP 502", out)
 
@@ -394,7 +399,7 @@ class Poll(unittest.TestCase):
 
         def poll(status):
             gh, hive = FakeGh([fresh], fails={"/workflows/site-run.yml/runs": [status]}), FakeHive()
-            out = site_host.poll(self.regs, gh, hive, "o/r", "o/site", fetcher=unpublished)
+            out, _ = site_host.poll(self.regs, gh, hive, "o/r", "o/site", fetcher=unpublished)
             self.assertEqual(hive.created, [])
             return gh, out
         for status in (502, 429, None):
@@ -423,7 +428,7 @@ class Poll(unittest.TestCase):
         for gh, line in ((Uploading([fresh], assets={}, runs=ran), "the next poll dispatches its snapshot-build"),
                          (FakeGh([fresh], assets={}, runs=ran, fails={"/tags/site-runs": ["ok", 502]}),
                           "left open for the next poll: HTTP 502")):
-            out = site_host.poll(self.regs, gh, FakeHive(), "o/r", "o/site", fetcher=unpublished)
+            out, _ = site_host.poll(self.regs, gh, FakeHive(), "o/r", "o/site", fetcher=unpublished)
             self.assertEqual([c for c in gh.calls if c[0] != "GET" and "/issues/" in c[1]], [])
             self.assertTrue(any(line in x for x in out), out)
         # its files are really missing: failed
@@ -469,6 +474,109 @@ class Poll(unittest.TestCase):
         site_host.poll(self.regs, FakeGh([issue(sub_id="junk-week.chain")]), hive, "o/r", "o/site")
         self.assertNotIn("-S4.tar.gz", hive.created[0]["acceptance"])
 
+    def test_the_acceptance_reads_the_records_themselves(self):
+        name = "bench-search-v0.1.0-179ca2bf-1a2b-s1"
+        given = {"kind": "snapshot", "pin_line": OTHER, "stage": "S3", "name": name}
+        hive = FakeHive()
+        site_host.poll(self.regs, FakeGh([issue(given=given)]), hive, "o/r", "o/site")
+        with_input = hive.created[0]["acceptance"]
+        hive = FakeHive()
+        site_host.poll(self.regs, FakeGh([issue(sub_id="junk-week.chain")]), hive, "o/r", "o/site")
+        without = hive.created[0]["acceptance"]
+        def first(run):
+            return json.loads((ROOT / f"results/metrics/{run}.jsonl").read_text().splitlines()[0])
+        answers = json.dumps({**first("memorybench-answer-h492-20261224"), "input_snapshot": name}) + "\n"
+        junk = json.dumps(first("junk-week-chain-h492-20261224")) + "\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "REPORT.md").write_text("RESULT: done\n")
+            (tmp / "tmp").mkdir()
+            # gh prints every asset name asked for and downloads `asset`; git clones this checkout as a link
+            (tmp / "gh").write_text(f'#!/bin/sh\nif [ "$2" = view ]; then cat "{tmp}/names"; exit; fi\n'
+                                    f'[ -e "{tmp}/asset" ] || exit 1\nwhile [ "$1" != -O ]; do shift; done\n'
+                                    f'cp "{tmp}/asset" "$2"\n')
+            (tmp / "git").write_text(f'#!/bin/sh\nfor d; do :; done\nln -s "{ROOT}" "$d"\n')
+            for tool in ("gh", "git"):
+                (tmp / tool).chmod(0o755)
+            (tmp / "names").write_text("".join(f"{a}\n" for a in re.findall(r"grep -qxF '([^']+)'",
+                                                                            with_input + without)))
+
+            def accepted(command, asset):
+                (tmp / "asset").unlink(missing_ok=True)
+                if asset is not None:
+                    (tmp / "asset").write_text(asset)
+                done = subprocess.run(["bash", "-c", command], cwd=tmp, capture_output=True, text=True, timeout=60,
+                                      env={**os.environ, "PATH": f"{tmp}:{os.environ['PATH']}", "TMPDIR": str(tmp / "tmp")})
+                self.assertEqual(list((tmp / "tmp").iterdir()), [])
+                # the Hive compares the output of two failures, so the temporary directory must not be in it
+                self.assertNotIn(str(tmp / "tmp"), done.stdout + done.stderr)
+                return done.returncode == 0
+            for command, good in ((with_input, answers), (without, junk)):
+                self.assertTrue(accepted(command, good))
+                for case, asset in (("failed download", None), ("empty", ""), ("blank", "\n \n"),
+                                    ("broken line", good + '{"kind": "paseka-me\n'), ("no record", "{}\n")):
+                    with self.subTest(case, input=command is with_input):
+                        self.assertFalse(accepted(command, asset))
+            self.assertFalse(accepted(with_input, answers.replace(name, "bench-search-other")))
+
+    def test_an_error_of_one_request_does_not_stop_the_others(self):
+        asset = "abcd1234-memorybench.answer.jsonl"
+
+        class Refusing(FakeHive):
+            def create(self, **kw):
+                if "refused1" in kw["idem"]:
+                    raise InputError("paseka-hive create: no")
+                return super().create(**kw)
+        gh = FakeGh([issue(request="refused1", number=6), issue(labels=("site-run", "site-run:card"))],
+                    assets={asset: "2026-12-20T12:00:00Z"}, deploys=["2026-12-20T11:00:00Z"])
+        out, errors = site_host.poll(self.regs, gh, Refusing("done"), "o/r", "o/site")
+        self.assertEqual(errors, ["#6: paseka-hive create: no"])
+        self.assertIn(("PATCH", "repos/o/r/issues/7", {"state": "closed"}), gh.calls)
+        self.assertNotIn(("PATCH", "repos/o/r/issues/6", {"state": "closed"}), gh.calls)
+        self.assertTrue(any("dispatch deploy.yml" in line for line in out), out)
+        # so does a GitHub call that failed, and the command ends with an error
+        gh = FakeGh([issue(number=6), issue(request="abcd5678")], assets={}, fails={"/issues/6/comments": [502]})
+        with mock.patch.object(site_host, "Gh", lambda: gh), mock.patch.object(site_host, "Hive", lambda _: FakeHive()):
+            code, printed, stderr = run_main(["site", "poll", "--repo", "o/r", "--site-repo", "o/site"])
+        self.assertEqual(code, 2)
+        self.assertIn("#7: card h_00000001 queued", printed)
+        self.assertIn("error: #6: HTTP 502", stderr)
+
+    def test_the_hive_that_does_not_answer_is_an_error_of_the_request(self):
+        hive = site_host.Hive("paseka-hive")
+        with mock.patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired("paseka-hive", 120)), \
+                self.assertRaisesRegex(InputError, "no answer in 120 s"):
+            hive.create(title="t")
+        for answer in ("h_1 created", '{"id": "h_1"}', "[]"):
+            done = subprocess.CompletedProcess([], 0, stdout=answer, stderr="")
+            with self.subTest(answer), mock.patch.object(subprocess, "run", return_value=done), \
+                    self.assertRaisesRegex(InputError, "not a card"):
+                hive.create(title="t")
+        with self.assertRaisesRegex(InputError, "cannot run /nonexistent/paseka-hive"):
+            site_host.Hive("/nonexistent/paseka-hive").create(title="t")
+
+    def test_a_failing_deploy_is_started_again_after_a_growing_pause(self):
+        def dispatched(now, failed, deploys=("2026-12-20T11:00:00Z",)):
+            gh = FakeGh([], assets={"x.jsonl": "2026-12-20T12:00:00Z"}, deploys=deploys, failed=failed)
+            at = datetime.fromisoformat(now).timestamp()
+            out, errors = site_host.poll(self.regs, gh, FakeHive(), "o/r", "o/site", now=at)
+            self.assertEqual(errors, [])
+            return any(c[1].endswith("/dispatches") for c in gh.calls), out
+        once = ["2026-12-20T12:02:00Z"]
+        blocked, out = dispatched("2026-12-20T12:04:00Z", once)
+        self.assertFalse(blocked)
+        self.assertIn("1 failed since, no deploy.yml before 2026-12-20T12:12:00Z", out[0])
+        self.assertTrue(dispatched("2026-12-20T12:12:00Z", once)[0])
+        four = [f"2026-12-20T12:{m}:00Z" for m in ("50", "30", "13", "02")]
+        self.assertFalse(dispatched("2026-12-20T14:09:00Z", four)[0])
+        self.assertTrue(dispatched("2026-12-20T14:10:00Z", four)[0])
+        many = [f"2026-12-20T{h}:00:00Z" for h in range(13, 24)]
+        self.assertFalse(dispatched("2026-12-21T04:59:00Z", many)[0])
+        self.assertTrue(dispatched("2026-12-21T05:00:00Z", many)[0])
+        # failures before the newest asset say nothing about it
+        self.assertTrue(dispatched("2026-12-20T12:01:00Z", ["2026-12-20T11:59:00Z"])[0])
+        self.assertFalse(dispatched("2026-12-20T15:00:00Z", once, deploys=["2026-12-20T12:14:00Z"])[0])
+
     def test_a_request_with_a_bad_input_is_closed(self):
         given = {"kind": "snapshot", "pin_line": "evil/repo snapshots-x " + "a" * 64, "stage": "S3"}
         gh, hive = FakeGh([issue(given=given)]), FakeHive()
@@ -479,7 +587,7 @@ class Poll(unittest.TestCase):
     def test_a_new_snapshot_set_rebuilds_the_site(self):
         gh = FakeGh([], assets={"x.jsonl": "2026-12-20T10:00:00Z"}, deploys=["2026-12-20T11:00:00Z"],
                     sets=[("snapshots-site-7a4cde35", "2026-12-20T12:00:00Z"), ("v1", "2026-12-21T00:00:00Z")])
-        out = site_host.poll(self.regs, gh, FakeHive(), "o/r", "o/site")
+        out, _ = site_host.poll(self.regs, gh, FakeHive(), "o/r", "o/site")
         self.assertIn(("POST", "repos/o/site/actions/workflows/deploy.yml/dispatches", {"ref": "main"}), gh.calls)
         self.assertTrue(any("snapshots-* release 2026-12-20T12:00:00Z" in line for line in out), out)
         gh = FakeGh([], assets={}, deploys=["2026-12-20T13:00:00Z"],
@@ -503,7 +611,7 @@ class Poll(unittest.TestCase):
 
         def poll(gh, fetcher=unpublished, now=at, repo="o/r"):
             hive = FakeHive()
-            out = site_host.poll(self.regs, gh, hive, repo, "o/site", now=now, fetcher=fetcher)
+            out, _ = site_host.poll(self.regs, gh, hive, repo, "o/site", now=now, fetcher=fetcher)
             return hive, out
         title = "site-run abcd1234 memorybench.search-rerun"
         # the part has not started yet: wait, no card, the issue stays open
@@ -562,7 +670,8 @@ class Poll(unittest.TestCase):
 
     def test_runner_or_malformed_request_is_closed_without_a_card(self):
         for bad in (issue(sub_id="memorybench.search-rerun"), issue(sub_id="retrieval-gold.lexical"),
-                    {**issue(), "body": "no block"}):
+                    {**issue(), "body": "no block"}, issue(sub_id="memorybench.gone", given=site.FRESH),
+                    issue(sub_id=["memorybench.answer"]), issue(request=7)):
             gh, hive = FakeGh([bad]), FakeHive()
             site_host.poll(self.regs, gh, hive, "o/r", "o/site")
             self.assertEqual(hive.created, [])

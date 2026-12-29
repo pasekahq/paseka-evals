@@ -455,13 +455,17 @@ gh api repos/pasekahq/paseka-evals/dispatches -f event_type=site-run \
 ```
 
 `site poll` (`evals/site_host.py`), every two minutes on the host: an open `site-run` issue of a `host` sub-eval
-becomes a Hive card (idempotency key `site-run-<request>-<sub-eval>`, acceptance: the asset is on `site-runs`);
+becomes a Hive card (idempotency key `site-run-<request>-<sub-eval>`, acceptance: the asset is on `site-runs`, has records, and
+`records validate` and `registry check` of a fresh clone accept it);
 the issue gets `site-run:card`, then `site-run:done` and is closed when the card is done with its asset, or
 `site-run:failed` (any other request, a card done without the asset, cancelled or blocked). A GitHub call that
 failed without an answer about the request (a 5xx, no connection, a refused login, a rate limit) closes nothing:
 the next poll tries again. When the newest
 asset of `site-runs`, or the newest published `snapshots-*` release, is newer than the newest run of the site's
-`deploy.yml` on main, it dispatches that workflow.
+`deploy.yml` on main, it dispatches that workflow. After a failed deploy it waits 10 minutes, twice as long after
+each further failure, up to 6 hours. An error of one request, such as a card the Hive refused, does not stop the
+others or the rebuild; the poll names it on stderr and exits 2 at the end. A request left open for the next poll
+is no error.
 
 ### The input of a run and snapshots from past runs
 
