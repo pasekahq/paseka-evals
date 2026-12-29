@@ -19,10 +19,14 @@ snapshots (retrieval, latency, context, the garden, error attribution) are `figu
 RUN_META is the run's metadata file (`runs/<run>.json`). A record's `output_snapshot` is the snapshot of
 SNAPSHOT_INDEX its figure is measured on (S5 for the verdicts, S4 for the answer prompts' tokens), its
 `input_snapshot` the index's snapshot of `--input-stage`, the stage the run read (S3 for an answer rerun), null
-without it (a chain from the sources).
+without it (a chain from the sources). `--records` refuses a run with a question that was not answered and judged.
 """
 import glob, json, os, re, statistics, sys
 from collections import defaultdict
+
+# `python3 -I` leaves the script's own directory off sys.path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from snapshots import refuse_unfinished  # noqa: E402
 
 E = os.environ.get("PASEKA_EVAL_ROOT", os.path.expanduser("~/.local/state/paseka/evals/memory-v0.2-2026-12"))
 MB = os.path.join(E, "src", "memorybench")
@@ -227,6 +231,7 @@ def run_records(rows: list[dict], meta: dict, index: dict | None, producer_commi
 
 def question_rows(run_id: str) -> list[dict]:
     ck = json.load(open(os.path.join(MB, "data/runs", run_id, "checkpoint.json")))
+    refuse_unfinished(run_id, ck["questions"])
     rows = []
     for q in ck["questions"].values():
         e, a = q["phases"].get("evaluate", {}), q["phases"].get("answer", {})

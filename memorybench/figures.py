@@ -401,6 +401,14 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
             "output_snapshot": snap.name(snapshot_kind),
             "run": run, "producer": producer, "status": "harness-only" if harness_only else "measured"})
 
+    # a question the set's answer run left out has no row; one with a row and no verdict is a run cut short
+    unjudged = [q["questionId"] for q in data["questions"]
+                if (v := data["verdicts"].get((q["run"], q["questionId"]))) is not None
+                and (v.get("status") != "completed" or v.get("score") is None)]
+    if unjudged:
+        raise SystemExit(f"{snap.name('bench-verdicts')}: {len(unjudged)} question(s) without a verdict, first "
+                         f"{unjudged[0]}: the errors would be counted over fewer questions than the run has")
+
     per_q = []
     for q in data["questions"]:
         link = attribute(q, data)

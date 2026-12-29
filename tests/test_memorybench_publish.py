@@ -294,7 +294,10 @@ class DeriveTest(SetFixture):
         and the unpacked parent set."""
         root = self.work / "answer-run"
         mb = root / "src" / "memorybench" / "data" / "runs"
-        shutil.copytree(self.root / "run" / "src" / "memorybench" / "data" / "runs" / "run9", mb / "run9-ans")
+        source = self.root / "run" / "src" / "memorybench" / "data" / "runs" / "run9"
+        shutil.copytree(source, mb / "run9-ans")
+        # a copied run's checkpoint still names the result files of its source run
+        shutil.copytree(source / "results", mb / "run9" / "results")
         ck = json.loads((mb / "run9-ans" / "checkpoint.json").read_text())
         for q in ck["questions"].values():
             q["phases"]["answer"]["hypothesis"] += " (again)"
@@ -307,6 +310,31 @@ class DeriveTest(SetFixture):
         input_set = self.work / "input"
         snapshots.extract(self.assets / "index.json", self.assets, input_set)
         return root, meta, input_set
+
+    def test_answers_refuses_a_run_cut_short_or_on_other_search_results(self):
+        root, meta, input_set = self.answer_run()
+        ck_path = root / "src" / "memorybench" / "data" / "runs" / "run9-ans" / "checkpoint.json"
+        ck = json.loads(ck_path.read_text())
+
+        def refused(why: str, q: dict | None = None):
+            ck_path.write_text(json.dumps({**ck, "questions": {**ck["questions"], "conv-9-q2": q}} if q else ck))
+            with self.assertRaises(SystemExit) as cm:
+                snapshots.answers(root, meta, input_set, self.parent_line, self.work / "refused", {"run9": "run9-ans"})
+            self.assertIn(why, str(cm.exception))
+            self.assertIn("conv-9-q2", str(cm.exception))
+            self.assertFalse((self.work / "refused").exists())
+
+        q = ck["questions"]["conv-9-q2"]
+        refused("no verdict", {**q, "phases": {**q["phases"], "evaluate": {"status": "failed"}}})
+        empty = {"status": "completed", "hypothesis": ""}
+        refused("empty answer", {**q, "phases": {**q["phases"], "answer": empty, "evaluate": {"status": "pending"}}})
+        refused("no answer", {**q, "phases": {**q["phases"], "answer": {"status": "failed"}}})
+        found = root / "src" / "memorybench" / q["phases"]["search"]["resultFile"]
+        held = json.loads(found.read_text())
+        found.write_text(json.dumps({**held, "results": held["results"][::-1]}))
+        refused("search results")
+        found.unlink()
+        refused("missing")
 
     def test_answers_on_s3_then_a_set_of_both_stages(self):
         root, meta, input_set = self.answer_run()
