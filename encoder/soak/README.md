@@ -107,7 +107,8 @@ samples, is marked informational (`INFO`) and does not fail the run.
 
 After a SIGKILL of the driver or a reboot, the files are still there:
 `python3 soak.py summarize --out OUT` rebuilds `soak.json`. The end-of-run checks are then
-reported as absent.
+reported as absent, and the run fails. So does one whose second stop signal skipped them; `--no-reference` leaves the
+byte check out on purpose and does not fail the run.
 
 ### Seeding and the secret screen (F9)
 

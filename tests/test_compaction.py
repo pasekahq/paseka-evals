@@ -1,10 +1,15 @@
 """Compaction eval: the Python mirror of the engine's compactor against the expectations of the
 engine's own tests (crates/engine/tests/compress.rs), the variants, session_search, the generator."""
 
+import contextlib
+import importlib.util
+import io
 import json
 import os
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "compaction")
 sys.path.insert(0, ROOT)
@@ -12,6 +17,10 @@ sys.path.insert(0, ROOT)
 from ceval import engine, gen, llm, metrics, qa  # noqa: E402
 from ceval import prompts as P  # noqa: E402
 from ceval.search import Index, Search  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("compaction_run", os.path.join(ROOT, "run.py"))
+run = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(run)
 
 MODEL_SUMMARY = ("## Historical Task Snapshot\nUser asked: 'something else'\n\n## Goal\nKeep the build notes current."
                  "\n\n## Completed Actions\n1. RAN make in /srv/build — ok [tool: terminal]")
@@ -238,6 +247,69 @@ class Report(unittest.TestCase):
         self.assertGreater(c["tool_output"], c["tool_stub"])
         self.assertGreater(c["hive_event"], c["user_text"])
 
+
+
+class FailedCalls(unittest.TestCase):
+    """The steps over a fake model: `answers` decides each call by its purpose."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.out = tmp.name
+        self.calls = []
+        for patch in (mock.patch.object(run, "qb_used", dict), mock.patch.object(llm, "messages", self.messages),
+                      mock.patch.dict(os.environ)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        os.environ.pop("ANTHROPIC_API_KEY", None)
+
+    def messages(self, model, system, msgs, max_tokens, tools=None, purpose="", **_):
+        self.calls.append(purpose)
+        text = self.answers(purpose, self.calls.count(purpose))
+        return {"content": [{"type": "text", "text": text}], "usage": {}, "stop_reason": "end_turn"}
+
+    def run_cli(self, cmd):
+        argv = ["run.py", cmd, "--out", self.out, "--dialogs", "1", "--target-tokens", "120000", "--variants", "A,B",
+                "--marks", "101000", "--max-questions", "4", "--workers", "1"]
+        out = io.StringIO()
+        with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(out):
+            run.main()
+        return out.getvalue()
+
+    def report_row(self, report, variant):
+        table = report.split("## Calls behind the figures")[1].split("##")[0]
+        return next(line for line in table.splitlines() if line.startswith(f"| {variant} |"))
+
+    def test_a_refused_login_stops_every_step(self):
+        def refused(purpose, n):
+            raise llm.SetupError("HTTP 401")
+        for step, before in (("compact", ["gen"]), ("ask", ["compact"]), ("judge", ["ask"])):
+            self.answers = lambda purpose, n: "nothing"
+            for cmd in before:
+                self.run_cli(cmd)
+            self.answers, self.calls = refused, []
+            with self.subTest(step), self.assertRaises(SystemExit) as stop:
+                self.run_cli(step)
+            self.assertIn("HTTP 401", str(stop.exception))
+            # the jobs not started yet are dropped; one worker may have taken the next
+            self.assertLessEqual(len(self.calls), 2, step)
+
+    def test_failed_answers_and_unreadable_verdicts_are_counted_apart(self):
+        def flaky(purpose, n):
+            if purpose == "answer" and n == 1:
+                raise RuntimeError("HTTP 500")
+            return "I cannot say." if purpose == "judge" else "I do not remember that."
+        self.answers = flaky
+        report = self.run_cli("all")
+        rows = [self.report_row(report, v) for v in "AB"]
+        self.assertEqual(sorted(rows), ["| A | 1 | 4 | 3 | 1 | 3 | 0 |", "| B | 1 | 4 | 4 | 0 | 4 | 0 |"])
+        self.assertNotIn("100%", report)
+
+        # the next run asks the lost answer and the verdicts again
+        self.answers = lambda purpose, n: '{"label": "abstain"}' if purpose == "judge" else "I do not remember that."
+        report = self.run_cli("all")
+        self.assertEqual([self.report_row(report, v) for v in "AB"],
+                         ["| A | 1 | 4 | 4 | 0 | 0 | 4 |", "| B | 1 | 4 | 4 | 0 | 0 | 4 |"])
 
 
 class Setup(unittest.TestCase):

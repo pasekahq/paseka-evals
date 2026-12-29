@@ -588,7 +588,7 @@ def run(a: argparse.Namespace) -> int:
         "judge_mix": a.judge_mix, "judge_undo_every": a.judge_undo_every, "sample_every_s": a.sample_every,
         "warmup_s": a.warmup, "settle_s": a.settle, "bucket_s": a.bucket, "drift_limit": a.drift_limit,
         "mem_kb_per_h": a.mem_kb_per_h, "index_timeout_s": a.index_timeout, "final_timeout_s": a.final_timeout,
-        "seed": a.seed, "stop_file": str(a.stop_file) if a.stop_file else None,
+        "seed": a.seed, "no_reference": a.no_reference, "stop_file": str(a.stop_file) if a.stop_file else None,
         "binaries_sha256": {n: sha256(ctx.daemon.parent / n) for n in ("ulei-garden", "ulei-garden-embed")},
         "model_sha256": sha256(ctx.models[S.E5]),
     }

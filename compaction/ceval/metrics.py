@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import random
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from . import engine
 
@@ -75,7 +75,15 @@ def live_breakdown(live: list[dict]) -> dict:
 
 
 def report(out: str, fixed_prompt: int) -> str:
-    g = _load_jsonl(os.path.join(out, "graded", "graded.jsonl"))
+    # the last verdict on an answer counts: one the judge gave no readable label is asked again
+    verdicts = {(r["variant"], r["seed"], r["k"], r["qid"]): r
+                for r in _load_jsonl(os.path.join(out, "graded", "graded.jsonl"))}
+    g = [r for r in verdicts.values() if r["label"] != "error"]
+    judge_errors = Counter(r["variant"] for r in verdicts.values() if r["label"] == "error")
+    asked = {}
+    if os.path.exists(os.path.join(out, "asked.json")):
+        with open(os.path.join(out, "asked.json"), encoding="utf-8") as f:
+            asked = json.load(f)
     variants = sorted({r["variant"] for r in g})
     needle_n = {}
     ddir = os.path.join(out, "dialogs")
@@ -142,6 +150,19 @@ def report(out: str, fixed_prompt: int) -> str:
                  "over needles and traps. Hidden searched / found / correct: share of hidden needles where the "
                  "answerer called session_search, where a search result carried the needle's text, and where it "
                  "was found and answered correctly.")
+    lines.append("")
+    lines.append("## Calls behind the figures")
+    lines.append("")
+    lines.append("A failed answer and an answer without a readable verdict are in no figure. Variants with different "
+                 "numbers of graded answers were not measured on the same questions.")
+    lines.append("")
+    lines.append("| Variant | Compactions | Asked | Answered | Failed | Judge errors | Graded |")
+    lines.append("|---|---|---|---|---|---|---|")
+    graded = Counter(r["variant"] for r in g)
+    for v in sorted(set(variants) | set(comp) | set(asked) | set(judge_errors)):
+        a = asked.get(v)
+        calls = f"{a['asked']} | {a['answered']} | {a['asked'] - a['answered']}" if a else "— | — | —"
+        lines.append(f"| {v} | {len(comp.get(v, []))} | {calls} | {judge_errors[v]} | {graded[v]} |")
     lines.append("")
     lines.append("## What the live conversation holds after compaction (mean rough tokens per checkpoint)")
     lines.append("")

@@ -129,6 +129,20 @@ def compact_one(dpath, variant, out, marks, summary_model):
     return p
 
 
+def each_done(ex, futs, what):
+    """The futures as they finish, a failed one reported by `what(future)`. A refused login (`llm.SetupError`)
+    fails every call, so it drops the jobs not started yet and ends the run."""
+    for f in as_completed(futs):
+        try:
+            f.result()
+        except llm.SetupError:
+            ex.shutdown(wait=False, cancel_futures=True)
+            raise
+        except Exception as e:  # noqa: BLE001
+            print(what(f), repr(e), flush=True)
+        yield f
+
+
 def cmd_compact(a):
     llm.set_ledger(os.path.join(a.out, "ledger.jsonl"))
     note_quota(a.out, "compact-start")
@@ -136,26 +150,31 @@ def cmd_compact(a):
     jobs = [(dp, v) for dp in dialogs(a.out) for v in a.variants.split(",")]
     with ThreadPoolExecutor(a.workers) as ex:
         futs = {ex.submit(compact_one, dp, v, a.out, marks, a.summary_model): (dp, v) for dp, v in jobs}
-        for f in as_completed(futs):
-            try:
-                f.result()
-            except Exception as e:  # noqa: BLE001
-                print("compact failed", futs[f], repr(e), flush=True)
+        for _ in each_done(ex, futs, lambda f: f"compact failed {futs[f]}"):
+            pass
     note_quota(a.out, "compact-end")
 
 
 _write_lock = threading.Lock()
 
 
+def questions_of(d, cp, max_q):
+    return qa.sample(qa.questions_at(d, cp["upto_n"]), cp["k"], max_q)
+
+
+def answered(out, variant, seed):
+    """The (k, question id) of the answers on disk."""
+    p = os.path.join(out, "answers", variant, f"d{seed:03d}.jsonl")
+    if not os.path.exists(p):
+        return set()
+    with open(p, encoding="utf-8") as f:
+        return {(r["k"], r["qid"]) for r in map(json.loads, f)}
+
+
 def ask_checkpoint(d, variant, cp, out, model, max_q=0):
     p = os.path.join(out, "answers", variant, f"d{d['seed']:03d}.jsonl")
-    done = set()
-    if os.path.exists(p):
-        with open(p, encoding="utf-8") as f:
-            for line in f:
-                r = json.loads(line)
-                done.add((r["k"], r["qid"]))
-    qs = [q for q in qa.sample(qa.questions_at(d, cp["upto_n"]), cp["k"], max_q) if (cp["k"], q["id"]) not in done]
+    done = answered(out, variant, d["seed"])
+    qs = [q for q in questions_of(d, cp, max_q) if (cp["k"], q["id"]) not in done]
     if not qs:
         return
     ix = qa.Index(d["messages"])
@@ -170,6 +189,8 @@ def ask_checkpoint(d, variant, cp, out, model, max_q=0):
         s = qa.Search(ix, searchable)
         try:
             r = qa.answer(model, api, q["question"], s, needle=q["locate"])
+        except llm.SetupError:
+            raise
         except RuntimeError as e:
             print("answer failed", variant, d["seed"], cp["k"], q["id"], e, flush=True)
             continue
@@ -200,14 +221,26 @@ def cmd_ask(a):
     print(f"ask: {len(jobs)} checkpoints", flush=True)
     with ThreadPoolExecutor(a.workers) as ex:
         futs = [ex.submit(ask_checkpoint, d, v, cp, a.out, a.answer_model, a.max_questions) for d, v, cp in jobs]
-        for i, f in enumerate(as_completed(futs)):
-            try:
-                f.result()
-            except Exception as e:  # noqa: BLE001
-                print("ask failed", repr(e), flush=True)
+        for i, _ in enumerate(each_done(ex, futs, lambda f: "ask failed")):
             if (i + 1) % 10 == 0:
                 print(f"ask: {i + 1}/{len(jobs)} checkpoints", flush=True)
+    note_asked(a.out, jobs, a.max_questions)
     note_quota(a.out, "ask-end")
+
+
+def note_asked(out, jobs, max_q):
+    """`asked.json`: per variant the questions asked and those with an answer on disk, for the report."""
+    p = os.path.join(out, "asked.json")
+    counts = jload(p) if os.path.exists(p) else {}
+    counts.update({v: {"asked": 0, "answered": 0} for _, v, _ in jobs})
+    for d, v, cp in jobs:
+        done = answered(out, v, d["seed"])
+        qs = questions_of(d, cp, max_q)
+        counts[v]["asked"] += len(qs)
+        counts[v]["answered"] += sum((cp["k"], q["id"]) in done for q in qs)
+    jdump(counts, p)
+    for v, c in sorted(counts.items()):
+        print(f"ask: {v}: {c['asked']} asked, {c['answered']} answered, {c['asked'] - c['answered']} failed", flush=True)
 
 
 def cmd_judge(a):
@@ -220,7 +253,8 @@ def cmd_judge(a):
         with open(gp, encoding="utf-8") as f:
             for line in f:
                 r = json.loads(line)
-                done.add((r["variant"], r["seed"], r["k"], r["qid"]))
+                if r["label"] != "error":  # an unreadable verdict is asked again
+                    done.add((r["variant"], r["seed"], r["k"], r["qid"]))
     recs = []
     adir = os.path.join(a.out, "answers")
     for v in sorted(os.listdir(adir)) if os.path.isdir(adir) else []:
@@ -284,11 +318,11 @@ def main():
     a = ap.parse_args()
     try:
         llm.check_setup()
+        os.makedirs(a.out, exist_ok=True)
+        {"gen": cmd_gen, "compact": cmd_compact, "ask": cmd_ask, "judge": cmd_judge, "report": cmd_report,
+         "all": cmd_all}[a.cmd](a)
     except llm.SetupError as e:
-        sys.exit(str(e))
-    os.makedirs(a.out, exist_ok=True)
-    {"gen": cmd_gen, "compact": cmd_compact, "ask": cmd_ask, "judge": cmd_judge, "report": cmd_report,
-     "all": cmd_all}[a.cmd](a)
+        sys.exit(f"compaction: run stopped, no call can succeed: {e}")
 
 
 if __name__ == "__main__":

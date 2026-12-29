@@ -122,17 +122,18 @@ def compute(msg_list, fast, slows, judges, taus, deadline=750.0, ref_variant="v2
     for r in judges:
         if r["id"] in msgs:
             jg[(r["model"], r.get("slow_model", ""), r.get("fast_variant", ""))].append(r)
-    for (model, smodel, fv), rows in sorted(jg.items()):
+    for (model, smodel, fv), judged in sorted(jg.items()):
+        rows = [r for r in judged if r["ok"]]  # a failed call is no verdict: left out and counted
         warranted = lambda r: bool(set(r.get("new", [])) & set(msgs[r["id"]].get("critical", [])))  # noqa: E731
         yes = [r for r in rows if r["correct"]]
         false = [r for r in yes if not warranted(r)]
         need = [r for r in rows if warranted(r)]
         out["judge"].append({
-            "model": model, "slow_model": smodel, "fast_variant": fv, "n": len(rows),
+            "model": model, "slow_model": smodel, "fast_variant": fv, "n": len(rows), "failed": len(judged) - len(rows),
             "corrections": len(yes), "false_corrections": len(false),
             "false_share_of_messages": len(false) / len(rows) if rows else None,
             "warranted": len(need), "caught": sum(1 for r in need if r["correct"]),
-            "judge_calls": sum(1 for r in rows if not r.get("skipped")),
+            "judge_calls": sum(1 for r in judged if not r.get("skipped")),
         })
     return out
 
@@ -226,10 +227,10 @@ def markdown(out: dict) -> str:
                          f"{_f(r['crit_in_candidates'])} | {_f(r['gain'])} ({r['ref']}) | {_f(r['junk_empty'])} | "
                          f"{_f(r['tokens_in'], 0)} | {_f(r['tokens_out'], 0)} | {_f(r['sec_p50'], 1)} | {_f(r['sec_p95'], 1)} |")
     if out["judge"]:
-        lines += ["", "| judge | after slow | fast variant | n | judge calls | corrections | false | false / messages |"
-                  " warranted | caught |", "|---|---|---|---|---|---|---|---|---|---|"]
+        lines += ["", "| judge | after slow | fast variant | n | failed | judge calls | corrections | false | false / messages |"
+                  " warranted | caught |", "|---|---|---|---|---|---|---|---|---|---|---|"]
         for r in out["judge"]:
-            lines.append(f"| {r['model']} | {r['slow_model']} | {r['fast_variant']} | {r['n']} | {r['judge_calls']} | "
+            lines.append(f"| {r['model']} | {r['slow_model']} | {r['fast_variant']} | {r['n']} | {r['failed']} | {r['judge_calls']} | "
                          f"{r['corrections']} | {r['false_corrections']} | {_f(r['false_share_of_messages'])} | "
                          f"{r['warranted']} | {r['caught']} |")
     if out.get("questions"):

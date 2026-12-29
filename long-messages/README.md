@@ -83,7 +83,8 @@ See `lmeval/metrics.py`: `hit@3` (the short-question metric: a needed fact in th
 latency p50/p95 and the share within 750 ms; for the slow path the share of critical facts it
 kept, the gain (messages where it kept a critical fact the fast top 5 missed), junk on empty
 topics, tokens and seconds per message; for the judge, corrections, false corrections (no new
-critical fact) and caught warranted ones.
+critical fact) and caught warranted ones. A judge call that failed or gave no verdict is counted as `failed` and left
+out of `n` and every judge figure.
 
 ## Run
 

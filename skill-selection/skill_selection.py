@@ -29,7 +29,7 @@ was called), `summary.md` (figures and the confusion table), `prompt.txt` (the s
 - recall and precision per gold or picked skill (`slice.skill`).
 
 Exit 0 written, 1 a record the registry refuses, 2 a usage, input or capture error or a refused account (nothing
-written then). Standard library only.
+written then), 3 no case scored or more than MAX_ERROR_SHARE of them an error (everything but the records written). Standard library only.
 """
 import argparse
 import hashlib
@@ -69,7 +69,9 @@ NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
 LANGS = ("ru", "en")
 CASE_KEYS = ("id", "lang", "gold", "request")
 CASE_OPTIONAL = ("note",)
-EXIT_INVALID, EXIT_INPUT = 1, 2
+EXIT_INVALID, EXIT_INPUT, EXIT_UNSCORED = 1, 2, 3
+# Above this share of errors the figures say more about the failures than about the model.
+MAX_ERROR_SHARE = 0.2
 
 # --- the gold set ---
 
@@ -386,6 +388,11 @@ def run(args) -> int:
         for e in errors:
             print(f"skill selection: invalid record: {e}", file=sys.stderr)
         return EXIT_INVALID
+    failed = sum(not r.scored for r in results)
+    if failed > MAX_ERROR_SHARE * len(results):
+        print(f"skill selection: {failed} of {len(results)} cases are errors, more than {MAX_ERROR_SHARE:.0%}: "
+              f"no records written, see {out / 'cases.jsonl'}", file=sys.stderr)
+        return EXIT_UNSCORED
     (out / "records.jsonl").write_text(records.dumps(recs), "utf-8")
     sys.stdout.write(summary(results, names, prompt_sha))
     return 0
