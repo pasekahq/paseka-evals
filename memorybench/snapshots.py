@@ -34,7 +34,8 @@ stage as a directory named by its snapshot (its `snapshot.json`, parent S3 and S
 set: what `snapshot-build.yml` reads), links to the input set's S0-S3 and an `index.json` of the
 six (no release): `figures.py --set DIR` and `analyze.py --index DIR/index.json --input-stage S3`
 read it. `--input-set` is the input set unpacked by `extract`, `--pin-line` its pin line. RUN_ROOT
-holds `src/memorybench/data/runs/<run>/` (checkpoint.json, prompts/) of every run of RUN_META, whose
+holds `src/memorybench/data/runs/<run>/` (checkpoint.json, prompts/, and the results/ the checkpoint names, which
+for a run copied in MemoryBench are the source run's) of every run of RUN_META, whose
 runs are the set's (`--run SET_RUN=MB_RUN` when the run's own MemoryBench run has another name);
 every question S3 searched must be among the run's, and the search results the run answered from (the files its
 checkpoint names) must be S3's. The harness inputs are RUN_ROOT's `adapter/harness.patch`
@@ -161,8 +162,12 @@ def refuse_unfinished(run: str, questions: dict) -> None:
 
     left = [(qid, what) for qid, q in sorted(questions.items()) if (what := lacks(q))]
     if left:
-        raise SystemExit(f"run {run}: {len(left)} of {len(questions)} question(s) unfinished, first {left[0][0]} "
-                         f"(no {left[0][1]}): resume the run until every question is answered and judged")
+        qid, what = left[0]
+        # MemoryBench neither judges an empty answer nor asks a completed one again
+        empty = what == "verdict" and not questions[qid]["phases"]["answer"].get("hypothesis")
+        raise SystemExit(f"run {run}: {len(left)} of {len(questions)} question(s) unfinished, first {qid} "
+                         + ("(an empty answer, which is never judged): answer it again, then judge it" if empty else
+                            f"(no {what}): resume the run until every question is answered and judged"))
 
 
 def locomo_evidence(qa: dict, sample: str) -> list[str]:
@@ -659,6 +664,10 @@ def answers(root: Path, meta: dict, input_set: Path, pin_line: str, out: Path, d
         if lacking:
             raise SystemExit(f"run {r}: {len(lacking)} question(s) of S3 {n3} not in the answer run, "
                              f"first {lacking[0]}: not an answer run on this S3")
+        gone = [str(f) for _, q in sorted(ck["questions"].items()) if (f := run.result_file(q)) and not f.is_file()]
+        if gone:
+            raise SystemExit(f"run {r}: {len(gone)} search result file(s) its checkpoint names are missing, first "
+                             f"{gone[0]}: they show that the run answered on S3 {n3}")
         other = [qid for qid, q in sorted(ck["questions"].items())
                  if search_results(run.result_file(q)) != search_results(input_set / n3 / "results" / r / f"{qid}.json")]
         if other:

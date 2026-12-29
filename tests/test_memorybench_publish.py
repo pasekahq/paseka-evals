@@ -294,13 +294,14 @@ class DeriveTest(SetFixture):
         and the unpacked parent set."""
         root = self.work / "answer-run"
         mb = root / "src" / "memorybench" / "data" / "runs"
-        shutil.copytree(self.root / "run" / "src" / "memorybench" / "data" / "runs" / "run9", mb / "run9-ans")
+        source = self.root / "run" / "src" / "memorybench" / "data" / "runs" / "run9"
+        shutil.copytree(source, mb / "run9-ans")
+        # a copied run's checkpoint still names the result files of its source run
+        shutil.copytree(source / "results", mb / "run9" / "results")
         ck = json.loads((mb / "run9-ans" / "checkpoint.json").read_text())
         for q in ck["questions"].values():
             q["phases"]["answer"]["hypothesis"] += " (again)"
             q["phases"]["evaluate"]["score"] = 1
-            if "search" in q["phases"]:  # MemoryBench copies the results with the run
-                q["phases"]["search"]["resultFile"] = q["phases"]["search"]["resultFile"].replace("run9/", "run9-ans/")
         (mb / "run9-ans" / "checkpoint.json").write_text(json.dumps(ck))
         meta = make_run(self.work / "meta-run")
         meta["run"] = {"id": "answer-run", "at": "2026-12-21T00:00:00Z", "class": "model-stage", "source": "test",
@@ -325,13 +326,15 @@ class DeriveTest(SetFixture):
 
         q = ck["questions"]["conv-9-q2"]
         refused("no verdict", {**q, "phases": {**q["phases"], "evaluate": {"status": "failed"}}})
+        empty = {"status": "completed", "hypothesis": ""}
+        refused("empty answer", {**q, "phases": {**q["phases"], "answer": empty, "evaluate": {"status": "pending"}}})
         refused("no answer", {**q, "phases": {**q["phases"], "answer": {"status": "failed"}}})
         found = root / "src" / "memorybench" / q["phases"]["search"]["resultFile"]
         held = json.loads(found.read_text())
         found.write_text(json.dumps({**held, "results": held["results"][::-1]}))
         refused("search results")
         found.unlink()
-        refused("search results")
+        refused("missing")
 
     def test_answers_on_s3_then_a_set_of_both_stages(self):
         root, meta, input_set = self.answer_run()

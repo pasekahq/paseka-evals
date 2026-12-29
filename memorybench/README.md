@@ -143,11 +143,12 @@ The two outputs together are `results/metrics/memorybench-2026-12-12.jsonl`. Bui
 again from the run directory gives the same sha256 (`snapshots.py build --root ... --meta ...
 --context-tokens <dir of context-at-k.ts output> --out assets`).
 
-A run cut short is refused, not published over fewer questions: `snapshots.py build` and `answers`,
-`analyze.py --records` and `figures.py` exit with an error naming the first question without an answer or a
-verdict, `build` also one of the selection file that the run lacks. `answers` also refuses a run whose search
-results (the files its checkpoint names) are not those of the input set's S3. Resume the run in MemoryBench,
-then build again.
+A run cut short is refused, not published over fewer questions: `snapshots.py build` and `answers` and
+`analyze.py --records` exit with an error naming the first question without an answer or a verdict, `figures.py`
+one whose row in S5 has no verdict, `build` also one of the selection file that the run lacks. `answers` also
+refuses a run whose search results (the files its checkpoint names) are missing or not those of the input set's
+S3. Resume the run in MemoryBench, then build again; an empty answer is never judged there and has to be asked
+again first.
 
 ### Pin, fetch and publish
 
