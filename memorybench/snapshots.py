@@ -3,7 +3,7 @@
 artifacts the run kept, without any model call.
 
   snapshots.py build   --root RUN_ROOT --meta RUN_META.json --context-tokens DIR --out ASSETS_DIR
-  snapshots.py extract --index INDEX.json --assets ASSETS_DIR --dest DIR [--set NAME]
+  snapshots.py extract --index INDEX.json --assets ASSETS_DIR --dest DIR
   snapshots.py pack    --dir STAGE_DIR --out FILE.tar.gz
   snapshots.py derive  --parent-pin-line LINE --stage-asset FILE.tar.gz [--stage-asset ...] --set NAME --tag TAG
                        --out ASSETS_DIR [--base-url URL] [--builder-commit SHA]
@@ -111,7 +111,7 @@ def safe_extract(archive: Path, dest: Path) -> None:
     with tarfile.open(archive, "r:gz") as tar:
         for m in tar.getmembers():
             if not m.isfile() or m.name.startswith("/") or ".." in Path(m.name).parts:
-                raise ValueError(f"{archive}: refusing member {m.name!r}")
+                raise SystemExit(f"{archive}: refusing member {m.name!r}")
         tar.extractall(dest, filter="data")
 
 
