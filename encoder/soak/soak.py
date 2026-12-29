@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Soak of the garden daemon `ulei-garden serve` with its encoder helper (stdlib only).
+"""Soak of the garden daemon `paseka-garden serve` with its encoder helper (stdlib only).
 
 usage:
   soak.py run --ci DIR --bin DIR --e5 FILE --texts JSONL --work DIR --out DIR [options]
@@ -7,8 +7,8 @@ usage:
 
 --ci     the product repository's ci/ directory (garden_e2e.py, garden_e2e_lib.py, garden_run.py,
          inbox_load.py); the soak uses its daemon, store and corpus helpers, so it follows the
-         product at the commit under test (also from the environment variable ULEI_CI)
---bin    ulei-garden and ulei-garden-embed (the static musl release binaries of that commit)
+         product at the commit under test (also from the environment variable PASEKA_CI)
+--bin    paseka-garden and paseka-garden-embed (the static musl release binaries of that commit)
 --e5     the converted e5-small weight file; --texts the synthetic texts (JSON strings with a
          `passage: ` / `query: ` prefix) the corpus is built from, deterministically
 
@@ -109,7 +109,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
     s = sub.add_parser("summarize")
     s.add_argument("--out", type=Path, required=True)
     r = sub.add_parser("run")
-    r.add_argument("--ci", type=Path, default=os.environ.get("ULEI_CI"))
+    r.add_argument("--ci", type=Path, default=os.environ.get("PASEKA_CI"))
     for k in ("bin", "e5", "texts", "work", "out"):
         r.add_argument("--" + k, type=Path, required=True)
     r.add_argument("--seed", type=int, default=20261127)
@@ -140,7 +140,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
     r.add_argument("--no-reference", action="store_true", help="skip the byte check of every vector")
     a = ap.parse_args(argv)
     if a.cmd == "run" and not a.ci:
-        ap.error("--ci (or ULEI_CI) is required: the product repository's ci/ directory")
+        ap.error("--ci (or PASEKA_CI) is required: the product repository's ci/ directory")
     return a
 
 
@@ -574,8 +574,8 @@ def run(a: argparse.Namespace) -> int:
     a.other, a.bge, a.fixtures, a.runner, a.passages_1s = a.e5, None, a.work, "machine", 0
     ctx = S.Ctx(a)
     md = ctx.work / "soak" / "model"
-    link_or_copy(ctx.models[S.E5], md / "model.ulei-infer")
-    link_or_copy(ctx.models[S.E5], ctx.work / f"sound-{S.E5}" / "model.ulei-infer")
+    link_or_copy(ctx.models[S.E5], md / "model.paseka-infer")
+    link_or_copy(ctx.models[S.E5], ctx.work / f"sound-{S.E5}" / "model.paseka-infer")
     # setsid: a signal to the driver's process group does not reach the daemon.
     d = S.new_daemon(ctx, "soak", md, {"verify_interval": int(a.verify_every)}, prefix=["setsid"])
     db = d.root / "store" / "garden.sqlite3"
@@ -589,7 +589,7 @@ def run(a: argparse.Namespace) -> int:
         "warmup_s": a.warmup, "settle_s": a.settle, "bucket_s": a.bucket, "drift_limit": a.drift_limit,
         "mem_kb_per_h": a.mem_kb_per_h, "index_timeout_s": a.index_timeout, "final_timeout_s": a.final_timeout,
         "seed": a.seed, "no_reference": a.no_reference, "stop_file": str(a.stop_file) if a.stop_file else None,
-        "binaries_sha256": {n: sha256(ctx.daemon.parent / n) for n in ("ulei-garden", "ulei-garden-embed")},
+        "binaries_sha256": {n: sha256(ctx.daemon.parent / n) for n in ("paseka-garden", "paseka-garden-embed")},
         "model_sha256": sha256(ctx.models[S.E5]),
     }
     meta = {"config": cfg, "wall_start": wall0, "argv": sys.argv[1:]}
@@ -618,7 +618,7 @@ def run(a: argparse.Namespace) -> int:
         fill["indexed_s"] = None
         t = time.monotonic()
         while not stop.poll() and time.monotonic() - t < a.index_timeout and d.alive():
-            f, v = S.counts(d.root, "ulei-infer")
+            f, v = S.counts(d.root)
             if f and v >= f:
                 fill["indexed_s"] = round(time.monotonic() - t, 1)
                 break
@@ -726,7 +726,7 @@ def run(a: argparse.Namespace) -> int:
             t = time.monotonic()
             final["indexed_after_s"] = None
             while time.monotonic() - t < a.final_timeout and d.alive() and not stop.skip_final:
-                f, v = S.counts(d.root, "ulei-infer")
+                f, v = S.counts(d.root)
                 if f and v >= f:
                     final["indexed_after_s"] = round(time.monotonic() - t, 1)
                     break

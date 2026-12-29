@@ -85,7 +85,7 @@ different machines are not compared as ratios. The machines:
 
 | Path | What |
 |---|---|
-| `soak/` | 24 h soak harness for `ulei-garden serve` and its helper. Successor of the E12a driver: it writes latency per query, measures real helper recovery and runs the scripted judge. See `soak/README.md` |
+| `soak/` | 24 h soak harness for `paseka-garden serve` and its helper. Successor of the E12a driver: it writes latency per query, measures real helper recovery and runs the scripted judge. See `soak/README.md` |
 | `memory-diagnosis/` | E18: `phases.py` (driver of the accelerated, phase-isolated run), `an_phases.py`, `smapsdiff.py`, `vm-build.sh`, `vm-run.sh`; `fix/` for the #301 verification (`fixrun.py`, `analyse.py`, `analysis.md`, per-run `stats.json`, `phases.jsonl` and `startup.json`, driver logs, `hw/`); `results/` holds the diagnosis run's phase marks and `hw/` |
 | `judge-eval/` | E19 outputs of `ci/judge_eval.py --claude` (synthetic cases): `{haiku,sonnet,opus}.json` and the failed first Sonnet run (judge-v1), `v2/` after #292 with two Haiku runs, rescorings and the raw Sonnet replies that had a malformed attempt or a dropped fact |
 | `mac/` | `MAC-INSTRUCTIONS.md` (the brief given to the session on the Mac), `results.md`, `neon-default-local.patch` (a local experiment, reverted), `timing/` (per-input milliseconds of the probe, no text) |
@@ -121,8 +121,9 @@ The scripts were not re-run after the path edit.
 
 Follow `soak/README.md`. In short:
 
-1. Take the static musl `ulei-garden` and `ulei-garden-embed --features native` of the commit under
-   test. Use the same commit's `ci/` and the kit's `e5-small-b32-v4.uiw` and `synthetic-664.jsonl`.
+1. Take the static musl `paseka-garden` and `paseka-garden-embed --features native` of the commit under
+   test. Use the same commit's `ci/`, its release's `paseka-garden-e5-small.paseka-infer` and the
+   `synthetic-664.jsonl` of `ci/encoder-ref/`.
 2. Run the local smoke first (10 minutes, compressed schedule).
 3. For the full run, rent a 1 GB / 1 vCPU machine with `soak/bitlaunch/bl.py`. The API token
    comes from `BITLAUNCH_TOKEN_CMD` or the environment, never from a file here. Then run

@@ -1,6 +1,8 @@
-"""The soak's summary (encoder/soak/soakstats.py) over made-up files of a run, no daemon started."""
+"""The soak's summary (encoder/soak/soakstats.py) over made-up files of a run, and its driver (soak.py) against
+a stub of the product's e2e helpers. No daemon is started."""
 
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -44,6 +46,122 @@ class FinalChecks(unittest.TestCase):
         self.assertTrue(self.check({"checks": [CHECK], "reference": {}})["pass"])
         self.assertTrue(self.check({"checks": []}, no_reference=True)["pass"])
         self.assertTrue(self.check({"checks": []}, argv=["run", "--no-reference"])["pass"])  # an older run.json
+
+
+# What soak.py uses of paseka's ci/garden_e2e.py and ci/garden_e2e_lib.py, with their names and signatures.
+STUB_E2E = """
+import sqlite3
+from pathlib import Path
+
+E5 = "e5"
+
+
+class Ctx:
+    def __init__(self, a):
+        self.work, self.daemon, self.helper = a.work.resolve(), a.bin / "paseka-garden", a.bin / "paseka-garden-embed"
+        self.models = {E5: a.e5.resolve()}
+        self.passages = [{"i": i, "entity": "e", "text": f"t{i}"} for i in range(20)]
+        self.queries = [{"text": "q", "tokens_class": "short"}]
+
+
+class Daemon:
+    starts, proc = 0, None
+
+    def __init__(self, root):
+        self.root, self.sock = root, "sock"
+
+    def start(self, ready_timeout):
+        self.starts, self.proc = 1, type("P", (), {"pid": 0, "returncode": None})()
+
+    def alive(self):
+        return self.proc is not None and self.proc.returncode is None
+
+    def stop(self):
+        self.proc.returncode = 0
+
+    def helper_pid(self):
+        return None
+
+    def health(self):
+        return {"dense": "ready"}
+
+    def stderr(self):
+        return ""
+
+
+def new_daemon(ctx, name, model_dir, schedule=None, prefix=None, store_from=None):
+    assert (model_dir / "model.paseka-infer").read_bytes() == b"weights"
+    root = ctx.work / name / "garden"
+    (root / "store").mkdir(parents=True)
+    with sqlite3.connect(root / "store" / "garden.sqlite3") as c:
+        c.execute("CREATE TABLE fact_vectors (dim INTEGER)")
+        c.execute("INSERT INTO fact_vectors VALUES (384)")
+    return Daemon(root)
+
+
+def counts(root):
+    return 5, 5
+
+
+def reference_check(res, ctx, root, model, label=""):
+    assert (ctx.work / f"sound-{model}" / "model.paseka-infer").exists()
+    return {"facts": 5, "wrong": []}
+"""
+STUB_LIB = """
+class Failure(Exception):
+    pass
+
+
+class Result:
+    def __init__(self, name):
+        self.checks = []
+
+
+def propose(sock, entity, text, source_ref=""):
+    return {"status": "seeded"}
+
+
+def night(sock, batch=100):
+    return {"accepted": 5}
+
+
+def timed_search(sock, op, text, k=None):
+    return {"lexical_only": False}, 0.001, None
+
+
+def safe_sample(pid):
+    return None
+
+
+def meminfo():
+    return {"MemAvailable": 1}
+"""
+
+
+class Driver(unittest.TestCase):
+    def test_a_short_run_reaches_the_end_on_the_current_helpers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            for d in ("ci", "bin"):
+                (tmp / d).mkdir()
+            (tmp / "ci" / "garden_e2e.py").write_text(STUB_E2E)
+            (tmp / "ci" / "garden_e2e_lib.py").write_text(STUB_LIB)
+            for name in ("paseka-garden", "paseka-garden-embed"):
+                (tmp / "bin" / name).write_bytes(name.encode())
+            (tmp / "e5").write_bytes(b"weights")
+            done = subprocess.run(
+                [sys.executable, "-B", str(REPO / "encoder" / "soak" / "soak.py"), "run", "--ci", str(tmp / "ci"),
+                 "--bin", str(tmp / "bin"), "--e5", str(tmp / "e5"), "--texts", str(tmp / "none"), "--work",
+                 str(tmp / "work"), "--out", str(tmp / "out"), "--duration", "1s", "--initial-facts", "5",
+                 "--kill-every", "0", "--judge-every", "0"], capture_output=True, text=True, timeout=60)
+            self.assertTrue((tmp / "out" / "final.json").exists(), done.stderr)
+            run, fill, final = (json.loads((tmp / "out" / f"{f}.json").read_text()) for f in ("run", "fill", "final"))
+        self.assertEqual({k for k, v in run["config"]["binaries_sha256"].items() if v},
+                         {"paseka-garden", "paseka-garden-embed"})
+        self.assertIsNotNone(fill["indexed_s"])
+        self.assertEqual(final["checks"], [])  # an exception in the run is a check of its own
+        self.assertIsNotNone(final["indexed_after_s"])
+        self.assertEqual(final["reference"]["facts"], 5)
 
 
 if __name__ == "__main__":
