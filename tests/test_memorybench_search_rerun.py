@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "memorybench"))
@@ -23,7 +24,8 @@ VERSION = "paseka-garden v9.9.9-0-gabcdef12"
 
 # Serves health and the C7 search over the configured Unix socket: every current fact of the
 # store, by seq, top k. MODE "exit" dies at start, "search-fails" answers 500 to question q2,
-# "no-facts" answers q2 with a reply that has no facts.
+# "no-facts" answers q2 with a reply that has no facts, "embedding" lacks 5 vectors for the first
+# three healths and finds nothing meanwhile, "no-vectors" lacks them for good.
 FAKE_GARDEN = '''#!{python}
 import json, os, socketserver, sqlite3, sys, tomllib
 from http.server import BaseHTTPRequestHandler
@@ -47,20 +49,24 @@ FACTS = [{{"fact": f"fact {{seq}}", "entity": "e", "valid_from": vf, "source_ref
          for seq, vf, ref in con.execute(
              "SELECT seq, valid_from, source_ref FROM facts WHERE superseded_at IS NULL ORDER BY seq")]
 
+LEFT = {{"embedding": 3, "no-vectors": 10**9}}.get(MODE, 0)
+
 
 class H(BaseHTTPRequestHandler):
     def do_POST(self):
+        global LEFT
         body = json.loads(self.rfile.read(int(self.headers["content-length"])))
         status, out = 200, None
         if self.path == "/v1/health":
-            out = {{"version": {version!r}, "dense": "ready", "vectors_missing": 0}}
+            out = {{"version": {version!r}, "dense": "ready", "vectors_missing": 5 if LEFT else 0}}
+            LEFT = max(0, LEFT - 1)
         elif self.path == "/v1/search" and body["private"] and body["no_miss"]:
             if MODE == "search-fails" and body["q"] == "q2":
                 status, out = 500, {{"error": "boom"}}
             elif MODE == "no-facts" and body["q"] == "q2":
                 out = {{"hits": FACTS[:body["k"]]}}
             else:
-                out = {{"facts": FACTS[:body["k"]]}}
+                out = {{"facts": [] if LEFT else FACTS[:body["k"]]}}
         else:
             status, out = 404, {{}}
         data = json.dumps(out).encode()
@@ -210,6 +216,35 @@ class SearchRerunTest(unittest.TestCase):
         self.assertEqual(list(self.root.iterdir()), [bin_dir])
         (run,) = started(bin_dir)
         self.assertFalse(Path(run["store"]).parent.exists())
+
+    def test_the_search_waits_until_every_fact_has_a_vector(self):
+        snap = search_rerun.rerun(self.set, fake_bin(self.root, "embedding"), self.model, self.selection, 30,
+                                  self.root / "out")
+        self.assertEqual(snap["containers"][TAG]["vectors_missing"], 0)
+        q2 = json.loads((self.root / "out" / snap["name"] / "results" / "run9" / "conv-9-q2.json").read_text())
+        self.assertEqual(len(q2["results"]), 5)
+
+    def test_a_garden_that_keeps_lacking_vectors_is_not_measured(self):
+        bin_dir = fake_bin(self.root, "no-vectors")
+        with mock.patch.object(search_rerun, "SETTLE_TIMEOUT_S", 0.2), self.assertRaises(SystemExit) as cm:
+            search_rerun.rerun(self.set, bin_dir, self.model, self.selection, 30, self.root / "out")
+        self.assertIn(f"container {TAG}: facts still without a vector after 0.2 s", str(cm.exception))
+        self.assertIn("'vectors_missing': 5", str(cm.exception))
+        (run,) = started(bin_dir)
+        self.assertFalse(alive(run["pid"]))
+        self.assertFalse((self.root / "out").exists())
+
+    def test_records_name_the_embedder_the_rerun_searched_with(self):
+        def embedders(meta):
+            self.meta_file.write_text(json.dumps(meta))
+            self.addCleanup(self.meta_file.write_text, json.dumps(self.meta))
+            recs, _ = self.figures(out, "--selection", str(self.selection))
+            return {r["setting"]["embedder"] for r in recs if "embedder" in r["setting"]}
+        out, sha = self.root / "rerun", snapshots.sha256_file(self.model)
+        search_rerun.rerun(self.set, fake_bin(self.root, "ok"), self.model, self.selection, 30, out)
+        self.assertEqual(embedders(self.meta), {f"sha256:{sha[:12]}"})
+        same = {**self.meta, "embedder": {**self.meta["embedder"], "sha256": sha}}
+        self.assertEqual(embedders(same), {"e5-small"})
 
     def test_failed_search_is_an_error_naming_the_container_and_stops_the_garden(self):
         bin_dir = fake_bin(self.root, "search-fails")

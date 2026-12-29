@@ -177,6 +177,15 @@ class SnapshotSetTest(unittest.TestCase):
             self.assertEqual(s["parent"], prev["name"])
         self.assertTrue((self.assets / "NOTICE.md").read_text().count("CC BY-NC 4.0"))
 
+    def test_the_notice_names_the_binaries_of_the_run(self):
+        def paseka(**subject):
+            meta = {**self.meta, "subject": {**self.meta["subject"], **subject}}
+            with tempfile.TemporaryDirectory() as other:
+                snapshots.build(self.run_root, meta, self.run_root / "ctx", Path(other), "abcdef1")
+                return " ".join((Path(other) / "NOTICE.md").read_text().split("## Paseka\n")[1].split())
+        self.assertIn("are the release v9.9.9-nightly.1 of https://", paseka(release="v9.9.9-nightly.1"))
+        self.assertIn("are the build of commit abcdef1 of https://", paseka(release=None))
+
     def test_build_is_reproducible(self):
         with tempfile.TemporaryDirectory() as other:
             again = snapshots.build(self.run_root, self.meta, self.run_root / "ctx", Path(other), "abcdef1")

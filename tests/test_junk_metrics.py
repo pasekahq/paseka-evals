@@ -82,7 +82,7 @@ def cassette_line(n: int, usage: tuple[int, int, int]) -> dict:
 
 
 def build(root: Path, answer_model: str = "test-answer", without: str | None = None,
-          nights: dict = NIGHTS) -> tuple[Path, Path]:
+          nights: dict = NIGHTS, answers_mode: str = "record") -> tuple[Path, Path]:
     """The set (S0 to S5) and the gold of `QUESTIONS`; `without` is a path left out of its stage."""
     gold, set_dir = root / "gold", root / "set"
     set_dir.mkdir()
@@ -131,7 +131,8 @@ def build(root: Path, answer_model: str = "test-answer", without: str | None = N
         "S2": ("bench-garden", {"inputs": {"parent": "s1", "route": "small"}, "model": "test-night", "window": WINDOW}),
         "S3": ("bench-search", {"inputs": {"parent": "s2"}, "setting": {"k": 30, "recall_k": 8}, "window": WINDOW,
                                 "model": None}),
-        "S4": ("bench-answers", {"inputs": {"parent": "s3", "route": "main"}, "model": answer_model}),
+        "S4": ("bench-answers", {"inputs": {"parent": "s3", "route": "main"}, "model": answer_model,
+                                 "mode": answers_mode}),
         "S5": ("bench-verdicts", {"inputs": {"parent": "s4", "route": "main"}, "model": "test-judge"}),
     }
     entries = []
@@ -150,12 +151,12 @@ class JunkMetrics(unittest.TestCase):
         self.out = self.dir / "run.jsonl"
         self.attribution = self.dir / "rows.jsonl"
 
-    def run_cli(self, **build_args) -> tuple[int, str]:
+    def run_cli(self, run_class: str = "model-chain", **build_args) -> tuple[int, str]:
         set_dir, gold = build(self.dir, **build_args)
         err = io.StringIO()
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
             code = junk_metrics.main(["--set", str(set_dir), "--gold", str(gold), "--run-id", "jm-test",
-                                      "--run-class", "model-chain", "--run-at", "2026-12-18T00:00:00Z",
+                                      "--run-class", run_class, "--run-at", "2026-12-18T00:00:00Z",
                                       "--out", str(self.out), "--attribution", str(self.attribution)])
         return code, err.getvalue()
 
@@ -233,6 +234,14 @@ class JunkMetrics(unittest.TestCase):
 
     def test_a_stub_model_makes_every_record_harness_only(self):
         self.assertEqual(self.run_cli(answer_model="synthetic-stub")[0], 0)
+        self.assertEqual({r["status"] for r in self.records()}, {"harness-only"})
+
+    def test_a_replay_of_a_real_models_recordings_is_harness_only(self):
+        self.assertEqual(self.run_cli(run_class="replay")[0], 0)
+        self.assertEqual({r["status"] for r in self.records()}, {"harness-only"})
+
+    def test_answers_replayed_under_another_run_class_are_harness_only(self):
+        self.assertEqual(self.run_cli(answers_mode="replay")[0], 0)
         self.assertEqual({r["status"] for r in self.records()}, {"harness-only"})
 
     def test_a_missing_s4_file_exits_2_and_writes_nothing(self):

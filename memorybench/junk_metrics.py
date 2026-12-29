@@ -212,7 +212,9 @@ def metrics(s: JunkSet, questions: list[dict], evidence: dict, run: dict) -> tup
     chains = [chain(q, evidence, s, cited, answers[q["id"]], verdicts[q["id"]]) for q in questions]
     rows = [{"run": run["id"], **c["row"]} for c in chains]
     gold = [c for c in chains if c["gold"]]
-    harness = any(STUB_MODEL in m.split("+") for m in s.models.values())
+    # recorded answers measure the harness and not the models (ADR-0180), whatever model gave them
+    replayed = run["class"] == "replay" or any(s.info[k].get("mode") == "replay" for k in KINDS)
+    harness = replayed or any(STUB_MODEL in m.split("+") for m in s.models.values())
     status = "harness-only" if harness else "measured"
     dataset = {"id": DATASET, "sha256": s.info["bench-sources"]["inputs"]["slice"], "subset": s.subset,
                "origin": "synthetic"}

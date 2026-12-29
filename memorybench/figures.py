@@ -16,7 +16,8 @@ needs a run of its own of class `replay`. A record's `output_snapshot` is the se
 measured on; its `input_snapshot` the set's snapshot of `--input-stage`, the stage the run read (S2 for an S3
 rerun, S1 for a night replay, S3 for an answer rerun), null without it (a run from the sources). A record's `subject` is the one in `snapshot.json` of the
 stage whose binaries produced its input: S3 for retrieval, speed, context tokens and the
-attribution, S2 for the garden's figures; `setting.k` is S3's. Figures, each written as
+attribution, S2 for the garden's figures; `setting.k` is S3's, and so is `setting.embedder`: the meta's id when S3 used
+the meta's model file, else `sha256:` and the first 12 hex digits of the file's sha256. Figures, each written as
 `paseka-metric` v1 records per dataset subset (every run, and the union of a dataset's runs) and
 per question category:
 
@@ -145,6 +146,14 @@ class SnapshotSet:
         """Whether the verdicts are of answers given on another S3 than the set's, as in a search rerun."""
         answers, search = self.by_kind.get("bench-answers"), self.name("bench-search")
         return answers is not None and search is not None and answers.get("parent") not in (None, search)
+
+
+def embedder_id(snap: SnapshotSet, meta: dict) -> str:
+    """The model S3 searched with: the meta's name for the meta's model file, else `sha256:<12 hex digits>` of the
+    file S3 names, since a rerun with another file is not a figure of the meta's model."""
+    known = meta["embedder"]
+    used = snap.info("bench-search")["inputs"].get("embedder") if snap.dir("bench-search") else None
+    return known["id"] if used in (None, known.get("sha256")) else f"sha256:{used[:12]}"
 
 
 def read_selection(path: Path, questions: list[dict]) -> list[dict]:
@@ -367,7 +376,8 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
                   "bench-verdicts": subject("bench-search" if searched else "bench-verdicts")}
     search_k = snap.info("bench-search")["inputs"]["setting"]["k"] if searched else meta["search_setting"]["k"]
     producer = {"name": PRODUCER, "commit": producer_commit}
-    search_setting = {"k": search_k, "embedder": meta["embedder"]["id"]}
+    embedder = embedder_id(snap, meta)
+    search_setting = {"k": search_k, "embedder": embedder}
     models_night = {"night": meta["models"]["night"]}
 
     whole_run = defaultdict(int)
@@ -437,7 +447,7 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
                 for k in (5, 30):
                     row = iso.get(f"k{k}")
                     if row:
-                        st = {"k": k, "embedder": meta["embedder"]["id"], "measured": "isolated",
+                        st = {"k": k, "embedder": embedder, "measured": "isolated",
                               "repeats": iso.get("repeats")}
                         add("speed.search_p50_ms", row["p50"], "ms", row["n"], ds, subset, "search", "bench-search", setting=st)
                         add("speed.search_p95_ms", row["p95"], "ms", row["n"], ds, subset, "search", "bench-search", setting=st)
@@ -452,7 +462,7 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
                         vals.append(context_chars_div_4(data["results"][key][:k])); estimator = "chars-div-4"
                 if vals:
                     add("tokens.context_per_question", statistics.mean(vals), "tokens", len(vals), ds, subset,
-                        "search", "bench-search", setting={"k": k, "embedder": meta["embedder"]["id"],
+                        "search", "bench-search", setting={"k": k, "embedder": embedder,
                                                            "estimator": estimator})
         # the garden
         tags = sorted({q["container"] for q in qs})
