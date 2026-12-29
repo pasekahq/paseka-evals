@@ -7,12 +7,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from evals import InputError
-from evals.profiles import FIGURES, figure_allowed
+from evals.profiles import FIGURES, PROFILES, figure_allowed
 
 OPS = {">=": operator.ge, "<=": operator.le, "==": operator.eq, ">": operator.gt, "<": operator.lt}
 MODES = ("report", "gate")
 REQUIRED = ("metric", "op", "value", "mode")
-OPTIONAL = ("label",)
+OPTIONAL = ("label", "profile")
 
 
 @dataclass(frozen=True)
@@ -23,6 +23,7 @@ class Threshold:
     op: str
     value: int | float
     mode: str
+    profile: str | None = None  # the one profile the entry is for, None for every profile
 
     def observe(self, metrics: dict):
         """The observed figure, or None when the report holds no data for it."""
@@ -54,13 +55,16 @@ def _entry(i: int, entry) -> Threshold:
     if not figure_allowed(group, figure, label is not None):
         scope = "per dataset label" if label is not None else "without a dataset label"
         raise InputError(f"{where}: {metric} is not a figure {scope}")
+    profile = entry.get("profile")
+    if profile is not None and (not isinstance(profile, str) or profile not in PROFILES):
+        raise InputError(f"{where}: profile {profile!r} is not one of {list(PROFILES)}")
     if op not in OPS:
         raise InputError(f"{where}: op {op!r} is not one of {list(OPS)}")
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise InputError(f"{where}: value must be a number")
     if mode not in MODES:
         raise InputError(f"{where}: mode {mode!r} is not one of {list(MODES)}")
-    return Threshold(group, figure, label, op, value, mode)
+    return Threshold(group, figure, label, op, value, mode, profile)
 
 
 def load(path: str) -> tuple[list[Threshold], dict]:
@@ -79,12 +83,22 @@ def load(path: str) -> tuple[list[Threshold], dict]:
     return entries, {"path": path, "sha256": hashlib.sha256(raw).hexdigest()}
 
 
-def evaluate(entries: list[Threshold], metrics: dict) -> list[dict]:
-    """One row per entry with the observed figure and `pass`, `fail` or `no data`."""
-    rows = []
+def evaluate(entries: list[Threshold], metrics: dict, profile: str) -> tuple[list[dict], list[str]]:
+    """(one row per entry for `profile` with the observed figure and `pass`, `fail` or `no data`, warnings). An entry
+    with a label that finds no figure in a filled group checks nothing: a warning, and a `gate` entry fails."""
+    rows, warnings = [], []
     for t in entries:
+        if t.profile not in (None, profile):
+            continue
         observed = t.observe(metrics)
-        if observed is None:
+        group = metrics[t.group]["value"]
+        unmatched = t.label is not None and group is not None and observed is None
+        if unmatched:
+            warnings.append(f"thresholds: {t.group}.{t.figure}[{t.label}] checks nothing: the report has no such "
+                            f"figure, its datasets are {', '.join(sorted(group['datasets']))}")
+        if unmatched and t.mode == "gate":
+            outcome = "fail"
+        elif observed is None:
             outcome = "no data"
         else:
             outcome = "pass" if OPS[t.op](observed, t.value) else "fail"
@@ -97,4 +111,4 @@ def evaluate(entries: list[Threshold], metrics: dict) -> list[dict]:
             "observed": observed,
             "outcome": outcome,
         })
-    return rows
+    return rows, warnings

@@ -131,11 +131,11 @@ A group a profile does not fill is `null` with the reason `not produced by profi
   "version": 1,
   "profile": "fast",
   "run_at": "2026-01-01T00:00:00Z",
-  "inputs": [{"label": "synthetic", "kind": "garden-eval", "path": "...", "sha256": "..."}],
+  "inputs": [{"label": "synthetic-en", "kind": "garden-eval", "path": "...", "sha256": "..."}],
   "thresholds_file": {"path": "thresholds.toml", "sha256": "..."},
   "metrics": {"e2e_errors": {"value": null, "reason": "not produced by profile fast"}, "...": "..."},
-  "thresholds": [{"metric": "retrieval.recall@3", "label": "synthetic", "op": ">=", "value": 0.9,
-                  "mode": "report", "observed": 0.75, "outcome": "fail"}]
+  "thresholds": [{"metric": "retrieval.recall@3", "label": "synthetic-en", "op": ">=", "value": 0.5,
+                  "mode": "report", "observed": 0.552, "outcome": "pass"}]
 }
 ```
 
@@ -162,9 +162,10 @@ here and filled by later producers.
 ```toml
 [[threshold]]
 metric = "retrieval.recall@3"   # <group>.<figure>
-label = "synthetic"             # dataset label; only for figures under datasets.<label>
+label = "synthetic-en"          # dataset label; only for figures under datasets.<label>
+profile = "fast"                # optional: the one profile the entry is for
 op = ">="                       # >=, <=, ==, >, <
-value = 0.9
+value = 0.5
 mode = "report"                 # report or gate
 ```
 
@@ -172,9 +173,10 @@ With `label` the figure is read from `metrics.<group>.value.datasets.<label>`, w
 `metrics.<group>.value`. Figures a threshold may name: `retrieval` `n`, `mrr`, `recall@<k>` and
 `speed` `search_p50_ms`, `search_p95_ms` per label; `speed.turn_ms`, the `tokens` figures
 `per_turn_median`, `per_turn_max`, `run_cost_usd` and the scalar keys of the "no producer" groups
-without one. Any other name is an error. The report lists every entry with the observed figure
-and `pass`, `fail` or `no data` (the group is `null` or the label or key is absent). Only a
-failing `gate` entry exits 1. Until a metric has a baseline its entries stay `report`.
+without one. Any other name is an error. The report lists every entry for its profile with the
+observed figure and `pass`, `fail` or `no data` (the group is `null` or the label or key is
+absent). An entry with a label that finds no figure although the group has data checks nothing: a
+warning on stderr, and a `gate` entry fails. Only a failing `gate` entry exits 1. Until a metric has a baseline its entries stay `report`.
 
 ### Release table
 

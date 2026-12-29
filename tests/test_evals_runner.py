@@ -74,11 +74,15 @@ class Runner(unittest.TestCase):
             self.assertEqual(m[group], {"value": None, "reason": "not produced by profile fast"})
 
     def test_committed_thresholds_report_without_gating(self):
-        code, report, _ = run_profile(self.dir, "fast", FAST_INPUTS)
-        self.assertEqual(code, 0)
+        # the labels paseka's CI job `evals-fast` gives its two languages
+        inputs = [s.replace("synthetic=", f"synthetic-{lang}=") for lang in ("en", "ru") for s in GARDEN_INPUTS]
+        code, report, stderr = run_profile(self.dir, "fast", inputs + [TOKENS_INPUT])
+        self.assertEqual((code, stderr), (0, ""))
         self.assertEqual(report["thresholds"], [
-            {"metric": "retrieval.recall@3", "label": "synthetic", "op": ">=", "value": 0.9,
-             "mode": "report", "observed": 0.75, "outcome": "fail"},
+            {"metric": "retrieval.recall@3", "label": "synthetic-en", "op": ">=", "value": 0.5,
+             "mode": "report", "observed": 0.75, "outcome": "pass"},
+            {"metric": "retrieval.recall@3", "label": "synthetic-ru", "op": ">=", "value": 0.53,
+             "mode": "report", "observed": 0.75, "outcome": "pass"},
             {"metric": "zero_violations.count", "label": None, "op": "==", "value": 0,
              "mode": "report", "observed": None, "outcome": "no data"},
         ])
@@ -136,6 +140,28 @@ class Runner(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(report["thresholds"][0]["outcome"], "pass")
 
+    def test_a_label_the_report_does_not_have_warns_and_fails_a_gate(self):
+        entry = {"metric": "retrieval.recall@3", "label": "synthetic-en", "op": ">=", "value": 0.5}
+        other_k = {**entry, "metric": "retrieval.recall@7", "label": "synthetic"}
+        for mode, bad, want in (("report", entry, (0, "no data")), ("gate", entry, (1, "fail")),
+                                ("gate", other_k, (1, "fail"))):
+            with self.subTest(mode, metric=bad["metric"]):
+                thresholds = write_thresholds(self.dir, [{**bad, "mode": mode}])
+                code, report, stderr = run_profile(self.dir, "fast", FAST_INPUTS, thresholds)
+                self.assertEqual((code, report["thresholds"][0]["outcome"]), want)
+                self.assertIn(f"{bad['metric']}[{bad['label']}] checks nothing", stderr)
+                self.assertIn("its datasets are synthetic", stderr)
+        # a profile without the group has no data for the entry, which is no mistake
+        code, report, stderr = run_profile(self.dir, "full", [], write_thresholds(self.dir, [{**entry, "mode": "gate"}]))
+        self.assertEqual((code, stderr, report["thresholds"][0]["outcome"]), (0, "", "no data"))
+
+    def test_an_entry_for_another_profile_is_left_out(self):
+        entry = {"metric": "retrieval.recall@3", "label": "synthetic-en", "op": ">=", "value": 0.5, "mode": "gate"}
+        thresholds = write_thresholds(self.dir, [{**entry, "profile": "fast"}])
+        code, report, stderr = run_profile(self.dir, "long", GARDEN_INPUTS, thresholds)
+        self.assertEqual((code, stderr, report["thresholds"]), (0, "", []))
+        self.assertEqual(run_profile(self.dir, "fast", FAST_INPUTS, thresholds)[0], 1)
+
     def test_malformed_inputs_exit_2(self):
         tokens = fixture_json("turn-tokens.json")
         garden = fixture_json("garden-synthetic-k3.json")
@@ -179,6 +205,8 @@ class Runner(unittest.TestCase):
                               "is not a figure without a dataset label"),
             "bad op": ({"metric": "zero_violations.count", "op": "=", "value": 0, "mode": "report"}, "op '='"),
             "bad mode": ({"metric": "zero_violations.count", "op": "==", "value": 0, "mode": "warn"}, "mode 'warn'"),
+            "bad profile": ({"metric": "zero_violations.count", "op": "==", "value": 0, "mode": "report",
+                             "profile": "quick"}, "profile 'quick' is not one of"),
         }
         for name, (entry, message) in cases.items():
             with self.subTest(name):

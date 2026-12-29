@@ -210,7 +210,7 @@ def run_profile(args: argparse.Namespace) -> int:
     inputs = [collect.read_input(spec) for spec in args.input]
     entries, thresholds_file = thresholds.load(args.thresholds)
     metrics = collect.build_metrics(profile, inputs)
-    rows = thresholds.evaluate(entries, metrics)
+    rows, warnings = thresholds.evaluate(entries, metrics, profile.name)
     datasets = dict(records.parse_dataset(spec) for spec in args.dataset)
     for value, name in ((args.subject_commit, "--subject-commit"), (args.producer_commit, "--producer-commit")):
         if value is not None and not records.COMMIT.fullmatch(value):
@@ -241,6 +241,8 @@ def run_profile(args: argparse.Namespace) -> int:
     if recs is not None:
         _write(args.records, records.dumps(recs))
         print(f"records {args.records}: {len(recs)}")
+    for w in warnings:
+        print(f"paseka-evals: warning: {w}", file=sys.stderr)
     failed = [r for r in rows if r["mode"] == "gate" and r["outcome"] == "fail"]
     for r in rows:
         label = f"[{r['label']}]" if r["label"] is not None else ""
