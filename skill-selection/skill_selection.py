@@ -378,6 +378,7 @@ def run(args) -> int:
     errors = [e for r in recs for e in records.validate(r, registry)]
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    (out / "records.jsonl").unlink(missing_ok=True)  # an earlier run's are not this one's
     prompt_sha = hashlib.sha256(got.system.encode("utf-8")).hexdigest()
     (out / "prompt.txt").write_text(got.system, "utf-8")
     got.dump(out / "capture.json")

@@ -8,6 +8,8 @@ import json
 import os
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
@@ -268,9 +270,9 @@ class FailedCalls(unittest.TestCase):
         text = self.answers(purpose, self.calls.count(purpose))
         return {"content": [{"type": "text", "text": text}], "usage": {}, "stop_reason": "end_turn"}
 
-    def run_cli(self, cmd):
-        argv = ["run.py", cmd, "--out", self.out, "--dialogs", "1", "--target-tokens", "120000", "--variants", "A,B",
-                "--marks", "101000", "--max-questions", "4", "--workers", "1"]
+    def run_cli(self, cmd, *more, variants="A,B"):
+        argv = ["run.py", cmd, "--out", self.out, "--dialogs", "1", "--target-tokens", "120000", "--variants", variants,
+                "--marks", "101000", "--max-questions", "4", "--workers", "1", *more]
         out = io.StringIO()
         with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(out):
             run.main()
@@ -286,30 +288,78 @@ class FailedCalls(unittest.TestCase):
         for step, before in (("compact", ["gen"]), ("ask", ["compact"]), ("judge", ["ask"])):
             self.answers = lambda purpose, n: "nothing"
             for cmd in before:
-                self.run_cli(cmd)
+                self.run_cli(cmd, variants="A,B,C,D,E")
             self.answers, self.calls = refused, []
             with self.subTest(step), self.assertRaises(SystemExit) as stop:
-                self.run_cli(step)
+                self.run_cli(step, variants="A,B,C,D,E")
             self.assertIn("HTTP 401", str(stop.exception))
             # the jobs not started yet are dropped; one worker may have taken the next
             self.assertLessEqual(len(self.calls), 2, step)
 
-    def test_failed_answers_and_unreadable_verdicts_are_counted_apart(self):
+    def test_answers_under_way_when_the_login_is_refused_are_kept(self):
+        refused = threading.Event()
+
+        def job(n):
+            if n == 0:
+                refused.set()
+                raise llm.SetupError("HTTP 401")
+            refused.wait(10)
+            time.sleep(0.2)
+            return n
+        got = []
+        with self.assertRaises(llm.SetupError), run.ThreadPoolExecutor(2) as ex:
+            for f in run.each_done(ex, [ex.submit(job, n) for n in range(50)], str):
+                got.append(f.result())
+        self.assertIn(1, got)
+        self.assertLess(len(got), 5)
+
+    def rows(self, report):
+        return [self.report_row(report, v) for v in "AB"]
+
+    def test_lost_answers_and_missing_verdicts_are_counted_apart(self):
+        unreadable = ["I cannot say.", "[1] The answer is fine."]
+
         def flaky(purpose, n):
-            if purpose == "answer" and n == 1:
+            if purpose == "answer" and n == 1 or purpose == "judge" and n == 7:
                 raise RuntimeError("HTTP 500")
-            return "I cannot say." if purpose == "judge" else "I do not remember that."
+            return unreadable[n % 2] if purpose == "judge" else "I do not remember that."
         self.answers = flaky
         report = self.run_cli("all")
-        rows = [self.report_row(report, v) for v in "AB"]
-        self.assertEqual(sorted(rows), ["| A | 1 | 4 | 3 | 1 | 3 | 0 |", "| B | 1 | 4 | 4 | 0 | 4 | 0 |"])
+        self.assertEqual(sorted(self.rows(report)),
+                         ["| A | 1 | 0 | 4 | 3 | 1 | 3 | 0 |", "| B | 1 | 0 | 4 | 4 | 0 | 4 | 0 |"])
         self.assertNotIn("100%", report)
 
         # the next run asks the lost answer and the verdicts again
         self.answers = lambda purpose, n: '{"label": "abstain"}' if purpose == "judge" else "I do not remember that."
         report = self.run_cli("all")
-        self.assertEqual([self.report_row(report, v) for v in "AB"],
-                         ["| A | 1 | 4 | 4 | 0 | 0 | 4 |", "| B | 1 | 4 | 4 | 0 | 0 | 4 |"])
+        self.assertEqual(self.rows(report), ["| A | 1 | 0 | 4 | 4 | 0 | 0 | 4 |", "| B | 1 | 0 | 4 | 4 | 0 | 0 | 4 |"])
+
+    def test_the_report_counts_every_question_ever_asked(self):
+        def refused_from_the_third(purpose, n):
+            if purpose == "answer" and n >= 3:
+                raise llm.SetupError("HTTP 403")
+            return "I do not remember that."
+        self.answers = refused_from_the_third
+        for cmd in ("gen", "compact"):
+            self.run_cli(cmd)
+        with self.assertRaises(SystemExit):
+            self.run_cli("ask")
+        self.assertEqual(self.rows(self.run_cli("report")),
+                         ["| A | 1 | 0 | 4 | 2 | 2 | 0 | 0 |", "| B | 1 | 0 | 4 | 0 | 4 | 0 | 0 |"])
+        self.run_cli("ask", "--max-questions", "2")  # a narrower call does not narrow the count
+        self.assertEqual(self.report_row(self.run_cli("report"), "B"), "| B | 1 | 0 | 4 | 2 | 2 | 0 | 0 |")
+
+    def test_an_unreadable_verdict_of_an_older_run_is_no_fabrication(self):
+        self.answers = lambda purpose, n: '{"label": "abstain"}' if purpose == "judge" else "I do not remember that."
+        self.run_cli("all")
+        path = os.path.join(self.out, "graded", "graded.jsonl")
+        with open(path, encoding="utf-8") as f:
+            old = [{**json.loads(line), "label": "wrong", "why": "judge unparsable"} for line in f]
+        with open(path, "w", encoding="utf-8") as f:
+            f.writelines(json.dumps(r) + "\n" for r in old)
+        self.assertEqual(self.report_row(self.run_cli("report"), "A"), "| A | 1 | 0 | 4 | 4 | 0 | 4 | 0 |")
+        self.run_cli("judge")
+        self.assertEqual(self.report_row(self.run_cli("report"), "A"), "| A | 1 | 0 | 4 | 4 | 0 | 0 | 4 |")
 
 
 class Setup(unittest.TestCase):

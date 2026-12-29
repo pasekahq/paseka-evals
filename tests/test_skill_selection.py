@@ -432,7 +432,7 @@ class Runs(Temporary):
     def test_too_many_failed_calls_end_the_run_without_records(self):
         for name, failing in (("every call", self.gold), ("a third", self.gold[::3])):
             with self.subTest(name):
-                shutil.rmtree(self.out, ignore_errors=True)
+                write(self.out / "records.jsonl", "an earlier run's\n")
                 answers = {c["request"]: c["gold"] for c in self.gold} | {c["request"]: "!fail" for c in failing}
                 done = self.run_command(answers)
                 self.assertEqual(done.returncode, 3, done.stderr)

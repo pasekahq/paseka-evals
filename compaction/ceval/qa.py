@@ -221,7 +221,7 @@ def judge(q: dict, response: str, model: str = "sonnet") -> dict:
         out = llm.messages(model, None, [{"role": "user", "content": prompt}], JUDGE_MAX_TOKENS, purpose="judge")
         try:
             data = llm.parse_json(llm.text_of(out))
-            if data.get("label") in ("correct", "partial", "abstain", "wrong"):
+            if isinstance(data, dict) and data.get("label") in ("correct", "partial", "abstain", "wrong"):
                 return data
         except ValueError:
             continue

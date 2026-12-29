@@ -131,15 +131,16 @@ def compact_one(dpath, variant, out, marks, summary_model):
 
 def each_done(ex, futs, what):
     """The futures as they finish, a failed one reported by `what(future)`. A refused login (`llm.SetupError`)
-    fails every call, so it drops the jobs not started yet and ends the run."""
+    fails every call: the jobs not started yet are dropped, the running ones still count, then it is raised."""
+    seen = set()
     for f in as_completed(futs):
-        try:
-            f.result()
-        except llm.SetupError:
-            ex.shutdown(wait=False, cancel_futures=True)
-            raise
-        except Exception as e:  # noqa: BLE001
-            print(what(f), repr(e), flush=True)
+        seen.add(f)
+        if isinstance(f.exception(), llm.SetupError):
+            ex.shutdown(cancel_futures=True)  # as_completed never reports a job dropped here
+            yield from (g for g in futs if g not in seen and not g.cancelled() and g.exception() is None)
+            raise f.exception()
+        if f.exception() is not None:
+            print(what(f), repr(f.exception()), flush=True)
         yield f
 
 
@@ -218,29 +219,24 @@ def cmd_ask(a):
                 if a.max_k and cp["k"] > a.max_k:
                     continue
                 jobs.append((d, v, cp))
+    note_asked(a.out, jobs, a.max_questions)
     print(f"ask: {len(jobs)} checkpoints", flush=True)
     with ThreadPoolExecutor(a.workers) as ex:
         futs = [ex.submit(ask_checkpoint, d, v, cp, a.out, a.answer_model, a.max_questions) for d, v, cp in jobs]
         for i, _ in enumerate(each_done(ex, futs, lambda f: "ask failed")):
             if (i + 1) % 10 == 0:
                 print(f"ask: {i + 1}/{len(jobs)} checkpoints", flush=True)
-    note_asked(a.out, jobs, a.max_questions)
     note_quota(a.out, "ask-end")
 
 
 def note_asked(out, jobs, max_q):
-    """`asked.json`: per variant the questions asked and those with an answer on disk, for the report."""
+    """Adds the questions of `jobs` to `asked.json`, per variant the [seed, k, question id] ever asked. Written before
+    the calls, so the report also knows the questions a stopped run left without an answer."""
     p = os.path.join(out, "asked.json")
-    counts = jload(p) if os.path.exists(p) else {}
-    counts.update({v: {"asked": 0, "answered": 0} for _, v, _ in jobs})
+    asked = {v: {tuple(key) for key in keys} for v, keys in (jload(p) if os.path.exists(p) else {}).items()}
     for d, v, cp in jobs:
-        done = answered(out, v, d["seed"])
-        qs = questions_of(d, cp, max_q)
-        counts[v]["asked"] += len(qs)
-        counts[v]["answered"] += sum((cp["k"], q["id"]) in done for q in qs)
-    jdump(counts, p)
-    for v, c in sorted(counts.items()):
-        print(f"ask: {v}: {c['asked']} asked, {c['answered']} answered, {c['asked'] - c['answered']} failed", flush=True)
+        asked.setdefault(v, set()).update((d["seed"], cp["k"], q["id"]) for q in questions_of(d, cp, max_q))
+    jdump({v: sorted(keys) for v, keys in asked.items()}, p)
 
 
 def cmd_judge(a):
@@ -253,7 +249,7 @@ def cmd_judge(a):
         with open(gp, encoding="utf-8") as f:
             for line in f:
                 r = json.loads(line)
-                if r["label"] != "error":  # an unreadable verdict is asked again
+                if not metrics.no_verdict(r):  # one the judge gave no verdict on is asked again
                     done.add((r["variant"], r["seed"], r["k"], r["qid"]))
     recs = []
     adir = os.path.join(a.out, "answers")
@@ -268,7 +264,12 @@ def cmd_judge(a):
 
     def one(r):
         q = {"kind": r["kind"], "question": r["question"], "answer": r["reference"], "match": r["match"]}
-        g = qa.grade(q, r["response"], a.judge_model)
+        try:
+            g = qa.grade(q, r["response"], a.judge_model)
+        except llm.SetupError:
+            raise
+        except RuntimeError as e:
+            g = {"label": "error", "how": "judge", "why": f"judge call failed: {e}"}
         out = {k: r[k] for k in ("variant", "seed", "k", "qid", "kind", "old_topic", "visible", "prompt_tokens",
                                  "capped")}
         out["searched"] = sum(1 for c in r["calls"] if c["name"] == "session_search")
@@ -279,9 +280,10 @@ def cmd_judge(a):
         return out
 
     with ThreadPoolExecutor(a.workers) as ex:
-        for res in ex.map(one, recs):
-            with open(gp, "a", encoding="utf-8") as f:
-                f.write(json.dumps(res, ensure_ascii=False) + "\n")
+        for f in each_done(ex, [ex.submit(one, r) for r in recs], lambda f: "judge failed"):
+            if f.exception() is None:
+                with open(gp, "a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(f.result(), ensure_ascii=False) + "\n")
 
 
 def cmd_report(a):

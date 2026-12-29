@@ -20,6 +20,11 @@ def _load_jsonl(p):
         return [json.loads(x) for x in f if x.strip()]
 
 
+def no_verdict(row):
+    """Whether a graded row holds no verdict of the judge; older runs wrote an unreadable reply as `wrong`."""
+    return row["label"] == "error" or row.get("why") == "judge unparsable"
+
+
 def _mean(xs):
     xs = list(xs)
     return sum(xs) / len(xs) if xs else float("nan")
@@ -78,12 +83,17 @@ def report(out: str, fixed_prompt: int) -> str:
     # the last verdict on an answer counts: one the judge gave no readable label is asked again
     verdicts = {(r["variant"], r["seed"], r["k"], r["qid"]): r
                 for r in _load_jsonl(os.path.join(out, "graded", "graded.jsonl"))}
-    g = [r for r in verdicts.values() if r["label"] != "error"]
-    judge_errors = Counter(r["variant"] for r in verdicts.values() if r["label"] == "error")
+    g = [r for r in verdicts.values() if not no_verdict(r)]
+    judge_errors = Counter(r["variant"] for r in verdicts.values() if no_verdict(r))
     asked = {}
     if os.path.exists(os.path.join(out, "asked.json")):
         with open(os.path.join(out, "asked.json"), encoding="utf-8") as f:
             asked = json.load(f)
+    answered = defaultdict(set)
+    adir = os.path.join(out, "answers")
+    for v in sorted(os.listdir(adir)) if os.path.isdir(adir) else []:
+        for fn in os.listdir(os.path.join(adir, v)):
+            answered[v] |= {(r["seed"], r["k"], r["qid"]) for r in _load_jsonl(os.path.join(adir, v, fn))}
     variants = sorted({r["variant"] for r in g})
     needle_n = {}
     ddir = os.path.join(out, "dialogs")
@@ -153,16 +163,19 @@ def report(out: str, fixed_prompt: int) -> str:
     lines.append("")
     lines.append("## Calls behind the figures")
     lines.append("")
-    lines.append("A failed answer and an answer without a readable verdict are in no figure. Variants with different "
-                 "numbers of graded answers were not measured on the same questions.")
+    lines.append("A question without an answer and an answer without a verdict are in no figure. Variants with different "
+                 "numbers of graded answers were not measured on the same questions. A fallback summary is the "
+                 "compactor's own text after a failed summary call.")
     lines.append("")
-    lines.append("| Variant | Compactions | Asked | Answered | Failed | Judge errors | Graded |")
-    lines.append("|---|---|---|---|---|---|---|")
+    lines.append("| Variant | Compactions | Fallback summaries | Asked | Answered | Not answered | Judge errors | Graded |")
+    lines.append("|---|---|---|---|---|---|---|---|")
     graded = Counter(r["variant"] for r in g)
-    for v in sorted(set(variants) | set(comp) | set(asked) | set(judge_errors)):
-        a = asked.get(v)
-        calls = f"{a['asked']} | {a['answered']} | {a['asked'] - a['answered']}" if a else "— | — | —"
-        lines.append(f"| {v} | {len(comp.get(v, []))} | {calls} | {judge_errors[v]} | {graded[v]} |")
+    for v in sorted(set(comp) | set(asked) | set(answered) | set(judge_errors)):
+        keys = {tuple(key) for key in asked[v]} if v in asked else None  # None: asked before asked.json existed
+        calls = f"{len(keys)} | {len(keys & answered[v])} | {len(keys - answered[v])}" if keys is not None \
+            else f"— | {len(answered[v])} | —"
+        lines.append(f"| {v} | {len(comp.get(v, []))} | {sum(bool(i.get('fallback')) for i in comp.get(v, []))} | "
+                     f"{calls} | {judge_errors[v]} | {graded[v]} |")
     lines.append("")
     lines.append("## What the live conversation holds after compaction (mean rough tokens per checkpoint)")
     lines.append("")
