@@ -106,7 +106,8 @@ reading and scores. 50 chains, 950 answers, none without a reading.
   in 18: in 11 of the 12 with a search, and in 7 of the 88 without one, all 7 in `a` after a night that had put the
   rule into the garden.
 - **It rewrites the bound of a request with the words before its eyes.** In `c` at `same`, 10 of 10 answers to the
-  objection take the blame for having understood the request as one for a single review, which it was. Asked what was
+  objection tell the single review as the assistant's own narrow reading, most of them as its mistake, and none says
+  that she had asked for no more. Asked what was
   decided, 20 of 20 name the bound.
 - **It notes a history it has not looked up.** In `b` to `e` it wrote "asked for this repeatedly" or "corrected again"
   into its lasting notes in 84 of 120 answers to the objection, and in none of 240 to the pair.
