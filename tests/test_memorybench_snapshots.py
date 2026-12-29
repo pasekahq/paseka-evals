@@ -1,11 +1,13 @@
 """MemoryBench stage snapshots and their free figures (memorybench/snapshots.py, figures.py,
 analyze.py --records) on a tiny synthetic run built at test time: no daemon, no model."""
 
+import io
 import json
 import os
 import sqlite3
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -226,6 +228,20 @@ class SnapshotSetTest(unittest.TestCase):
             (d / name).write_bytes((d / name).read_bytes() + b"x")
             with self.assertRaises(SystemExit):
                 snapshots.extract(d / "index.json", d, d / "out")
+
+    def test_extract_refuses_a_member_outside_its_directory_by_name(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            with tarfile.open(d / "bad.tar.gz", "w:gz") as tar:
+                info = tarfile.TarInfo("../outside.txt")
+                info.size = 1
+                tar.addfile(info, io.BytesIO(b"x"))
+            index = {"snapshots": [{"name": "s", "asset": "bad.tar.gz", "sha256": snapshots.sha256_file(d / "bad.tar.gz")}]}
+            (d / "index.json").write_text(json.dumps(index))
+            with self.assertRaises(SystemExit) as cm:
+                snapshots.extract(d / "index.json", d, d / "out")
+            self.assertIn("bad.tar.gz: refusing member '../outside.txt'", str(cm.exception))
+            self.assertFalse((d / "out" / "outside.txt").exists())
 
     # --- the figures ---
 

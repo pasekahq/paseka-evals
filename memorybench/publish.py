@@ -207,18 +207,24 @@ def read_sources(assets: Path, index: dict) -> dict:
         return json.load(member)
 
 
+def names(heading: str, name: str) -> bool:
+    """Whether `heading` has `name` as whole words, in any case: `MIT` is not in `Summit`, nor in `MIT-0`,
+    another licence."""
+    return re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", heading, re.IGNORECASE) is not None
+
+
 def check_licences(sources: dict, notice: str) -> list[tuple[str, str, str]]:
     """(dataset, licence, url) of every dataset; each licence shareable and named with its dataset
     in a `## ` heading of NOTICE.md."""
-    headings = [line.casefold() for line in notice.splitlines() if line.startswith("## ")]
+    headings = [line for line in notice.splitlines() if line.startswith("## ")]
     out = []
     for ds_id, ds in sorted(sources["datasets"].items()):
         licence = ds.get("licence")
         if licence not in SHAREABLE_LICENCES:
             raise SystemExit(f"S0 sources.json: dataset {ds_id} has licence {licence!r}, not one that "
                              f"allows sharing: {', '.join(SHAREABLE_LICENCES)}")
-        names = (licence.casefold(), SHAREABLE_LICENCES[licence].casefold())
-        if not any(ds_id.casefold() in h and any(n in h for n in names) for h in headings):
+        if not any(names(h, ds_id) and (names(h, licence) or names(h, SHAREABLE_LICENCES[licence]))
+                   for h in headings):
             raise SystemExit(f"NOTICE.md: no `## ` heading names dataset {ds_id} with its licence "
                              f"{SHAREABLE_LICENCES[licence]} ({licence})")
         out.append((ds_id, licence, ds["url"]))

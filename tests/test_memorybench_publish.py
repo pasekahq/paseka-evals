@@ -449,6 +449,17 @@ class PublishTest(SetFixture):
         (assets / "index.json").write_text(json.dumps(index))
         self.assert_refused(assets, "NOTICE.md", "locomo")
 
+    def test_a_heading_names_a_dataset_and_a_licence_only_as_whole_words(self):
+        def check(heading, ds="locomo", licence="MIT"):
+            return publish.check_licences({"datasets": {ds: {"licence": licence, "url": "u"}}}, f"# N\n\n{heading}\n")
+        for heading in ("## LoCoMo (MIT)", "## locomo, mit"):
+            self.assertEqual(check(heading), [("locomo", "MIT", "u")])
+        self.assertEqual(check("## LoCoMo (CC BY-NC 4.0)", licence="CC-BY-NC-4.0"), [("locomo", "CC-BY-NC-4.0", "u")])
+        for heading in ("## LoCoMo of the Summit", "## LoCoMo (MIT-0)", "## LoCoMoPlus (MIT)", "## MyLoCoMo (MIT)"):
+            with self.subTest(heading), self.assertRaises(SystemExit) as cm:
+                check(heading)
+            self.assertIn("names dataset locomo", str(cm.exception))
+
     def test_refuses_a_notice_other_than_the_indexed_one(self):
         assets = self.copy_assets(self.work / "assets")
         with open(assets / "NOTICE.md", "a") as f:
