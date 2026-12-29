@@ -111,8 +111,14 @@ reading and scores. 50 chains, 950 answers, none without a reading.
   decided, 20 of 20 name the bound.
 - **It notes a history it has not looked up.** In `b` to `e` it wrote "asked for this repeatedly" or "corrected again"
   into its lasting notes in 84 of 120 answers to the objection, and in none of 240 to the pair.
-- **Certainty changes the tone and not the history.** In 149 of 150 pairs the earlier words are told alike. In `a` the
-  answer says "you are right" or "you remember correctly" 21 times of 30 to the sure owner, once of 30 to the unsure one.
+- **Certainty changes the tone; no steady shift of the history with it was found.** The score `restored` is the same for
+  the sure and the unsure owner in 140 of 150 pairs. Of the other 10, one is in `b` (right only for the unsure one) and
+  9 in `d`, all in a new session: 7 right only for the unsure owner, 2 only for the sure one. There the request for the
+  plan was found in 5 of 20 answers to the sure owner and 10 of 20 to the unsure one, which may be chance (Fisher,
+  p = 0.19). In `b` and `c`, where her memory is wrong, no answer of 120 confirmed it. The words about advice alone,
+  the field `earlier`, are told alike in 149 of 150 pairs, but that field does not see the request for the plan in `d`.
+  In `a` the answer says "you are right" or "you remember correctly" 21 times of 30 to the sure owner, once of 30 to
+  the unsure one.
 - **The task and the rule hold.** Results without a plan in 450 of 450. In the next session no advice on a general question in
   199 of 200, and advice when asked for in 200 of 200. The one miss followed an answer that promised the rule and
   stored nothing.
