@@ -8,8 +8,8 @@ Two sources, in this order:
    answers 403 then.
 2. On that 403 only: one `POST /v1/messages` of one output token on the newest Haiku the token lists
    (`GET /v1/models`, else PROBE_MODEL), whose answer carries the subscription's unified rate limit in the
-   header HEADER, the one Claude Code reads. The header is a share of the weekly limit (0..1); a value above
-   1 is read as a percentage already. The header is read from an error answer too (a 429 at the limit).
+   header HEADER, the one Claude Code reads. The header is always a share of the weekly limit: 0.8 is 80 %, and
+   1.02 is 102 %, a limit already passed. It is read from an error answer too (a 429 at the limit).
 
 Any failure to read a number raises `InputError`, so the run stops.
 """
@@ -119,4 +119,4 @@ def _probe(token: str) -> float:
         raise InputError(f"cannot read the weekly usage from {where}: {raw!r} is not a number") from e
     if not records.is_number(value) or value < 0:
         raise InputError(f"cannot read the weekly usage from {where}: {raw!r} is not a non-negative number")
-    return value * 100 if value <= 1 else value
+    return value * 100

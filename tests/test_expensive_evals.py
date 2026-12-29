@@ -223,7 +223,7 @@ class Ceiling(unittest.TestCase):
     def test_setup_token_at_or_above_the_ceiling_stops(self):
         for name, urlopen in (
                 ("share", no_scope_then(MODELS, {HEADER: "0.8"})),
-                ("percent", no_scope_then(MODELS, {HEADER: "93.2"})),
+                ("above the limit", no_scope_then(MODELS, {HEADER: "1.02"})),
                 ("429 at the limit", no_scope_then(MODELS, limited(429, {HEADER: "1.0"})))):
             with self.subTest(name=name):
                 code, _, err = self.ceiling(urlopen)

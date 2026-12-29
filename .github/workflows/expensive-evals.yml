@@ -70,6 +70,7 @@ jobs:
     concurrency:
       group: expensive-evals
       cancel-in-progress: false
+      queue: max # without it a newer run cancels the one that waits
     timeout-minutes: 90
     permissions:
       contents: read # check out the repository
