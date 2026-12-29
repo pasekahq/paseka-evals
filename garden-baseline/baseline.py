@@ -25,6 +25,7 @@ import base64
 import hashlib
 import http.client
 import json
+import math
 import os
 import random
 import re
@@ -37,6 +38,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timedelta
 
 API = "http://127.0.0.1:18790/v1/messages"
 JUDGE_MODEL = "claude-sonnet-5-5"
@@ -48,6 +50,7 @@ PRICES = {
 }
 NIGHT_MODEL = "claude-sonnet-5-5"  # route `small` of the stock qb role (difficulty 0)
 JUNK_CLASSES = ("ok", "junk")
+GOLD_CLASSES = ("yes", "partial", "no")
 # The garden refuses an empty ort_library; its native embedder (model.paseka-infer) never opens it.
 NO_ORT = "/nonexistent-ort"
 
@@ -580,7 +583,7 @@ def cmd_judge_facts(a):
     d = os.path.abspath(a.dir)
     facts = read_jsonl(os.path.join(d, "facts-sample.jsonl"))
     if not facts:
-        out = {"n": 0, "junk": 0, "junk_share": None}
+        out = {"n": 0, "judged": 0, "junk": 0, "junk_share": None}
         write_json(os.path.join(d, "junk.json"), out)
         return out
     lines = [f"{i + 1}. [{f.get('entity')}] {f['fact']}" for i, f in enumerate(facts)]
@@ -598,8 +601,11 @@ def cmd_judge_facts(a):
     reasons = {}
     for v in junk:
         reasons[v["reason"]] = reasons.get(v["reason"], 0) + 1
-    out = {"n": len(verdicts), "junk": len(junk), "junk_share": round(len(junk) / len(verdicts), 3),
-           "reasons": reasons, "missing": sum(v["verdict"] not in JUNK_CLASSES for v in verdicts)}
+    judged = sum(v["verdict"] in JUNK_CLASSES for v in verdicts)
+    # a fact the judge gave no verdict on is neither good nor junk: it is counted apart
+    out = {"n": len(verdicts), "judged": judged, "junk": len(junk),
+           "junk_share": round(len(junk) / judged, 3) if judged else None,
+           "reasons": reasons, "missing": len(verdicts) - judged}
     write_json(os.path.join(d, "junk.json"), out)
     return out
 
@@ -690,12 +696,17 @@ def cmd_gold_pick(a):
     return {"candidates_valid": len(cands), "picked": min(len(pick), a.n)}
 
 
+def rfc3339(at):
+    """Unix seconds as the engine's tools print them (paseka crates/engine/src/zone.rs, rfc3339_f64)."""
+    return (datetime(1970, 1, 1) + timedelta(seconds=math.floor(at))).isoformat() + "Z"
+
+
 def render_fact(f):
     """One search hit as the engine's garden_search tool shows it (facts, entity, dates, source)."""
     o = {"fact": f.get("fact"), "entity": f.get("entity")}
     for k in ("kind", "domain", "valid_from", "valid_to", "source_kind"):
         if f.get(k) is not None:
-            o[k] = f[k]
+            o[k] = rfc3339(f[k]) if k in ("valid_from", "valid_to") else f[k]
     return o
 
 
@@ -736,17 +747,18 @@ def cmd_gold_eval(a):
 
 
 def summarize_gold(results):
-    n = len(results)
-    yes = sum(r["verdict"] == "yes" for r in results)
-    part = sum(r["verdict"] == "partial" for r in results)
+    """The verdicts counted; a question the judge gave none of GOLD_CLASSES on is `unjudged` and not in the score."""
+    yes, part, no = (sum(r["verdict"] == v for r in results) for v in GOLD_CLASSES)
+    judged = yes + part + no
     cats = {}
     for r in results:
-        c = cats.setdefault(r.get("category") or "?", {"n": 0, "yes": 0, "partial": 0})
+        c = cats.setdefault(r.get("category") or "?", {"n": 0, "yes": 0, "partial": 0, "unjudged": 0})
         c["n"] += 1
         c["yes"] += r["verdict"] == "yes"
         c["partial"] += r["verdict"] == "partial"
-    return {"n": n, "yes": yes, "partial": part, "no": n - yes - part,
-            "score": round((yes + 0.5 * part) / n, 3) if n else None, "by_category": cats}
+        c["unjudged"] += r["verdict"] not in GOLD_CLASSES
+    return {"n": len(results), "yes": yes, "partial": part, "no": no, "unjudged": len(results) - judged,
+            "score": round((yes + 0.5 * part) / judged, 3) if judged else None, "by_category": cats}
 
 
 # ---------------------------------------------------------------- report
@@ -767,6 +779,7 @@ def cmd_report(a):
         return read_json(os.path.join(d, n)) if os.path.exists(os.path.join(d, n)) else None
     night = night_totals(d)
     cov, junk, gold = rd("coverage.json"), rd("junk.json"), rd("gold-score.json")
+    night_exit = (rd("night-run.json") or {}).get("exit")
     # The night's tokens_in counts every input token of its calls; the split into cache kinds is not
     # in the report, so its $ is an upper bound at the uncached input price.
     p = PRICES[NIGHT_MODEL]
@@ -781,7 +794,7 @@ def cmd_report(a):
             e["output"] += u.get("output_tokens", 0)
             e["usd"] += usd(c["model"], u) or 0
     facts_live = len(live_facts(os.path.join(d, "garden.sqlite3"))) if os.path.exists(os.path.join(d, "garden.sqlite3")) else 0
-    rep = {"label": a.label, "stack": meta, "night": night, "night_usd_list_price": round(night_usd, 4),
+    rep = {"label": a.label, "stack": meta, "night": night, "night_exit": night_exit, "night_usd_list_price": round(night_usd, 4),
            "garden_live_facts": facts_live, "coverage": cov, "junk": junk, "gold": gold, "eval_calls": evals}
     write_json(os.path.join(d, "report.json"), rep)
     write_text(os.path.join(d, "report.md"), render_md([rep]))
@@ -790,6 +803,20 @@ def cmd_report(a):
 
 def pct(x, tot):
     return f"{100 * x / tot:.2f}%" if tot else "—"
+
+
+def junk_cell(junk):
+    judged = junk["n"] - junk.get("missing", 0)
+    share = f"{100 * junk['junk'] / judged:.0f}%" if judged else "—"
+    return f"{junk['junk']}/{judged} ({share}){unjudged(junk.get('missing', 0))}"
+
+
+def gold_cell(gold):
+    return f"{gold['yes']} / {gold['partial']} / {gold['no']} из {gold['n']}{unjudged(gold.get('unjudged', 0))}"
+
+
+def unjudged(n):
+    return f", без вердикта судьи: {n}" if n else ""
 
 
 def render_md(reps):
@@ -818,12 +845,14 @@ def render_md(reps):
         lambda r: (f"{r['coverage']['queue']['groups']:,} / {r['coverage']['queue']['labelled']:,} "
                    f"({100 * r['coverage']['queue']['labelled_token_share']:.1f}%)") if "queue" in r["coverage"] else na)
     row("Групп затронуто извлечением", lambda r: f"{r['coverage']['queue']['groups_touched']:,}" if "queue" in r["coverage"] else na)
+    row("Код выхода ночи (0: дошла до конца или лимита)", lambda r: "—" if r.get("night_exit") is None else
+        f"{r['night_exit']}" if r["night_exit"] == 0 else f"{r['night_exit']}: ночь упала, сад неполный")
     row("Вход модели ночи, токены", lambda r: f"{r['night']['tokens_in']:,}")
     row("Выход модели ночи, токены", lambda r: f"{r['night']['tokens_out']:,}")
     row("Сессий/частей отсортировано", lambda r: f"{r['night']['sessions']:,}")
     row("Фактов в саду (живых)", lambda r: f"{r['garden_live_facts']:,}")
-    row("Мусор на 30 случайных фактах", lambda r: f"{r['junk']['junk']}/{r['junk']['n']} ({100 * r['junk']['junk_share']:.0f}%)")
-    row("Gold: отвечено yes / partial / no", lambda r: f"{r['gold']['yes']} / {r['gold']['partial']} / {r['gold']['no']} из {r['gold']['n']}")
+    row("Мусор на 30 случайных фактах", lambda r: junk_cell(r["junk"]))
+    row("Gold: отвечено yes / partial / no", lambda r: gold_cell(r["gold"]))
     row("Gold: счёт (yes + ½ partial)", lambda r: f"{r['gold']['score']:.2f}")
     row("Стоимость ночи, $ (Sonnet 5.5 по прайсу, верхняя оценка)", lambda r: f"${r['night_usd_list_price']:.2f}")
     row("Стоимость замера (судьи, gold), $", lambda r: f"${sum(e['usd'] for e in r['eval_calls'].values()):.2f}")
@@ -900,6 +929,8 @@ def main(argv=None):
     r = a.fn(a)
     if r is not None:
         print(json.dumps(r, ensure_ascii=False, indent=1))
+    if a.cmd == "night" and r["exit"] != 0:
+        sys.exit(f"baseline.py: the night failed (exit {r['exit']}), its garden is only partly built; see logs/night.log")
 
 
 if __name__ == "__main__":

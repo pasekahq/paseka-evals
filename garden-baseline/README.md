@@ -11,8 +11,8 @@ there and never enter this repository. Here are only the script, a fictional fix
 | Figure | How |
 |---|---|
 | Processed / screened share, tokens | `coverage`: every entry of the night's sources (and with `--archive-total` of the whole archive) weighed with the engine's own estimate (`night/spend.rs`: 4 per ASCII char, 7 per other, / 14), split by what the night did: **sent** (messages of the sessions its report lists as done, cut to `message_chars`), **cut** (the rest of those messages), **screened** (walked past but left out: other roles such as `tool`, blank text, a failed session), **not reached** (after the night's cursor) |
-| Junk share | `facts` draws 30 random live facts (seeded) from `garden.sqlite3`; `judge-facts` has a model judge (Sonnet 5.5) mark each `ok` or `junk` with a reason (service, ephemeral, hypothetical, misattributed, vague, duplicate), its prompt carries eight worked examples |
-| Gold answered | `gold-eval`: C7 `search` of the stack's garden (k = 10, `private`, `no_miss`) with each gold question; the judge compares the facts it returns, rendered as the engine's `garden_search` shows them, with the gold answer: `yes`, `partial` or `no`; score = (yes + ½ partial) / n |
+| Junk share | `facts` draws 30 random live facts (seeded) from `garden.sqlite3`; `judge-facts` has a model judge (Sonnet 5.5) mark each `ok` or `junk` with a reason (service, ephemeral, hypothetical, misattributed, vague, duplicate), its prompt carries eight worked examples; share = junk / facts with a verdict, and the report shows how many got none |
+| Gold answered | `gold-eval`: C7 `search` of the stack's garden (k = 10, `private`, `no_miss`) with each gold question; the judge compares the facts it returns, rendered as the engine's `garden_search` shows them, with the gold answer: `yes`, `partial` or `no`; score = (yes + ½ partial) / questions with a verdict, and the report shows how many got none |
 | Cost | the night's own report (`tokens_in` / `tokens_out` of every session, judge and merge call) priced at the list price of the night's model (route `small` = Sonnet 5.5: $2 / $10 per million; an upper bound, the report does not split cache reads), and the measurement's own calls (`calls.jsonl`) |
 
 ## The budget
@@ -21,7 +21,8 @@ there and never enter this repository. Here are only the script, a fictional fix
 (uncached, cache read, cache write) is priced at 1 USD per million and output at 0, so the night's
 `max_usd` counts input tokens in millions. Stage c (the history) gets 5/6 of N, the two judges
 (stage d and stage e, each with its own `judge_max_usd`) 1/12 each. One run of `night` spends it;
-the script never reruns the night.
+the script never reruns the night. `night` exits 1 when the engine failed (a limit reached is not a
+failure), and the report shows the engine's exit code: such a garden is only partly built.
 
 ## Gold questions
 
