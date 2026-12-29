@@ -76,7 +76,10 @@ def est(text, cap=None):
 
 
 class StubModel(BaseHTTPRequestHandler):
-    """The Messages front: answers the junk judge and the gold judge by simple rules."""
+    """The Messages front: answers the junk judge and the gold judge by simple rules; `lapse` makes each
+    judge miss one verdict."""
+
+    lapse = False
 
     def do_POST(self):  # noqa: N802
         body = json.loads(self.rfile.read(int(self.headers["content-length"])))
@@ -84,12 +87,15 @@ class StubModel(BaseHTTPRequestHandler):
         if system == baseline.JUNK_SYSTEM:
             lines = [x for x in user.split("\n") if x[:1].isdigit()]
             text = json.dumps([{"i": i + 1, "verdict": "junk" if "Погода" in x else "ok",
-                                "reason": "ephemeral" if "Погода" in x else ""} for i, x in enumerate(lines)])
+                                "reason": "ephemeral" if "Погода" in x else ""} for i, x in enumerate(lines)
+                               if not (self.lapse and i == 0)])
         elif system == baseline.GOLD_JUDGE_SYSTEM:
             answer = user.split("Эталонный ответ: ")[1].split("\n")[0]
             facts = user.split("Факты из сада:")[1]
             key = answer.split(",")[0].replace("В ", "").replace("Дизайнером в студию ", "").strip()
             verdict = "yes" if key in facts else ("partial" if "дизайн" in facts and "Orbita" in answer else "no")
+            if self.lapse and verdict == "no":
+                verdict = ""
             text = "```json\n" + json.dumps({"verdict": verdict, "facts": [1], "note": "stub"}) + "\n```"
         else:
             text = "[]"
@@ -319,11 +325,34 @@ class GardenBaseline(unittest.TestCase):
         for xid in ("s1/0", "chat.123/45", "2025.12.01/3", "msg/v1.2", ".hidden"):
             self.assertFalse(baseline.FILE_ID.search(xid), xid)
 
-    def test_facts_judge_gold_and_report(self):
-        res = run("facts", "--dir", self.d, "--n", "30")
-        self.assertEqual(res["live_facts"], len(self.facts))
-        self.assertEqual(res["sample"], len(self.facts))
+    def night(self, code):
+        """`baseline.py night` with an engine that exits `code`."""
+        engine = Path(self.tmp, "paseka-engine")
+        engine.write_text(f"#!/bin/sh\necho stub night >&2\nexit {code}\n")
+        engine.chmod(0o755)
+        return run("night", "--dir", self.d)
 
+    def test_a_failed_night_fails_the_command_and_shows_in_the_report(self):
+        self.assertEqual(self.night(0)["exit"], 0)
+        self.assertIn("| Код выхода ночи (0: дошла до конца или лимита) | 0 |",
+                      baseline.render_md([run("report", "--dir", self.d)]))
+        with self.assertRaises(SystemExit) as cm:
+            self.night(2)
+        self.assertIn("the night failed (exit 2)", str(cm.exception.code))
+        rep = run("report", "--dir", self.d)
+        self.assertEqual(rep["night_exit"], 2)
+        self.assertIn("| 2: ночь упала, сад неполный |", Path(self.d, "report.md").read_text())
+
+    def test_the_judge_sees_the_dates_the_engine_prints(self):
+        shown = baseline.render_fact({"fact": "f", "entity": "owner", "valid_from": 1764115200.0, "valid_to": -0.5,
+                                      "source_kind": "night", "score": 1.0})
+        self.assertEqual(shown, {"fact": "f", "entity": "owner", "valid_from": "2025-11-26T00:00:00Z",
+                                 "valid_to": "1969-12-31T23:59:59Z", "source_kind": "night"})
+        self.assertNotIn("valid_to", baseline.render_fact({"fact": "f", "entity": "owner", "valid_from": 0}))
+        self.assertEqual(baseline.rfc3339(1.8e12), 1.8e12)
+
+    def judge(self):
+        """judge-facts and gold-eval against the stubs."""
         model = HTTPServer(("127.0.0.1", 0), StubModel)
         threading.Thread(target=model.serve_forever, daemon=True).start()
         StubGarden.facts = self.facts
@@ -334,15 +363,42 @@ class GardenBaseline(unittest.TestCase):
         Path(token).write_text("t")
         api = ["--api", f"http://127.0.0.1:{model.server_address[1]}/v1/messages", "--token-file", token]
         try:
-            junk = run("judge-facts", "--dir", self.d, *api)
-            self.assertEqual((junk["n"], junk["junk"]), (5, 1))
-            self.assertEqual(junk["reasons"], {"ephemeral": 1})
-            gold = run("gold-eval", "--dir", self.d, "--gold", str(SYN / "gold.jsonl"), "--k", "10", *api)
+            return (run("judge-facts", "--dir", self.d, *api),
+                    run("gold-eval", "--dir", self.d, "--gold", str(SYN / "gold.jsonl"), "--k", "10", *api))
         finally:
             model.shutdown()
             model.server_close()
             garden.shutdown()
             garden.server_close()
+
+    def test_a_missing_verdict_is_no_answer_and_shows_in_the_report(self):
+        run("facts", "--dir", self.d, "--n", "30")
+        StubModel.lapse = True
+        self.addCleanup(setattr, StubModel, "lapse", False)
+        junk, gold = self.judge()
+        self.assertEqual((junk["n"], junk["judged"], junk["junk"], junk["junk_share"], junk["missing"]),
+                         (5, 4, 1, 0.25, 1))
+        self.assertEqual((gold["n"], gold["yes"], gold["partial"], gold["no"], gold["unjudged"], gold["score"]),
+                         (4, 2, 1, 0, 1, 0.833))
+        self.assertEqual(sum(c["unjudged"] for c in gold["by_category"].values()), 1)
+        run("report", "--dir", self.d)
+        md = Path(self.d, "report.md").read_text()
+        self.assertIn("1/4 (25%), без вердикта судьи: 1", md)
+        self.assertIn("2 / 1 / 0 из 4, без вердикта судьи: 1", md)
+
+    def test_nothing_judged_gives_no_share_and_no_score(self):
+        gold = baseline.summarize_gold([{"verdict": None}, {"verdict": "maybe"}])
+        self.assertEqual((gold["n"], gold["no"], gold["unjudged"], gold["score"]), (2, 0, 2, None))
+        self.assertEqual(baseline.junk_cell({"n": 5, "junk": 0, "junk_share": None, "missing": 5}),
+                         "0/0 (—), без вердикта судьи: 5")
+
+    def test_facts_judge_gold_and_report(self):
+        res = run("facts", "--dir", self.d, "--n", "30")
+        self.assertEqual(res["live_facts"], len(self.facts))
+        self.assertEqual(res["sample"], len(self.facts))
+        junk, gold = self.judge()
+        self.assertEqual((junk["n"], junk["junk"]), (5, 1))
+        self.assertEqual(junk["reasons"], {"ephemeral": 1})
         # q01 Тбилиси and q02 Тимур are in the garden, q03 only in part (no studio name), q04 (the
         # cat in a file the night never reads) is not.
         verdicts = {json.loads(x)["id"]: json.loads(x)["verdict"]
@@ -350,6 +406,7 @@ class GardenBaseline(unittest.TestCase):
         self.assertEqual(verdicts, {"q01": "yes", "q02": "yes", "q03": "partial", "q04": "no"})
         self.assertEqual((gold["yes"], gold["partial"], gold["no"], gold["score"]), (2, 1, 1, 0.625))
 
+        self.night(0)
         run("coverage", "--dir", self.d, "--archive-total")
         rep = run("report", "--dir", self.d, "--label", "synthetic")
         self.assertEqual(rep["night"]["tokens_in"], 2000)
