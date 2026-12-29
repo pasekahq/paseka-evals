@@ -240,6 +240,36 @@ class RecordReplay(unittest.TestCase):
         self.assertIn("1 request(s) missed", err)
 
 
+    def test_a_replay_counts_each_request_it_refuses_and_each_miss_once(self):
+        proxy = self.replay("refusals")
+        sock = str(proxy.listen)
+        heads = {404: b"GET /v1/health HTTP/1.1\r\n\r\n",
+                 411: b"POST /v1/model/turn HTTP/1.1\r\n\r\n",
+                 400: b"POST /v1/model/turn HTTP/1.1\r\nContent-Length: x\r\n\r\n"}
+        for status, head in heads.items():
+            self.assertTrue(raw_turn(sock, head).startswith(b"HTTP/1.1 %d " % status))
+        self.assertEqual(post_turn(sock, turn("never recorded"))[0], 503)
+        code, err = proxy.stop()
+        self.assertEqual(code, 3)
+        self.assertIn("4 request(s) missed", err)
+        lines = [json.loads(x) for x in (self.dir / "refusals.misses").read_text().splitlines()]
+        self.assertEqual([x["key"] is None for x in lines], [True, True, True, False])
+        self.assertIn("Content-Length is required", lines[1]["reason"])
+
+    def test_a_client_that_closes_inside_its_head_is_one_line_and_not_a_failure(self):
+        proxy = self.replay("closed")
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.connect(str(proxy.listen))
+        s.sendall(b"POST /v1/model/turn HTTP/1.1\r\nHost: loc")
+        s.close()
+        # served after it, by one accept loop: its handler has started by then, and stop() joins it
+        got = post_turn(str(proxy.listen), turn("refuse me"))
+        code, err = proxy.stop()
+        self.assertEqual(got, (429, OVERLOADED))
+        self.assertEqual(code, 0)
+        self.assertEqual(err, "c4g_proxy: a client left before its request: the connection closed inside the head\n")
+
+
 class Streaming(unittest.TestCase):
     def setUp(self):
         self.dir = short_dir()
@@ -420,6 +450,26 @@ class RecordFailures(unittest.TestCase):
         self.assertEqual([x["messages"][0]["content"][0]["text"] for x in self.stub.seen[3:]],
                          ["new", "kept", "refuse me"])
         self.assertEqual([x["answer"]["events"] for x in self.lines(self.cassette)], [e for _, e in got])
+
+    def test_a_cassette_line_cut_by_a_crash_is_named_by_every_mode_that_reads_it(self):
+        whole = {"key": "k", "request": {}, "answer": {}}
+        torn = json.dumps(dict(whole, request={"text": "Переезд"}), ensure_ascii=False).encode()
+        proxy = self.record(str(self.dir / "gw.sock"))
+        post_turn(str(proxy.listen), turn("kept"))
+        self.assertEqual(proxy.stop()[0], 0)
+        good = self.cassette.read_bytes()
+        cut = self.dir / "cut.jsonl"
+        for tail in (torn[:12], torn[:torn.index("П".encode()) + 1]):  # the second inside a character
+            cut.write_bytes(good + tail)
+            for args in (["record", "--cassette", str(cut), "--upstream", "gw"],
+                         ["record", "--cassette", str(self.dir / "new.jsonl"), "--upstream", "gw", "--resume", str(cut)],
+                         ["replay", "--cassette", str(cut)]):
+                with self.subTest(args=args[0], tail=tail):
+                    p = subprocess.run([sys.executable, "-I", str(PROXY), *args, "--listen", str(self.dir / "cut.sock")],
+                                       capture_output=True, text=True, timeout=10)
+                    self.assertEqual(p.returncode, 1)
+                    self.assertTrue(p.stderr.startswith(f"{cut}:2: not a JSON line"), p.stderr)
+            self.assertEqual(cut.read_bytes(), good + tail)
 
     def test_a_system_prompt_of_the_night_is_replaced_and_any_other_is_kept(self):
         opening = "You sort a personal archive into a garden of facts. "
