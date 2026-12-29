@@ -21,7 +21,7 @@ _ledger_path = None
 
 
 class SetupError(RuntimeError):
-    """The run is set up wrong (an API key in the environment, the gateway refusing the token): no
+    """The run is set up wrong (an API key in the environment, no token file, the gateway refusing the token): no
     call can succeed, so it stops the run instead of turning into a fallback summary."""
 
 
@@ -37,8 +37,11 @@ def set_ledger(path: str) -> None:
 
 def _token() -> str:
     check_setup()
-    with open(TOKEN_FILE, encoding="utf-8") as f:
-        return f.read().strip()
+    try:
+        with open(TOKEN_FILE, encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError as e:
+        raise SetupError(f"cannot read the token file: {e}") from None
 
 
 def messages(model: str, system, msgs: list, max_tokens: int, tools=None, purpose: str = "",

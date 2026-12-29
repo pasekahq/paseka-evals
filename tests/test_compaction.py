@@ -313,6 +313,22 @@ class FailedCalls(unittest.TestCase):
         self.assertIn(1, got)
         self.assertLess(len(got), 5)
 
+    def test_an_interrupt_drops_the_jobs_not_started(self):
+        made = []
+
+        def job(n):
+            made.append(n)
+            time.sleep(0.05)
+        with self.assertRaises(KeyboardInterrupt), run.pool(2) as ex:
+            for _ in run.each_done(ex, [ex.submit(job, n) for n in range(100)], str):
+                raise KeyboardInterrupt
+        self.assertLess(len(made), 50)
+
+    def test_a_missing_token_file_stops_the_run(self):
+        with mock.patch.object(llm, "TOKEN_FILE", os.path.join(self.out, "none")), \
+                self.assertRaisesRegex(llm.SetupError, "token file"):
+            llm._token()
+
     def rows(self, report):
         return [self.report_row(report, v) for v in "AB"]
 
@@ -321,7 +337,7 @@ class FailedCalls(unittest.TestCase):
 
         def flaky(purpose, n):
             if purpose == "answer" and n == 1 or purpose == "judge" and n == 7:
-                raise RuntimeError("HTTP 500")
+                raise RuntimeError("HTTP 500") if purpose == "answer" else TypeError("a malformed reply")
             return unreadable[n % 2] if purpose == "judge" else "I do not remember that."
         self.answers = flaky
         report = self.run_cli("all")
@@ -360,6 +376,14 @@ class FailedCalls(unittest.TestCase):
             f.writelines(json.dumps(r) + "\n" for r in old)
         self.assertEqual(self.report_row(self.run_cli("report"), "A"), "| A | 1 | 0 | 4 | 4 | 0 | 4 | 0 |")
         self.run_cli("judge")
+        self.assertEqual(self.report_row(self.run_cli("report"), "A"), "| A | 1 | 0 | 4 | 4 | 0 | 0 | 4 |")
+        # a row without a verdict after one with a verdict changes nothing
+        with open(path, "a", encoding="utf-8") as f:
+            f.writelines(json.dumps(r) + "\n" for r in old)
+        self.assertEqual(self.report_row(self.run_cli("report"), "A"), "| A | 1 | 0 | 4 | 4 | 0 | 0 | 4 |")
+        # a directory without asked.json keeps its answers in the count after a narrower ask
+        os.unlink(os.path.join(self.out, "asked.json"))
+        self.run_cli("ask", "--max-questions", "2")
         self.assertEqual(self.report_row(self.run_cli("report"), "A"), "| A | 1 | 0 | 4 | 4 | 0 | 0 | 4 |")
 
 

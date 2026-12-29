@@ -25,6 +25,16 @@ def no_verdict(row):
     return row["label"] == "error" or row.get("why") == "judge unparsable"
 
 
+def answered(out):
+    """Per variant the (seed, k, question id) of the answers on disk."""
+    keys = defaultdict(set)
+    adir = os.path.join(out, "answers")
+    for v in sorted(os.listdir(adir)) if os.path.isdir(adir) else []:
+        for fn in os.listdir(os.path.join(adir, v)):
+            keys[v] |= {(r["seed"], r["k"], r["qid"]) for r in _load_jsonl(os.path.join(adir, v, fn))}
+    return keys
+
+
 def _mean(xs):
     xs = list(xs)
     return sum(xs) / len(xs) if xs else float("nan")
@@ -80,20 +90,19 @@ def live_breakdown(live: list[dict]) -> dict:
 
 
 def report(out: str, fixed_prompt: int) -> str:
-    # the last verdict on an answer counts: one the judge gave no readable label is asked again
-    verdicts = {(r["variant"], r["seed"], r["k"], r["qid"]): r
-                for r in _load_jsonl(os.path.join(out, "graded", "graded.jsonl"))}
+    # the last verdict on an answer counts; a row without one stands only until the answer has a verdict
+    verdicts = {}
+    for r in _load_jsonl(os.path.join(out, "graded", "graded.jsonl")):
+        key = (r["variant"], r["seed"], r["k"], r["qid"])
+        if key not in verdicts or not no_verdict(r):
+            verdicts[key] = r
     g = [r for r in verdicts.values() if not no_verdict(r)]
     judge_errors = Counter(r["variant"] for r in verdicts.values() if no_verdict(r))
     asked = {}
     if os.path.exists(os.path.join(out, "asked.json")):
         with open(os.path.join(out, "asked.json"), encoding="utf-8") as f:
             asked = json.load(f)
-    answered = defaultdict(set)
-    adir = os.path.join(out, "answers")
-    for v in sorted(os.listdir(adir)) if os.path.isdir(adir) else []:
-        for fn in os.listdir(os.path.join(adir, v)):
-            answered[v] |= {(r["seed"], r["k"], r["qid"]) for r in _load_jsonl(os.path.join(adir, v, fn))}
+    on_disk = answered(out)
     variants = sorted({r["variant"] for r in g})
     needle_n = {}
     ddir = os.path.join(out, "dialogs")
@@ -170,10 +179,10 @@ def report(out: str, fixed_prompt: int) -> str:
     lines.append("| Variant | Compactions | Fallback summaries | Asked | Answered | Not answered | Judge errors | Graded |")
     lines.append("|---|---|---|---|---|---|---|---|")
     graded = Counter(r["variant"] for r in g)
-    for v in sorted(set(comp) | set(asked) | set(answered) | set(judge_errors)):
+    for v in sorted(set(comp) | set(asked) | set(on_disk) | set(judge_errors)):
         keys = {tuple(key) for key in asked[v]} if v in asked else None  # None: asked before asked.json existed
-        calls = f"{len(keys)} | {len(keys & answered[v])} | {len(keys - answered[v])}" if keys is not None \
-            else f"— | {len(answered[v])} | —"
+        calls = f"{len(keys)} | {len(keys & on_disk[v])} | {len(keys - on_disk[v])}" if keys is not None \
+            else f"— | {len(on_disk[v])} | —"
         lines.append(f"| {v} | {len(comp.get(v, []))} | {sum(bool(i.get('fallback')) for i in comp.get(v, []))} | "
                      f"{calls} | {judge_errors[v]} | {graded[v]} |")
     lines.append("")

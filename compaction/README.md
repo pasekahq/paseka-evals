@@ -11,7 +11,7 @@ paseka-evals world (`synth/world.json`). No owner data is used.
 python3 -I compaction/run.py all --out runs/r1
 ```
 
-The command is resumable: every step skips work that is already on disk. A refused login (401 or 403) stops it with a
+The command is resumable: every step skips work that is already on disk. A refused login (401 or 403) or a missing token file stops it with a
 non-zero exit; run it again once the login works. It writes
 `runs/r1/report.md`. A cheap smoke run takes about 1-2 % of the weekly quota:
 `all --variants A,D --dialogs 4 --out runs/quick`.

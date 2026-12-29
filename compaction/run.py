@@ -17,6 +17,7 @@ Models go through an Anthropic-compatible endpoint on a subscription (``CEVAL_BA
 from __future__ import annotations
 
 import argparse
+import contextlib
 import copy
 import json
 import os
@@ -129,6 +130,19 @@ def compact_one(dpath, variant, out, marks, summary_model):
     return p
 
 
+@contextlib.contextmanager
+def pool(workers):
+    """A thread pool that, on any exception or Ctrl-C, drops the jobs not started yet instead of running them all."""
+    ex = ThreadPoolExecutor(workers)
+    try:
+        yield ex
+    except BaseException:
+        ex.shutdown(cancel_futures=True)
+        raise
+    finally:
+        ex.shutdown()
+
+
 def each_done(ex, futs, what):
     """The futures as they finish, a failed one reported by `what(future)`. A refused login (`llm.SetupError`)
     fails every call: the jobs not started yet are dropped, the running ones still count, then it is raised."""
@@ -149,7 +163,7 @@ def cmd_compact(a):
     note_quota(a.out, "compact-start")
     marks = [int(x) for x in a.marks.split(",")]
     jobs = [(dp, v) for dp in dialogs(a.out) for v in a.variants.split(",")]
-    with ThreadPoolExecutor(a.workers) as ex:
+    with pool(a.workers) as ex:
         futs = {ex.submit(compact_one, dp, v, a.out, marks, a.summary_model): (dp, v) for dp, v in jobs}
         for _ in each_done(ex, futs, lambda f: f"compact failed {futs[f]}"):
             pass
@@ -221,7 +235,7 @@ def cmd_ask(a):
                 jobs.append((d, v, cp))
     note_asked(a.out, jobs, a.max_questions)
     print(f"ask: {len(jobs)} checkpoints", flush=True)
-    with ThreadPoolExecutor(a.workers) as ex:
+    with pool(a.workers) as ex:
         futs = [ex.submit(ask_checkpoint, d, v, cp, a.out, a.answer_model, a.max_questions) for d, v, cp in jobs]
         for i, _ in enumerate(each_done(ex, futs, lambda f: "ask failed")):
             if (i + 1) % 10 == 0:
@@ -231,9 +245,11 @@ def cmd_ask(a):
 
 def note_asked(out, jobs, max_q):
     """Adds the questions of `jobs` to `asked.json`, per variant the [seed, k, question id] ever asked. Written before
-    the calls, so the report also knows the questions a stopped run left without an answer."""
+    the calls, so the report also knows the questions a stopped run left without an answer. In a directory older than
+    `asked.json` it starts from the answers on disk: what was lost outside `jobs` before is not known."""
     p = os.path.join(out, "asked.json")
-    asked = {v: {tuple(key) for key in keys} for v, keys in (jload(p) if os.path.exists(p) else {}).items()}
+    before = jload(p) if os.path.exists(p) else metrics.answered(out)
+    asked = {v: {tuple(key) for key in keys} for v, keys in before.items()}
     for d, v, cp in jobs:
         asked.setdefault(v, set()).update((d["seed"], cp["k"], q["id"]) for q in questions_of(d, cp, max_q))
     jdump({v: sorted(keys) for v, keys in asked.items()}, p)
@@ -268,7 +284,7 @@ def cmd_judge(a):
             g = qa.grade(q, r["response"], a.judge_model)
         except llm.SetupError:
             raise
-        except RuntimeError as e:
+        except Exception as e:  # noqa: BLE001  (counted in the report, asked again by the next run)
             g = {"label": "error", "how": "judge", "why": f"judge call failed: {e}"}
         out = {k: r[k] for k in ("variant", "seed", "k", "qid", "kind", "old_topic", "visible", "prompt_tokens",
                                  "capped")}
@@ -279,7 +295,7 @@ def cmd_judge(a):
         out["why"] = g.get("why", "")
         return out
 
-    with ThreadPoolExecutor(a.workers) as ex:
+    with pool(a.workers) as ex:
         for f in each_done(ex, [ex.submit(one, r) for r in recs], lambda f: "judge failed"):
             if f.exception() is None:
                 with open(gp, "a", encoding="utf-8") as fh:
