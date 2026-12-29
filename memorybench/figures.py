@@ -378,6 +378,8 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
     producer = {"name": PRODUCER, "commit": producer_commit}
     embedder = embedder_id(snap, meta)
     search_setting = {"k": search_k, "embedder": embedder}
+    # the attribution depends on the search's model too; it names only another one than the meta's
+    attribution_setting = {"k": search_k} | ({"embedder": embedder} if embedder != meta["embedder"]["id"] else {})
     models_night = {"night": meta["models"]["night"]}
 
     whole_run = defaultdict(int)
@@ -510,7 +512,7 @@ def figures(data: dict, snap: SnapshotSet, meta: dict, producer_commit: str | No
                     if old_answers and key not in SEARCH_LINKS:
                         continue
                     add(f"e2e_errors.{key}", counts[key], "count", len(judged), ds, subset, stage, "bench-verdicts",
-                        sl, {"k": search_k}, all_models)
+                        sl, attribution_setting, all_models)
     return recs, per_q
 
 

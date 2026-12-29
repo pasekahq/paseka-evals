@@ -240,9 +240,18 @@ class JunkMetrics(unittest.TestCase):
         self.assertEqual(self.run_cli(run_class="replay")[0], 0)
         self.assertEqual({r["status"] for r in self.records()}, {"harness-only"})
 
-    def test_answers_replayed_under_another_run_class_are_harness_only(self):
+    def test_a_replayed_stage_of_another_run_is_harness_only(self):
+        def harness():
+            return {m.split(".")[0] for m, st in ((r["metric"], r["status"]) for r in self.records())
+                    if st == "harness-only"}
         self.assertEqual(self.run_cli(answers_mode="replay")[0], 0)
-        self.assertEqual({r["status"] for r in self.records()}, {"harness-only"})
+        self.assertEqual(harness(), {"answer", "false_premise", "e2e_errors", "preload", "cost", "speed"})
+        shutil.rmtree(self.dir / "set")
+        nights = {d: ("replay", w, len(turns), turns) for d, (_, w, _, turns) in NIGHTS.items()}
+        for p in ("gold", "S0", "S1", "S2", "S3", "S4", "S5"):
+            shutil.rmtree(self.dir / p, ignore_errors=True)
+        self.assertEqual(self.run_cli(nights=nights)[0], 0)
+        self.assertEqual(harness(), {"gardener", "cost", "speed"})
 
     def test_a_missing_s4_file_exits_2_and_writes_nothing(self):
         code, err = self.run_cli(without="S4/answers.jsonl")

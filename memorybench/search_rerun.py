@@ -145,9 +145,18 @@ class Garden:
         timeout = SETTLE_TIMEOUT_S if timeout is None else timeout
         deadline = time.monotonic() + timeout
         while True:
-            health = post(str(self.sock), "health", {})
-            if health.get("vectors_missing") == 0:
-                return health
+            try:
+                health = post(str(self.sock), "health", {})
+            except (OSError, RuntimeError, ValueError, http.client.HTTPException) as e:
+                raise self.fail(f"no health while it embeds its facts: {e!r}, exit code {self.proc.poll()}") from e
+            missing = health.get("vectors_missing")
+            if health["dense"] == "ready":
+                if missing == 0:
+                    return health
+                if missing is None:
+                    raise self.fail(f"its health has no vectors_missing: {health}")
+                if missing == health.get("passages_skipped"):
+                    raise self.fail(f"{missing} facts it gave up on have no vector: {health}")
             if time.monotonic() > deadline:
                 raise self.fail(f"facts still without a vector after {timeout:g} s: {health}")
             time.sleep(0.05)

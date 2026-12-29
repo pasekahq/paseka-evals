@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -25,7 +26,8 @@ VERSION = "paseka-garden v9.9.9-0-gabcdef12"
 # Serves health and the C7 search over the configured Unix socket: every current fact of the
 # store, by seq, top k. MODE "exit" dies at start, "search-fails" answers 500 to question q2,
 # "no-facts" answers q2 with a reply that has no facts, "embedding" lacks 5 vectors for the first
-# three healths and finds nothing meanwhile, "no-vectors" lacks them for good.
+# three healths and finds nothing meanwhile, "no-vectors" lacks them for good, "gave-up"
+# skips them, "no-count" has no such field, "dies-embedding" exits at the third health.
 FAKE_GARDEN = '''#!{python}
 import json, os, socketserver, sqlite3, sys, tomllib
 from http.server import BaseHTTPRequestHandler
@@ -49,7 +51,7 @@ FACTS = [{{"fact": f"fact {{seq}}", "entity": "e", "valid_from": vf, "source_ref
          for seq, vf, ref in con.execute(
              "SELECT seq, valid_from, source_ref FROM facts WHERE superseded_at IS NULL ORDER BY seq")]
 
-LEFT = {{"embedding": 3, "no-vectors": 10**9}}.get(MODE, 0)
+LEFT = {{"embedding": 3, "no-vectors": 10**9, "gave-up": 10**9, "no-count": 10**9, "dies-embedding": 10**9}}.get(MODE, 0)
 
 
 class H(BaseHTTPRequestHandler):
@@ -60,6 +62,12 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/v1/health":
             out = {{"version": {version!r}, "dense": "ready", "vectors_missing": 5 if LEFT else 0}}
             LEFT = max(0, LEFT - 1)
+            if MODE == "gave-up":
+                out["passages_skipped"] = 5
+            if MODE == "no-count":
+                del out["vectors_missing"]
+            if MODE == "dies-embedding" and LEFT < 10**9 - 2:
+                os._exit(4)
         elif self.path == "/v1/search" and body["private"] and body["no_miss"]:
             if MODE == "search-fails" and body["q"] == "q2":
                 status, out = 500, {{"error": "boom"}}
@@ -234,11 +242,25 @@ class SearchRerunTest(unittest.TestCase):
         self.assertFalse(alive(run["pid"]))
         self.assertFalse((self.root / "out").exists())
 
+    def test_a_garden_that_will_never_have_every_vector_fails_at_once_naming_the_container(self):
+        for mode, why in (("gave-up", "5 facts it gave up on have no vector"),
+                          ("no-count", "its health has no vectors_missing"),
+                          ("dies-embedding", "no health while it embeds its facts")):
+            with self.subTest(mode):
+                bin_dir, t0 = fake_bin(self.root, mode), time.monotonic()
+                with self.assertRaises(SystemExit) as cm:
+                    search_rerun.rerun(self.set, bin_dir, self.model, self.selection, 30, self.root / "out")
+                self.assertIn(f"container {TAG}: {why}", str(cm.exception))
+                self.assertLess(time.monotonic() - t0, 30)
+                self.assertFalse(alive(started(bin_dir)[0]["pid"]))
+
     def test_records_name_the_embedder_the_rerun_searched_with(self):
         def embedders(meta):
             self.meta_file.write_text(json.dumps(meta))
             self.addCleanup(self.meta_file.write_text, json.dumps(self.meta))
             recs, _ = self.figures(out, "--selection", str(self.selection))
+            self.assertEqual({"embedder" in r["setting"] for r in recs if r["metric"].startswith("e2e_errors.")},
+                             {meta is self.meta})
             return {r["setting"]["embedder"] for r in recs if "embedder" in r["setting"]}
         out, sha = self.root / "rerun", snapshots.sha256_file(self.model)
         search_rerun.rerun(self.set, fake_bin(self.root, "ok"), self.model, self.selection, 30, out)
