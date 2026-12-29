@@ -158,7 +158,7 @@ class Garden:
                 if missing == health.get("passages_skipped"):
                     raise self.fail(f"{missing} facts it gave up on have no vector: {health}")
             if time.monotonic() > deadline:
-                raise self.fail(f"facts still without a vector after {timeout:g} s: {health}")
+                raise self.fail(f"not ready with a vector of every fact after {timeout:g} s: {health}")
             time.sleep(0.05)
 
     def search(self, q: str, k: int) -> tuple[dict, float]:

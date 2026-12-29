@@ -229,7 +229,8 @@ question `results/<run>/<questionId>.json` with `latencyMs`, `snapshot.json` nam
 S2, the garden's `--version`, the binaries' sha256, the setting and the selection's sha256),
 `index.json` naming it as S3, and links to the input set's other snapshots. Its records carry the
 rerun binaries as `subject` for retrieval, speed and the attribution of the recorded wrong
-answers, and as `setting.embedder` the meta's id only when `--model` is the meta's file, else `sha256:<12 hex digits>`; the garden's figures keep S2's. Of that attribution only `not_searched`, `not_found` and
+answers, and as `setting.embedder` the meta's id only when `--model` is the meta's file, else `sha256:<12 hex digits>`
+(the attribution names the embedder only in that second case); the garden's figures keep S2's. Of that attribution only `not_searched`, `not_found` and
 `model_ignored` are written: the total, `gardener_lost` and `no_evidence` are figures of the
 recorded answers and their garden, not of the rerun's binaries. The rerun S3 has no `context-tokens.jsonl` (MemoryBench's
 tokenizer is not run) and no isolated latency pass, so `tokens.context_per_question` is the
@@ -751,8 +752,8 @@ Records, each with the snapshot name of the stage it reads, dataset `paseka-synt
 
 The models come from `model` of S2's, S4's and S5's `snapshot.json`. Every record is
 `harness-only` in a run of class `replay` and when one of the models is the stub's `synthetic-stub`. In another run the
-records of a stage answered from cassettes are: S2's when every night was replayed, S4's and S5's when S4 was, S5's when
-S5 was. All others are `measured`; a night with a
+records of a stage of `mode` `replay` are: S2's and `e2e_errors.gardener_lost` when every night is, S4's and S5's when
+S4 is, S5's when S5 is. All others are `measured`, those of live answers on a replayed garden included; a night with a
 turn served from a cassette (`served` above 0 in `nights.jsonl`: replayed, or resumed in a record)
 gives a `harness-only` wall time; only a night whose turns were all asked live is `measured`.
 A share over nothing (no recalled fact, a day without raw items) has no record.

@@ -82,7 +82,8 @@ def cassette_line(n: int, usage: tuple[int, int, int]) -> dict:
 
 
 def build(root: Path, answer_model: str = "test-answer", without: str | None = None,
-          nights: dict = NIGHTS, answers_mode: str = "record") -> tuple[Path, Path]:
+          nights: dict = NIGHTS, answers_mode: str = "record",
+          verdicts_mode: str = "record") -> tuple[Path, Path]:
     """The set (S0 to S5) and the gold of `QUESTIONS`; `without` is a path left out of its stage."""
     gold, set_dir = root / "gold", root / "set"
     set_dir.mkdir()
@@ -133,7 +134,8 @@ def build(root: Path, answer_model: str = "test-answer", without: str | None = N
                                 "model": None}),
         "S4": ("bench-answers", {"inputs": {"parent": "s3", "route": "main"}, "model": answer_model,
                                  "mode": answers_mode}),
-        "S5": ("bench-verdicts", {"inputs": {"parent": "s4", "route": "main"}, "model": "test-judge"}),
+        "S5": ("bench-verdicts", {"inputs": {"parent": "s4", "route": "main"}, "model": "test-judge",
+                                  "mode": verdicts_mode}),
     }
     entries = []
     for stage, (kind, more) in info.items():
@@ -240,18 +242,32 @@ class JunkMetrics(unittest.TestCase):
         self.assertEqual(self.run_cli(run_class="replay")[0], 0)
         self.assertEqual({r["status"] for r in self.records()}, {"harness-only"})
 
-    def test_a_replayed_stage_of_another_run_is_harness_only(self):
-        def harness():
-            return {m.split(".")[0] for m, st in ((r["metric"], r["status"]) for r in self.records())
-                    if st == "harness-only"}
-        self.assertEqual(self.run_cli(answers_mode="replay")[0], 0)
-        self.assertEqual(harness(), {"answer", "false_premise", "e2e_errors", "preload", "cost", "speed"})
-        shutil.rmtree(self.dir / "set")
+    def harness_only(self) -> set[str]:
+        """The metrics whose every record is harness-only, but the night wall time, whose status is a night's own."""
+        by = {}
+        for r in self.records():
+            by.setdefault(r["metric"] + (":" + r["slice"]["stage"] if "stage" in r["slice"] else ""), set()).add(r["status"])
+        return {m for m, st in by.items() if st == {"harness-only"}} - {"speed.night_wall_ms"}
+
+    def test_a_replayed_night_of_another_run_is_harness_only(self):
         nights = {d: ("replay", w, len(turns), turns) for d, (_, w, _, turns) in NIGHTS.items()}
-        for p in ("gold", "S0", "S1", "S2", "S3", "S4", "S5"):
-            shutil.rmtree(self.dir / p, ignore_errors=True)
         self.assertEqual(self.run_cli(nights=nights)[0], 0)
-        self.assertEqual(harness(), {"gardener", "cost", "speed"})
+        self.assertEqual(self.harness_only(), {
+            "gardener.evidence_coverage", "gardener.lost_share", "e2e_errors.gardener_lost", "cost.tokens_in:night",
+            "cost.tokens_out:night", "cost.tokens_in_per_100_items", "cost.tokens_out_per_100_items"})
+
+    VERDICTS = {"answer.accuracy", "false_premise.honest_share", "e2e_errors.total", "cost.tokens_in:judge",
+                "cost.tokens_out:judge", *(f"e2e_errors.{e}" for e in junk_metrics.ERRORS)}
+
+    def test_replayed_answers_of_another_run_are_harness_only_with_their_verdicts(self):
+        self.assertEqual(self.run_cli(answers_mode="replay")[0], 0)
+        self.assertEqual(self.harness_only(), self.VERDICTS | {
+            "preload.fact_before_turn_share", "preload.junk_share", "cost.tokens_in:answer", "cost.tokens_out:answer",
+            "speed.turn_ms"})
+
+    def test_replayed_verdicts_of_another_run_are_harness_only(self):
+        self.assertEqual(self.run_cli(verdicts_mode="replay")[0], 0)
+        self.assertEqual(self.harness_only(), self.VERDICTS)
 
     def test_a_missing_s4_file_exits_2_and_writes_nothing(self):
         code, err = self.run_cli(without="S4/answers.jsonl")

@@ -280,7 +280,10 @@ def metrics(s: JunkSet, questions: list[dict], evidence: dict, run: dict) -> tup
     wrong = [r["link"] for r in rows if r["link"]]
     add("e2e_errors.total", len(wrong), len(rows), "bench-verdicts", every, setting=a_setting)
     for e in ERRORS:
-        add(f"e2e_errors.{e}", wrong.count(e), len(rows), "bench-verdicts", every, setting=a_setting)
+        # the garden alone decides that it lost the evidence
+        of_garden = e == "gardener_lost" and "bench-garden" in harness
+        add(f"e2e_errors.{e}", wrong.count(e), len(rows), "bench-verdicts", every, setting=a_setting,
+            status_="harness-only" if of_garden else None)
     # tokens and time
     route2 = {"route": s.info["bench-garden"]["inputs"]["route"]}
     raw = {d: len(items) for d, items in partition(slice_items(s.dir["bench-sources"] / "slice"), s.dates).items()}

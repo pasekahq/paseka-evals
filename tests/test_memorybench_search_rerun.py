@@ -27,7 +27,9 @@ VERSION = "paseka-garden v9.9.9-0-gabcdef12"
 # store, by seq, top k. MODE "exit" dies at start, "search-fails" answers 500 to question q2,
 # "no-facts" answers q2 with a reply that has no facts, "embedding" lacks 5 vectors for the first
 # three healths and finds nothing meanwhile, "no-vectors" lacks them for good, "gave-up"
-# skips them, "no-count" has no such field, "dies-embedding" exits at the third health.
+# skips them, "no-count" has no such field, "dies-embedding" exits at the third health,
+# "dips" reports the dense side down without a missing vector and "skips" one fact given up of the 5
+# missing, both for the second to fourth health.
 FAKE_GARDEN = '''#!{python}
 import json, os, socketserver, sqlite3, sys, tomllib
 from http.server import BaseHTTPRequestHandler
@@ -51,7 +53,7 @@ FACTS = [{{"fact": f"fact {{seq}}", "entity": "e", "valid_from": vf, "source_ref
          for seq, vf, ref in con.execute(
              "SELECT seq, valid_from, source_ref FROM facts WHERE superseded_at IS NULL ORDER BY seq")]
 
-LEFT = {{"embedding": 3, "no-vectors": 10**9, "gave-up": 10**9, "no-count": 10**9, "dies-embedding": 10**9}}.get(MODE, 0)
+LEFT = {{"embedding": 3, "no-vectors": 10**9, "gave-up": 10**9, "no-count": 10**9, "dies-embedding": 10**9, "dips": 4, "skips": 4}}.get(MODE, 0)
 
 
 class H(BaseHTTPRequestHandler):
@@ -64,6 +66,10 @@ class H(BaseHTTPRequestHandler):
             LEFT = max(0, LEFT - 1)
             if MODE == "gave-up":
                 out["passages_skipped"] = 5
+            if MODE == "skips":
+                out["passages_skipped"] = 1 if LEFT else 0
+            if MODE == "dips" and LEFT < 3:
+                out.update(vectors_missing=0, dense="down" if LEFT else "ready")
             if MODE == "no-count":
                 del out["vectors_missing"]
             if MODE == "dies-embedding" and LEFT < 10**9 - 2:
@@ -232,11 +238,18 @@ class SearchRerunTest(unittest.TestCase):
         q2 = json.loads((self.root / "out" / snap["name"] / "results" / "run9" / "conv-9-q2.json").read_text())
         self.assertEqual(len(q2["results"]), 5)
 
+    def test_a_garden_whose_dense_side_dips_or_that_skipped_one_of_several_facts_is_waited_for(self):
+        for mode in ("dips", "skips"):
+            with self.subTest(mode):
+                out = self.root / mode
+                snap = search_rerun.rerun(self.set, fake_bin(self.root, mode), self.model, self.selection, 30, out)
+                self.assertEqual(snap["containers"][TAG], {"questions": 3, "dense": "ready", "vectors_missing": 0})
+
     def test_a_garden_that_keeps_lacking_vectors_is_not_measured(self):
         bin_dir = fake_bin(self.root, "no-vectors")
         with mock.patch.object(search_rerun, "SETTLE_TIMEOUT_S", 0.2), self.assertRaises(SystemExit) as cm:
             search_rerun.rerun(self.set, bin_dir, self.model, self.selection, 30, self.root / "out")
-        self.assertIn(f"container {TAG}: facts still without a vector after 0.2 s", str(cm.exception))
+        self.assertIn(f"container {TAG}: not ready with a vector of every fact after 0.2 s", str(cm.exception))
         self.assertIn("'vectors_missing': 5", str(cm.exception))
         (run,) = started(bin_dir)
         self.assertFalse(alive(run["pid"]))
