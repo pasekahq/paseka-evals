@@ -16,7 +16,11 @@
    request, so it never closes an issue; the next poll tries again.
 3. When the newest asset of `site-runs`, or the newest published `snapshots-*` release, is newer than the newest
    run of the site's deploy workflow on main, the deploy workflow is dispatched, so the new figures and input
-   sets reach the site without waiting for its hourly poll.
+   sets reach the site without waiting for its hourly poll. A deploy that failed is started again after a pause
+   that doubles with each failure (`DEPLOY_PAUSE_S`, `DEPLOY_PAUSE_MAX_S`).
+4. An error of one request (the Hive refused its card, its comment or label could not be written) goes to stderr
+   and the command ends with exit 2, after the other requests and the rebuild had their turn. A request left open
+   because GitHub did not answer about it is no error.
 
 The GitHub calls go through the host's `gh` (the owner's login stays on the host); the Hive through
 `paseka-hive`. Nothing here calls a model.
@@ -39,6 +43,8 @@ CARD, DONE, FAILED = f"{site.LABEL}:card", f"{site.LABEL}:done", f"{site.LABEL}:
 FINAL_BAD = ("cancelled", "blocked")
 DEPLOY = "deploy.yml"
 CEILING = 80
+DEPLOY_PAUSE_S = 600  # after a failed deploy of the site; doubled by each further failure, up to the maximum
+DEPLOY_PAUSE_MAX_S = 6 * 3600
 
 
 class GhError(InputError):
@@ -81,10 +87,19 @@ class Hive:
         cmd = self.command + ["create", "--json"]
         for k, v in kw.items():
             cmd += [f"--{k.replace('_', '-')}", str(v)]
-        out = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        try:
+            out = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        except subprocess.TimeoutExpired as e:
+            raise InputError(f"paseka-hive create: no answer in {e.timeout:g} s") from e
+        except OSError as e:
+            raise InputError(f"paseka-hive create: cannot run {self.command[0]}: {e.strerror}") from e
         if out.returncode != 0:
             raise InputError(f"paseka-hive create: {out.stderr.strip()[:300]}")
-        return json.loads(out.stdout)
+        try:
+            card = json.loads(out.stdout)
+            return {**card, "id": card["id"], "state": card["state"]}
+        except (ValueError, KeyError, TypeError) as e:
+            raise InputError(f"paseka-hive create: the answer is not a card: {out.stdout.strip()[:300]}") from e
 
 
 def parse(body: str | None) -> dict:
@@ -98,6 +113,8 @@ def parse(body: str | None) -> dict:
         raise InputError(f"the request block is not JSON: {e}") from e
     if not isinstance(req, dict) or not {"subeval", "request"} <= set(req) <= {"subeval", "request", "input"}:
         raise InputError("the request block is not exactly {subeval, request} and an optional input")
+    if not isinstance(req["subeval"], str) or not isinstance(req["request"], str):
+        raise InputError("subeval and request of the request block must be strings")
     return req
 
 
@@ -113,6 +130,11 @@ def released_pin(repo: str, tag: str, fetcher=site.fetch_index) -> tuple[str, di
     except ValueError as e:
         raise InputError(f"{tag}: index.json is not JSON: {e}") from e
     return f"{repo} {tag} {hashlib.sha256(body).hexdigest()}", index
+
+
+def _unix(at: str) -> float:
+    """The unix time of a GitHub timestamp."""
+    return datetime.strptime(at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
 
 
 def _runs(gh, repo: str, workflow: str, title: str) -> list[dict]:
@@ -157,8 +179,7 @@ def fresh_input(regs, gh, repo: str, req: dict, issue: dict, published: dict, no
             return None, f"{part['id']} kept {u['input_stage']}: the next poll dispatches its snapshot-build"
         raise InputError(f"свежий прогон «{part['id']}» прошёл, но не сохранил {', '.join(kept)} в {site.RELEASE}")
     created = issue.get("created_at") or ""
-    age = now - datetime.strptime(created, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp() \
-        if created else 0
+    age = now - _unix(created) if created else 0
     if not runs and age > FRESH_PATIENCE_S:
         raise InputError(f"свежий прогон «{part['id']}» этого запроса так и не начался")
     return None, f"waiting for the fresh run of {part['id']} ({runs[0].get('status') if runs else 'not started'})"
@@ -222,10 +243,16 @@ def card_fields(regs, req: dict, issue_url: str, repo: str) -> dict:
     if r["pin_line"]:
         for a in kept + ([meta] if meta else []):
             accept += f" && {names} | grep -qxF '{a}'"
+    # the content, on a file: a download that fails or an asset without a record must not pass for a good one
+    # (inside the directory: the Hive stops a card whose check fails twice with the same output, so no path of it there)
+    check = (f"trap 'rm -rf \"$d\"' EXIT; cd \"$d\" && git clone -q --depth 1 https://github.com/{repo} evals && "
+             f"gh release download {site.RELEASE} -R {repo} -p '{asset}' -O '{asset}' && "
+             f"grep -q '[^[:space:]]' '{asset}' && evals/paseka-evals records validate '{asset}' && "
+             f"evals/paseka-evals registry check --records '{asset}'")
     if r["snapshot"]:
-        accept += (f" && gh release download {site.RELEASE} -R {repo} -p '{asset}' -O - | python3 -I -c "
-                   f"'import json, sys; sys.exit(any(json.loads(x).get(\"input_snapshot\") != sys.argv[1] "
-                   f"for x in sys.stdin if x.strip()))' '{r['snapshot']}'")
+        check += (" && python3 -I -c 'import json, sys; sys.exit(any(json.loads(x)[\"input_snapshot\"] != sys.argv[1] "
+                  f"for x in open(sys.argv[2], encoding=\"utf-8\") if x.strip()))' '{r['snapshot']}' '{asset}'")
+    accept += f" && d=$(mktemp -d) && ( {check} )"
     return {"title": f"Прогон евала {u['id']} (кнопка на сайте)", "goal": goal, "acceptance": accept, "step": 3,
             "kind": "owner_task",
             "source": f"site-run:{r['request']}", "created_by": "site-run",
@@ -266,9 +293,89 @@ def newest_snapshot_set(gh, repo: str) -> str | None:
                 and not r.get("draft") and r.get("published_at")), default=None)
 
 
+def _follow(regs, gh, hive, repo: str, issue: dict, published: dict, now: float, fetcher, dry_run: bool,
+            out: list[str]) -> dict:
+    """One request: refuse it, wait for its fresh chain, or make its card and mirror the card's state. Returns the
+    assets of site-runs, read again when the card is done and `published` does not have its asset."""
+    try:
+        req = parse(issue.get("body"))
+        if req.get("input") == site.FRESH:
+            if dry_run:
+                out.append(f"#{issue['number']}: would follow the fresh chain of {req['subeval']}")
+                return published
+            if req["subeval"] not in site.subevals(regs):
+                raise InputError(f"no sub-eval {req['subeval']}")
+            inp, why = fresh_input(regs, gh, repo, req, issue, published, now, fetcher)
+            if inp is None:
+                out.append(f"#{issue['number']}: {why}")
+                return published
+            _, u = site.subevals(regs)[req["subeval"]]
+            req = {**req, "input": inp, "fresh": site.fresh_part(regs, u)["id"]}
+        fields = card_fields(regs, req, issue["html_url"], repo)
+    except InputError as e:
+        if isinstance(e, GhError) and not e.refused:
+            out.append(f"#{issue['number']}: left open for the next poll: {e}")
+        else:
+            _close(gh, repo, issue, FAILED, f"Запрос не принят: {e}", dry_run, out)
+        return published
+    if dry_run:
+        out.append(f"#{issue['number']}: would create or follow card {fields['idem']}")
+        return published
+    card = hive.create(**fields)
+    if CARD not in _labels(issue):
+        gh.api(f"repos/{repo}/issues/{issue['number']}/comments", "POST",
+               {"body": f"Карточка Улья {card['id']} поставлена (hive-card: {card['id']})."})
+        gh.api(f"repos/{repo}/issues/{issue['number']}/labels", "POST", {"labels": [CARD]})
+        out.append(f"#{issue['number']}: card {card['id']} {card['state']}")
+    asset = site.asset_name(req["request"], req["subeval"])
+    if card["state"] == "done":
+        if asset not in published:  # the card may have uploaded it after this poll read the release
+            try:
+                published = assets(gh, repo)
+            except GhError as e:
+                out.append(f"#{issue['number']}: left open for the next poll: {e}")
+                return published
+        if asset in published:
+            _close(gh, repo, issue, DONE, f"Готово: карточка {card['id']}, записи в ассете {asset}.", False, out)
+        else:
+            _close(gh, repo, issue, FAILED, f"Карточка {card['id']} закончилась без ассета {asset}.", False, out)
+    elif card["state"] in FINAL_BAD:
+        _close(gh, repo, issue, FAILED, f"Карточка {card['id']}: {card['state']}.", False, out)
+    return published
+
+
+def _rebuild(gh, repo: str, site_repo: str, published: dict, now: float, dry_run: bool, out: list[str]) -> None:
+    """Dispatch the site's deploy when an asset or a snapshot set is newer than its last deploy. Each failed deploy
+    since that asset or set doubles the pause before the next one: what broke it is most likely still there."""
+    candidates = [(t, what) for t, what in ((max(published.values(), default=None), "site-runs asset"),
+                                            (newest_snapshot_set(gh, repo), "snapshots-* release")) if t]
+    if not candidates:
+        return
+    newest, what = max(candidates)
+    runs = gh.api(f"repos/{site_repo}/actions/workflows/{DEPLOY}/runs?branch=main&per_page=20") or {}
+    runs = [r for r in runs.get("workflow_runs") or [] if r["event"] != "pull_request"]
+    started = [r["created_at"] for r in runs if r.get("conclusion") not in ("cancelled", "failure")]
+    if started and max(started) >= newest:
+        return
+    since = f"site: newest {what} {newest} after the last deploy {max(started, default='-')}"
+    failed = [r["created_at"] for r in runs if r.get("conclusion") == "failure" and r["created_at"] >= newest]
+    if failed:
+        due = _unix(max(failed)) + min(DEPLOY_PAUSE_S * 2 ** (len(failed) - 1), DEPLOY_PAUSE_MAX_S)
+        if now < due:
+            out.append(f"{since}: {len(failed)} failed since, no {DEPLOY} before "
+                       f"{datetime.fromtimestamp(due, timezone.utc):%Y-%m-%dT%H:%M:%SZ}")
+            return
+    out.append(f"{since}: dispatch {DEPLOY}")
+    if not dry_run:
+        gh.api(f"repos/{site_repo}/actions/workflows/{DEPLOY}/dispatches", "POST", {"ref": "main"})
+
+
 def poll(regs, gh, hive, repo: str, site_repo: str, dry_run: bool = False, now: float | None = None,
-         fetcher=site.fetch_index) -> list[str]:
+         fetcher=site.fetch_index) -> tuple[list[str], list[str]]:
+    """(what was done, errors). An error of one request, or of the rebuild, does not keep the rest from its turn;
+    when the open issues or the release site-runs cannot be read, the poll itself fails with InputError."""
     out: list[str] = []
+    errors: list[str] = []
     now = time.time() if now is None else now
     issues = gh.api(f"repos/{repo}/issues?labels={site.LABEL}&state=open&per_page=50") or []
     published = assets(gh, repo)
@@ -276,57 +383,11 @@ def poll(regs, gh, hive, repo: str, site_repo: str, dry_run: bool = False, now: 
         if "pull_request" in issue:
             continue
         try:
-            req = parse(issue.get("body"))
-            if req.get("input") == site.FRESH:
-                if dry_run:
-                    out.append(f"#{issue['number']}: would follow the fresh chain of {req['subeval']}")
-                    continue
-                inp, why = fresh_input(regs, gh, repo, req, issue, published, now, fetcher)
-                if inp is None:
-                    out.append(f"#{issue['number']}: {why}")
-                    continue
-                _, u = site.subevals(regs)[req["subeval"]]
-                req = {**req, "input": inp, "fresh": site.fresh_part(regs, u)["id"]}
-            fields = card_fields(regs, req, issue["html_url"], repo)
+            published = _follow(regs, gh, hive, repo, issue, published, now, fetcher, dry_run, out)
         except InputError as e:
-            if isinstance(e, GhError) and not e.refused:
-                out.append(f"#{issue['number']}: left open for the next poll: {e}")
-                continue
-            _close(gh, repo, issue, FAILED, f"Запрос не принят: {e}", dry_run, out)
-            continue
-        if dry_run:
-            out.append(f"#{issue['number']}: would create or follow card {fields['idem']}")
-            continue
-        card = hive.create(**fields)
-        if CARD not in _labels(issue):
-            gh.api(f"repos/{repo}/issues/{issue['number']}/comments", "POST",
-                   {"body": f"Карточка Улья {card['id']} поставлена (hive-card: {card['id']})."})
-            gh.api(f"repos/{repo}/issues/{issue['number']}/labels", "POST", {"labels": [CARD]})
-            out.append(f"#{issue['number']}: card {card['id']} {card['state']}")
-        asset = site.asset_name(req["request"], req["subeval"])
-        if card["state"] == "done":
-            if asset not in published:  # the card may have uploaded it after this poll read the release
-                try:
-                    published = assets(gh, repo)
-                except GhError as e:
-                    out.append(f"#{issue['number']}: left open for the next poll: {e}")
-                    continue
-            if asset in published:
-                _close(gh, repo, issue, DONE, f"Готово: карточка {card['id']}, записи в ассете {asset}.", False, out)
-            else:
-                _close(gh, repo, issue, FAILED, f"Карточка {card['id']} закончилась без ассета {asset}.", False, out)
-        elif card["state"] in FINAL_BAD:
-            _close(gh, repo, issue, FAILED, f"Карточка {card['id']}: {card['state']}.", False, out)
-    candidates = [(t, what) for t, what in ((max(published.values(), default=None), "site-runs asset"),
-                                            (newest_snapshot_set(gh, repo), "snapshots-* release")) if t]
-    if candidates:
-        newest, what = max(candidates)
-        runs = gh.api(f"repos/{site_repo}/actions/workflows/{DEPLOY}/runs?branch=main&per_page=20") or {}
-        started = [r["created_at"] for r in runs.get("workflow_runs") or []
-                   if r["event"] != "pull_request" and r.get("conclusion") not in ("cancelled", "failure")]
-        if not started or max(started) < newest:
-            out.append(f"site: newest {what} {newest} after the last deploy {max(started, default='-')}: "
-                       f"dispatch {DEPLOY}")
-            if not dry_run:
-                gh.api(f"repos/{site_repo}/actions/workflows/{DEPLOY}/dispatches", "POST", {"ref": "main"})
-    return out
+            errors.append(f"#{issue['number']}: {e}")
+    try:
+        _rebuild(gh, repo, site_repo, published, now, dry_run, out)
+    except InputError as e:
+        errors.append(f"site: {e}")
+    return out, errors
