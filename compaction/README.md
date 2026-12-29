@@ -11,7 +11,8 @@ paseka-evals world (`synth/world.json`). No owner data is used.
 python3 -I compaction/run.py all --out runs/r1
 ```
 
-The command is resumable: every step skips work that is already on disk. It writes
+The command is resumable: every step skips work that is already on disk. A refused login (401 or 403) or a missing token file stops it with a
+non-zero exit; run it again once the login works. It writes
 `runs/r1/report.md`. A cheap smoke run takes about 1-2 % of the weekly quota:
 `all --variants A,D --dialogs 4 --out runs/quick`.
 
@@ -28,8 +29,8 @@ and `ask` and recorded in `quota.jsonl`. Every call's usage is appended to `ledg
 | `gen` | Builds 20 dialogs of 290-390k rough tokens each, from templates and a seeded RNG (byte-identical per seed). Each dialog has 4-6 topics, owner turns, thinking, tool output of 1-40k characters (grep, CI and service logs, web pages) and hive events of 10-15k characters. It plants needles with known answers: PR number, path, error text, id, number from a hive event, owner's prohibition, open task. It also writes trap questions and a status line per turn. | none |
 | `compact` | Feeds each dialog to each variant. Compaction runs at the first turn end past 101k, 156k, 211k and 266k tokens of the original, so there are up to 4 compactions in a row. The live set is saved after each one. | summarizer (Sonnet) |
 | `ask` | Asks 8 questions per compaction, stratified: one status ("ну как там"), one trap, and needles, including at least one from an earlier topic. The answering model gets the live set and `session_search`. The search mirrors the engine's tool and searches what the compaction archived. | answerer (Sonnet) |
-| `judge` | Grades by exact match where the needle allows it, and by an LLM judge otherwise (correct / partial / abstain / wrong). | judge (Sonnet) |
-| `report` | Writes the tables: tokens after compaction and what they consist of, accuracy by question kind, hidden-needle accuracy and search success, fabrication, degradation by compaction, paired bootstrap differences between variants, model usage and quota. | none |
+| `judge` | Grades by exact match where the needle allows it, and by an LLM judge otherwise (correct / partial / abstain / wrong). An answer whose judge call failed, or whose three replies carry no label, is an `error`: in no figure, counted in the report, asked again by the next `judge`. | judge (Sonnet) |
+| `report` | Writes the tables: per variant the questions asked, answered and not answered, fallback summaries and judge errors, tokens after compaction and what they consist of, accuracy by question kind, hidden-needle accuracy and search success, fabrication, degradation by compaction, paired bootstrap differences between variants, model usage and quota. | none |
 
 ## Variants (`ceval/engine.py`)
 

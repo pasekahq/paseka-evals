@@ -17,6 +17,7 @@ Models go through an Anthropic-compatible endpoint on a subscription (``CEVAL_BA
 from __future__ import annotations
 
 import argparse
+import contextlib
 import copy
 import json
 import os
@@ -129,33 +130,66 @@ def compact_one(dpath, variant, out, marks, summary_model):
     return p
 
 
+@contextlib.contextmanager
+def pool(workers):
+    """A thread pool that, on any exception or Ctrl-C, drops the jobs not started yet instead of running them all."""
+    ex = ThreadPoolExecutor(workers)
+    try:
+        yield ex
+    except BaseException:
+        ex.shutdown(cancel_futures=True)
+        raise
+    finally:
+        ex.shutdown()
+
+
+def each_done(ex, futs, what):
+    """The futures as they finish, a failed one reported by `what(future)`. A refused login (`llm.SetupError`)
+    fails every call: the jobs not started yet are dropped, the running ones still count, then it is raised."""
+    seen = set()
+    for f in as_completed(futs):
+        seen.add(f)
+        if isinstance(f.exception(), llm.SetupError):
+            ex.shutdown(cancel_futures=True)  # as_completed never reports a job dropped here
+            yield from (g for g in futs if g not in seen and not g.cancelled() and g.exception() is None)
+            raise f.exception()
+        if f.exception() is not None:
+            print(what(f), repr(f.exception()), flush=True)
+        yield f
+
+
 def cmd_compact(a):
     llm.set_ledger(os.path.join(a.out, "ledger.jsonl"))
     note_quota(a.out, "compact-start")
     marks = [int(x) for x in a.marks.split(",")]
     jobs = [(dp, v) for dp in dialogs(a.out) for v in a.variants.split(",")]
-    with ThreadPoolExecutor(a.workers) as ex:
+    with pool(a.workers) as ex:
         futs = {ex.submit(compact_one, dp, v, a.out, marks, a.summary_model): (dp, v) for dp, v in jobs}
-        for f in as_completed(futs):
-            try:
-                f.result()
-            except Exception as e:  # noqa: BLE001
-                print("compact failed", futs[f], repr(e), flush=True)
+        for _ in each_done(ex, futs, lambda f: f"compact failed {futs[f]}"):
+            pass
     note_quota(a.out, "compact-end")
 
 
 _write_lock = threading.Lock()
 
 
+def questions_of(d, cp, max_q):
+    return qa.sample(qa.questions_at(d, cp["upto_n"]), cp["k"], max_q)
+
+
+def answered(out, variant, seed):
+    """The (k, question id) of the answers on disk."""
+    p = os.path.join(out, "answers", variant, f"d{seed:03d}.jsonl")
+    if not os.path.exists(p):
+        return set()
+    with open(p, encoding="utf-8") as f:
+        return {(r["k"], r["qid"]) for r in map(json.loads, f)}
+
+
 def ask_checkpoint(d, variant, cp, out, model, max_q=0):
     p = os.path.join(out, "answers", variant, f"d{d['seed']:03d}.jsonl")
-    done = set()
-    if os.path.exists(p):
-        with open(p, encoding="utf-8") as f:
-            for line in f:
-                r = json.loads(line)
-                done.add((r["k"], r["qid"]))
-    qs = [q for q in qa.sample(qa.questions_at(d, cp["upto_n"]), cp["k"], max_q) if (cp["k"], q["id"]) not in done]
+    done = answered(out, variant, d["seed"])
+    qs = [q for q in questions_of(d, cp, max_q) if (cp["k"], q["id"]) not in done]
     if not qs:
         return
     ix = qa.Index(d["messages"])
@@ -170,6 +204,8 @@ def ask_checkpoint(d, variant, cp, out, model, max_q=0):
         s = qa.Search(ix, searchable)
         try:
             r = qa.answer(model, api, q["question"], s, needle=q["locate"])
+        except llm.SetupError:
+            raise
         except RuntimeError as e:
             print("answer failed", variant, d["seed"], cp["k"], q["id"], e, flush=True)
             continue
@@ -197,17 +233,26 @@ def cmd_ask(a):
                 if a.max_k and cp["k"] > a.max_k:
                     continue
                 jobs.append((d, v, cp))
+    note_asked(a.out, jobs, a.max_questions)
     print(f"ask: {len(jobs)} checkpoints", flush=True)
-    with ThreadPoolExecutor(a.workers) as ex:
+    with pool(a.workers) as ex:
         futs = [ex.submit(ask_checkpoint, d, v, cp, a.out, a.answer_model, a.max_questions) for d, v, cp in jobs]
-        for i, f in enumerate(as_completed(futs)):
-            try:
-                f.result()
-            except Exception as e:  # noqa: BLE001
-                print("ask failed", repr(e), flush=True)
+        for i, _ in enumerate(each_done(ex, futs, lambda f: "ask failed")):
             if (i + 1) % 10 == 0:
                 print(f"ask: {i + 1}/{len(jobs)} checkpoints", flush=True)
     note_quota(a.out, "ask-end")
+
+
+def note_asked(out, jobs, max_q):
+    """Adds the questions of `jobs` to `asked.json`, per variant the [seed, k, question id] ever asked. Written before
+    the calls, so the report also knows the questions a stopped run left without an answer. In a directory older than
+    `asked.json` it starts from the answers on disk: what was lost outside `jobs` before is not known."""
+    p = os.path.join(out, "asked.json")
+    before = jload(p) if os.path.exists(p) else metrics.answered(out)
+    asked = {v: {tuple(key) for key in keys} for v, keys in before.items()}
+    for d, v, cp in jobs:
+        asked.setdefault(v, set()).update((d["seed"], cp["k"], q["id"]) for q in questions_of(d, cp, max_q))
+    jdump({v: sorted(keys) for v, keys in asked.items()}, p)
 
 
 def cmd_judge(a):
@@ -220,7 +265,8 @@ def cmd_judge(a):
         with open(gp, encoding="utf-8") as f:
             for line in f:
                 r = json.loads(line)
-                done.add((r["variant"], r["seed"], r["k"], r["qid"]))
+                if not metrics.no_verdict(r):  # one the judge gave no verdict on is asked again
+                    done.add((r["variant"], r["seed"], r["k"], r["qid"]))
     recs = []
     adir = os.path.join(a.out, "answers")
     for v in sorted(os.listdir(adir)) if os.path.isdir(adir) else []:
@@ -234,7 +280,12 @@ def cmd_judge(a):
 
     def one(r):
         q = {"kind": r["kind"], "question": r["question"], "answer": r["reference"], "match": r["match"]}
-        g = qa.grade(q, r["response"], a.judge_model)
+        try:
+            g = qa.grade(q, r["response"], a.judge_model)
+        except llm.SetupError:
+            raise
+        except Exception as e:  # noqa: BLE001  (counted in the report, asked again by the next run)
+            g = {"label": "error", "how": "judge", "why": f"judge call failed: {e}"}
         out = {k: r[k] for k in ("variant", "seed", "k", "qid", "kind", "old_topic", "visible", "prompt_tokens",
                                  "capped")}
         out["searched"] = sum(1 for c in r["calls"] if c["name"] == "session_search")
@@ -244,10 +295,11 @@ def cmd_judge(a):
         out["why"] = g.get("why", "")
         return out
 
-    with ThreadPoolExecutor(a.workers) as ex:
-        for res in ex.map(one, recs):
-            with open(gp, "a", encoding="utf-8") as f:
-                f.write(json.dumps(res, ensure_ascii=False) + "\n")
+    with pool(a.workers) as ex:
+        for f in each_done(ex, [ex.submit(one, r) for r in recs], lambda f: "judge failed"):
+            if f.exception() is None:
+                with open(gp, "a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(f.result(), ensure_ascii=False) + "\n")
 
 
 def cmd_report(a):
@@ -284,11 +336,11 @@ def main():
     a = ap.parse_args()
     try:
         llm.check_setup()
+        os.makedirs(a.out, exist_ok=True)
+        {"gen": cmd_gen, "compact": cmd_compact, "ask": cmd_ask, "judge": cmd_judge, "report": cmd_report,
+         "all": cmd_all}[a.cmd](a)
     except llm.SetupError as e:
-        sys.exit(str(e))
-    os.makedirs(a.out, exist_ok=True)
-    {"gen": cmd_gen, "compact": cmd_compact, "ask": cmd_ask, "judge": cmd_judge, "report": cmd_report,
-     "all": cmd_all}[a.cmd](a)
+        sys.exit(f"compaction: run stopped, no call can succeed: {e}")
 
 
 if __name__ == "__main__":

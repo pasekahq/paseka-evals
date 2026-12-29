@@ -440,12 +440,15 @@ def summarize(out: Path) -> dict:
                scaled=f"expected from {round(load_s)} s of load", informational=e < 3)
 
     jd = judge(rounds, run, final, full, ck)
-    if final:
-        for c in final.get("checks", []):
-            ck.rows.append(c)
-    else:
-        ck.add("end-of-run checks ran (reference bytes, integrity)", False, "absent (run aborted before them)",
-               "present")
+    for c in (final or {}).get("checks", []):
+        ck.rows.append(c)
+    no_reference = cfg.get("no_reference", "--no-reference" in run.get("argv", []))
+    # a second stop signal skips them (`aborted` when it came during them); --no-reference leaves them out
+    skipped = ("aborted: " + final["aborted"] if (final or {}).get("aborted")
+               else "absent (run ended before them)" if not final or "reference" not in final and not no_reference
+               else None)
+    ck.add("end-of-run checks ran (reference bytes, integrity)", skipped is None,
+           skipped or ("off (--no-reference)" if "reference" not in final else "present"), "present")
 
     doc = {
         "scenario": "soak",

@@ -4,12 +4,13 @@ import json
 import os
 import sys
 import unittest
+from unittest import mock
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "long-messages")
 SYNTH = os.path.join(ROOT, "..", "synth")
 sys.path.insert(0, ROOT)
 
-from lmeval import fusion, metrics, textrules, variants  # noqa: E402
+from lmeval import fusion, llm, metrics, slow, textrules, variants  # noqa: E402
 from lmeval.garden import Fact, LexicalFake  # noqa: E402
 import synthetic_set  # noqa: E402
 
@@ -94,6 +95,30 @@ class ExampleSet(unittest.TestCase):
             self.assertGreaterEqual(row["q"]["none"]["hit@3"], 0.8, row["variant"])
             self.assertEqual(row["q"]["none"]["n_empty"], 2)
         self.assertIn("| t | v1_full |", metrics.markdown(out))
+
+
+class CorrectionJudge(unittest.TestCase):
+    MSG = {"id": "m", "text": "question", "kind": "garden", "needed": ["f1"], "critical": ["f1"]}
+
+    def judge(self, call):
+        with mock.patch.object(slow.llm, "call", lambda *a, **k: call):
+            return slow.judge(self.MSG, "reply", [], [{"fact_id": "f2", "text": "t"}], "x")
+
+    def test_a_failed_call_is_no_verdict(self):
+        good = {"id": "m", "model": "x", "slow_model": "x", "fast_variant": "v", "new": ["f2"], "ok": True}
+        rows = [{**good, "correct": True}, {**good, "correct": False}, {**good, "correct": False, "ok": False}]
+        out = metrics.compute([self.MSG], [], [], rows, [])
+        r, = out["judge"]
+        self.assertEqual((r["n"], r["failed"], r["judge_calls"], r["false_share_of_messages"]), (2, 1, 3, 0.5))
+        self.assertIn("| x | x | v | 2 | 1 | 3 | 1 | 1 | 0.50 | 0 | 0 |", metrics.markdown(out))
+
+    def test_an_answer_without_a_verdict_is_a_failed_call(self):
+        for data, want in (({"correct": True}, (True, True)), ({"correct": False}, (True, False)),
+                           ({"reason": "unsure"}, (False, False)), ([], (False, False))):
+            with self.subTest(data=data):
+                r = self.judge(llm.Call(True, data, json.dumps(data), 1.0, 1.0))
+                self.assertEqual((r["ok"], r["correct"]), want)
+                self.assertEqual(bool(r["error"]), not r["ok"])
 
 
 class SyntheticSet(unittest.TestCase):

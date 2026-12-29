@@ -137,8 +137,10 @@ def judge(msg: dict, reply: str, fast: list[dict], new: list[dict], model: str) 
         message=engine_text(msg), reply=reply or "(no reply recorded)",
         fast=fact_lines(fast), new=fact_lines(new)))
     data = c.data if c.ok and isinstance(c.data, dict) else {}
-    return {"id": msg["id"], "model": model, "ok": c.ok, "correct": bool(data.get("correct")),
-            "reason": data.get("reason", ""), "ms": round(c.wall_ms, 1), "usage": c.usage, "error": c.error}
+    ok = isinstance(data.get("correct"), bool)  # an answer without a verdict is a failed call too
+    return {"id": msg["id"], "model": model, "ok": ok, "correct": ok and data["correct"],
+            "reason": data.get("reason", ""), "ms": round(c.wall_ms, 1), "usage": c.usage,
+            "error": c.error or ("" if ok else f"no verdict: {c.text[:200]}")}
 
 
 def label(msg: dict, candidates: list[dict], model: str) -> dict:

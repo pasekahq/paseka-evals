@@ -429,6 +429,17 @@ class Runs(Temporary):
         recall = self.recs()[("skills.selection_recall", None)]
         self.assertEqual((recall["status"], recall["n"], recall["n_total"]), ("partial", 7, 9))
 
+    def test_too_many_failed_calls_end_the_run_without_records(self):
+        for name, failing in (("every call", self.gold), ("a third", self.gold[::3])):
+            with self.subTest(name):
+                write(self.out / "records.jsonl", "an earlier run's\n")
+                answers = {c["request"]: c["gold"] for c in self.gold} | {c["request"]: "!fail" for c in failing}
+                done = self.run_command(answers)
+                self.assertEqual(done.returncode, 3, done.stderr)
+                self.assertIn(f"{len(failing)} of {len(self.gold)} cases are errors", done.stderr)
+                self.assertFalse((self.out / "records.jsonl").exists())
+                self.assertEqual(sum(r["verdict"] == "error" for r in self.rows().values()), len(failing))
+
     def test_a_refused_account_stops_the_run_and_writes_no_records(self):
         done = self.run_command({c["request"]: "!refuse" for c in self.gold})
         self.assertEqual(done.returncode, 2)

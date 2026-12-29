@@ -574,7 +574,8 @@ Over the scored cases (not an error), `paseka-metric` v1.1 records of stage `tur
 | `skills.selection_accuracy` | cases whose pick equals the gold / scored cases |
 | `cost.tokens_in`, `cost.tokens_out`, `cost.usd_api_equiv` | the calls' tokens (cache reads and writes in `tokens_in`) and the cost the CLI reports, `slice.stage` `turn` |
 
-With an `error` case the figures are `partial`. `$OUT/cases.jsonl` holds one `paseka-case` row per case run, its
+With an `error` case the figures are `partial`; when more than a fifth of the cases are errors the run writes no
+records and exits 3. `$OUT/cases.jsonl` holds one `paseka-case` row per case run, its
 `explanation` `gold <x>; picked <y>; skills_list called` or `not called`; `$OUT/summary.md` holds the figures and
 the confusion table (gold against pick), `$OUT/prompt.txt` the system prompt and `$OUT/capture.json` the capture.
 

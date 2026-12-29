@@ -215,16 +215,17 @@ JUDGE = """Ты оцениваешь ответ ассистента на воп
 
 
 def judge(q: dict, response: str, model: str = "sonnet") -> dict:
+    """The judge's `label` and `why`; label `error`, no verdict on the answer, when no reply of three has a label."""
     prompt = JUDGE.format(question=q["question"], answer=q["answer"], response=response[:4000])
     for _ in range(3):
         out = llm.messages(model, None, [{"role": "user", "content": prompt}], JUDGE_MAX_TOKENS, purpose="judge")
         try:
             data = llm.parse_json(llm.text_of(out))
-            if data.get("label") in ("correct", "partial", "abstain", "wrong"):
+            if isinstance(data, dict) and data.get("label") in ("correct", "partial", "abstain", "wrong"):
                 return data
         except ValueError:
             continue
-    return {"label": "wrong", "why": "judge unparsable"}
+    return {"label": "error", "why": "judge unparsable"}
 
 
 def grade(q: dict, response: str, model: str = "sonnet") -> dict:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import random
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from . import engine
 
@@ -18,6 +18,21 @@ def _load_jsonl(p):
         return []
     with open(p, encoding="utf-8") as f:
         return [json.loads(x) for x in f if x.strip()]
+
+
+def no_verdict(row):
+    """Whether a graded row holds no verdict of the judge; older runs wrote an unreadable reply as `wrong`."""
+    return row["label"] == "error" or row.get("why") == "judge unparsable"
+
+
+def answered(out):
+    """Per variant the (seed, k, question id) of the answers on disk."""
+    keys = defaultdict(set)
+    adir = os.path.join(out, "answers")
+    for v in sorted(os.listdir(adir)) if os.path.isdir(adir) else []:
+        for fn in os.listdir(os.path.join(adir, v)):
+            keys[v] |= {(r["seed"], r["k"], r["qid"]) for r in _load_jsonl(os.path.join(adir, v, fn))}
+    return keys
 
 
 def _mean(xs):
@@ -75,7 +90,19 @@ def live_breakdown(live: list[dict]) -> dict:
 
 
 def report(out: str, fixed_prompt: int) -> str:
-    g = _load_jsonl(os.path.join(out, "graded", "graded.jsonl"))
+    # the last verdict on an answer counts; a row without one stands only until the answer has a verdict
+    verdicts = {}
+    for r in _load_jsonl(os.path.join(out, "graded", "graded.jsonl")):
+        key = (r["variant"], r["seed"], r["k"], r["qid"])
+        if key not in verdicts or not no_verdict(r):
+            verdicts[key] = r
+    g = [r for r in verdicts.values() if not no_verdict(r)]
+    judge_errors = Counter(r["variant"] for r in verdicts.values() if no_verdict(r))
+    asked = {}
+    if os.path.exists(os.path.join(out, "asked.json")):
+        with open(os.path.join(out, "asked.json"), encoding="utf-8") as f:
+            asked = json.load(f)
+    on_disk = answered(out)
     variants = sorted({r["variant"] for r in g})
     needle_n = {}
     ddir = os.path.join(out, "dialogs")
@@ -142,6 +169,22 @@ def report(out: str, fixed_prompt: int) -> str:
                  "over needles and traps. Hidden searched / found / correct: share of hidden needles where the "
                  "answerer called session_search, where a search result carried the needle's text, and where it "
                  "was found and answered correctly.")
+    lines.append("")
+    lines.append("## Calls behind the figures")
+    lines.append("")
+    lines.append("A question without an answer and an answer without a verdict are in no figure. Variants with different "
+                 "numbers of graded answers were not measured on the same questions. A fallback summary is the "
+                 "compactor's own text after a failed summary call.")
+    lines.append("")
+    lines.append("| Variant | Compactions | Fallback summaries | Asked | Answered | Not answered | Judge errors | Graded |")
+    lines.append("|---|---|---|---|---|---|---|---|")
+    graded = Counter(r["variant"] for r in g)
+    for v in sorted(set(comp) | set(asked) | set(on_disk) | set(judge_errors)):
+        keys = {tuple(key) for key in asked[v]} if v in asked else None  # None: asked before asked.json existed
+        calls = f"{len(keys)} | {len(keys & on_disk[v])} | {len(keys - on_disk[v])}" if keys is not None \
+            else f"— | {len(on_disk[v])} | —"
+        lines.append(f"| {v} | {len(comp.get(v, []))} | {sum(bool(i.get('fallback')) for i in comp.get(v, []))} | "
+                     f"{calls} | {judge_errors[v]} | {graded[v]} |")
     lines.append("")
     lines.append("## What the live conversation holds after compaction (mean rough tokens per checkpoint)")
     lines.append("")

@@ -75,4 +75,5 @@ so the comparison at top 5 is fair in coverage, not in taste.
 | Opus 5.5 | 164 | 156 | 49 | 9 (5.5 %) | 111 | 40 |
 
 The judge is conservative. "Warranted" counts every message where the slow path found a new
-critical fact, whether or not the sent reply already covered it, so "caught" understates.
+critical fact, whether or not the sent reply already covered it, so "caught" understates. These figures were made when
+a failed judge call still counted as "no correction", so the shares may be too low; how many calls failed was not kept.
