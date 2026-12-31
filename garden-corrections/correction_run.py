@@ -39,6 +39,7 @@ from search_rerun import garden_version  # noqa: E402
 from snapshots import sha256_file  # noqa: E402
 
 ARMS = ("night", "pack", "search")
+LOW = "low_confidence"  # why the edge asks the owner about a claim instead of taking it
 TOP = 8  # facts the engine's recall puts before an owner's turn (crates/engine/src/prompt/garden.rs, RECALL_K)
 NEAR_CORRECTION = 10  # a later read claim meets an earlier correction among so many nearest facts
 OPEN = """SELECT p.fact_id, p.conflicts_with FROM edge_proposal p JOIN reconcile_judgement j ON j.proposal = p.id
@@ -155,8 +156,9 @@ class Arm:
         return outcome
 
     def release(self, held: list[dict]) -> None:
-        """Gives the garden the corrections about people that the night holds back for want of a card of that name: on the
-        card of the one person whose name has all of theirs, else on the owner's."""
+        """Gives the garden the corrections that the night holds back, in its ledger for want of a card of that name or in
+        the owner's digest for a low confidence: on the card of the one person whose name has all of theirs, else on the
+        owner's. The digest's question about one is settled by that."""
         people = [e for e in self.stand.entities() if e["kind"] == "person"]
         for c in held:
             words = packs.words_of(c["entity"])
@@ -165,6 +167,10 @@ class Arm:
             prototype.propose(self.stand, {"fact": c["fact"], "entity": named[0] if len(named) == 1 else "owner",
                                            "source_ref": c["source_ref"], "source_kind": "raw", "takes_back": True,
                                            "observed_at": c["observed_at"]})
+            if any(q["reason"] == LOW for q in self.stand.questions()):
+                self.stand.change([("UPDATE edge_proposal SET status = 'accepted', resolved_at = strftime('%s') WHERE "
+                                    "status = 'queued' AND reason = ? AND json_extract(candidate, '$.fact') = ?",
+                                    (LOW, c["fact"]))])
 
     def corrections(self, known: set[str]) -> None:
         for f in self.stand.facts():

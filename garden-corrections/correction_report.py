@@ -146,7 +146,8 @@ def page(said: dict, scored: list) -> str:
     out += ["## Did the correction reach the garden", "",
             f"In {way.get('garden', 0)} of {said['runs']} the night wrote it as a claim that takes something back. In "
             f"{way.get('held', 0)} it read it and held it back in its ledger of people, since the name in the talk is no "
-            f"card's name; the prototype takes these too. In {way.get('unread', 0)} no such claim came out, as when the "
+            f"card's name; in {way.get('asked', 0)} it put it into the owner's digest for a low confidence. The prototype takes "
+            f"both. In {way.get('unread', 0)} no such claim came out, as when the "
             "owner tells of a change: there no arm has a correction to work on.", "", "Without any fault, of those that reached the garden: " + ", ".join(
                 f"{ARMS[a]} {of(said['in_garden'][a])}" for a in names) + ".", ""]
     out += ["## The pack", "", f"The old claims a correction is about were in the pack (median {pack['size']:.0f} claims) in "

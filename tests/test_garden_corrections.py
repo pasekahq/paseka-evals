@@ -191,6 +191,20 @@ class TheAnswer(unittest.TestCase):
         self.assertEqual(case.outcome["question"], "Which?")
 
 
+class ThePrompt(unittest.TestCase):
+    def test_the_model_is_told_who_the_owner_is(self):
+        case = prototype.Case.__new__(prototype.Case)
+        case.stand = mock.Mock(owner={"name": "Vera Example", "aliases": ["Vera"]})
+        case.trigger = fact("f9", "It is not so that the owner's passport runs out in May 2028.", takes_back=1,
+                            source_ref="chat:1")
+        case.facts, case.ids = {"f1": fact("f1", "Vera Example's passport expires in May 2028.",
+                                           source_ref="chat:2")}, {"c1": "f1"}
+        case.archive = mock.Mock()
+        rows = [json.loads(line) for line in case.prompt().splitlines()]
+        self.assertEqual([next(iter(r)) for r in rows], ["today", "owner", "matter", "candidate"])
+        self.assertEqual(rows[1]["owner"]["name"], "Vera Example")
+
+
 class TheReadings(unittest.TestCase):
     def test_an_answer_that_lacks_a_reading_is_no_answer(self):
         whole = '{"claims":[{"id":"t1","readings":{"s1":"states","s2":"neither"}}]}'
@@ -285,6 +299,18 @@ class TheFigures(unittest.TestCase):
                             ([{**old, "disputed": True}], "beside")):
             s = scored(case, outcome_of(case, corrected, found={q: found for q in cases_.QUERIES}), said)
             self.assertEqual(s.search("broad"), want)
+
+
+class TheWayIn(unittest.TestCase):
+    def test_what_became_of_the_correction_before_the_arms(self):
+        outcome = outcome_of(CASES[0])
+        self.assertEqual(figures.reached(outcome), "unread")
+        outcome["held"] = [{"fact": "It is not so."}]
+        self.assertEqual(figures.reached(outcome), "held")
+        outcome["arms"]["night"]["questions"] = [{"id": "p1", "reason": "low_confidence"}]
+        self.assertEqual(figures.reached(outcome), "asked")
+        outcome["extracted"] = [fact("f99", "It is not so.", takes_back=1)]
+        self.assertEqual(figures.reached(outcome), "garden")
 
 
 class TheReport(unittest.TestCase):

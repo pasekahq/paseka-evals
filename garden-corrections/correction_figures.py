@@ -258,9 +258,12 @@ def pack_figures(scored: list[Scored]) -> dict:
 
 
 def reached(outcome: dict) -> str:
-    """What became of the correction before any arm: `garden`, `held` in the night's ledger of people, or `unread`."""
+    """What became of the correction before any arm: `garden`, `held` back in the night's ledger of people, `asked` when
+    the edge put it into the owner's digest for a low confidence, or `unread`."""
     if any(f["takes_back"] for f in outcome["extracted"]):
         return "garden"
+    if any(q["reason"] == "low_confidence" for q in outcome["arms"]["night"]["questions"]):
+        return "asked"
     return "held" if outcome["held"] else "unread"
 
 
