@@ -480,8 +480,8 @@ model = "live"
 scorer = {id = "garden-corrections-rules", version = "1"}
 epochs = 5
 placement = "bitlaunch"
-# in and out of one epoch, the reading of the corrections included: @NIGHT@
-cost_estimate = 1
+# in and out of one epoch, the reading of the corrections included: the run garden-corrections-nightly-20261231
+cost_estimate = 207200
 no_launch = "нужны сборка Пасеки, файл эмбеддера и шлюз qb на подписке: прогон запускают вручную на хосте"
 
 [[eval.subeval]]
@@ -496,8 +496,8 @@ model = "live"
 scorer = {id = "garden-corrections-rules", version = "1"}
 epochs = 5
 placement = "bitlaunch"
-# in and out of one epoch, without the reading: @PACK@
-cost_estimate = 1
+# in and out of one epoch, without the reading: the same run
+cost_estimate = 372455
 no_launch = "нужны сборка Пасеки, файл эмбеддера и шлюз qb на подписке: прогон запускают вручную на хосте"
 
 [[eval.subeval]]
@@ -512,8 +512,8 @@ model = "live"
 scorer = {id = "garden-corrections-rules", version = "1"}
 epochs = 5
 placement = "bitlaunch"
-# in and out of one epoch, without the reading: @SEARCH@
-cost_estimate = 1
+# in and out of one epoch, without the reading: the same run
+cost_estimate = 562923
 no_launch = "нужны сборка Пасеки, файл эмбеддера и шлюз qb на подписке: прогон запускают вручную на хосте"
 
 # --- v1 records -> sub-evals ---

@@ -26,9 +26,16 @@ def ended(fact: dict, now: float) -> bool:
     return fact["superseded_at"] is None and fact["valid_to"] is not None and fact["valid_to"] <= now
 
 
-def fate(facts: dict[str, dict], fact_id: str, now: float) -> str:
-    """Where the claim `fact_id` stands: a night may have put a copy of it in its place."""
-    versions = [f for i, f in facts.items() if i == fact_id or i.startswith(f"{fact_id}~")]
+def versions_of(facts: dict[str, dict]) -> dict[str, list[dict]]:
+    """The claims by the id they began with: a night may put a copy, `<id>~<time>`, in a claim's place."""
+    out = defaultdict(list)
+    for i, f in facts.items():
+        out[i.split("~")[0]].append(f)
+    return out
+
+
+def fate(versions: list[dict], now: float) -> str:
+    """Where a claim stands, from all its versions."""
     live = [f for f in versions if packs.current(f, now)]
     if live:
         return MARKED if any(f["disputed"] for f in live) else CURRENT
@@ -52,7 +59,9 @@ class Scored:
         ids = {f["text"]: f["id"] for f in outcome["before"]}
         self.gold = {ids[g["text"]]: g for g in gold_facts(case)}
         self.known = set(ids.values())
-        self.fates = {i: fate(self.facts, i, now) for i in self.known}
+        versions = versions_of(self.facts)
+        self.stands = {i: fate(own, now) for i, own in versions.items()}
+        self.fates = {i: self.stands[i.split("~")[0]] for i in self.known}
         self.new = [f for i, f in self.facts.items() if i.split("~")[0] not in self.known and packs.current(f, now)]
         self.opened = any(c["why"] == "correction" for c in self.result["cases"])
 
@@ -101,7 +110,7 @@ class Scored:
         before = set(self.outcome["asked_before"])
         # a claim whose card was merged stands as a copy, so its fate counts and not the version the question names
         open_ = [q for q in self.result["questions"] if q["id"] not in before and all(
-            fate(self.facts, i.split("~")[0], self.outcome["at"]) in (CURRENT, MARKED)
+            self.stands[i.split("~")[0]] in (CURRENT, MARKED)
             for i in (q["fact_id"], q["conflicts_with"]) if i)]
         return len({q["fact_id"] or q["id"] for q in open_})
 

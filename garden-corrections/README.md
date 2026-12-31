@@ -102,3 +102,50 @@ the refuted claim and each claim that has to stay. It does not learn the arm. `c
 `report` writes `report.md`, `records.jsonl` and `cases.jsonl`. Every arm is a sub-eval of its own
 (`garden-corrections.night`, `.pack`, `.search`), so a later release is compared with its own night and with the prototypes.
 Records go to `results/metrics/`, the report and the rows to `garden-corrections/results/<run id>/`.
+
+## The first runs
+
+v0.1.6-nightly.20261231, 32 cases, 5 epochs, night and prototypes on `claude-sonnet-5-6`, judge `claude-opus-5-6`, on
+2026-12-31. `results/garden-corrections-nightly-20261231/` has the report and every case; its records are in
+`results/metrics/`.
+
+| | the release's night | pack | pack and search |
+|---|---|---|---|
+| corrections without any fault | 70 of 160 (44 %) | 136 of 160 (85 %) | 145 of 160 (91 %) |
+| refuted claims no longer current | 75 of 155 | 145 of 155 | 154 of 155 |
+| claims that hold and were closed | 0 | 0 | 0 |
+| needless questions | 3 of 150 | 10 of 150 | 1 of 150 |
+| not asked where only the owner knows | 10 of 10 | 0 of 10 | 0 of 10 |
+| tokens in of the decision, mean | – | 8,158 | 14,329 |
+| seconds of the decision, mean | – | 4.6 | 5.8 |
+
+- **The pack is what helps**: +41 points over the night (95 % interval +25 to +57, drawn over the cases), better in 15
+  cases, worse in none. The night fails where the old claim is not a near one of the correction's own card, where a claim
+  is only partly refuted, and where the correction names a person by the first name alone.
+- **Search helps where the answer is in the archive and nowhere else**: 9 of 10 against 0 of 10 in `archive`, the same
+  result in the 15 other classes. The model made no search in 104 of its 158 decisions.
+- **One source is nearly enough, two are**: alone, the lexical list had 94 % of the old claims in the pack and the vector
+  list 95 %; all four had 99 %. The conversation list added nothing in this set: few corrections come within a day and a
+  half of the wrong claim.
+- **What no arm solves**: `change`, 0 of 10. "I no longer go to yoga, since December" comes out of the reading as a claim that
+  ends before the day it was said, and the garden refuses it as `invalid`; the claim on Martin's old job waits in the ledger
+  of people. Neither is a correction, so no prototype is asked. In `late-source` 3 of 10 fail in both prototypes: the
+  old claim that is read later does not have the correction among its ten nearest.
+
+**Two runs were made.** The first, with the prototype `corrections-v1` (`results/garden-corrections-nightly-20261231-v1/`), gave
+41 %, 82 % and 88 %. Its failures showed two defects of the prototype, not of the design: the prompt did not say who the owner
+is, so the model asked "are you Vera Example?", and a question the night had put into the owner's digest stayed open after the
+prototype had settled it. `corrections-v2` changes these two things and nothing else, and all arms ran again. The set
+and the rules were the same in both. So v2 was fixed after its set had been seen, and its gain over v1 (3 points in each
+prototype) is no evidence; the night, unchanged, moved by 3 points too.
+
+Before the first run, a pilot changed the set and the rules: a question about a claim that is closed does not count, the
+garden grew from 105 to 2,105 other claims because every source found everything in the small one, the statement "are
+divorcing" became "are splitting up", and the judge was told that "never said" is a denial. No pilot answer is in the
+figures.
+
+Limits: one invented owner per language, 32 cases written by the author of the prototype, and one night model. The epochs
+repeat the reading and the decision, not the situation: the intervals are over 32 cases. No false closure in 32 cases
+does not prove that there are none; up to one correction in ten is still compatible with it. 2,000 of the other claims
+come from templates. The searches are the garden's own, no answer of the assistant was read. The changes of the store
+stand in for a call that C7 does not have yet.
