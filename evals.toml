@@ -461,6 +461,61 @@ placement = "bitlaunch"
 cost_estimate = 13641750
 no_launch = "нужны сборка Пасеки и шлюз qb на подписке: прогон запускают вручную на арендованном сервере"
 
+# does an owner's correction reach the old wrong claims: the release's night beside two prototypes of paseka#1384
+# (garden-corrections/README.md)
+[[eval]]
+id = "garden-corrections"
+scenarios = ["s34"]
+cadence = "manual"
+visibility = "public"
+
+[[eval.subeval]]
+id = "garden-corrections.night"
+stage = "night"
+input = "garden-corrections/cases.jsonl, dataset paseka-synthetic-garden-corrections-656b26af858a: 32 corrections of an invented owner (ru and en, 16 classes), each in a garden of 2,105 other claims with the release's embedder, read and carried out by the nights of a release"
+metrics = ["corrections.solved_share", "corrections.wrong_closed_share", "corrections.false_closures",
+           "corrections.part_kept_share", "corrections.outdated_kept_share", "corrections.needless_question_share",
+           "corrections.missed_question_share", "corrections.search_right_share", "cost.tokens_in", "cost.tokens_out"]
+model = "live"
+scorer = {id = "garden-corrections-rules", version = "1"}
+epochs = 5
+placement = "bitlaunch"
+# in and out of one epoch, the reading of the corrections included: @NIGHT@
+cost_estimate = 1
+no_launch = "нужны сборка Пасеки, файл эмбеддера и шлюз qb на подписке: прогон запускают вручную на хосте"
+
+[[eval.subeval]]
+id = "garden-corrections.pack"
+stage = "night"
+input = "the gardens of garden-corrections.night after the reading: a prototype gives the model a pack of up to 25 candidates with their sources and carries out its one decision, then the release's night goes on"
+metrics = ["corrections.solved_share", "corrections.wrong_closed_share", "corrections.false_closures",
+           "corrections.part_kept_share", "corrections.outdated_kept_share", "corrections.needless_question_share",
+           "corrections.missed_question_share", "corrections.search_right_share", "corrections.pack_recall",
+           "corrections.decision_ms", "cost.tokens_in", "cost.tokens_out"]
+model = "live"
+scorer = {id = "garden-corrections-rules", version = "1"}
+epochs = 5
+placement = "bitlaunch"
+# in and out of one epoch, without the reading: @PACK@
+cost_estimate = 1
+no_launch = "нужны сборка Пасеки, файл эмбеддера и шлюз qb на подписке: прогон запускают вручную на хосте"
+
+[[eval.subeval]]
+id = "garden-corrections.search"
+stage = "night"
+input = "the same as garden-corrections.pack, and the model may search the garden and the archive, six calls at most, before it decides"
+metrics = ["corrections.solved_share", "corrections.wrong_closed_share", "corrections.false_closures",
+           "corrections.part_kept_share", "corrections.outdated_kept_share", "corrections.needless_question_share",
+           "corrections.missed_question_share", "corrections.search_right_share",
+           "corrections.decision_ms", "cost.tokens_in", "cost.tokens_out"]
+model = "live"
+scorer = {id = "garden-corrections-rules", version = "1"}
+epochs = 5
+placement = "bitlaunch"
+# in and out of one epoch, without the reading: @SEARCH@
+cost_estimate = 1
+no_launch = "нужны сборка Пасеки, файл эмбеддера и шлюз qb на подписке: прогон запускают вручную на хосте"
+
 # --- v1 records -> sub-evals ---
 
 # the evals-snapshot workflow: S3 rerun from a published set, with the set's S2 figures beside it

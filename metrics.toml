@@ -12,7 +12,7 @@
 #   site_check  the check id of the site's content/metrics.yaml the figure feeds, or "" for none
 #
 # The eight groups of the profile report and their figure names are kept (evals/profiles.py
-# FIGURES), so thresholds.toml stays valid. Added groups: aims, answer, archive, cost, plugin, provenance, release,
+# FIGURES), so thresholds.toml stays valid. Added groups: aims, answer, archive, corrections, cost, plugin, provenance, release,
 # skills, turn.
 # There is no group for the owner's garden or the Hive's host (ADR-0180 section 1).
 
@@ -650,6 +650,89 @@ title = "Share of the garden's facts with the right source and count, of those w
 unit = "share"
 direction = "higher"
 stage = "turn"
+site_check = ""
+
+# --- corrections: whether an owner's correction reaches the old wrong claims of the garden
+# (garden-corrections/correction_score.py), for a release's own night and for the prototypes of paseka#1384 ---
+
+[[metric]]
+id = "corrections.solved_share"
+title = "Share of corrections after which every old claim stands as it should and the owner was asked only when needed"
+unit = "share"
+direction = "higher"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "corrections.wrong_closed_share"
+title = "Share of the refuted claims that are no longer current"
+unit = "share"
+direction = "higher"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "corrections.false_closures"
+title = "Claims that hold and were closed"
+unit = "count"
+direction = "zero"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "corrections.part_kept_share"
+title = "Share of the true parts of a partly refuted claim that the garden still says"
+unit = "share"
+direction = "higher"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "corrections.outdated_kept_share"
+title = "Share of the claims that are over kept as true in their time"
+unit = "share"
+direction = "higher"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "corrections.needless_question_share"
+title = "Share of the corrections the sources settle after which the owner is asked"
+unit = "share"
+direction = "lower"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "corrections.missed_question_share"
+title = "Share of the corrections only the owner can settle after which they are not asked"
+unit = "share"
+direction = "lower"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "corrections.search_right_share"
+title = "Share of the owner's searches that do not give the refuted claim as true"
+unit = "share"
+direction = "higher"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "corrections.pack_recall"
+title = "Share of the old claims a correction is about that are in the pack the prototype gives the model"
+unit = "share"
+direction = "higher"
+stage = "night"
+site_check = ""
+
+[[metric]]
+id = "corrections.decision_ms"
+title = "Median time of the model's decision on one correction in the prototype"
+unit = "ms"
+direction = "lower"
+stage = "night"
 site_check = ""
 
 # --- release ---

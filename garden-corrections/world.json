@@ -1,0 +1,1072 @@
+{
+ "ru": {
+  "owner": {
+   "name": "Вера Примерова",
+   "aliases": [
+    "Вера"
+   ]
+  },
+  "facts": [
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова реставрирует старые книги."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова не переносит запах масляной краски."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "У Веры Примеровой аллергия на кошачью шерсть, но лёгкая."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова пьёт чай без сахара."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова не ест сырой лук."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова любит овсяную кашу с грушей."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова носит очки для чтения."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "У Веры Примеровой бывает мигрень от яркого света."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова встаёт в шесть утра."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова не пользуется такси."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова учит итальянский язык."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова свободно читает по-немецки."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова боится высоты."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова собирает старые открытки."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова вяжет свитера на зиму."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова ведёт бумажный ежедневник."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова предпочитает сидеть у окна в поезде."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова не смотрит фильмы ужасов."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова слушает радио по утрам."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова два раза в год сдаёт кровь на анализ."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "У Веры Примеровой прививка от гриппа сделана в октябре 2026 года."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова принимает витамин D зимой."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова получила водительские права в 2009 году."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова вышла замуж в 2012 году."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова окончила курсы переплётчиков в 2016 году."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова платит ипотеку пятого числа каждого месяца."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова копит на новый переплётный пресс."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова хранит документы в синей папке."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова голосует за перенос дорожки во дворе."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова не берёт работу на выходные."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова мечтает увидеть северное сияние."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова покупает хлеб в пекарне у вокзала."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова пишет левой рукой."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова не любит, когда опаздывают."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова поёт в домашнем хоре по праздникам."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Вера Примерова просит присылать счета одним письмом."
+   },
+   {
+    "entity": "Олег Примеров",
+    "kind": "person",
+    "text": "Олег Примеров работает инженером на водоканале."
+   },
+   {
+    "entity": "Олег Примеров",
+    "kind": "person",
+    "text": "Олег Примеров не ест морепродукты."
+   },
+   {
+    "entity": "Олег Примеров",
+    "kind": "person",
+    "text": "Олег Примеров бегает по утрам."
+   },
+   {
+    "entity": "Олег Примеров",
+    "kind": "person",
+    "text": "Олег Примеров храпит и спит с открытым окном."
+   },
+   {
+    "entity": "Олег Примеров",
+    "kind": "person",
+    "text": "Олег Примеров болеет за местную хоккейную команду."
+   },
+   {
+    "entity": "Олег Примеров",
+    "kind": "person",
+    "text": "У Олега Примерова день рождения 14 апреля."
+   },
+   {
+    "entity": "Олег Примеров",
+    "kind": "person",
+    "text": "Олег Примеров сломал ключицу в 2019 году."
+   },
+   {
+    "entity": "Миша Примеров",
+    "kind": "person",
+    "text": "Миша Примеров учится в шестом классе."
+   },
+   {
+    "entity": "Миша Примеров",
+    "kind": "person",
+    "text": "Миша Примеров занимается шахматами."
+   },
+   {
+    "entity": "Миша Примеров",
+    "kind": "person",
+    "text": "У Миши Примерова аллергия на клубнику."
+   },
+   {
+    "entity": "Миша Примеров",
+    "kind": "person",
+    "text": "Миша Примеров боится собак."
+   },
+   {
+    "entity": "Миша Примеров",
+    "kind": "person",
+    "text": "Миша Примеров носит брекеты."
+   },
+   {
+    "entity": "Гриша Примеров",
+    "kind": "person",
+    "text": "Гриша Примеров ходит в подготовительную группу."
+   },
+   {
+    "entity": "Гриша Примеров",
+    "kind": "person",
+    "text": "Гриша Примеров не спит без плюшевого зайца."
+   },
+   {
+    "entity": "Гриша Примеров",
+    "kind": "person",
+    "text": "Гриша Примеров учится кататься на коньках."
+   },
+   {
+    "entity": "Гриша Примеров",
+    "kind": "person",
+    "text": "Гриша Примеров не ест гречку."
+   },
+   {
+    "entity": "Денис Примеров",
+    "kind": "person",
+    "text": "Денис Примеров младше Веры Примеровой на четыре года."
+   },
+   {
+    "entity": "Денис Примеров",
+    "kind": "person",
+    "text": "Денис Примеров играет на гитаре."
+   },
+   {
+    "entity": "Денис Примеров",
+    "kind": "person",
+    "text": "Денис Примеров не пьёт алкоголь."
+   },
+   {
+    "entity": "Денис Примеров",
+    "kind": "person",
+    "text": "Денис Примеров звонит по воскресеньям."
+   },
+   {
+    "entity": "Ирина Лескова",
+    "kind": "person",
+    "text": "Ирина Лескова преподаёт географию в школе."
+   },
+   {
+    "entity": "Ирина Лескова",
+    "kind": "person",
+    "text": "Ирина Лескова ждёт третьего ребёнка."
+   },
+   {
+    "entity": "Ирина Лескова",
+    "kind": "person",
+    "text": "Ирина Лескова не переносит аспирин."
+   },
+   {
+    "entity": "Ирина Лескова",
+    "kind": "person",
+    "text": "Ирина Лескова живёт в двух остановках от Веры Примеровой."
+   },
+   {
+    "entity": "Нина Аркадьевна",
+    "kind": "person",
+    "text": "Нина Аркадьевна живёт одна и сама ходит в магазин."
+   },
+   {
+    "entity": "Нина Аркадьевна",
+    "kind": "person",
+    "text": "У Нины Аркадьевны повышенное давление."
+   },
+   {
+    "entity": "Нина Аркадьевна",
+    "kind": "person",
+    "text": "Нина Аркадьевна выращивает помидоры на балконе."
+   },
+   {
+    "entity": "Нина Аркадьевна",
+    "kind": "person",
+    "text": "Нина Аркадьевна плохо слышит левым ухом."
+   },
+   {
+    "entity": "Света Орлова",
+    "kind": "person",
+    "text": "Света Орлова держит цветочный магазин."
+   },
+   {
+    "entity": "Света Орлова",
+    "kind": "person",
+    "text": "Света Орлова — крёстная Миши."
+   },
+   {
+    "entity": "Света Орлова",
+    "kind": "person",
+    "text": "Света Орлова не ест мясо с 2015 года."
+   },
+   {
+    "entity": "Света Орлова",
+    "kind": "person",
+    "text": "Света Орлова переехала в новый дом у реки."
+   },
+   {
+    "entity": "Аркадий Львович",
+    "kind": "person",
+    "text": "Аркадий Львович руководит мастерской."
+   },
+   {
+    "entity": "Аркадий Львович",
+    "kind": "person",
+    "text": "Аркадий Львович уходит в отпуск каждый август."
+   },
+   {
+    "entity": "Аркадий Львович",
+    "kind": "person",
+    "text": "Аркадий Львович просит отчёты по пятницам."
+   },
+   {
+    "entity": "Тамара Кузьминична",
+    "kind": "person",
+    "text": "Тамара Кузьминична живёт этажом ниже."
+   },
+   {
+    "entity": "Тамара Кузьминична",
+    "kind": "person",
+    "text": "Тамара Кузьминична поливает цветы, когда семья в отъезде."
+   },
+   {
+    "entity": "Тамара Кузьминична",
+    "kind": "person",
+    "text": "Тамара Кузьминична жалуется на шум после десяти."
+   },
+   {
+    "entity": "Мартын Гусев",
+    "kind": "person",
+    "text": "Мартын Гусев помогает с ремонтом и берёт недорого."
+   },
+   {
+    "entity": "Мартын Гусев",
+    "kind": "person",
+    "text": "Мартын Гусев живёт рядом с почтой."
+   },
+   {
+    "entity": "доктор Белкина",
+    "kind": "person",
+    "text": "Доктор Белкина ведёт семью с 2018 года."
+   },
+   {
+    "entity": "доктор Белкина",
+    "kind": "person",
+    "text": "Доктор Белкина принимает по средам после обеда."
+   },
+   {
+    "entity": "кот Барсик",
+    "kind": "item",
+    "text": "Кот Барсик ест только сухой корм."
+   },
+   {
+    "entity": "кот Барсик",
+    "kind": "item",
+    "text": "Кота Барсика взяли из приюта в 2021 году."
+   },
+   {
+    "entity": "кот Барсик",
+    "kind": "item",
+    "text": "Кот Барсик не выносит переноску."
+   },
+   {
+    "entity": "машина",
+    "kind": "item",
+    "text": "Машина семьи синего цвета."
+   },
+   {
+    "entity": "машина",
+    "kind": "item",
+    "text": "Зимние шины для машины лежат в гараже у брата."
+   },
+   {
+    "entity": "машина",
+    "kind": "item",
+    "text": "Техосмотр машины пройден в сентябре 2026 года."
+   },
+   {
+    "entity": "велосипед",
+    "kind": "item",
+    "text": "У велосипеда недавно заменили цепь."
+   },
+   {
+    "entity": "велосипед",
+    "kind": "item",
+    "text": "Велосипед куплен в 2020 году."
+   },
+   {
+    "entity": "котёл",
+    "kind": "item",
+    "text": "Котёл стоит на кухне за дверцей."
+   },
+   {
+    "entity": "котёл",
+    "kind": "item",
+    "text": "Котёл шумит при сильном ветре."
+   },
+   {
+    "entity": "пианино",
+    "kind": "item",
+    "text": "Пианино досталось от бабушки."
+   },
+   {
+    "entity": "пианино",
+    "kind": "item",
+    "text": "Пианино настраивали весной 2026 года."
+   },
+   {
+    "entity": "дача в Лужках",
+    "kind": "place",
+    "text": "На даче в Лужках растут три яблони."
+   },
+   {
+    "entity": "дача в Лужках",
+    "kind": "place",
+    "text": "На даче в Лужках нет горячей воды зимой."
+   },
+   {
+    "entity": "дача в Лужках",
+    "kind": "place",
+    "text": "До дачи в Лужках полтора часа на электричке."
+   },
+   {
+    "entity": "реставрационная мастерская",
+    "kind": "place",
+    "text": "Реставрационная мастерская закрыта по понедельникам."
+   },
+   {
+    "entity": "реставрационная мастерская",
+    "kind": "place",
+    "text": "В реставрационной мастерской работают шесть человек."
+   },
+   {
+    "entity": "реставрационная мастерская",
+    "kind": "place",
+    "text": "Реставрационная мастерская получила грант на 2027 год."
+   },
+   {
+    "entity": "бассейн «Волна»",
+    "kind": "place",
+    "text": "Абонемент в бассейн «Волна» оформлен на Олега."
+   },
+   {
+    "entity": "бассейн «Волна»",
+    "kind": "place",
+    "text": "В бассейне «Волна» холодный душ."
+   },
+   {
+    "entity": "поликлиника на Лесной",
+    "kind": "place",
+    "text": "В поликлинике на Лесной запись по телефону с восьми."
+   },
+   {
+    "entity": "кафе «Мельница»",
+    "kind": "place",
+    "text": "В кафе «Мельница» хороший безглютеновый торт."
+   },
+   {
+    "entity": "кафе «Мельница»",
+    "kind": "place",
+    "text": "Кафе «Мельница» закрывается в семь вечера."
+   },
+   {
+    "entity": "поездка в Лиссабон",
+    "kind": "event",
+    "text": "Поездка в Лиссабон была в мае 2025 года."
+   },
+   {
+    "entity": "поездка в Лиссабон",
+    "kind": "event",
+    "text": "В поездке в Лиссабон семья жила у океана."
+   },
+   {
+    "entity": "стиральная машина",
+    "kind": "item",
+    "text": "Стиральная машина стоит в ванной."
+   },
+   {
+    "entity": "стиральная машина",
+    "kind": "item",
+    "text": "Стиральная машина протекала в июле 2026 года."
+   }
+  ]
+ },
+ "en": {
+  "owner": {
+   "name": "Vera Example",
+   "aliases": [
+    "Vera"
+   ]
+  },
+  "facts": [
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example restores old books."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example cannot stand the smell of oil paint."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example has a mild allergy to cat hair."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example drinks tea without sugar."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example does not eat raw onion."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example likes porridge with pears."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example wears reading glasses."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Bright light gives Vera Example migraines."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example gets up at six in the morning."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example never takes taxis."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example is learning Italian."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example reads German fluently."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example is afraid of heights."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example collects old postcards."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example knits jumpers for the winter."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example keeps a paper diary."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example prefers a window seat on trains."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example does not watch horror films."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example listens to the radio in the mornings."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example has blood tests twice a year."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example had a flu jab in October 2026."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example takes vitamin D in winter."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example got a driving licence in 2009."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example got married in 2012."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example finished a bookbinding course in 2016."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example pays the mortgage on the fifth of every month."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example is saving for a new bookbinding press."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example keeps the documents in a blue folder."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example supports moving the path in the courtyard."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example takes no work home at weekends."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example dreams of seeing the northern lights."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example buys bread at the bakery by the station."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example writes with the left hand."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example dislikes people being late."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example sings with the family at holidays."
+   },
+   {
+    "entity": "owner",
+    "kind": "person",
+    "text": "Vera Example wants the bills sent in one e-mail."
+   },
+   {
+    "entity": "Paul Example",
+    "kind": "person",
+    "text": "Paul Example works as an engineer at the water company."
+   },
+   {
+    "entity": "Paul Example",
+    "kind": "person",
+    "text": "Paul Example does not eat seafood."
+   },
+   {
+    "entity": "Paul Example",
+    "kind": "person",
+    "text": "Paul Example runs in the mornings."
+   },
+   {
+    "entity": "Paul Example",
+    "kind": "person",
+    "text": "Paul Example snores and sleeps with the window open."
+   },
+   {
+    "entity": "Paul Example",
+    "kind": "person",
+    "text": "Paul Example supports the local hockey team."
+   },
+   {
+    "entity": "Paul Example",
+    "kind": "person",
+    "text": "Paul Example's birthday is on 14 April."
+   },
+   {
+    "entity": "Paul Example",
+    "kind": "person",
+    "text": "Paul Example broke a collarbone in 2019."
+   },
+   {
+    "entity": "Tom Example",
+    "kind": "person",
+    "text": "Tom Example is in the sixth year at school."
+   },
+   {
+    "entity": "Tom Example",
+    "kind": "person",
+    "text": "Tom Example plays chess."
+   },
+   {
+    "entity": "Tom Example",
+    "kind": "person",
+    "text": "Tom Example is allergic to strawberries."
+   },
+   {
+    "entity": "Tom Example",
+    "kind": "person",
+    "text": "Tom Example is afraid of dogs."
+   },
+   {
+    "entity": "Tom Example",
+    "kind": "person",
+    "text": "Tom Example wears braces."
+   },
+   {
+    "entity": "Ben Example",
+    "kind": "person",
+    "text": "Ben Example goes to the reception class."
+   },
+   {
+    "entity": "Ben Example",
+    "kind": "person",
+    "text": "Ben Example will not sleep without a toy rabbit."
+   },
+   {
+    "entity": "Ben Example",
+    "kind": "person",
+    "text": "Ben Example is learning to skate."
+   },
+   {
+    "entity": "Ben Example",
+    "kind": "person",
+    "text": "Ben Example does not eat buckwheat."
+   },
+   {
+    "entity": "Adam Example",
+    "kind": "person",
+    "text": "Adam Example is four years younger than Vera Example."
+   },
+   {
+    "entity": "Adam Example",
+    "kind": "person",
+    "text": "Adam Example plays the guitar."
+   },
+   {
+    "entity": "Adam Example",
+    "kind": "person",
+    "text": "Adam Example does not drink alcohol."
+   },
+   {
+    "entity": "Adam Example",
+    "kind": "person",
+    "text": "Adam Example calls on Sundays."
+   },
+   {
+    "entity": "Helen Marsh",
+    "kind": "person",
+    "text": "Helen Marsh teaches geography at a school."
+   },
+   {
+    "entity": "Helen Marsh",
+    "kind": "person",
+    "text": "Helen Marsh is expecting a third child."
+   },
+   {
+    "entity": "Helen Marsh",
+    "kind": "person",
+    "text": "Helen Marsh cannot take aspirin."
+   },
+   {
+    "entity": "Helen Marsh",
+    "kind": "person",
+    "text": "Helen Marsh lives two stops away from Vera Example."
+   },
+   {
+    "entity": "Margaret Sample",
+    "kind": "person",
+    "text": "Margaret Sample lives alone and does the shopping herself."
+   },
+   {
+    "entity": "Margaret Sample",
+    "kind": "person",
+    "text": "Margaret Sample has high blood pressure."
+   },
+   {
+    "entity": "Margaret Sample",
+    "kind": "person",
+    "text": "Margaret Sample grows tomatoes on the balcony."
+   },
+   {
+    "entity": "Margaret Sample",
+    "kind": "person",
+    "text": "Margaret Sample hears badly in the left ear."
+   },
+   {
+    "entity": "Julia Finch",
+    "kind": "person",
+    "text": "Julia Finch runs a flower shop."
+   },
+   {
+    "entity": "Julia Finch",
+    "kind": "person",
+    "text": "Julia Finch is Tom's godmother."
+   },
+   {
+    "entity": "Julia Finch",
+    "kind": "person",
+    "text": "Julia Finch has not eaten meat since 2015."
+   },
+   {
+    "entity": "Julia Finch",
+    "kind": "person",
+    "text": "Julia Finch moved to a new house by the river."
+   },
+   {
+    "entity": "Mr Pemberton",
+    "kind": "person",
+    "text": "Mr Pemberton runs the workshop."
+   },
+   {
+    "entity": "Mr Pemberton",
+    "kind": "person",
+    "text": "Mr Pemberton goes on holiday every August."
+   },
+   {
+    "entity": "Mr Pemberton",
+    "kind": "person",
+    "text": "Mr Pemberton wants the reports on Fridays."
+   },
+   {
+    "entity": "Colin Webb",
+    "kind": "person",
+    "text": "Colin Webb lives one floor below."
+   },
+   {
+    "entity": "Colin Webb",
+    "kind": "person",
+    "text": "Colin Webb waters the plants when the family is away."
+   },
+   {
+    "entity": "Colin Webb",
+    "kind": "person",
+    "text": "Colin Webb complains about noise after ten."
+   },
+   {
+    "entity": "Martin Bell",
+    "kind": "person",
+    "text": "Martin Bell helps with repairs and charges little."
+   },
+   {
+    "entity": "Martin Bell",
+    "kind": "person",
+    "text": "Martin Bell lives next to the post office."
+   },
+   {
+    "entity": "Dr Osborne",
+    "kind": "person",
+    "text": "Dr Osborne has been the family's doctor since 2018."
+   },
+   {
+    "entity": "Dr Osborne",
+    "kind": "person",
+    "text": "Dr Osborne sees patients on Wednesday afternoons."
+   },
+   {
+    "entity": "the cat Biscuit",
+    "kind": "item",
+    "text": "The cat Biscuit eats dry food only."
+   },
+   {
+    "entity": "the cat Biscuit",
+    "kind": "item",
+    "text": "The cat Biscuit came from a shelter in 2021."
+   },
+   {
+    "entity": "the cat Biscuit",
+    "kind": "item",
+    "text": "The cat Biscuit hates the carrier."
+   },
+   {
+    "entity": "the car",
+    "kind": "item",
+    "text": "The family's car is blue."
+   },
+   {
+    "entity": "the car",
+    "kind": "item",
+    "text": "The car's winter tyres are in the brother's garage."
+   },
+   {
+    "entity": "the car",
+    "kind": "item",
+    "text": "The car passed its inspection in September 2026."
+   },
+   {
+    "entity": "the bicycle",
+    "kind": "item",
+    "text": "The bicycle has a new chain."
+   },
+   {
+    "entity": "the bicycle",
+    "kind": "item",
+    "text": "The bicycle was bought in 2020."
+   },
+   {
+    "entity": "the boiler",
+    "kind": "item",
+    "text": "The boiler is in the kitchen behind a door."
+   },
+   {
+    "entity": "the boiler",
+    "kind": "item",
+    "text": "The boiler is noisy in a strong wind."
+   },
+   {
+    "entity": "the piano",
+    "kind": "item",
+    "text": "The piano came from the grandmother."
+   },
+   {
+    "entity": "the piano",
+    "kind": "item",
+    "text": "The piano was tuned in the spring of 2026."
+   },
+   {
+    "entity": "the cottage in Elmsford",
+    "kind": "place",
+    "text": "Three apple trees grow at the cottage in Elmsford."
+   },
+   {
+    "entity": "the cottage in Elmsford",
+    "kind": "place",
+    "text": "The cottage in Elmsford has no hot water in winter."
+   },
+   {
+    "entity": "the cottage in Elmsford",
+    "kind": "place",
+    "text": "The cottage in Elmsford is an hour and a half away by train."
+   },
+   {
+    "entity": "the restoration workshop",
+    "kind": "place",
+    "text": "The restoration workshop is closed on Mondays."
+   },
+   {
+    "entity": "the restoration workshop",
+    "kind": "place",
+    "text": "Six people work at the restoration workshop."
+   },
+   {
+    "entity": "the restoration workshop",
+    "kind": "place",
+    "text": "The restoration workshop has a grant for 2027."
+   },
+   {
+    "entity": "the Wave pool",
+    "kind": "place",
+    "text": "The Wave pool pass is in Paul's name."
+   },
+   {
+    "entity": "the Wave pool",
+    "kind": "place",
+    "text": "The showers at the Wave pool are cold."
+   },
+   {
+    "entity": "the Forest Road clinic",
+    "kind": "place",
+    "text": "The Forest Road clinic takes calls from eight."
+   },
+   {
+    "entity": "the Mill cafe",
+    "kind": "place",
+    "text": "The Mill cafe has a good gluten-free cake."
+   },
+   {
+    "entity": "the Mill cafe",
+    "kind": "place",
+    "text": "The Mill cafe closes at seven in the evening."
+   },
+   {
+    "entity": "the Lisbon trip",
+    "kind": "event",
+    "text": "The Lisbon trip was in May 2025."
+   },
+   {
+    "entity": "the Lisbon trip",
+    "kind": "event",
+    "text": "On the Lisbon trip the family stayed by the ocean."
+   },
+   {
+    "entity": "the washing machine",
+    "kind": "item",
+    "text": "The washing machine is in the bathroom."
+   },
+   {
+    "entity": "the washing machine",
+    "kind": "item",
+    "text": "The washing machine leaked in July 2026."
+   }
+  ]
+ }
+}

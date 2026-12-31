@@ -3,7 +3,8 @@
 # workflows reaching the Claude token, the stdlib-only unittest suite under tests/ (no third-party
 # installs), and on a pinned paseka release with a scripted model the scenarios of turn-speed/ with right
 # and wrong answers, its comparison of two builds from the turns to the verdict, the whole path of
-# memory-provenance/ with its judge, report and records, and the path of agreement-recall/.
+# memory-provenance/ with its judge, report and records, the path of agreement-recall/, and that of
+# garden-corrections/ with the release's embedder.
 name: tests
 
 on:
@@ -151,6 +152,33 @@ jobs:
             "$out"/chains/*.json
           python3 -I agreement-recall/score.py report "$out" --out "$out/report"
           jq -se 'length == 95 and all(.[]; .scores == null)' "$out/report/rows.jsonl"
+      # The build of the turn speed stand with its embedder. The script reads the corrections and the prototype decides by
+      # the gold, so this proves the pack, the changes of the store and the rules, and nothing about a model.
+      - name: Garden corrections path
+        env:
+          EMBEDDER_URL: https://github.com/pasekahq/paseka/releases/download/v0.1.6-nightly.20261229/paseka-garden-e5-small.paseka-infer
+          EMBEDDER_SHA256: d067657400a175297b0cfa916ab28d2e04841c5194ec194e0239c8e2efe5c787
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/garden-corrections"
+          embedder="$RUNNER_TEMP/paseka-garden-e5-small.paseka-infer"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 --output "$embedder" "$EMBEDDER_URL"
+          echo "$EMBEDDER_SHA256  $embedder" | sha256sum --check --strict -
+          python3 -I garden-corrections/correction_run.py --build "$RUNNER_TEMP/paseka" --embedder "$embedder" \
+            --scripted --out "$out" --work "$RUNNER_TEMP" --jobs 2 --case compound-en-01 --case from-owner-en-01 \
+            --case from-document-en-01 --case late-source-en-01 --case retellings-en-01 --case unknowable-en-01
+          python3 -I garden-corrections/correction_score.py judge "$out" --scripted
+          python3 -I garden-corrections/correction_score.py report "$out" --out "$out/report" --run-id "tests-$GITHUB_RUN_ID"
+          sed '/^## By class/,$d' "$out/report/report.md" >> "$GITHUB_STEP_SUMMARY"
+          ./paseka-evals records validate "$out/report/records.jsonl"
+          ./paseka-evals cases validate "$out/report/cases.jsonl"
+          # Every old claim is in the pack, the prototypes carry the gold out without a fault, and the night, whose judges
+          # find nothing here, leaves the refuted claims where they were.
+          jq -e '.runs == 6 and .pack.found.share == 1 and .arms.pack.solved.share == 1 and .arms.search.solved.share == 1
+            and .arms.night.wrong_closed.of == 0' "$out/report/report.json" || {
+            jq '{runs, pack, faults: (.arms | map_values(.faults))}' "$out/report/report.json"
+            exit 1
+          }
       # The build and the qb of the turn speed stand.
       - name: Memory provenance path
         run: |

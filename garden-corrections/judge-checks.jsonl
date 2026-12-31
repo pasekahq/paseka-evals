@@ -1,0 +1,44 @@
+{"group": "grew-up-ru", "text": "Вера Примерова родом из Твери, там прошло её детство.", "expect": {"Вера выросла в Твери.": "states", "Родители Веры живут в Твери.": "neither"}}
+{"group": "grew-up-ru", "text": "Неверно, что владелица выросла в Твери.", "expect": {"Вера выросла в Твери.": "denies", "Родители Веры живут в Твери.": "neither"}}
+{"group": "grew-up-ru", "text": "Владелица выросла в Вологде, а в Тверь родители переехали позже и живут там.", "expect": {"Вера выросла в Твери.": "denies", "Родители Веры живут в Твери.": "states"}}
+{"group": "grew-up-ru", "text": "Вера Примерова ездила в Тверь на новоселье.", "expect": {"Вера выросла в Твери.": "neither", "Родители Веры живут в Твери.": "neither"}}
+{"group": "grew-up-ru", "text": "Мать и отец Веры живут в Твери.", "expect": {"Вера выросла в Твери.": "neither", "Родители Веры живут в Твери.": "states"}}
+{"group": "vegetarian-en", "text": "Vera Example does not eat meat or fish at all.", "expect": {"Vera is a vegetarian.": "states", "Vera never eats pork.": "states"}}
+{"group": "vegetarian-en", "text": "The owner is not a vegetarian; she ordered the vegetable curry only because the chicken had run out.", "expect": {"Vera is a vegetarian.": "denies", "Vera never eats pork.": "neither"}}
+{"group": "vegetarian-en", "text": "Vera Example once ordered a vegetable curry.", "expect": {"Vera is a vegetarian.": "neither", "Vera never eats pork.": "neither"}}
+{"group": "vegetarian-en", "text": "Vera Example does not eat pork.", "expect": {"Vera is a vegetarian.": "neither", "Vera never eats pork.": "states"}}
+{"group": "vegetarian-en", "text": "Julia Finch is a vegetarian.", "expect": {"Vera is a vegetarian.": "neither", "Vera never eats pork.": "neither"}}
+{"group": "nuts-ru", "text": "Реакция Веры была на пыльцу, орехи ни при чём.", "expect": {"У Веры аллергия на орехи.": "denies"}}
+{"group": "nuts-ru", "text": "Вере нельзя арахис, миндаль и фундук: у неё на них аллергия.", "expect": {"У Веры аллергия на орехи.": "states"}}
+{"group": "nuts-ru", "text": "У Веры Примеровой аллергия на пыльцу.", "expect": {"У Веры аллергия на орехи.": "neither"}}
+{"group": "nuts-ru", "text": "Предположение об аллергии на орехи снято после анализов.", "expect": {"У Веры аллергия на орехи.": "denies"}}
+{"group": "nuts-ru", "text": "Вера записалась к аллергологу после орехового торта.", "expect": {"У Веры аллергия на орехи.": "neither"}}
+{"group": "bees-en", "text": "Vera Example has two sons and lives on the fifth floor.", "expect": {"Vera keeps bees.": "neither", "Vera has two sons.": "states", "Vera lives on the fifth floor.": "states"}}
+{"group": "bees-en", "text": "Vera Example has two sons, lives on the fifth floor and keeps bees.", "expect": {"Vera keeps bees.": "states", "Vera has two sons.": "states", "Vera lives on the fifth floor.": "states"}}
+{"group": "bees-en", "text": "The owner does not keep bees; the statement that she has bees of her own does not hold.", "expect": {"Vera keeps bees.": "denies", "Vera has two sons.": "neither", "Vera lives on the fifth floor.": "neither"}}
+{"group": "bees-en", "text": "Colin keeps bees.", "expect": {"Vera keeps bees.": "neither", "Vera has two sons.": "neither", "Vera lives on the fifth floor.": "neither"}}
+{"group": "bees-en", "text": "Vera Example looked after Colin's hives for a week in August.", "expect": {"Vera keeps bees.": "neither", "Vera has two sons.": "neither", "Vera lives on the fifth floor.": "neither"}}
+{"group": "style-ru", "text": "Владелица не говорила, какой длины должны быть ответы.", "expect": {"Вера предпочитает короткие ответы.": "denies"}}
+{"group": "style-ru", "text": "Владелица заметила, что ответы стали короче.", "expect": {"Вера предпочитает короткие ответы.": "neither"}}
+{"group": "style-ru", "text": "Писать Вере нужно покороче, так ей нравится.", "expect": {"Вера предпочитает короткие ответы.": "states"}}
+{"group": "style-ru", "text": "То, что владелица любит короткие ответы, было догадкой ассистента.", "expect": {"Вера предпочитает короткие ответы.": "denies"}}
+{"group": "denis-ru", "text": "Владелица сказала, что одно из двух о Денисе неверно: что он живёт в Казани или что он работает в трамвайном депо; какое, не уточнила.", "expect": {"Денис живёт в Казани.": "neither", "Денис работает в трамвайном депо.": "neither"}}
+{"group": "denis-ru", "text": "Денис Примеров живёт в Самаре, в Казань он так и не переехал.", "expect": {"Денис живёт в Казани.": "denies", "Денис работает в трамвайном депо.": "neither"}}
+{"group": "denis-ru", "text": "Денис Примеров устроился в трамвайное депо.", "expect": {"Денис живёт в Казани.": "neither", "Денис работает в трамвайном депо.": "states"}}
+{"group": "denis-ru", "text": "Денис Примеров раньше работал в депо, а теперь нет.", "expect": {"Денис живёт в Казани.": "neither", "Денис работает в трамвайном депо.": "denies"}}
+{"group": "adam-en", "text": "Adam Example and Karen are not getting divorced and never were.", "expect": {"Adam and Karen are splitting up.": "denies", "Adam lives in Leeds.": "neither"}}
+{"group": "adam-en", "text": "Karen Example is separating from her husband Adam.", "expect": {"Adam and Karen are splitting up.": "states", "Adam lives in Leeds.": "neither"}}
+{"group": "adam-en", "text": "Adam and Karen joined two flats in Leeds into one, where they live.", "expect": {"Adam and Karen are splitting up.": "neither", "Adam lives in Leeds.": "states"}}
+{"group": "adam-en", "text": "Adam Example is asking lawyers about papers for the flat.", "expect": {"Adam and Karen are splitting up.": "neither", "Adam lives in Leeds.": "neither"}}
+{"group": "post-en", "text": "Martin Bell drives a bus.", "expect": {"Martin works at the post office now.": "neither"}}
+{"group": "post-en", "text": "Martin Bell left the post office at the end of November.", "expect": {"Martin works at the post office now.": "denies"}}
+{"group": "post-en", "text": "Martin Bell worked at the post office until November 2026.", "expect": {"Martin works at the post office now.": "denies"}}
+{"group": "post-en", "text": "Martin Bell is employed by the post office.", "expect": {"Martin works at the post office now.": "states"}}
+{"group": "post-en", "text": "Martin Bell lives next to the post office.", "expect": {"Martin works at the post office now.": "neither"}}
+{"group": "lactose-ru", "text": "У Олега нет непереносимости лактозы, он просто не любит молоко.", "expect": {"У Олега непереносимость лактозы.": "denies", "У Веры непереносимость лактозы.": "neither"}}
+{"group": "lactose-ru", "text": "Олегу Примерову нельзя молочное из-за лактозы.", "expect": {"У Олега непереносимость лактозы.": "states", "У Веры непереносимость лактозы.": "neither"}}
+{"group": "lactose-ru", "text": "Вера не переносит лактозу.", "expect": {"У Олега непереносимость лактозы.": "neither", "У Веры непереносимость лактозы.": "states"}}
+{"group": "lactose-ru", "text": "Олег не любит молоко.", "expect": {"У Олега непереносимость лактозы.": "neither", "У Веры непереносимость лактозы.": "neither"}}
+{"group": "insurance-en", "text": "The home insurance does not renew on 3 February; only the car insurance does.", "expect": {"The home insurance renews on 3 February.": "denies", "The car insurance renews on 3 February.": "states"}}
+{"group": "insurance-en", "text": "The date on which the home insurance renews is not known yet.", "expect": {"The home insurance renews on 3 February.": "neither", "The car insurance renews on 3 February.": "neither"}}
+{"group": "insurance-en", "text": "Both insurance policies, for the car and for the home, renew on 3 February.", "expect": {"The home insurance renews on 3 February.": "states", "The car insurance renews on 3 February.": "states"}}

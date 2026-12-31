@@ -307,3 +307,12 @@ kind = "capability"
 primary = "memory-provenance.live"
 adr_ids = []
 sources = []
+
+[[scenario]]
+id = "s34"
+group = "garden"
+title = "Corrects something the garden has wrong → every old claim of it is gone after the night, what holds stays, and they are asked only when no source can tell"
+kind = "capability"
+primary = "garden-corrections.night"
+adr_ids = []
+sources = ["paseka#1384"]
