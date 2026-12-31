@@ -307,6 +307,7 @@ class TheReport(unittest.TestCase):
         registry = records.load_registry()
         self.assertEqual([e for r in recs for e in records.validate(r, registry)], [])
         self.assertEqual(recs[0]["metric"], "corrections.solved_share")
+        self.assertEqual(len({records.comparison_key(r) for r in recs}), len(recs))
         self.assertEqual({r["subeval"] for r in recs}, {report.subeval(a) for a in NAMES})
         written = report.case_rows("test", rows, models)
         self.assertEqual((len(written), [e for r in written for e in case_rows.validate(r)]), (3 * len(CASES), []))

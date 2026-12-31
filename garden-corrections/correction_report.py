@@ -42,7 +42,7 @@ def build_records(plan: dict, said: dict, models: dict, *, complete: bool, run: 
         rec = records.record(metric, round(value, 6) if unit == "share" else value, unit=unit, n=n,
                              dataset={"id": plan["dataset"], "sha256": plan["sha256"], "subset": None,
                                       "origin": "synthetic"}, stage=STAGE, run=run, producer=dict(PRODUCER),
-                             slice_=slice_, setting={} if arm == "night" else {"prototype": plan["prototype"]},
+                             slice_=slice_, setting={"arm": arm} | ({} if arm == "night" else {"prototype": plan["prototype"]}),
                              subject=plan["subject"], models=models, status="measured" if complete else "partial")
         rec.update(version=records.V11, eval=EVAL, subeval=subeval(arm), n_total=n, epochs=plan["epochs"],
                    scorer=dict(SCORER))
