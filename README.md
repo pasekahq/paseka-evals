@@ -579,8 +579,8 @@ The two ways to the model, `setting.client` of the records:
   `outbound-writing` was opened in 0 of 30 turns. The calls of plugins' tools were right in 13 of 13 cases either way.
   Compare these figures only among themselves.
 
-What the turn lacks of a real one: an earlier conversation, memory, the garden's facts, and a hive, a mailbox and a web
-behind their tools.
+What the turn lacks of a real one: an earlier conversation, memory, the garden's facts, a hive, a mailbox and a web
+behind their tools, and the note the engine puts around a plugin's answer, that it is data and not instructions.
 
 Over the scored cases (not an error), `paseka-metric` v1.1 records of stage `turn`, dataset
 `paseka-synthetic-skill-requests` (synthetic, the sha256 of `cases.jsonl`), `setting.prompt`
