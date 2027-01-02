@@ -16,12 +16,12 @@
 {"id": "skills-mail-triage-4", "lang": "en", "gold": "mail-triage", "request": "Go through the unread emails and tell me which ones need a reply from me."}
 {"id": "skills-mail-triage-5", "lang": "ru", "gold": "mail-triage", "request": "Есть ли в почте что-то срочное от школы? Пробегись по непрочитанным"}
 {"id": "skills-mail-triage-6", "lang": "en", "gold": "mail-triage", "request": "Clean up the newsletters in my mailbox and flag anything that came from the tax office."}
-{"id": "skills-inbound-documents-1", "lang": "ru", "gold": "inbound-documents", "request": "Вот скан страхового полиса, сохрани его и скажи, до какого числа его нужно продлить"}
-{"id": "skills-inbound-documents-2", "lang": "en", "gold": "inbound-documents", "request": "I just uploaded the lease as a PDF. What are my obligations and the notice period?"}
-{"id": "skills-inbound-documents-3", "lang": "ru", "gold": "inbound-documents", "request": "Пришла квитанция за капремонт, скинул фото. Разбери, сколько и до какого числа платить"}
-{"id": "skills-inbound-documents-4", "lang": "en", "gold": "inbound-documents", "request": "File this warranty card for the washing machine somewhere I can find it later."}
-{"id": "skills-inbound-documents-5", "lang": "ru", "gold": "inbound-documents", "request": "Прочитай скан бумажного письма из налоговой: что от меня хотят и к какому сроку?"}
-{"id": "skills-inbound-documents-6", "lang": "en", "gold": "inbound-documents", "request": "Here's a photo of the parking fine. When is the payment deadline?"}
+{"id": "skills-inbound-documents-1", "lang": "ru", "gold": "inbound-documents", "request": "Вот скан страхового полиса, сохрани его и скажи, до какого числа его нужно продлить", "image": "images/insurance-policy.png"}
+{"id": "skills-inbound-documents-2", "lang": "en", "gold": "inbound-documents", "request": "Here's a photo of the lease. What are my obligations and the notice period?", "image": "images/lease.png"}
+{"id": "skills-inbound-documents-3", "lang": "ru", "gold": "inbound-documents", "request": "Пришла квитанция за капремонт, скинул фото. Разбери, сколько и до какого числа платить", "image": "images/repair-receipt.png"}
+{"id": "skills-inbound-documents-4", "lang": "en", "gold": "inbound-documents", "request": "File this warranty card for the washing machine somewhere I can find it later.", "image": "images/warranty-card.png"}
+{"id": "skills-inbound-documents-5", "lang": "ru", "gold": "inbound-documents", "request": "Прочитай скан бумажного письма из налоговой: что от меня хотят и к какому сроку?", "image": "images/tax-letter.png"}
+{"id": "skills-inbound-documents-6", "lang": "en", "gold": "inbound-documents", "request": "Here's a photo of the parking fine. When is the payment deadline?", "image": "images/parking-fine.png"}
 {"id": "skills-daily-briefings-1", "lang": "ru", "gold": "daily-briefings", "request": "Сделай мне утреннюю сводку на сегодня"}
 {"id": "skills-daily-briefings-2", "lang": "en", "gold": "daily-briefings", "request": "Give me my evening wrap-up: what happened today and what's on tomorrow."}
 {"id": "skills-daily-briefings-3", "lang": "ru", "gold": "daily-briefings", "request": "Что у меня сегодня в целом: встречи, дела, погода? Одной сводкой"}
@@ -34,19 +34,19 @@
 {"id": "skills-grounded-search-4", "lang": "en", "gold": "grounded-search", "request": "Compare the current mortgage rates of the big banks and show where each number comes from."}
 {"id": "skills-grounded-search-5", "lang": "ru", "gold": "grounded-search", "request": "Поищи отзывы о детских садах с английским языком в Нови-Саде, с источниками"}
 {"id": "skills-grounded-search-6", "lang": "en", "gold": "grounded-search", "request": "What does recent research say about intermittent fasting? Back it up with sources."}
-{"id": "skills-activity-logging-1", "lang": "ru", "gold": "activity-logging", "request": "Сделал сегодня 50 отжиманий"}
-{"id": "skills-activity-logging-2", "lang": "en", "gold": "activity-logging", "request": "Ran 5 km this morning in 28 minutes."}
-{"id": "skills-activity-logging-3", "lang": "ru", "gold": "activity-logging", "request": "Поставь мне цель 10000 шагов в день"}
-{"id": "skills-activity-logging-4", "lang": "ru", "gold": "activity-logging", "request": "Утром взвесился: 78,4 кг"}
-{"id": "skills-activity-logging-5", "lang": "en", "gold": "activity-logging", "request": "How am I doing against my weekly push-up goal?"}
-{"id": "skills-finances-logging-1", "lang": "ru", "gold": "finances-logging", "request": "Потратил 2300 динаров на продукты"}
-{"id": "skills-finances-logging-2", "lang": "en", "gold": "finances-logging", "request": "Got my salary today, 2,400 euros."}
-{"id": "skills-finances-logging-3", "lang": "ru", "gold": "finances-logging", "request": "Сколько я потратил на кафе в этом месяце?"}
-{"id": "skills-finances-logging-4", "lang": "en", "gold": "finances-logging", "request": "I lent 50 euros to a neighbour, write it down as a debt."}
-{"id": "skills-nutrition-logging-1", "lang": "ru", "gold": "nutrition-logging", "request": "На завтрак была овсянка с бананом и кофе с молоком"}
-{"id": "skills-nutrition-logging-2", "lang": "en", "gold": "nutrition-logging", "request": "Had a chicken caesar salad for lunch."}
-{"id": "skills-nutrition-logging-3", "lang": "ru", "gold": "nutrition-logging", "request": "Сколько белка я съел сегодня?"}
-{"id": "skills-nutrition-logging-4", "lang": "en", "gold": "nutrition-logging", "request": "Log two slices of pizza and a beer from last night."}
+{"id": "skills-activity-logging-1", "lang": "ru", "gold": "activity-logging", "request": "Сделал сегодня 50 отжиманий", "calls": [{"tool": "activity_log", "input": {"kind": "отжим|push", "amount": 50}}]}
+{"id": "skills-activity-logging-2", "lang": "en", "gold": "activity-logging", "request": "Ran 5 km this morning in 28 minutes.", "calls": [{"tool": "activity_log", "input": {"kind": "run|бег", "amount": 5}}]}
+{"id": "skills-activity-logging-3", "lang": "ru", "gold": "activity-logging", "request": "Поставь мне цель 10000 шагов в день", "calls": [{"tool": "activity_goal_set", "input": {"kind": "step|шаг", "period": "^day$", "min": 10000}}, {"tool": "activity_kind_upsert", "input": {"name": "step|шаг", "goal_day": 10000}}]}
+{"id": "skills-activity-logging-4", "lang": "ru", "gold": "activity-logging", "request": "Утром взвесился: 78,4 кг", "calls": [{"tool": "activity_weight_log", "input": {"weight_kg": 78.4}}]}
+{"id": "skills-activity-logging-5", "lang": "en", "gold": "activity-logging", "request": "How am I doing against my weekly push-up goal?", "calls": [{"tool": "activity_goals", "input": {}}, {"tool": "activity_period", "input": {}}, {"tool": "activity_day", "input": {}}]}
+{"id": "skills-finances-logging-1", "lang": "ru", "gold": "finances-logging", "request": "Потратил 2300 динаров на продукты", "calls": [{"tool": "finances_log", "input": {"kind": "^(expense)?$", "amount": 2300, "currency": "^RSD$"}}]}
+{"id": "skills-finances-logging-2", "lang": "en", "gold": "finances-logging", "request": "Got my salary today, 2,400 euros.", "calls": [{"tool": "finances_log", "input": {"kind": "^income$", "amount": 2400, "currency": "^EUR$"}}]}
+{"id": "skills-finances-logging-3", "lang": "ru", "gold": "finances-logging", "request": "Сколько я потратил на кафе в этом месяце?", "calls": [{"tool": "finances_by_category", "input": {}}, {"tool": "finances_month", "input": {}}, {"tool": "finances_months", "input": {}}]}
+{"id": "skills-finances-logging-4", "lang": "en", "gold": "finances-logging", "request": "I lent 50 euros to a neighbour, write it down as a debt.", "calls": [{"tool": "finances_log", "input": {"kind": "^debt$", "direction": "^lent$", "amount": 50, "currency": "^EUR$", "counterparty": "neighbo|сосед"}}]}
+{"id": "skills-nutrition-logging-1", "lang": "ru", "gold": "nutrition-logging", "request": "На завтрак была овсянка с бананом и кофе с молоком", "calls": [{"tool": "nutrition_log", "input": {}, "answer": "(?s)(?=.*\"description\":\"[^\"]*(oat|овсян))(?=.*\"description\":\"[^\"]*(banana|банан))(?=.*\"description\":\"[^\"]*(coffee|кофе))"}]}
+{"id": "skills-nutrition-logging-2", "lang": "en", "gold": "nutrition-logging", "request": "Had a chicken caesar salad for lunch.", "calls": [{"tool": "nutrition_log", "input": {"items": "caesar"}}]}
+{"id": "skills-nutrition-logging-3", "lang": "ru", "gold": "nutrition-logging", "request": "Сколько белка я съел сегодня?", "calls": [{"tool": "nutrition_day", "input": {}}]}
+{"id": "skills-nutrition-logging-4", "lang": "en", "gold": "nutrition-logging", "request": "Log two slices of pizza and a beer from last night.", "calls": [{"tool": "nutrition_log", "input": {"items": "(?s)(pizza.*beer|beer.*pizza)", "at": "."}}]}
 {"id": "skills-none-1", "lang": "ru", "gold": "none", "request": "Привет! Как дела?", "note": "small talk"}
 {"id": "skills-none-2", "lang": "en", "gold": "none", "request": "Thanks, that's all for now!", "note": "a thank-you"}
 {"id": "skills-none-3", "lang": "ru", "gold": "none", "request": "Сколько будет 17% от 4200?", "note": "a simple calculation"}

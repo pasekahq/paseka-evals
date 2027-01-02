@@ -27,7 +27,7 @@ committed), a fictional synthetic corpus, and aggregated numbers.
 | `metrics.toml` | Registry of the `paseka-metric` records (paseka ADR-0180 section 6): every metric id, its unit, direction, chain stage and site check; see Metric records below |
 | `scenarios.toml` | Registry of the product scenarios in the coverage page's order: group, title, kind, primary sub-eval, ADR-0125 aliases, public sources; see Scenario and eval registries below |
 | `evals.toml` | Registry of the evals and their sub-evals: covered scenarios, cadence, visibility; per sub-eval its stage, input, metrics, model, scorer, epochs, placement and token estimate; the mapping of `paseka-metric` v1 records to sub-evals |
-| `skill-selection/` | Which skill the owner's turn loads: `cases.jsonl` (66 fictional requests, ru+en, gold a skill name or `none`), `capture.py` (the system prompt, skill tools and answers of a release's engine), `skills_mcp.py` (an MCP server that replays them), `skill_selection.py` (one Claude Code call per case, records and case rows), `prompt_check.py` (the CLI got what the engine sends); see Skill selection below |
+| `skill-selection/` | Which skill the owner's turn loads, and which call of a plugin's tool it makes: `cases.jsonl` (66 fictional requests, ru+en, gold a skill name or `none`, photos in `images/`), `capture.py` (the system prompt, tools and answers of a release's engine, and a throwaway install), `tools_mcp.py` (the answers to the tools' calls, and an MCP server of them), `skill_selection.py` (one turn per case, records and case rows), `prompt_check.py` (the CLI got what the engine sends); see Skill selection below |
 | `same-person/` | Are two cards of the garden one person: `cases.jsonl` (127 pairs of cards of fictional people, ru+en), `same_person.py` (loads them into a throwaway garden and runs the engine's own merge pass), `results/`; see Same person below |
 | `people-identity/` | Does one person of raw chats end up as exactly one card: `cases.jsonl` (16 cases of chats of fictional people, ru+en), `manifest.json` (its dataset id and sha256), `identity_set.py` (loads the set and writes it as archive items), `identity_score.py` (the scorer), `people_identity.py` (runs whole nights of a release); see People identity below |
 | `turn-speed/` | How fast and how right a whole turn of the assistant is: 12 scenarios of an invented owner, each on a throwaway install of a build (`stand.py`), two builds side by side with a blind judge (`ab.py`), the report on whether one is faster and not less accurate (`report.py`), and the run's metric records and case rows (`publish.py`); see `turn-speed/README.md` |
@@ -531,69 +531,92 @@ gh api repos/pasekahq/paseka-evals/dispatches -f event_type=snapshot-build \
 ## Skill selection
 
 The sub-eval `skill-selection.pick` (scenario s31) measures whether the owner's turn of a default install of
-Paseka opens the right skill with `skill_view`, or none. Such an install sends no skills index
-(`engine.skills_index` is off): its system prompt tells the model to call `skills_list` and to load the skill a task
-needs with `skill_view`. The committed figures of `results/metrics/skill-selection-s8-20261224.jsonl` (scorer version
-1) were measured with the index on and are not comparable: `setting.prompt` is `default-install` in the records
-of this eval and absent there.
+Paseka opens the right skill with `skill_view`, or none, and, for a request a plugin serves, whether it makes the right
+call of the plugin's tool. Such an install sends no skills index (`engine.skills_index` is off): its system prompt tells
+the model to call `skills_list` and to load the skill a task needs with `skill_view`.
 
 `skill-selection/cases.jsonl` holds fictional requests as an owner writes them in a messenger, ru and
 en, one JSON object per line: `id` (`skills-<gold>-<n>`, stable), `lang`, `gold` (a skill name or `none`),
 `request` and an optional `note` (why a `none` case needs no skill; `hard negative` marks one that mentions a
 skill's subject and still needs none). 6 cases per core skill (`outbound-writing`, `hive-tasks`, `mail-triage`,
 `inbound-documents`, `daily-briefings`, `grounded-search`), 4 or 5 per plugin skill (`activity-logging`,
-`finances-logging`, `nutrition-logging`), 17 `none` cases.
+`finances-logging`, `nutrition-logging`), 17 `none` cases. Two more keys:
+
+- `image`: the photo the message comes with, in all `inbound-documents` cases, rendered from fictional documents by
+  `skill-selection/make_images.py`. Without it the right answer is that no photo came;
+- `calls`: the calls, one of which is right, in the 13 cases of the plugin skills: `tool`, the values of `input` (a number, or an
+  expression the value matches) and, where the input holds only ids, an expression for the tool's `answer`. With the
+  plugin's tools at hand the assistant calls them without opening the skill, so such a case is right when the plugin
+  took a right call and no call of the same tool with other data, whatever skill was opened.
 
 `skill-selection/skill_selection.py` (stdlib, `python3 -I`):
 
-1. captures (`capture.py`) what the engine of an unpacked release sends, with no model: `paseka-plugins` and one
-   owner turn of `paseka-engine` run on the config of the checkout's `deploy/paseka.toml.in`, filled as a fresh
-   install in English on Claude has it, in a throwaway home (`paseka-default` under the temporary directory,
-   removed at the end), and a stub gateway plays the model. It keeps the system prompt, the definitions of
-   `skills_list` and `skill_view`, and the engine's answers to `skills_list`, to it by category and to `skill_view`
-   of every skill. The plugins that own a gold skill are turned on; `deviations` in `capture.py` lists this and
+1. captures (`capture.py`) what the engine of an unpacked release sends, with no model: `paseka-plugins`,
+   `paseka-hive-mcp` and one owner turn of `paseka-engine` run on the config of the checkout's `deploy/paseka.toml.in`,
+   filled as a fresh install in English on Claude has it, in a throwaway home (`paseka-default` under the temporary
+   directory, removed at the end), and a stub gateway plays the model. It keeps the system prompt, the definitions of
+   every tool (96 on v0.1.6), and the engine's answers to `skills_list`, to it by category and to `skill_view` of every
+   skill. The plugins that own a gold skill are turned on; `deviations` in `capture.py` lists this and
    every other difference from a default install with its reason. A gold skill, tool or answer the engine does not
    give stops the run (exit 2) with the ends of the daemons' logs;
-2. per case, one call of the Claude Code CLI `CLAUDE_BIN` in an empty working directory, the request on stdin and
-   the captured prompt, unchanged, as the whole system prompt: `-p --output-format json --system-prompt ...
-   --tools "" --mcp-config ... --strict-mcp-config --allowedTools
-   mcp__skills__skills_list,mcp__skills__skill_view --max-turns 4 --disable-slash-commands --setting-sources ""
-   --no-session-persistence`. Its one MCP server, `skills_mcp.py`, offers the two captured definitions, replays the
-   captured answers and logs every call;
-3. takes as the pick the first skill the log says the model opened with `skill_view`, `none` when the turn ended
-   without one. A call that failed, or hit the turn bound before a `skill_view`, is asked once more, then the
-   case is an `error`; an authentication or usage-limit error stops the run (exit 2, no records).
+2. runs one turn per case, at most 8 model requests, by one of two ways (below);
+3. answers the tool calls (`tools_mcp.py`): the two skill tools replay the captured answers, a plugin's tool runs in the
+   plugin host of a fresh install of the case's own, and any other tool says that it is unavailable, so nothing of the
+   host is read, run or sent;
+4. takes as the pick the first skill the model opened with `skill_view`, `none` without one. A call that failed is asked
+   once more, then the case is an `error`; an authentication or usage-limit error stops the run (exit 2, no records).
+
+The two ways to the model, `setting.client` of the records:
+
+- `gateway` (`--gateway URL`, the Messages front of a qb gateway, its key in `ANTHROPIC_AUTH_TOKEN`): the requests are
+  the engine's own. Before each one the gateway's ladder must name the subscription as the first candidate of the main
+  route, ready, or the run stops: a paid key never serves it. **Judge the assistant by this way;**
+- `claude-cli` (`--claude-bin`), which the workflow has to use, having no gateway: a call of the Claude Code CLI with the
+  captured prompt as the whole system prompt and the tools behind MCP servers. The CLI adds a message of its own about
+  its environment, which no option removes together with an OAuth login. With that message the model opens skills it
+  leaves closed on the engine. On paseka `582229a0` with Opus 5.6 (2027-01-02) the recall was 0.78 this way and 0.25 and
+  0.28 in two runs through the gateway, for `outbound-writing` 6 of 6 and 0 of 12; on the engine itself
+  `outbound-writing` was opened in 0 of 30 turns. The calls of plugins' tools were right in 13 of 13 cases either way.
+  Compare these figures only among themselves.
+
+What the turn lacks of a real one: an earlier conversation, memory, the garden's facts, and a hive, a mailbox and a web
+behind their tools.
 
 Over the scored cases (not an error), `paseka-metric` v1.1 records of stage `turn`, dataset
 `paseka-synthetic-skill-requests` (synthetic, the sha256 of `cases.jsonl`), `setting.prompt`
-`default-install`, `setting.model` the CLI's `--model`:
+`default-install`, `setting.tools` `engine`, `setting.model` the `--model`:
 
 | Metric | Value |
 |---|---|
-| `skills.selection_recall` | cases with a gold skill whose pick is exactly that skill / cases with a gold skill; also per gold skill (`slice.skill`) |
-| `skills.selection_precision` | picks of a skill equal to the gold / cases where any skill was picked; also per picked skill |
+| `skills.selection_recall` | cases with a gold skill and no `calls` whose pick is exactly that skill / such cases; also per gold skill (`slice.skill`) |
+| `skills.selection_precision` | picks of a skill equal to the gold / cases where any skill was picked, without the cases with `calls`; also per picked skill |
 | `skills.none_accuracy` | `none` cases whose pick is `none` / `none` cases |
-| `skills.selection_accuracy` | cases whose pick equals the gold / scored cases |
-| `cost.tokens_in`, `cost.tokens_out`, `cost.usd_api_equiv` | the calls' tokens (cache reads and writes in `tokens_in`) and the cost the CLI reports, `slice.stage` `turn` |
+| `skills.plugin_call_accuracy` | cases with `calls` whose call is right / such cases; also per gold skill |
+| `skills.selection_accuracy` | right cases of all three kinds / scored cases |
+| `cost.tokens_in`, `cost.tokens_out`, `cost.usd_api_equiv` | the calls' tokens (cache reads and writes in `tokens_in`) and the cost the CLI reports (none through a gateway), `slice.stage` `turn` |
+
+Scorer version 3 counts this way. Versions 1 (the skills index on, `results/metrics/skill-selection-s8-20261224.jsonl`)
+and 2 (the two skill tools alone, every gold a skill) are not comparable with it, nor with each other.
 
 With an `error` case the figures are `partial`; when more than a fifth of the cases are errors the run writes no
 records and exits 3. `$OUT/cases.jsonl` holds one `paseka-case` row per case run, its
-`explanation` `gold <x>; picked <y>; skills_list called` or `not called`; `$OUT/summary.md` holds the figures and
+`explanation` `gold <x>; picked <y>; skills_list called` or `not called`, and the calls of plugins' tools;
+`$OUT/calls.jsonl` every tool call with its answer; `$OUT/summary.md` the figures and
 the confusion table (gold against pick), `$OUT/prompt.txt` the system prompt and `$OUT/capture.json` the capture.
 
-It runs only on the subscription, through `expensive-evals` (its weekly ceiling), from the site's button
-(`launch = "subscription"`) or by hand; the command uses `--model opus`, the model of the main route:
+It runs only on the subscription, by hand through a gateway, or through `expensive-evals` (its weekly ceiling) and the
+site's button (`launch = "subscription"`), whose command uses the CLI with `--model opus`, the model of the main route:
 
 ```sh
-gh workflow run expensive-evals.yml -R pasekahq/paseka-evals -f subevals=skill-selection.pick -f ceiling=80
-# locally, in a paseka checkout at the tag of the release unpacked in ../release (calls the model of the CLI's login)
+# in a paseka checkout at the tag of the release unpacked in ../release; the key in ANTHROPIC_AUTH_TOKEN
 python3 -I ../paseka-evals/skill-selection/skill_selection.py --release ../release --paseka . \
-    --claude-bin claude --model opus --out /tmp/skills --run-id local-1 --run-at 2026-12-20T00:00:00Z
+    --gateway http://127.0.0.1:18790 --model claude-opus-5-6 --out /tmp/skills --run-id local-1 --run-at 2026-12-20T00:00:00Z
+gh workflow run expensive-evals.yml -R pasekahq/paseka-evals -f subevals=skill-selection.pick -f ceiling=80
 ```
 
-The tests (`tests/test_skill_selection.py`) run the command of `evals.toml` against a stub engine and plugin host
-(`tests/fake_paseka_*.py`) and a fake CLI (`tests/fake_claude_skills.py`), which uses the MCP server and calls no
-model. The workflow `skill-prompt` (`.github/workflows/skill-prompt.yml`), on pull requests that touch
+The tests (`tests/test_skill_selection.py`) run the command of `evals.toml` against a stub engine, plugin host and hive
+server (`tests/fake_paseka_*.py`) and a fake CLI (`tests/fake_claude_skills.py`), which uses the MCP servers and calls no
+model, and one case through a stub gateway. The workflow `skill-prompt` (`.github/workflows/skill-prompt.yml`), on pull requests that touch
 `skill-selection/` and by hand, runs the eval with the fake CLI on a published release; `prompt_check.py` then
 fails when the system prompt or the tool definitions the CLI got differ from a turn request of the engine of its
 own, or when the prompt holds a skills index.

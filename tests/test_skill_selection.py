@@ -1,6 +1,6 @@
 """The skill-selection eval: the capture against a stub engine and plugin host (tests/fake_paseka_*.py), the MCP server
 over stdio, the scorer, the prompt check, and whole runs through a fake Claude Code CLI
-(tests/fake_claude_skills.py), so no paseka binary starts and no model is called."""
+(tests/fake_claude_skills.py) and a stub gateway, so no paseka binary starts and no model is called."""
 
 import importlib.util
 import json
@@ -9,9 +9,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import tomllib
 import unittest
 from collections import Counter
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
 
@@ -28,6 +30,7 @@ spec = importlib.util.spec_from_file_location("skill_selection", SCRIPT)
 ss = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ss)
 import capture as cap  # noqa: E402  skill_selection.py puts its directory on sys.path
+import tools_mcp  # noqa: E402
 
 CORE = ("outbound-writing", "hive-tasks", "mail-triage", "inbound-documents", "daily-briefings", "grounded-search")
 PLUGINS = {"activity": "activity-logging", "finances": "finances-logging", "nutrition": "nutrition-logging"}
@@ -42,6 +45,7 @@ skills_dir = "@STATE@/engine/brain/skills"
 
 [engine.mcp.plugins]
 url = "http://127.0.0.1:8741/mcp"
+env_file = "@STATE@/plugins/mcp.env"
 #hive
 #hive [engine.mcp.hive]
 #hive url = "http://127.0.0.1:8740/mcp"
@@ -52,6 +56,10 @@ socket = "@RUNTIME_DIR@/qb-gateway/gateway.sock"
 
 [plugins]
 socket = "@RUNTIME@/plugins.sock"
+listen = "127.0.0.1:8741"
+#hive
+#hive [hive_mcp]
+#hive listen = "127.0.0.1:8740"
 """
 
 
@@ -70,8 +78,10 @@ def fake_install(root: Path, core: tuple = CORE) -> tuple[Path, Path]:
         write(release / "core" / name / "SKILL.md", f"# {name}\n")
     for plugin, name in (PLUGINS | {"garmin": "garmin-sync"}).items():
         write(release / "plugins" / plugin / "skills" / name / "SKILL.md", f"# {name} «ё»\n")
-    for program in ("engine", "plugins"):
-        shutil.copy(TESTS / f"fake_paseka_{program}.py", release / f"paseka-{program}")
+    for program in ("engine", "plugins", "hive-mcp"):
+        fake = f"fake_paseka_{program.replace('-', '_')}.py"
+        shutil.copy(TESTS / fake, release / f"paseka-{program}")
+        (release / f"paseka-{program}").chmod(0o755)
     return release, paseka
 
 
@@ -99,8 +109,11 @@ class CaptureTest(Temporary):
                                      "skill_view.\n\nServers: plugins, hive\n\n"
                                      f"User home directory: {home}\n"
                                      f"Current working directory: {home}/.local/state/paseka/engine/work")
-        self.assertEqual([t["name"] for t in got.tools], ["skills_list", "skill_view"])
-        self.assertEqual(got.tools[1]["description"], "The engine's skill_view.")
+        self.assertEqual([t["name"] for t in got.tools], ["terminal", "skills_list", "skill_view",
+                                                         "mcp__plugins__activity_log", "mcp__plugins__activity_day",
+                                                         "mcp__hive__hive_create"])
+        self.assertEqual(got.tools[2]["description"], "The engine's skill_view.")
+        self.assertEqual(got.max_tokens, 1000)
         self.assertEqual(got.skills, GOLDS)  # garmin owns no gold skill, so it stays off
         self.assertEqual(got.categories["activity-logging"], "plugin-activity")
         self.assertEqual(json.loads(got.views["activity-logging"]["content"])["content"], "# activity-logging «ё»\n")
@@ -117,6 +130,12 @@ class CaptureTest(Temporary):
         def lost_tool(release):
             write(release / "without.txt", "skill_view")
 
+        def no_hive(release):
+            write(release / "paseka-hive-mcp", "#!/bin/sh\necho no config >&2\nexit 4\n")
+
+        def lost_plugins(release):
+            write(release / "without.txt", "mcp__hive__hive_create")
+
         def late_catalog(release):
             write(release / "log.txt", "paseka-engine: plugins catalog: no answer; the prompt keeps its catalog\n")
 
@@ -125,6 +144,8 @@ class CaptureTest(Temporary):
 
         for name, damage, message in (("skill", lost_skill, "lacks the gold skills mail-triage"),
                                       ("tool", lost_tool, "failed|lacks skill_view"),
+                                      ("plugins", lost_plugins, "lacks the tools of mcp__hive__"),
+                                      ("hive", no_hive, "paseka-hive-mcp exited 4(.|\n)*no config"),
                                       ("catalog", late_catalog, "lacks the plugin catalog: paseka-engine: plugins"),
                                       ("host", broken_host, "exited 3 before it was ready(.|\n)*no landlock")):
             with self.subTest(name):
@@ -152,24 +173,25 @@ def small_capture() -> "cap.Capture":
     def answer(text, is_error=False):
         return {"content": text, "is_error": is_error}
 
-    tools = [{"name": n, "description": f"d {n}", "input_schema": {"type": "object"}} for n in cap.TOOLS]
+    names = (*cap.TOOLS, "terminal", "mcp__plugins__activity_log")
+    tools = [{"name": n, "description": f"d {n}", "input_schema": {"type": "object"}} for n in names]
     return cap.Capture("system", tools, {"": answer("all"), "core": answer("core only"), cap.UNKNOWN: answer("empty")},
                        {"mail-triage": answer("# mail «ё»"), cap.UNKNOWN: answer(f"'{cap.UNKNOWN}' not found", True)},
-                       {"mail-triage": "core"}, "")
+                       {"mail-triage": "core"}, 1000, "")
 
 
 class Server(Temporary):
-    def ask(self, *messages: tuple[str, dict]) -> tuple[list[dict], list[dict]]:
-        """The server's responses to requests of (method, params), and its log."""
+    def ask(self, server: str, *messages: tuple[str, dict]) -> tuple[list[dict], list[dict]]:
+        """The responses of `server` to requests of (method, params), and its log."""
         small_capture().dump(self.tmp / "capture.json")
         log = self.tmp / "log.jsonl"
-        log.touch()
+        write(log, "")
         lines = [json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"})]
         lines += [json.dumps({"jsonrpc": "2.0", "id": i, "method": m, "params": p})
                   for i, (m, p) in enumerate(messages)]
-        done = subprocess.run([sys.executable, "-I", str(EVAL_DIR / "skills_mcp.py"), "--capture",
-                               str(self.tmp / "capture.json"), "--log", str(log)], input="\n".join(lines) + "\n",
-                              capture_output=True, text=True, encoding="utf-8", timeout=30)
+        done = subprocess.run([sys.executable, "-I", str(EVAL_DIR / "tools_mcp.py"), "--capture",
+                               str(self.tmp / "capture.json"), "--log", str(log), "--server", server],
+                              input="\n".join(lines) + "\n", capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual((done.returncode, done.stderr), (0, ""))
         responses = [json.loads(line) for line in done.stdout.splitlines()]
         self.assertEqual([r["id"] for r in responses], list(range(len(messages))))
@@ -180,11 +202,13 @@ class Server(Temporary):
             return "tools/call", {"name": tool, "arguments": arguments}
 
         responses, log = self.ask(
-            ("initialize", {"protocolVersion": "2025-03-26"}), ("tools/list", {}), call("skills_list"),
+            "engine", ("initialize", {"protocolVersion": "2025-03-26"}), ("tools/list", {}), call("skills_list"),
             call("skills_list", category="core"), call("skills_list", category="other"),
             call("skill_view", name="mail-triage"), call("skill_view", name="core:mail-triage"),
-            call("skill_view", name="nö"), call("skill_view", name="mail-triage", file_path="references/x.md"))
+            call("skill_view", name="nö"), call("skill_view", name="mail-triage", file_path="references/x.md"),
+            call("terminal", command="ls"))
         self.assertEqual(responses[0]["result"]["protocolVersion"], "2025-03-26")
+        self.assertEqual([t["name"] for t in responses[1]["result"]["tools"]], ["skills_list", "skill_view", "terminal"])
         self.assertEqual(responses[1]["result"]["tools"][0],
                          {"name": "skills_list", "description": "d skills_list", "inputSchema": {"type": "object"}})
         said = [(r["result"]["content"][0]["text"], r["result"]["isError"]) for r in responses[2:]]
@@ -192,13 +216,19 @@ class Server(Temporary):
                                     ("# mail «ё»", False)])
         self.assertEqual(said[5], ("'n\\u00f6' not found", True))
         self.assertTrue(said[6][1])
-        self.assertEqual([(row["method"], row.get("tool"), row.get("skill")) for row in log],
-                         [("tools/list", None, None)] + [("tools/call", "skills_list", None)] * 3
-                         + [("tools/call", "skill_view", s)
-                            for s in ("mail-triage", "mail-triage", None, "mail-triage")])
+        self.assertEqual(said[7], (tools_mcp.UNAVAILABLE.format("terminal"), True))
+        self.assertEqual([(row["server"], row["tool"], row["skill"]) for row in log],
+                         [("engine", "skills_list", None)] * 3
+                         + [("engine", "skill_view", s) for s in ("mail-triage", "mail-triage", None, "mail-triage")]
+                         + [("engine", "terminal", None)])
+
+    def test_a_server_has_its_own_tools_under_their_bare_names(self):
+        responses, _ = self.ask("plugins", ("tools/list", {}))
+        self.assertEqual([t["name"] for t in responses[0]["result"]["tools"]], ["activity_log"])
+        self.assertEqual(tools_mcp.servers(small_capture()), ["engine", "plugins"])
 
     def test_a_call_that_fits_no_tool_and_an_unknown_method_are_refused(self):
-        responses, log = self.ask(("tools/call", {"name": "terminal", "arguments": {}}),
+        responses, log = self.ask("engine", ("tools/call", {"name": "activity_log", "arguments": {}}),
                                   ("tools/call", {"name": "skill_view", "arguments": {}}), ("resources/list", {}))
         self.assertEqual([r["error"]["code"] for r in responses], [-32602, -32602, -32601])
         self.assertEqual(log, [])
@@ -218,6 +248,41 @@ class Pick(unittest.TestCase):
                 self.assertEqual(ss.picked(log), pick)
 
 
+def plugin_call(tool: str, is_error: bool = False, answer: str = "", **given) -> dict:
+    return {"server": "plugins", "tool": tool, "input": given, "skill": None, "answer": answer, "is_error": is_error}
+
+
+class Made(unittest.TestCase):
+    WEIGHT = [{"tool": "weight_log", "input": {"weight_kg": 78.4, "note": "^$"}}]
+
+    def test_a_right_call_has_the_tool_and_the_data(self):
+        right = plugin_call("weight_log", weight_kg="78,4")
+        for name, calls, made in (
+                ("text", [right], True), ("number", [plugin_call("weight_log", weight_kg=78.4)], True),
+                ("after a look", [plugin_call("weight"), right], True),
+                ("after a refusal", [plugin_call("weight_log", True, weight_kg=784), right], True),
+                ("no call", [], False), ("another number", [plugin_call("weight_log", weight_kg=78)], False),
+                ("no number", [plugin_call("weight_log")], False),
+                ("an unwanted value", [plugin_call("weight_log", weight_kg=78.4, note="x")], False),
+                ("another tool", [plugin_call("log", weight_kg=78.4)], False),
+                ("refused", [plugin_call("weight_log", True, weight_kg=78.4)], False),
+                ("a second record with other data", [right, plugin_call("weight_log", weight_kg=80)], False),
+                ("another server", [right | {"server": "hive"}], False)):
+            with self.subTest(name):
+                self.assertEqual(ss.made(self.WEIGHT, calls), made)
+
+    def test_the_answer_and_nested_data_may_be_asked_for(self):
+        meal = [{"tool": "meal_log", "input": {"items": "pizza"}}, {"tool": "meal_log", "input": {}, "answer": "Oat"}]
+        self.assertTrue(ss.made(meal, [plugin_call("meal_log", items=[{"description": "Pizza, two slices"}])]))
+        self.assertTrue(ss.made(meal, [plugin_call("meal_log", answer="stored Oats", items=[{"product_id": 3}])]))
+        self.assertFalse(ss.made(meal, [plugin_call("meal_log", answer="stored Rice", items=[{"product_id": 4}])]))
+
+    def test_a_question_may_be_answered_by_any_of_the_reading_tools(self):
+        reads = [{"tool": "day", "input": {}}, {"tool": "period", "input": {}}]
+        self.assertTrue(ss.made(reads, [plugin_call("kinds"), plugin_call("period", week=True)]))
+        self.assertFalse(ss.made(reads, [plugin_call("kinds")]))
+
+
 class GoldSet(unittest.TestCase):
     def test_committed_set_is_valid_and_covers_every_skill(self):
         rows = ss.read_cases(CASES)
@@ -231,6 +296,8 @@ class GoldSet(unittest.TestCase):
         self.assertGreaterEqual(per["none"], 15)
         self.assertEqual(set(Counter(r["lang"] for r in rows)), {"ru", "en"})
         self.assertTrue(all(r["id"].startswith("skills-") for r in rows))
+        self.assertEqual({r["id"] for r in rows if "calls" in r}, {r["id"] for r in rows if r["gold"] in PLUGINS.values()})
+        self.assertEqual({r["id"] for r in rows if "image" in r}, {r["id"] for r in rows if r["gold"] == "inbound-documents"})
         self.assertGreaterEqual(sum("hard negative" in r.get("note", "") for r in rows), 3)
 
     def test_registry_input_names_the_set_size(self):
@@ -248,6 +315,10 @@ class GoldSet(unittest.TestCase):
                 ("unknown key", [dict(good, extra="x")], "unknown keys"),
                 ("repeated id", [good, good], "appears twice"),
                 ("bad lang", [dict(good, lang="de")], "lang"),
+                ("no image", [dict(good, image="images/none.png")], "no file"),
+                ("calls of none", [dict(good, calls=[{"tool": "x", "input": {}}])], "calls is a list"),
+                ("calls without a tool", [dict(good, gold="a", calls=[{"input": {}}])], "calls is a list"),
+                ("a broken expression", [dict(good, gold="a", calls=[{"tool": "x", "input": {"k": "("}}])], "calls is"),
                 ("bad gold", [dict(good, gold="Mail Triage")], "lowercase"),
                 ("empty", [], "no case")):
             with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
@@ -257,9 +328,12 @@ class GoldSet(unittest.TestCase):
                     ss.read_cases(path)
 
 
-def result(gold: str, pick: str | None, error: bool = False) -> "ss.Result":
-    reply = ss.Reply(None if error else "Done.", error="boom" if error else None, pick=pick)
-    return ss.Result({"id": f"c-{gold}-{pick}", "gold": gold, "request": "r", "lang": "en"}, reply)
+def result(gold: str, pick: str | None, error: bool = False, called: bool | None = None) -> "ss.Result":
+    """A result; with `called` of a case about a plugin, whose call was right or not."""
+    reply = ss.Reply(None if error else "Done.", error="boom" if error else None, pick=pick, cost_usd=0.5,
+                     calls=[plugin_call("log", n=1 if called else 2)] if called is not None else [])
+    case = {"id": f"c-{gold}-{pick}", "gold": gold, "request": "r", "lang": "en"}
+    return ss.Result(case | ({"calls": [{"tool": "log", "input": {"n": 1}}]} if called is not None else {}), reply)
 
 
 class Scorer(unittest.TestCase):
@@ -277,14 +351,25 @@ class Scorer(unittest.TestCase):
         self.assertEqual(f["accuracy"], {"value": 0.5, "n": 6})
         self.assertEqual(f["errors"], 1)
         self.assertEqual(f["per_skill"]["a"], {"recall": {"value": round(1 / 3, 4), "n": 3},
-                                               "precision": {"value": 0.5, "n": 2}})
-        self.assertEqual(f["per_skill"]["b"], {"recall": {"value": 1.0, "n": 1}, "precision": {"value": 0.5, "n": 2}})
-        self.assertEqual(f["per_skill"]["c"], {"recall": None, "precision": None})
+                                               "precision": {"value": 0.5, "n": 2}, "call_accuracy": None})
+        self.assertEqual(f["per_skill"]["b"], {"recall": {"value": 1.0, "n": 1}, "precision": {"value": 0.5, "n": 2},
+                                               "call_accuracy": None})
+        self.assertEqual(f["per_skill"]["c"], {"recall": None, "precision": None, "call_accuracy": None})
         self.assertEqual(ss.confusion(results)["a"], Counter({"a": 1, "b": 1, "none": 1}))
 
+    def test_a_case_about_a_plugin_counts_by_its_call_whatever_it_opened(self):
+        results = [result("a", "none", called=True), result("a", "b", called=True), result("a", "a", called=False),
+                   result("b", "b"), result("none", "none")]
+        f = ss.figures(results, self.NAMES)
+        self.assertEqual(f["call_accuracy"], {"value": round(2 / 3, 4), "n": 3})
+        self.assertEqual((f["recall"], f["precision"]), ({"value": 1.0, "n": 1}, {"value": 1.0, "n": 1}))
+        self.assertEqual(f["accuracy"], {"value": 0.8, "n": 5})
+        self.assertEqual(f["per_skill"]["a"], {"recall": None, "precision": None,
+                                               "call_accuracy": {"value": round(2 / 3, 4), "n": 3}})
+        self.assertNotIn("a", ss.confusion(results))
 
     def test_records_are_valid_and_map_to_the_subeval(self):
-        results = [result("a", "a"), result("none", "a"), result("b", None, error=True)]
+        results = [result("a", "a"), result("none", "a"), result("b", None, error=True), result("c", "none", called=True)]
         run = {"id": "r1", "at": "2026-12-21T00:00:00Z", "class": "model-stage", "source": None, "url": None}
         recs = ss.build_records(results, self.NAMES, dataset={"id": ss.DATASET_ID, "sha256": "ab" * 32,
                                                               "subset": None, "origin": "synthetic"},
@@ -301,12 +386,20 @@ class Scorer(unittest.TestCase):
         self.assertEqual(by[("skills.selection_precision", "a")]["n"], 2)
         self.assertEqual(by[("skills.selection_recall", None)]["status"], "partial")  # one call failed
         self.assertNotIn(("skills.selection_recall", "b"), by)  # its only case is an error
+        self.assertEqual(by[("skills.plugin_call_accuracy", "c")]["value"], 1.0)
+        self.assertEqual((by[("skills.selection_recall", None)]["n_total"],
+                          by[("skills.plugin_call_accuracy", None)]["n_total"]), (2, 1))
+        self.assertIn(("cost.usd_api_equiv", None), by)
+        results[0].reply.cost_usd = None  # a gateway names no price
+        recs = ss.build_records(results, self.NAMES, dataset=recs[0]["dataset"], run=run, subject=recs[0]["subject"],
+                                setting={})
+        self.assertNotIn("cost.usd_api_equiv", {r["metric"] for r in recs})
 
     def test_new_figures_are_not_comparable_with_the_committed_ones(self):
         committed = ROOT / "results/metrics/skill-selection-s8-20261224.jsonl"
         old = [json.loads(x) for x in committed.read_text("utf-8").splitlines()]
         recs = ss.build_records([result("a", "a"), result("none", "a")], self.NAMES, dataset=old[0]["dataset"],
-                                run=old[0]["run"], subject=old[0]["subject"], setting=ss.setting_of("opus"))
+                                run=old[0]["run"], subject=old[0]["subject"], setting=ss.setting_of("opus", "claude-cli"))
         self.assertIn("skills.selection_recall", {r["metric"] for r in recs})
         self.assertFalse({records.comparison_key(r) for r in old} & {records.comparison_key(r) for r in recs})
         self.assertNotIn(recs[0]["scorer"], [r["scorer"] for r in old])
@@ -324,6 +417,7 @@ class Runs(Temporary):
         first = {c["gold"]: c for c in reversed(gold_cases()) if c["gold"] != "none"}
         self.gold = list(first.values()) + [c for c in gold_cases() if c["gold"] == "none"][:4]
         self.cases = self.tmp / "cases.jsonl"
+        (self.tmp / "images").symlink_to(EVAL_DIR / "images")
         write(self.cases, "".join(json.dumps(c, ensure_ascii=False) + "\n" for c in self.gold))
 
     def run_command(self, answers: dict) -> subprocess.CompletedProcess:
@@ -362,18 +456,20 @@ class Runs(Temporary):
 
     def test_a_run_scores_the_opened_skills_and_the_check_finds_the_engines_prompt(self):
         gold = self.gold
-        wrong = {"skills-activity-logging-1": "finances-logging", "skills-mail-triage-1": "!view:mail-triage",
+        said = "!call:activity_log {\"kind\": \"отжимания\", \"amount\": 50}"
+        wrong = {"skills-activity-logging-1": said, "skills-mail-triage-1": "!view:mail-triage",
                  "skills-hive-tasks-1": "!loop:hive-tasks", "skills-none-3": "activity-logging",
                  "skills-none-4": "!silent"}
         done = self.run_command({c["request"]: wrong.get(c["id"], c["gold"]) for c in gold})
         self.assertEqual(done.returncode, 0, done.stderr)
         calls = self.calls()
         self.assertEqual([c["stdin"] for c in calls], [c["request"] for c in gold])
+        self.assertEqual([c["images"] for c in calls], [int("image" in c) for c in gold])
         argv = calls[0]["argv"]
         captured = cap.Capture.load(self.out / "capture.json")
-        for flag, value in (("--system-prompt", captured.system), ("--output-format", "json"), ("--tools", ""),
+        for flag, value in (("--system-prompt", captured.system), ("--output-format", "stream-json"), ("--tools", ""),
                             ("--setting-sources", ""), ("--model", "opus"), ("--max-turns", str(ss.MAX_TURNS)),
-                            ("--allowedTools", "mcp__skills__skills_list,mcp__skills__skill_view")):
+                            ("--allowedTools", "mcp__engine,mcp__hive,mcp__plugins")):
             self.assertEqual(argv[argv.index(flag) + 1], value, flag)
         for flag in ("-p", "--disable-slash-commands", "--strict-mcp-config", "--no-session-persistence"):
             self.assertIn(flag, argv)
@@ -383,23 +479,32 @@ class Runs(Temporary):
         self.assertEqual(records.validate_files([str(self.out / "records.jsonl")], records.load_registry()), [])
         recs = self.recs()
         r = recs[("skills.selection_recall", None)]
-        self.assertEqual((r["value"], r["n"]), (round(8 / 9, 4), 9))
-        # skill picks: the 9 of the gold-skill cases, one of them wrong, and one of a none case
-        self.assertEqual(recs[("skills.selection_precision", None)]["value"], round(8 / 10, 4))
+        self.assertEqual((r["value"], r["n"]), (1.0, 6))
+        # skill picks: the 6 of the cases with a core skill and one of a none case
+        self.assertEqual(recs[("skills.selection_precision", None)]["value"], round(6 / 7, 4))
+        # of the three cases about a plugin one made its call, the others only opened the skill
+        calls_right = recs[("skills.plugin_call_accuracy", None)]
+        self.assertEqual((calls_right["value"], calls_right["n"]), (round(1 / 3, 4), 3))
         self.assertEqual(recs[("skills.none_accuracy", None)]["value"], round(3 / 4, 4))
         self.assertEqual(recs[("cost.tokens_in", None)]["value"], 600 * len(gold))
         self.assertEqual((r["eval"], r["subeval"], r["status"], r["stage"]), (ss.EVAL, ss.SUBEVAL, "measured", "turn"))
         self.assertEqual(r["subject"]["commit"], "0123456789abcdef0123456789abcdef01234567")
         self.assertEqual(r["models"], {"turn": "claude-fake-1"})
-        self.assertEqual(r["setting"], {"prompt": "default-install", "model": "opus"})
+        self.assertEqual(r["setting"], {"prompt": "default-install", "tools": "engine", "client": "claude-cli",
+                                        "model": "opus"})
         rows = self.rows()
         self.assertEqual(len(rows), len(gold))
         self.assertEqual({c: (rows[c]["verdict"], rows[c]["explanation"]) for c in wrong}, {
-            "skills-activity-logging-1": ("fail", "gold activity-logging; picked finances-logging; skills_list called"),
+            "skills-activity-logging-1": (
+                "pass", "gold activity-logging; picked none; skills_list not called; the right call among "
+                        'activity_log {"kind": "отжимания", "amount": 50}'),
             "skills-mail-triage-1": ("pass", "gold mail-triage; picked mail-triage; skills_list not called"),
             "skills-hive-tasks-1": ("pass", "gold hive-tasks; picked hive-tasks; skills_list called"),
             "skills-none-3": ("fail", "gold none; picked activity-logging; skills_list called"),
             "skills-none-4": ("pass", "gold none; picked none; skills_list not called")})
+        self.assertIn("not the right call among no call of a plugin", rows["skills-finances-logging-1"]["explanation"])
+        kept = [json.loads(x) for x in (self.out / "calls.jsonl").read_text("utf-8").splitlines()]
+        self.assertEqual([c["answer"] for c in kept if c["tool"] == "activity_log"], ["kept [50]"])
         # the run's records pass the checks of the publish job
         check = subprocess.run([str(ROOT / "paseka-evals"), "registry", "check", "--records",
                                 str(self.out / "records.jsonl")], capture_output=True, text=True)
@@ -415,19 +520,71 @@ class Runs(Temporary):
                      "paseka-plugins: ready: stub"):
             self.assertIn(line, changed.stdout)
 
-    def test_a_failed_call_and_the_turn_bound_are_asked_again_then_errors(self):
+    def test_a_failed_call_is_asked_again_then_an_error_and_a_cut_off_turn_is_scored(self):
         gold = {c["id"]: c for c in self.gold}
-        special = {"skills-activity-logging-1": "!flaky:activity-logging", "skills-hive-tasks-1": "!fail",
-                   "skills-mail-triage-1": "!loop"}
+        special = {"skills-inbound-documents-1": "!flaky:inbound-documents", "skills-hive-tasks-1": "!fail",
+                   "skills-mail-triage-1": "!loop", "skills-outbound-writing-1": "!late"}
         answers = {c["request"]: special.get(i, c["gold"]) for i, c in gold.items()}
         done = self.run_command(answers)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(len(self.calls()), len(gold) + 3)
         rows = self.rows()
-        self.assertEqual([rows[c]["verdict"] for c in special], ["pass", "error", "error"])
-        self.assertIn("no skill_view within", rows["skills-mail-triage-1"]["explanation"])
+        self.assertEqual([rows[c]["verdict"] for c in special], ["pass", "error", "fail", "error"])
+        self.assertIn("the CLI began without 2 of the 6 tools", rows["skills-outbound-writing-1"]["explanation"])
         recall = self.recs()[("skills.selection_recall", None)]
-        self.assertEqual((recall["status"], recall["n"], recall["n_total"]), ("partial", 7, 9))
+        self.assertEqual((recall["status"], recall["n"], recall["n_total"]), ("partial", 4, 6))
+
+    def through_gateway(self, tier: int = 1) -> tuple[int, list[dict]]:
+        """A run on one case by a stub gateway whose model logs 50 and then answers, and the requests it got."""
+        asked = []
+
+        class Front(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def send(self, body: dict):
+                data = json.dumps(body).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_GET(self):
+                self.send({"steps": [{"candidates": [{"vendor": "anthropic", "tier": tier, "state": "ready"}]}]})
+
+            def do_POST(self):
+                asked.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+                call = {"type": "tool_use", "id": "t1", "name": "mcp__plugins__activity_log",
+                        "input": {"kind": "push-ups", "amount": 50}}
+                self.send({"model": "claude-stub", "usage": {"input_tokens": 5, "output_tokens": 2},
+                           "content": [{"type": "text", "text": "Done."}] if len(asked) > 1 else [call]})
+
+        front = HTTPServer(("127.0.0.1", 0), Front)
+        self.addCleanup(front.server_close)
+        self.addCleanup(front.shutdown)
+        threading.Thread(target=front.serve_forever, daemon=True).start()
+        write(self.cases, next(json.dumps(c) for c in self.gold if c["id"] == "skills-activity-logging-1") + "\n")
+        code = ss.main(["--release", str(self.release), "--paseka", str(self.paseka), "--cases", str(self.cases),
+                        "--gateway", f"http://127.0.0.1:{front.server_port}", "--model", "opus", "--out", str(self.out),
+                        "--run-id", "r", "--run-at", "2026-12-20T10:00:00Z"])
+        return code, asked
+
+    def test_through_a_gateway_the_requests_are_the_engines(self):
+        code, asked = self.through_gateway()
+        self.assertEqual(code, 0)
+        captured = cap.Capture.load(self.out / "capture.json")
+        self.assertEqual([t["text"] for t in asked[0]["system"]], [captured.system])
+        self.assertEqual(asked[0]["tools"], captured.tools)
+        self.assertEqual((asked[0]["max_tokens"], set(asked[0])),
+                         (1000, {"model", "max_tokens", "system", "tools", "messages"}))
+        self.assertEqual(asked[1]["messages"][-1]["content"],
+                         [{"type": "tool_result", "tool_use_id": "t1", "content": "kept [50]", "is_error": False}])
+        rec = self.recs()[("skills.plugin_call_accuracy", None)]
+        self.assertEqual((rec["value"], rec["setting"]["client"]), (1.0, "gateway"))
+        self.assertEqual(self.rows()["skills-activity-logging-1"]["usage"]["in"], 10)
+
+    def test_a_gateway_off_the_subscription_gets_no_request(self):
+        self.assertEqual(self.through_gateway(tier=2), (2, []))
 
     def test_too_many_failed_calls_end_the_run_without_records(self):
         for name, failing in (("every call", self.gold), ("a third", self.gold[::3])):

@@ -5,7 +5,7 @@
 
 FILE is the call log of the fake CLI (`tests/fake_claude_skills.py`), DIR of `--eval-out` the eval's output of that
 run. A turn request of the engine of its own, on the config of a default install, is compared with every call: the
-system prompt byte for byte and the definitions of the two skill tools; the prompt may hold no skills index. Exit
+system prompt byte for byte and the definitions of every tool; the prompt may hold no skills index. Exit
 0 equal, 1 a difference, printed with the ends of the daemons' logs of both captures, 2 an input or capture error.
 """
 import argparse
@@ -19,6 +19,7 @@ sys.path[:0] = [str(HERE.parent), str(HERE)]
 from capture import Capture, first_request  # noqa: E402
 from evals import InputError, records  # noqa: E402
 from skill_selection import CASES, NONE, read_cases  # noqa: E402
+from tools_mcp import split  # noqa: E402
 
 INDEX = "<available_skills>"
 
@@ -28,17 +29,22 @@ def diff(engine: str, cli: str, what: str) -> str:
                                           lineterm=""))
 
 
+def listing(tools: list[dict]) -> str:
+    """The definitions by name: the CLI asks each of its servers, the engine's request has an order of its own."""
+    return json.dumps(sorted(tools, key=lambda t: t["name"]), ensure_ascii=False, indent=1, sort_keys=True)
+
+
 def differences(system: str, tools: list[dict], calls: list[dict]) -> list[str]:
     """What the calls of the CLI and the engine's request do not share; each difference once."""
     if not calls:
         return ["the CLI was not called"]
-    expected = json.dumps([{"name": t["name"], "description": t["description"], "inputSchema": t["input_schema"]}
-                           for t in tools], ensure_ascii=False, indent=1, sort_keys=True)
+    expected = listing([{"name": "mcp__{}__{}".format(*split(t["name"])), "description": t["description"],
+                         "inputSchema": t["input_schema"]} for t in tools])
     found = [f"the system prompt holds {INDEX}"] if INDEX in system else []
     for call in calls:
         argv = call["argv"]
         got = argv[argv.index("--system-prompt") + 1]
-        offered = json.dumps(call["tools"], ensure_ascii=False, indent=1, sort_keys=True)
+        offered = listing(call["tools"])
         if got != system:
             found.append(diff(system, got, "system prompt") or "the system prompts differ in their line ends")
         if offered != expected:

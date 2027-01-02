@@ -1,13 +1,15 @@
-"""What a default install of paseka sends a model about skills, taken from the engine itself.
+"""What a default install of paseka sends a model, taken from the engine itself.
 
-`capture` runs one owner turn of the release's `paseka-engine` at a stub gateway, beside its plugin host, on the
-config of paseka's `deploy/paseka.toml.in` in a throwaway home, and returns the system prompt, the definitions of
-`skills_list` and `skill_view` and the engine's own answers to them. `deviations` lists every difference from a
-default install. No model is called. Standard library only.
+`capture` runs one owner turn of the release's `paseka-engine` at a stub gateway, beside its plugin host and the
+hive's tools server, on the config of paseka's `deploy/paseka.toml.in` in a throwaway home, and returns the system
+prompt, the definitions of every tool and the engine's own answers to `skills_list` and `skill_view`. `installed` is
+that home with its servers running. `deviations` lists every difference from a default install. No model is called.
+Standard library only.
 """
 import json
 import os
 import re
+import secrets
 import shutil
 import signal
 import socket
@@ -36,8 +38,7 @@ UNKNOWN = "no-such-skill"
 KEPT_LINES = ("full", "claude", "hive")
 ANSWERS = {"INSTALL_LANG": "en", "BOT_NAME": "Buzz", "OWNER_ID": "1", "OWNER_DM": "1", "MCP_SERVERS": "plugins, hive"}
 SOUL_LANGUAGE = "English"
-ENGINE, HOST = "paseka-engine", "paseka-plugins"
-HOST_READY = "paseka-plugins: ready:"
+ENGINE, HOST, HIVE = "paseka-engine", "paseka-plugins", "paseka-hive-mcp"
 HOST_TIMEOUT_S, ENABLE_TIMEOUT_S, TURN_TIMEOUT_S, STOP_TIMEOUT_S = 30, 60, 180, 10
 LOG_LINES = 40
 
@@ -51,7 +52,7 @@ class CaptureError(InputError):
 
 @dataclass
 class Capture:
-    """`tools` as the engine sent them. An answer is `{"content", "is_error"}`: `lists` by category, "" for none
+    """`tools`: all of the request, as the engine sent them. An answer is `{"content", "is_error"}`: `lists` by category, "" for none
     given, `views` by skill; UNKNOWN is a key of both. `categories` maps a skill to its category."""
 
     system: str
@@ -59,6 +60,7 @@ class Capture:
     lists: dict[str, dict]
     views: dict[str, dict]
     categories: dict[str, str]
+    max_tokens: int
     logs: str
 
     @property
@@ -85,7 +87,7 @@ class Deviation:
 
 def deviations(home: Path, runtime: Path, release: Path, plugins: Iterable[str]) -> list[Deviation]:
     """Every difference between the captured install and a default one."""
-    listen, closed = free_ports(2)
+    listen, hive = free_ports(2)
     state = home / ".local/state/paseka"
     return [
         Deviation("fill", "STATE", str(state), "the state directory of the throwaway home"),
@@ -97,9 +99,9 @@ def deviations(home: Path, runtime: Path, release: Path, plugins: Iterable[str])
         Deviation("fill", "BIN", str(release), "the programs run from the unpacked release"),
         Deviation("set", "plugins.listen", f"127.0.0.1:{listen}", "the default port may be taken on this host"),
         Deviation("set", "engine.mcp.plugins.url", f"http://127.0.0.1:{listen}/mcp", "follows plugins.listen"),
-        Deviation("set", "engine.mcp.hive.url", f"http://127.0.0.1:{closed}/mcp",
-                  "no hive runs here, and the default port may be another install's; the prompt depends on the "
-                  "server's name alone"),
+        Deviation("set", "hive_mcp.listen", f"127.0.0.1:{hive}", "the default port may be another install's"),
+        Deviation("set", "engine.mcp.hive.url", f"http://127.0.0.1:{hive}/mcp",
+                  "follows hive_mcp.listen; the hive's tools are offered, but no hive is behind them"),
         *(Deviation("enable", name, "on", "it owns a gold skill, and a plugin is off until its owner turns it on")
           for name in sorted(plugins)),
     ]
@@ -218,31 +220,32 @@ def tail(path: Path) -> str:
 
 
 @contextmanager
-def plugin_host(release: Path, config: Path, env: dict, log: Path):
-    """The running `paseka-plugins serve`, from its ready line on."""
+def daemon(program: Path, config: Path, env: dict, log: Path):
+    """The running `<program> serve`, from its ready line on."""
+    name = program.name
     with open(log, "wb") as out:
-        host = subprocess.Popen([release / HOST, "serve", "--config", config], env=env, stdin=subprocess.DEVNULL,
-                                stdout=out, stderr=out, start_new_session=True)
+        process = subprocess.Popen([program, "serve", "--config", config], env=env, stdin=subprocess.DEVNULL,
+                                   stdout=out, stderr=out, start_new_session=True)
     try:
         deadline = time.monotonic() + HOST_TIMEOUT_S
-        while HOST_READY not in log.read_text("utf-8", errors="replace"):
-            if host.poll() is not None:
-                raise CaptureError(f"{HOST} exited {host.returncode} before it was ready")
+        while f"{name}: ready:" not in log.read_text("utf-8", errors="replace"):
+            if process.poll() is not None:
+                raise CaptureError(f"{name} exited {process.returncode} before it was ready")
             if time.monotonic() > deadline:
-                raise CaptureError(f"{HOST} was not ready within {HOST_TIMEOUT_S} s")
+                raise CaptureError(f"{name} was not ready within {HOST_TIMEOUT_S} s")
             time.sleep(0.05)
         yield
     finally:
-        host.terminate()
+        process.terminate()
         try:
-            host.wait(STOP_TIMEOUT_S)
+            process.wait(STOP_TIMEOUT_S)
         except subprocess.TimeoutExpired:
             pass
         try:
-            os.killpg(host.pid, signal.SIGKILL)
+            os.killpg(process.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
-        host.wait()
+        process.wait()
 
 
 def checked_run(argv: list, env: dict, cwd: Path, timeout: float, log: Path) -> None:
@@ -258,9 +261,31 @@ def checked_run(argv: list, env: dict, cwd: Path, timeout: float, log: Path) -> 
         raise CaptureError(f"{name} {argv[1]} exited {done.returncode}")
 
 
-def turn(release: Path, paseka: Path, plugins: Iterable[str], script: Script) -> tuple[list[dict], str]:
-    """One owner turn of a default install with `plugins` on, its model played by `script`: the turn requests of
-    the engine and the end of the daemons' logs."""
+@dataclass
+class Install:
+    """A throwaway default install. `plugins_url` is the plugin host's MCP endpoint, `plugins_env` the file with the
+    header it asks for."""
+
+    release: Path
+    home: Path
+    runtime: Path
+    config: Path
+    work: Path
+    env: dict
+    plugins_url: str
+    plugins_env: Path
+
+    def log(self, program: str) -> Path:
+        return self.home / f"{program}.log"
+
+    def logs(self) -> str:
+        return "".join(tail(self.log(program)) for program in (HOST, HIVE, ENGINE))
+
+
+@contextmanager
+def installed(release: Path, paseka: Path, plugins: Iterable[str]):
+    """An Install with its plugin host and the hive's tools server running and `plugins` on, gone at the end. What
+    goes wrong in it is a CaptureError with the ends of the daemons' logs."""
     release = release.resolve()
     # The prompt names the home and the working directory, so two captures are equal only at one path.
     home = Path(tempfile.gettempdir()) / "paseka-default"
@@ -269,7 +294,7 @@ def turn(release: Path, paseka: Path, plugins: Iterable[str], script: Script) ->
     except FileExistsError:
         raise CaptureError(f"{home} exists: another capture runs, or a killed one left it; remove it") from None
     runtime = Path(tempfile.mkdtemp(prefix="skill-capture-", dir="/tmp"))
-    host_log, engine_log = home / "paseka-plugins.log", home / "paseka-engine.log"
+    conf, state = home / ".config/paseka", home / ".local/state/paseka"
     try:
         differences = deviations(home, runtime, release, plugins)
         values = ANSWERS | {d.name: d.value for d in differences if d.how == "fill"}
@@ -277,60 +302,79 @@ def turn(release: Path, paseka: Path, plugins: Iterable[str], script: Script) ->
         for d in differences:
             if d.how == "set":
                 text = set_key(text, d.name, d.value)
-        config = home / ".config/paseka/paseka.toml"
-        state = Path(values["STATE"])
-        work = state / "engine/work"
-        for directory in (config.parent, work, state / "engine/brain", runtime / "paseka", runtime / "qb-gateway"):
+        urls = {d.name: d.value for d in differences}
+        install = Install(release, home, runtime, conf / "paseka.toml", state / "engine/work",
+                          {"HOME": str(home), "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"},
+                          urls["engine.mcp.plugins.url"], state / "plugins/mcp.env")
+        for directory in (conf / "secrets", install.work, state / "engine/brain", runtime / "paseka",
+                          runtime / "qb-gateway"):
             directory.mkdir(mode=0o700, parents=True)
-        config.write_text(text, "utf-8")
+        install.config.write_text(text, "utf-8")
+        # as deploy/bootstrap.sh writes them
+        token = secrets.token_hex(32)
+        for name, content in (("hive-mcp.token", token), ("hive-mcp.env", f"Authorization=Bearer {token}\n")):
+            (conf / "secrets" / name).touch(mode=0o600)
+            (conf / "secrets" / name).write_text(content, "utf-8")
         soul = fill((paseka / "deploy/SOUL.md.in").read_text("utf-8"), KEPT_LINES,
                     values | {"LANGUAGE": SOUL_LANGUAGE})
         (state / "engine/brain/SOUL.md").write_text(soul, "utf-8")
         # where deploy/install.sh puts the packages
         shutil.copytree(release / "plugins", home / ".local/share/paseka/plugins")
-        env = {"HOME": str(home), "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
-        with (Gateway(runtime / "qb-gateway/gateway.sock", script) as gateway,
-              plugin_host(release, config, env, host_log)):
+        with (daemon(release / HOST, install.config, install.env, install.log(HOST)),
+              daemon(release / HIVE, install.config, install.env, install.log(HIVE))):
             for d in differences:
                 if d.how == "enable":
-                    checked_run([release / HOST, "enable", d.name, "--config", config], env, work,
-                                ENABLE_TIMEOUT_S, host_log)
-            stopped = None
-            try:
-                checked_run([release / ENGINE, "run", "--session", f"agent:main:telegram:dm:{ANSWERS['OWNER_ID']}",
-                             "--route", "main", "--channel", "telegram", "--new", "--prompt", "Hello.",
-                             "--config", config], env, work, TURN_TIMEOUT_S, engine_log)
-            except CaptureError as e:
-                stopped = e
-            # why the script stopped says more than how the engine took it
-            if gateway.error or stopped:
-                raise CaptureError(str(gateway.error or stopped))
-        if not gateway.requests:
-            raise CaptureError("the engine sent no turn request")
-        if unread := catalog_unread(engine_log.read_text("utf-8", errors="replace")):
-            raise CaptureError(f"the prompt lacks the plugin catalog: {unread}")
-        return gateway.requests, tail(host_log) + tail(engine_log)
+                    checked_run([release / HOST, "enable", d.name, "--config", install.config], install.env,
+                                install.work, ENABLE_TIMEOUT_S, install.log(HOST))
+            yield install
     except (OSError, InputError) as e:
-        raise CaptureError(f"{e}\n{tail(host_log)}{tail(engine_log)}") from e
+        raise CaptureError(f"{e}\n{tail(home / f'{HOST}.log')}{tail(home / f'{HIVE}.log')}"
+                           f"{tail(home / f'{ENGINE}.log')}") from e
     finally:
         shutil.rmtree(home)
         shutil.rmtree(runtime)
 
 
+def turn(release: Path, paseka: Path, plugins: Iterable[str], script: Script) -> tuple[list[dict], str]:
+    """One owner turn of a default install with `plugins` on, its model played by `script`: the turn requests of
+    the engine and the end of the daemons' logs."""
+    with (installed(release, paseka, plugins) as install,
+          Gateway(install.runtime / "qb-gateway/gateway.sock", script) as gateway):
+        stopped = None
+        try:
+            checked_run([install.release / ENGINE, "run", "--session",
+                         f"agent:main:telegram:dm:{ANSWERS['OWNER_ID']}", "--route", "main", "--channel", "telegram",
+                         "--new", "--prompt", "Hello.", "--config", install.config], install.env, install.work,
+                        TURN_TIMEOUT_S, install.log(ENGINE))
+        except CaptureError as e:
+            stopped = e
+        # why the script stopped says more than how the engine took it
+        if gateway.error or stopped:
+            raise CaptureError(str(gateway.error or stopped))
+        if not gateway.requests:
+            raise CaptureError("the engine sent no turn request")
+        if unread := catalog_unread(install.log(ENGINE).read_text("utf-8", errors="replace")):
+            raise CaptureError(f"the prompt lacks the plugin catalog: {unread}")
+        return gateway.requests, install.logs()
+
+
 # --- what is captured ---
 
 def sent(request: dict) -> tuple[str, list[dict]]:
-    """The system prompt of a turn request and its definitions of TOOLS."""
-    by_name = {t["name"]: t for t in request.get("tools") or []}
-    missing = [name for name in TOOLS if name not in by_name]
+    """The system prompt of a turn request and its tools, TOOLS and some of the plugins' and the hive's among them."""
+    tools = request.get("tools") or []
+    names = [t["name"] for t in tools]
+    missing = [name for name in TOOLS if name not in names]
+    missing += [f"the tools of {prefix}" for prefix in ("mcp__plugins__", "mcp__hive__")
+                if not any(name.startswith(prefix) for name in names)]
     if missing or not request.get("system"):
         raise CaptureError(f"the engine's request lacks {', '.join(missing) or 'a system prompt'}")
-    return request["system"], [by_name[name] for name in TOOLS]
+    return request["system"], tools
 
 
 def first_request(release: Path, paseka: Path, golds: Iterable[str]) -> tuple[str, list[dict], str]:
-    """What the engine sends for one owner turn that calls no tool: the system prompt, the definitions of TOOLS,
-    and the end of the daemons' logs."""
+    """What the engine sends for one owner turn that calls no tool: the system prompt, the tools, and the end of
+    the daemons' logs."""
     def silent() -> Script:
         yield from ()
 
@@ -370,4 +414,4 @@ def capture(release: Path, paseka: Path, golds: set[str]) -> Capture:
     if UNKNOWN not in views:
         raise CaptureError(f"the engine ended the turn before it answered every call\n{logs}")
     system, tools = sent(requests[0])
-    return Capture(system, tools, lists, views, categories, logs)
+    return Capture(system, tools, lists, views, categories, requests[0]["max_tokens"], logs)
