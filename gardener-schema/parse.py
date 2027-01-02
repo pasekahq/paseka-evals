@@ -4,6 +4,7 @@ parse_history; zone::parse_utc) with switches that bring back the rules of d8aa0
 2026-12-13 run). With no switch it is the engine's rule: a candidate that breaks its schema is
 dropped alone, an unknown ttl_kind reads as none, a valid_from or valid_to that is no full date
 is absent, a date before 1970 is kept; only an answer that is no readable object is Malformed.
+The keys of a candidate are those of v0.1.6-rc.1.
 
 Switches (the d8aa01e3 rules, each alone):
 - strict: any candidate that breaks the schema makes the whole answer Malformed.
@@ -24,7 +25,8 @@ ABOUT = {'owner', 'person', 'world', 'assistant', 'outsider', 'moment', 'code'}
 TYPES = ['milestone', 'work', 'relation', 'preference', 'state', 'event', 'place', 'decision',
          'contact', 'other']
 KEYS = ['entity', 'kind', 'fact', 'attribute', 'valid_from', 'valid_to', 'ttl_kind', 'confidence',
-        'about', 'message', 'retold', 'type', 'mine', 'matters', 'close']
+        'about', 'message', 'retold', 'type', 'mine', 'matters', 'close', 'ended',
+        'counterpart', 'takes_back']
 MAX_SUMMARY_CHARS = 1200
 MAX_SHOWN_CHARS = 32
 
@@ -203,6 +205,9 @@ def candidate(value, messages, ttl_strict=False, date_strict=False):
         'mine': value.get('mine') if isinstance(value.get('mine'), bool) else None,
         'matters': None if matters is None else min(matters, 3),
         'close': value.get('close') is True,
+        'ended': value.get('ended') is True,
+        'counterpart': value.get('counterpart') is True,
+        'takes_back': value.get('takes_back') is True,
     }
 
 
