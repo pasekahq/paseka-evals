@@ -34,7 +34,7 @@ UNKNOWN = "no-such-skill"
 # The answers deploy/bootstrap.sh takes without being told otherwise (profile full, provider claude, English),
 # and the optional lines of the template it keeps then. The embedder's and qbd's lines set other daemons only.
 KEPT_LINES = ("full", "claude", "hive")
-ANSWERS = {"INSTALL_LANG": "en", "BOT_NAME": "Buzz", "OWNER_ID": "1", "MCP_SERVERS": "plugins, hive"}
+ANSWERS = {"INSTALL_LANG": "en", "BOT_NAME": "Buzz", "OWNER_ID": "1", "OWNER_DM": "1", "MCP_SERVERS": "plugins, hive"}
 SOUL_LANGUAGE = "English"
 ENGINE, HOST = "paseka-engine", "paseka-plugins"
 HOST_READY = "paseka-plugins: ready:"

@@ -27,7 +27,7 @@ jobs:
       run:
         shell: bash
     env:
-      RELEASE: v0.1.6-nightly.20261228
+      RELEASE: v0.1.6-rc.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,7 +42,7 @@ jobs:
       - name: Release build
         env:
           TARBALL: paseka-x86_64-unknown-linux-musl.tar.gz
-          TARBALL_SHA256: 9fb14320e73d4812f6a61276643d6d567b9ab6a0adef8a75fe25008b6b61f4d8
+          TARBALL_SHA256: ed9ae00e176554e8e0b17e58193661e8f6080300e98bc3c818f792003dab21e2
         run: |
           curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 \
             --output "$RUNNER_TEMP/$TARBALL" "https://github.com/pasekahq/paseka/releases/download/$RELEASE/$TARBALL"
