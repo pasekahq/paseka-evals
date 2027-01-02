@@ -380,18 +380,17 @@ visibility = "public"
 [[eval.subeval]]
 id = "skill-selection.pick"
 stage = "turn"
-input = "skill-selection/cases.jsonl: 66 fictional owner requests (ru and en), 49 with a gold skill of paseka's core skills and plugins/*/skills/, 17 needing none (4 hard negatives); the system prompt of a default install and the engine's answers to skills_list and skill_view, captured from the engine of the newest paseka release"
+input = "skill-selection/cases.jsonl: 66 fictional owner requests (ru and en), 49 with a gold skill of paseka's core skills and plugins/*/skills/, 17 needing none (4 hard negatives), 13 of the former about a plugin and scored by the call of its tool; the system prompt of a default install, all its tools and the engine's answers to skills_list and skill_view, captured from the engine of the newest paseka release"
 metrics = ["skills.selection_recall", "skills.selection_precision", "skills.none_accuracy",
-           "skills.selection_accuracy", "cost.tokens_in", "cost.tokens_out", "cost.usd_api_equiv"]
+           "skills.plugin_call_accuracy", "skills.selection_accuracy", "cost.tokens_in", "cost.tokens_out",
+           "cost.usd_api_equiv"]
 model = "live"
-scorer = {id = "skill-gold", version = "2"}
+scorer = {id = "skill-gold", version = "3"}
 epochs = 1
 placement = "runner"
-# in, UTF-8 bytes / 4 (577,494): the 49 skill cases take 3 model requests (list, view, reply), the 17 others 2
-# (list, reply); 181 requests x 9,200 bytes (system prompt 8,050, two tool definitions 1,150) = 1,665,200, the
-# owner's texts in each 15,361, the 1,700 bytes of the list answer in 115 requests 195,500, the opened skill's
-# answer in the last one 433,917; out: 250 per skill case, 200 per other (15,650)
-cost_estimate = 593144
+# measured on 2027-01-02 with the CLI: 9,695,513 in (6,264,111 of them read from the cache) and 38,485 out; the prompt
+# and the definitions of 96 tools are about 52,000 in every request
+cost_estimate = 9733998
 command = 'python3 -I "$(dirname "$PASEKA_EVALS")/skill-selection/skill_selection.py" --release "$PASEKA_RELEASE" --paseka . --claude-bin "$CLAUDE_BIN" --model opus --out "$OUT" --run-id "$RUN_ID" --run-at "$RUN_AT" --run-source "$RUN_SOURCE" --run-url "$RUN_URL" --subject-commit "$PASEKA_COMMIT"'
 launch = "subscription"
 

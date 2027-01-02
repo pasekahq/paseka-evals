@@ -547,8 +547,9 @@ direction = "zero"
 stage = "night"
 site_check = ""
 
-# --- skills: which skill the owner's turn loads with skill_view (skill-selection/skill_selection.py); over the
-# scored cases of the gold set, a case's pick being the first skill opened or none. skills.invalid_answers and
+# --- skills: which skill the owner's turn loads with skill_view and, in the cases about a plugin, which call of its
+# tools it makes (skill-selection/skill_selection.py); over the scored cases of the gold set, a case's pick being the
+# first skill opened or none. skills.invalid_answers and
 # skills.skipped_cases are only in the committed records of scorer version 1, which `records validate` reads ---
 
 [[metric]]
@@ -576,8 +577,16 @@ stage = "turn"
 site_check = ""
 
 [[metric]]
+id = "skills.plugin_call_accuracy"
+title = "Cases about a plugin whose turn made the right call of its tool with the right data, of the cases about a plugin"
+unit = "share"
+direction = "higher"
+stage = "turn"
+site_check = ""
+
+[[metric]]
 id = "skills.selection_accuracy"
-title = "Cases whose pick (a skill or none) equals the gold, of all scored cases"
+title = "Cases whose pick (a skill or none) equals the gold, or whose call of a plugin's tool is right, of all scored cases"
 unit = "share"
 direction = "higher"
 stage = "turn"
