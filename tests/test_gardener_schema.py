@@ -66,6 +66,8 @@ class Engine(unittest.TestCase):
         self.assertEqual((c['about'], c['topic'], c['mine'], c['matters'], c['close'], c['retold'], dropped),
                          ('moment', 'milestone', True, 3, True, True, []))
         self.assertEqual(parse.screen(c), 'moment')
+        _, kept, dropped, _ = parse.parse_history(one(ended=True, counterpart=True, takes_back=True), 1)
+        self.assertEqual((kept[0]['ended'], kept[0]['counterpart'], kept[0]['takes_back'], dropped), (True, True, True, []))
         _, kept, _, _ = parse.parse_history(one(type='hobby', mine='yes', matters=-1), 1)
         self.assertEqual((kept[0]['topic'], kept[0]['mine'], kept[0]['matters']), (None, None, None))
         _, kept, _, _ = parse.parse_history(one(mine=False), 1)
